@@ -235,7 +235,7 @@ function Ornaments({ geos, time }: { geos: Geos; time: Time }) {
   )
 }
 
-function Star({ geos, time, dot }: { geos: Geos; time: Time; dot: THREE.Texture }) {
+function Star({ geos, time, dot, levels }: { geos: Geos; time: Time; dot: THREE.Texture; levels: Glow }) {
   const star = useRef<THREE.Group>(null)
   const mat = useRef<THREE.MeshStandardMaterial>(null)
   const glow = useRef<THREE.Sprite>(null)
@@ -271,7 +271,7 @@ function Star({ geos, time, dot }: { geos: Geos; time: Time; dot: THREE.Texture 
     mat.current.emissiveIntensity = 1.4 + pulse * 3 + Math.sin(t * 3) * 0.15
     glow.current.scale.setScalar(3 + pulse * 6)
     ;(glow.current.material as THREE.SpriteMaterial).opacity = 0.55
-    light.current.intensity = fall * 10 + pulse * 70
+    levels.star.value = light.current.intensity = fall * 10 + pulse * 70
 
     burst.current.visible = since > 0 && since < 3.2
     if (burst.current.visible) {
@@ -295,7 +295,7 @@ function Star({ geos, time, dot }: { geos: Geos; time: Time; dot: THREE.Texture 
       </group>
       {/* outside the hidden group: a light that appears mid-film changes the light count,
           which makes three.js recompile every material in that one frame */}
-      <pointLight ref={light} color="#ffd08a" intensity={0} decay={2} />
+      <pointLight ref={light} color={STAR_COLOR} intensity={0} decay={2} />
       <points ref={burst} geometry={geo} frustumCulled={false} visible={false}>
         <pointsMaterial map={dot} color="#ffd890" size={0.16} transparent depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
       </points>
@@ -303,7 +303,7 @@ function Star({ geos, time, dot }: { geos: Geos; time: Time; dot: THREE.Texture 
   )
 }
 
-function Tree({ geos, time, dot, narrow }: { geos: Geos; time: Time; dot: THREE.Texture; narrow: boolean }) {
+function Tree({ geos, time, dot, narrow, levels }: { geos: Geos; time: Time; dot: THREE.Texture; narrow: boolean; levels: Glow }) {
   const root = useRef<THREE.Group>(null)
   const base = useRef<THREE.Group>(null)
   const tiers = useRef<(THREE.Mesh | null)[]>([])
@@ -324,13 +324,13 @@ function Tree({ geos, time, dot, narrow }: { geos: Geos; time: Time; dot: THREE.
       const hop = t > at(CUE.lights) ? Math.exp(-((t / BEAT) % 1) * 5) * 0.012 : 0
       m.scale.set(1 + hop, 1 - hop, 1 + hop)
     })
-    if (glow.current) glow.current.intensity = span(t, CUE.lights, CUE.lightsEnd) * (16 + Math.exp(-((t / BEAT) % 1) * 3) * 8)
+    if (glow.current) levels.warm.value = glow.current.intensity = span(t, CUE.lights, CUE.lightsEnd) * (16 + Math.exp(-((t / BEAT) % 1) * 3) * 8)
   })
 
   return (
     <>
     {/* the string's warm spill: in front of the tree, not turning with it */}
-    <pointLight ref={glow} position={narrow ? [1.6, GROUND + 3.4, 3.2] : [0.7, GROUND + 1.7, 2.7]} color="#ffb066" decay={2} />
+    <pointLight ref={glow} position={narrow ? WARM.narrow : WARM.wide} color={WARM.color} decay={2} />
     <group ref={root} position={[0, GROUND, 0]}>
       <group ref={base}>
         <mesh geometry={geos.Pot}>
@@ -347,7 +347,7 @@ function Tree({ geos, time, dot, narrow }: { geos: Geos; time: Time; dot: THREE.
       ))}
       <Lights geos={geos} time={time} />
       <Ornaments geos={geos} time={time} />
-      <Star geos={geos} time={time} dot={dot} />
+      <Star geos={geos} time={time} dot={dot} levels={levels} />
     </group>
     </>
   )
@@ -548,56 +548,129 @@ function Snow({ dot }: { dot: THREE.Texture }) {
   )
 }
 
-function Landscape({ geos, dot }: { geos: Geos; dot: THREE.Texture }) {
-  const forest = useRef<(THREE.InstancedMesh | null)[]>([])
-  const ground = useMemo(() => {
-    const g = new THREE.PlaneGeometry(60, 40, 90, 60)
-    g.rotateX(-Math.PI / 2)
-    const p = g.attributes.position
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i)
-      const z = p.getZ(i)
-      const far = clamp01((Math.hypot(x, z) - 3.2) / 8) // flat stage, rolling drifts around it
-      p.setY(i, (Math.sin(x * 0.55 + z * 0.2) * 0.45 + Math.sin(z * 0.7 - x * 0.25) * 0.35 + 0.35) * far)
-    }
-    g.computeVertexNormals()
-    return g
-  }, [])
-  const N = 26
-  useLayoutEffect(() => {
-    const d = new THREE.Object3D()
-    const rand = rng(41)
-    for (let i = 0; i < N; i++) {
-      const a = Math.PI * (1.02 + (i / (N - 1)) * 0.96)
-      const r = 9 + rand() * 6
-      const s = 0.9 + rand() * 1.3
-      const x = Math.cos(a) * r * 1.25
-      const z = Math.sin(a) * r
-      const ry = rand() * TAU
-      forest.current.forEach((m, j) => {
-        d.position.set(x, GROUND + (0.15 + j * 0.6) * s, z)
-        d.rotation.y = ry
-        d.scale.setScalar(s)
-        d.updateMatrix()
-        m?.setMatrixAt(i, d.matrix)
-      })
-    }
-    forest.current.forEach((m) => m && (m.instanceMatrix.needsUpdate = true))
-  }, [])
+/** the set's fixed lights, shared by the live lights below and the bake */
+const SKY = { sky: '#7fa6e8', ground: '#1b2a4a', power: 0.7 }
+const MOON = { pos: [-5, 7, 5] as const, color: '#a9c8ff', power: 1.5 }
+const LAMP = { pos: [4, 2.5, 5] as const, color: '#ffb678', power: 26 }
+const WARM = { color: '#ffb066', wide: [0.7, GROUND + 1.7, 2.7] as const, narrow: [1.6, GROUND + 3.4, 3.2] as const }
+const STAR_COLOR = '#ffd08a'
+/** light the reflection panels add on top (linear RGB), matched against the live-lit version */
+const FILL = { snow: [0.0585, 0.057, 0.062] as const, forest: [0.008, 0.012, 0.019] as const }
+
+/** live strength of the two animated lights, written by Tree / Star each frame */
+type Glow = { warm: { value: number }; star: { value: number } }
+
+/**
+ * Bake the static set. The scenery fills most of the frame but never moves, so its
+ * lighting is computed once per vertex and stored in the geometry. The two lights that
+ * change over time get a layer each, and the shader only blends:
+ *     color = fixed + warmLayer * warm(t) + starLayer * star(t)
+ * Computed on the visitor's machine during load: nothing extra to download.
+ */
+function bake(geo: THREE.BufferGeometry, albedo: string, fill: readonly [number, number, number], narrow: boolean, contact: boolean) {
+  const pos = geo.attributes.position
+  const nor = geo.attributes.normal
+  const n = pos.count
+  const layers = { color: new Float32Array(n * 3), warmLayer: new Float32Array(n * 3), starLayer: new Float32Array(n * 3) }
+  const base = new THREE.Color(albedo).multiplyScalar(1 / Math.PI)
+  const [sky, ground, moon, lamp, warm, star] = [SKY.sky, SKY.ground, MOON.color, LAMP.color, WARM.color, STAR_COLOR].map((c) => new THREE.Color(c))
+  const moonDir = new THREE.Vector3(...MOON.pos).normalize()
+  const lampPos = new THREE.Vector3(...LAMP.pos)
+  const warmPos = new THREE.Vector3(...(narrow ? WARM.narrow : WARM.wide))
+  const starPos = new THREE.Vector3(0, GROUND + STAR_Y, 0)
+  const p = new THREE.Vector3()
+  const N = new THREE.Vector3()
+  const L = new THREE.Vector3()
+  const c = new THREE.Color()
+  const h = new THREE.Color()
+  const point = (at: THREE.Vector3) => {
+    L.subVectors(at, p)
+    const d2 = L.lengthSq()
+    return Math.max(0, N.dot(L) / Math.sqrt(d2)) / Math.max(d2, 0.01)
+  }
+  for (let i = 0; i < n; i++) {
+    p.fromBufferAttribute(pos, i)
+    N.fromBufferAttribute(nor, i)
+    const up = N.y * 0.5 + 0.5
+    h.copy(ground).lerp(sky, up).multiplyScalar(SKY.power)
+    c.copy(h).add(h.copy(moon).multiplyScalar(MOON.power * Math.max(0, N.dot(moonDir))))
+    c.add(h.copy(lamp).multiplyScalar(LAMP.power * point(lampPos)))
+    // soft contact shadow under the tree
+    const shade = contact ? 1 - 0.75 * Math.pow(clamp01(1 - Math.hypot(p.x, p.z) / 2.3), 2.4) : 1
+    c.multiply(base).add(h.setRGB(...fill)).multiplyScalar(shade).toArray(layers.color, i * 3)
+    c.copy(warm).multiplyScalar(point(warmPos)).multiply(base).multiplyScalar(shade).toArray(layers.warmLayer, i * 3)
+    c.copy(star).multiplyScalar(point(starPos)).multiply(base).multiplyScalar(shade).toArray(layers.starLayer, i * 3)
+  }
+  for (const [k, v] of Object.entries(layers)) geo.setAttribute(k, new THREE.BufferAttribute(v, 3))
+  geo.deleteAttribute('normal')
+  geo.deleteAttribute('uv')
+  return geo
+}
+
+function snowfield() {
+  const g = new THREE.PlaneGeometry(2, 2, 130, 110)
+  g.rotateX(-Math.PI / 2)
+  const p = g.attributes.position
+  for (let i = 0; i < p.count; i++) {
+    // vertices crowd toward the stage, where the light pools are
+    const x = Math.sign(p.getX(i)) * Math.pow(Math.abs(p.getX(i)), 2) * 30
+    const z = Math.sign(p.getZ(i)) * Math.pow(Math.abs(p.getZ(i)), 2) * 20
+    const far = clamp01((Math.hypot(x, z) - 3.2) / 8) // flat stage, rolling drifts around it
+    p.setXYZ(i, x, GROUND + (Math.sin(x * 0.55 + z * 0.2) * 0.45 + Math.sin(z * 0.7 - x * 0.25) * 0.35 + 0.35) * far, z)
+  }
+  g.computeVertexNormals()
+  return g
+}
+
+/** 26 background trees merged into one mesh with flat per-face normals */
+function forest(geos: Geos) {
+  const TREES = 26
+  const rand = rng(41)
+  const d = new THREE.Object3D()
+  const tiers = ['Tier1', 'Tier2', 'Tier3'].map((k) => {
+    const g = geos[k]
+    return (g.index ? g.toNonIndexed() : g).attributes.position
+  })
+  const total = tiers.reduce((a, t) => a + t.count, 0) * TREES
+  const out = new Float32Array(total * 3)
+  const v = new THREE.Vector3()
+  let o = 0
+  for (let i = 0; i < TREES; i++) {
+    const a = Math.PI * (1.02 + (i / (TREES - 1)) * 0.96)
+    const r = 9 + rand() * 6
+    const s = 0.9 + rand() * 1.3
+    d.rotation.y = rand() * TAU
+    d.scale.setScalar(s)
+    tiers.forEach((t, j) => {
+      d.position.set(Math.cos(a) * r * 1.25, GROUND + (0.15 + j * 0.6) * s, Math.sin(a) * r)
+      d.updateMatrix()
+      for (let k = 0; k < t.count; k++, o += 3) v.fromBufferAttribute(t, k).applyMatrix4(d.matrix).toArray(out, o)
+    })
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.BufferAttribute(out, 3))
+  g.computeVertexNormals()
+  return g
+}
+
+function Landscape({ geos, glow, narrow }: { geos: Geos; glow: Glow; narrow: boolean }) {
+  const baked = useMemo(() => [bake(snowfield(), '#b9cdea', FILL.snow, narrow, true), bake(forest(geos), '#17324a', FILL.forest, narrow, false)], [geos, narrow])
+  const layered = useMemo(
+    () => (shader: THREE.WebGLProgramParametersWithUniforms) => {
+      shader.uniforms.uWarm = glow.warm
+      shader.uniforms.uStar = glow.star
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute vec3 warmLayer;\nattribute vec3 starLayer;\nuniform float uWarm;\nuniform float uStar;')
+        .replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb += warmLayer * uWarm + starLayer * uStar;')
+    },
+    [glow],
+  )
   return (
     <>
-      <mesh geometry={ground} position={[0, GROUND, 0]}>
-        <meshStandardMaterial color="#b9cdea" roughness={0.85} />
-      </mesh>
-      {/* soft contact shadow under the tree */}
-      <mesh rotation-x={-Math.PI / 2} position={[0, GROUND + 0.012, 0]}>
-        <planeGeometry args={[4.6, 4.6]} />
-        <meshBasicMaterial map={dot} color="#020712" transparent opacity={0.75} depthWrite={false} />
-      </mesh>
-      {['Tier1', 'Tier2', 'Tier3'].map((n, j) => (
-        <instancedMesh key={n} ref={(m) => void (forest.current[j] = m)} args={[geos[n], undefined, N]} frustumCulled={false}>
-          <meshStandardMaterial color="#17324a" roughness={0.9} flatShading />
-        </instancedMesh>
+      {baked.map((g, i) => (
+        <mesh key={i} geometry={g}>
+          <meshBasicMaterial vertexColors onBeforeCompile={layered} />
+        </mesh>
       ))}
     </>
   )
@@ -684,6 +757,7 @@ export default function XmasScene({ time, onTick }: { time: Time; /** runs once 
   const { nodes } = useGLTF(PROPS_URL, DRACO_PATH) as unknown as { nodes: Record<string, THREE.Mesh> }
   const geos = useMemo(() => Object.fromEntries(Object.entries(nodes).filter(([, n]) => n.isMesh).map(([k, n]) => [k, n.geometry])) as Geos, [nodes])
   const dot = useMemo(() => softDot(), [])
+  const levels = useMemo<Glow>(() => ({ warm: { value: 0 }, star: { value: 0 } }), [])
   const narrow = useThree((s) => s.size.width / s.size.height < 0.8)
 
   // the clock starts once the models are in and everything has been drawn once
@@ -698,18 +772,18 @@ export default function XmasScene({ time, onTick }: { time: Time; /** runs once 
     <>
       <color attach="background" args={['#071226']} />
       <fog attach="fog" args={['#071226', narrow ? 11 : 8, narrow ? 27 : 23]} />
-      <hemisphereLight args={['#7fa6e8', '#1b2a4a', 0.7]} />
-      <directionalLight position={[-5, 7, 5]} intensity={1.5} color="#a9c8ff" />
-      <pointLight position={[4, 2.5, 5]} intensity={26} color="#ffb678" decay={2} />
+      <hemisphereLight args={[SKY.sky, SKY.ground, SKY.power]} />
+      <directionalLight position={MOON.pos} intensity={MOON.power} color={MOON.color} />
+      <pointLight position={LAMP.pos} intensity={LAMP.power} color={LAMP.color} decay={2} />
       <Environment resolution={128} frames={1}>
         <Lightformer form="rect" intensity={2.4} color="#ffffff" position={[3, 3, 4]} scale={[4, 2, 1]} target={[0, 0, 0]} />
         <Lightformer form="rect" intensity={1.4} color="#9fc8ff" position={[-5, 0, 1]} scale={[2, 6, 1]} target={[0, 0, 0]} />
         <Lightformer form="ring" intensity={1.4} color="#ffc27a" position={[0, 4, -3]} scale={3} target={[0, 0, 0]} />
       </Environment>
       <CameraMove time={time} narrow={narrow} />
-      <Landscape geos={geos} dot={dot} />
+      <Landscape geos={geos} glow={levels} narrow={narrow} />
       <Snow dot={dot} />
-      <Tree geos={geos} time={time} dot={dot} narrow={narrow} />
+      <Tree geos={geos} time={time} dot={dot} narrow={narrow} levels={levels} />
       <Gifts geos={geos} time={time} narrow={narrow} />
       <Guest geos={geos} time={time} narrow={narrow} />
       <EffectComposer multisampling={narrow ? 2 : 4}>

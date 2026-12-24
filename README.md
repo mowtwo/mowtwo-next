@@ -8,6 +8,8 @@ An interactive WebGL story in six acts: a robot evolves from medieval iron to fu
 - React 19 + Vite + TypeScript, three.js via @react-three/fiber / drei / postprocessing
 - Hero mask and props modelled in Blender (`blender/`), exported as Draco GLB (`public/models/`)
 - Procedural, generative soundtrack (Web Audio, no audio files)
+- Christmas-week easter egg (`src/xmas/`, until 3 Jan 2027): plays once on the first visit, `?xmas` replays it.
+  Props modelled in [Sculta](https://github.com/wrong-nebula/sculta) (`sculta/xmas.sculta`), carol synthesised in Web Audio
 - SEO / GEO generated at build time from `src/data/content.ts`: TDK, Open Graph, JSON-LD,
   `<noscript>` text, `robots.txt`, `sitemap.xml`, `llms.txt`, `llms-full.txt`
 

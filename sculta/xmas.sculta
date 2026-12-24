@@ -1,0 +1,43 @@
+# Christmas easter-egg props for mowtwo.com — modelled in Sculta 0.5 (Z-up, metres).
+# Rebuild:  npx -y sculta-3d eval --strict --scene --out public/models/xmas.glb sculta/xmas.sculta
+# Every top-level name is one node in the GLB; materials are assigned in src/xmas/.
+
+# --- folded-paper tree: each tier is a pleated star lofted up to a small collar
+def ring(n, ro, ri) = [((ro if i % 2 == 0 else ri) * cos(i * pi / n), (ro if i % 2 == 0 else ri) * sin(i * pi / n)) for i in range(2 * n)]
+def tier(n, r, h, top) = loft([(0, ring(n, r * 0.93, r * 0.70)), (0.07, ring(n, r, r * 0.76)), (h * 0.45, ring(n, r * 0.56, r * 0.45)), (h, ring(n, top, top * 0.86))])
+Tier0 = tier(14, 1.42, 1.15, 0.42)
+Tier1 = tier(13, 1.18, 1.05, 0.34)
+Tier2 = tier(12, 0.94, 0.95, 0.26)
+Tier3 = tier(11, 0.70, 0.85, 0.17)
+Tier4 = tier(10, 0.46, 0.80, 0.03)
+Trunk = cyl(0.17, 0.7, segs=12, z0=0)
+Pot = revolve([(0, 0), (0.36, 0), (0.46, 0.36), (0.52, 0.36), (0.52, 0.46), (0, 0.46)], segs=24)
+
+# --- fairy-light bulb: glass drop + socket, hanging along -Z from the wire
+BulbGlass = revolve([(0, -0.17), (0.028, -0.150), (0.048, -0.110), (0.052, -0.075), (0.040, -0.040), (0.026, -0.020), (0, -0.020)], segs=10)
+BulbSocket = cyl(0.03, 0.05, segs=8, z0=-0.025)
+
+# --- ornaments
+Bauble = sphere(0.12, segs=20, rings=12)
+BaubleCap = cyl(0.035, 0.05, segs=10, z0=0.105) | add(torus(0.025, 0.007, segs=12, rings=6) | rot(90, 0, 0) | move(0, 0, 0.165))
+GearOrnament = gear(12, m=0.022, h=0.045, bore=0.05) | rot(90, 0, 0)
+
+# --- star topper: a faceted five-point star, thick in the middle
+def star_pts(s) = [((s if i % 2 == 0 else s * 0.45) * sin(i * pi / 5), (s if i % 2 == 0 else s * 0.45) * cos(i * pi / 5)) for i in range(10)]
+Star = loft([(-0.11, star_pts(0.03)), (0, star_pts(0.36)), (0.11, star_pts(0.03))]) | rot(90, 0, 0)
+
+# --- gift box (unit-ish cube; scaled per instance) with ribbon and bow
+GiftBox = box(0.6, 0.6, 0.46, z0=0) | bevel(all, 0.015)
+GiftLid = box(0.66, 0.66, 0.13, z0=0.44) | bevel(all, 0.015)
+GiftRibbon = box(0.1, 0.675, 0.585, z0=0) | add(box(0.675, 0.1, 0.585, z0=0))
+_loop = torus(0.09, 0.026, segs=18, rings=8) | scale(1, 0.62, 1) | rot(90, 0, 0)
+GiftBow = sphere(0.045, segs=12, rings=8) | move(0, 0, 0.62) | add(_loop | rot(0, 28, 0) | move(0.1, 0, 0.66)) | add(_loop | rot(0, -28, 0) | move(-0.1, 0, 0.66))
+
+# --- candy cane
+Cane = tube([(0, 0, 0), (0, 0, 0.3), (0, 0, 0.62), (0.02, 0, 0.71), (0.08, 0, 0.78), (0.15, 0, 0.80), (0.22, 0, 0.78), (0.28, 0, 0.71), (0.30, 0, 0.62)], r=0.042)
+
+# --- santa hat, tip flopping to +X
+def circ(r, x, n=24) = [(x + r * cos(i * 2 * pi / n), r * sin(i * 2 * pi / n)) for i in range(n)]
+HatCone = loft([(0, circ(0.50, 0)), (0.18, circ(0.47, 0.01)), (0.38, circ(0.37, 0.05)), (0.56, circ(0.26, 0.13)), (0.70, circ(0.16, 0.25)), (0.78, circ(0.07, 0.38))])
+HatBrim = torus(0.50, 0.105, segs=32, rings=12) | scale(1, 1, 0.95)
+HatPom = icosphere(0.13, subdiv=2) | move(0.45, 0, 0.77)

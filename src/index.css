@@ -1028,6 +1028,7 @@ button {
 }
 .standby-foot {
   position: absolute;
+  white-space: nowrap;
   left: 50%;
   bottom: clamp(22px, 4vh, 36px);
   transform: translateX(-50%);

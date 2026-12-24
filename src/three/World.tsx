@@ -226,7 +226,7 @@ function Rig({ storyRef, pointerRef, levelRef, stage = 'loading', group }: Refs 
     const s = spin.current
     const g = group.current
     if (!g) return
-    if (stage !== 'loading') introRef.current = Math.min(1, introRef.current + dt / 2.2)
+    if (stage !== 'loading' && stage !== 'xmas') introRef.current = Math.min(1, introRef.current + dt / 2.2)
     const intro = 1 - Math.pow(1 - introRef.current, 3)
     dormantRef.current += ((stage === 'film' ? 0 : 1) - dormantRef.current) * (1 - Math.exp(-dt * 2.4))
     const dormant = dormantRef.current
@@ -319,7 +319,8 @@ export default function World({ storyRef, pointerRef, levelRef, stage }: Refs) {
   const maskRef = useRef<THREE.Group>(null)
   return (
     <div className="world" style={{ position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none' }}>
-      <Canvas camera={{ position: [0, 0, 5.2], fov: 50 }} dpr={[1, 2]} gl={{ antialias: true }} style={{ pointerEvents: 'none' }}>
+      {/* parked while the Christmas scene covers it */}
+      <Canvas frameloop={stage === 'xmas' ? 'never' : 'always'} camera={{ position: [0, 0, 5.2], fov: 50 }} dpr={[1, 2]} gl={{ antialias: true }} style={{ pointerEvents: 'none' }}>
         <EraDamper storyRef={storyRef} />
         <Atmosphere storyRef={storyRef} levelRef={levelRef} />
         <EraParticles storyRef={storyRef} levelRef={levelRef} />

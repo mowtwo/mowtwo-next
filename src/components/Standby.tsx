@@ -4,6 +4,8 @@ import { useLocale } from '../i18n/context'
 type Props = {
   /** `gesture` = the trigger counts as a user activation (click / key), so audio may start now */
   onEnter: (opts: { sound: boolean; gesture: boolean }) => void
+  /** Christmas week only: play the easter egg again */
+  onReplayEgg?: () => void
 }
 
 const ENTER_KEYS = new Set(['ArrowDown', 'PageDown', ' ', 'Enter'])
@@ -14,7 +16,7 @@ const ENTER_KEYS = new Set(['ArrowDown', 'PageDown', ' ', 'Enter'])
  * downward intent enters: wheel, swipe up, arrow / space / enter, or a click
  * on the centre.
  */
-export default function Standby({ onEnter }: Props) {
+export default function Standby({ onEnter, onReplayEgg }: Props) {
   const { t, locale, setLocale } = useLocale()
   const done = useRef(false)
 
@@ -88,6 +90,12 @@ export default function Standby({ onEnter }: Props) {
         <button onClick={() => enter(false)}>{t({ en: 'Enter muted', zh: '静音进入' })}</button>
         <span className="standby-dot" />
         <button onClick={() => setLocale(locale === 'en' ? 'zh' : 'en')}>{locale === 'en' ? '中文' : 'English'}</button>
+        {onReplayEgg && (
+          <>
+            <span className="standby-dot" />
+            <button onClick={onReplayEgg}>{t({ en: 'Christmas', zh: '圣诞彩蛋' })}</button>
+          </>
+        )}
       </div>
     </div>
   )

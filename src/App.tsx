@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentType } from 'react'
 import World from './three/World'
 import Preloader from './components/Preloader'
 import Standby from './components/Standby'
@@ -9,8 +9,21 @@ import { ActCircuit, ActClockwork, ActForge, ActNeural, ActOrbit, ActSignal } fr
 import { useAudio } from './audio/useAudio'
 import { useStory } from './story/useStory'
 import { type Project } from './data/content'
+import { canReplay, remember, shouldAutoplay } from './xmas/season'
 
-export type Stage = 'loading' | 'standby' | 'film'
+// Christmas week only (see xmas/season.ts). If the chunk can't load, step aside.
+const loadEgg = () => import('./xmas/XmasEgg')
+type EggProps = { onDismiss: () => void; onLeave: () => void; onGone: () => void }
+const XmasEgg = lazy<ComponentType<EggProps>>(() => loadEgg().catch(() => ({ default: SkipEgg })))
+function SkipEgg({ onLeave, onGone }: EggProps) {
+  useEffect(() => {
+    onLeave()
+    onGone()
+  }, [onLeave, onGone])
+  return null
+}
+
+export type Stage = 'loading' | 'xmas' | 'standby' | 'film'
 
 export default function App() {
   const [stage, setStage] = useState<Stage>('loading')
@@ -18,6 +31,31 @@ export default function App() {
   const { on, toggle, setUnderwater, setIntensity, levelRef } = useAudio()
   const { storyRef, act } = useStory()
   const pointerRef = useRef({ x: 0, y: 0 })
+
+  // Christmas egg: plays by itself on the first visit, afterwards only from the standby link
+  const [eggFirst] = useState(shouldAutoplay)
+  const [egg, setEgg] = useState<'auto' | 'replay' | null>(null)
+  const [replayable, setReplayable] = useState(canReplay)
+  useEffect(() => {
+    if (eggFirst) void loadEgg().catch(() => {}) // fetch it behind the preloader
+  }, [eggFirst])
+  const loaded = useCallback(() => {
+    if (!eggFirst) return setStage('standby')
+    remember('seen')
+    setEgg('auto')
+    setStage('xmas')
+  }, [eggFirst])
+  const replayEgg = useCallback(() => {
+    setEgg('replay')
+    setStage('xmas')
+  }, [])
+  const dismissEgg = useCallback(() => {
+    if (egg !== 'auto') return // closing a replay you asked for is not a "no"
+    remember('dismissed')
+    setReplayable(false)
+  }, [egg])
+  const leaveEgg = useCallback(() => setStage('standby'), [])
+  const eggGone = useCallback(() => setEgg(null), [])
 
   // Sound is on by default. Browsers only let audio start from a click / key,
   // so a scroll-to-enter "arms" it and the first gesture anywhere starts it.
@@ -27,7 +65,7 @@ export default function App() {
     onRef.current = on
   }, [on])
   useEffect(() => {
-    if (!soundWanted || on || stage === 'loading') return
+    if (!soundWanted || on || stage === 'loading' || stage === 'xmas') return
     const start = () => {
       if (!onRef.current) toggle()
     }
@@ -126,7 +164,7 @@ export default function App() {
 
   // nothing scrolls until the film starts (standby locks itself)
   useEffect(() => {
-    if (stage !== 'loading') return
+    if (stage !== 'loading' && stage !== 'xmas') return
     document.body.style.overflow = 'hidden'
     window.scrollTo(0, 0)
     return () => {
@@ -161,8 +199,13 @@ export default function App() {
 
       <ProjectDetail project={selected} onClose={() => setSelected(null)} />
 
-      {stage === 'standby' && <Standby onEnter={enter} />}
-      {stage === 'loading' && <Preloader onDone={() => setStage('standby')} />}
+      {stage === 'standby' && <Standby onEnter={enter} onReplayEgg={replayable ? replayEgg : undefined} />}
+      {stage === 'loading' && <Preloader onDone={loaded} />}
+      {egg && (
+        <Suspense fallback={null}>
+          <XmasEgg onDismiss={dismissEgg} onLeave={leaveEgg} onGone={eggGone} />
+        </Suspense>
+      )}
     </>
   )
 }

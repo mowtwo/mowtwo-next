@@ -38,6 +38,11 @@ html,
 body {
   overflow-x: clip;
 }
+/* Scroll lock. Overlays set `overflow: hidden` on <body>, but because <html> has its own
+   overflow (above) that no longer reaches the viewport, so the lock is repeated here. */
+html:has(> body[style*='overflow: hidden']) {
+  overflow: hidden;
+}
 
 body {
   background: var(--bg);

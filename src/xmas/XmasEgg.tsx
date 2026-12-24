@@ -109,7 +109,8 @@ export default function XmasEgg({ onDismiss, onLeave, onGone }: Props) {
     <div className={`xmas ${ready ? 'ready' : ''} ${leaving ? 'leaving' : ''}`} role="dialog" aria-label={t({ en: 'Christmas greeting', zh: '圣诞彩蛋' })}>
       <Guard onFail={leave}>
         <Canvas camera={{ position: [2.2, -1.5, 5.2], fov: 40 }} dpr={[Math.min(1, dpr), dpr]} gl={{ antialias: false }}>
-          <PerformanceMonitor onDecline={() => setDpr((d) => Math.max(0.75, d - 0.35))} />
+          {/* not during warm-up, whose slow frames say nothing about the device */}
+          {ready && <PerformanceMonitor onDecline={() => setDpr((d) => Math.max(0.75, d - 0.35))} />}
           <Suspense fallback={null}>
             <XmasScene time={time} onTick={onTick} />
           </Suspense>

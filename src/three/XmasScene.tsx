@@ -265,6 +265,7 @@ function Star({ geos, time, dot }: { geos: Geos; time: Time; dot: THREE.Texture 
     // spirals in from the sky, lands with a small overshoot
     const k = 1 - smooth(fall)
     g.position.set(Math.cos(fall * 9) * 2.6 * k, STAR_Y + 1.7 * k, Math.sin(fall * 9) * 2.6 * k)
+    light.current.position.copy(g.position)
     g.rotation.y = fall < 1 ? fall * 22 : 22 + since * 0.7
     g.scale.setScalar(1.05 + pulse * 0.6)
     mat.current.emissiveIntensity = 1.4 + pulse * 3 + Math.sin(t * 3) * 0.15
@@ -291,8 +292,10 @@ function Star({ geos, time, dot }: { geos: Geos; time: Time; dot: THREE.Texture 
         <sprite ref={glow}>
           <spriteMaterial map={dot} color="#ffc35a" transparent depthWrite={false} blending={THREE.AdditiveBlending} />
         </sprite>
-        <pointLight ref={light} color="#ffd08a" decay={2} />
       </group>
+      {/* outside the hidden group: a light that appears mid-film changes the light count,
+          which makes three.js recompile every material in that one frame */}
+      <pointLight ref={light} color="#ffd08a" intensity={0} decay={2} />
       <points ref={burst} geometry={geo} frustumCulled={false} visible={false}>
         <pointsMaterial map={dot} color="#ffd890" size={0.16} transparent depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
       </points>
@@ -643,14 +646,50 @@ function CameraMove({ time, narrow }: { time: Time; narrow: boolean }) {
   return null
 }
 
+const WARM_FRAMES = 4
+
+/**
+ * Draw every prop once, hidden ones included, while the canvas is still transparent.
+ * Shader compiles and GPU uploads happen here instead of when a prop first appears.
+ */
+function useWarmup() {
+  const frame = useRef(0)
+  const hidden = useRef<THREE.Object3D[]>([])
+  const culled = useRef<THREE.Object3D[]>([])
+  useFrame(() => {
+    for (const o of hidden.current) o.visible = false
+    for (const o of culled.current) o.frustumCulled = true
+    hidden.current = []
+    culled.current = []
+  }, -3)
+  // after every prop has set its own visibility, before the composer (priority 1) draws
+  useFrame(({ scene }) => {
+    if (frame.current >= WARM_FRAMES) return
+    frame.current++
+    scene.traverse((o) => {
+      if (!o.visible) {
+        o.visible = true
+        hidden.current.push(o)
+      }
+      if (o.frustumCulled) {
+        o.frustumCulled = false
+        culled.current.push(o)
+      }
+    })
+  }, 0.5)
+  return frame
+}
+
 export default function XmasScene({ time, onTick }: { time: Time; /** runs once per frame after the clock moves */ onTick: (t: number) => void }) {
   const { nodes } = useGLTF(PROPS_URL, DRACO_PATH) as unknown as { nodes: Record<string, THREE.Mesh> }
   const geos = useMemo(() => Object.fromEntries(Object.entries(nodes).filter(([, n]) => n.isMesh).map(([k, n]) => [k, n.geometry])) as Geos, [nodes])
   const dot = useMemo(() => softDot(), [])
   const narrow = useThree((s) => s.size.width / s.size.height < 0.8)
 
-  // the clock starts with the first drawn frame, once the models are in
+  // the clock starts once the models are in and everything has been drawn once
+  const warm = useWarmup()
   useFrame((_, dt) => {
+    if (warm.current < WARM_FRAMES) return
     time.current += Math.min(dt, 0.25)
     onTick(time.current)
   }, -2)

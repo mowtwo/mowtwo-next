@@ -1,3 +1,11 @@
+/* self-hosted: Google Fonts blocks the first paint where it is slow or unreachable */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-weight: 100 800;
+  font-display: swap;
+  src: url('./fonts/jetbrains-mono.woff2') format('woff2');
+}
+
 /* accent is a real <color> so it can cross-fade between eras */
 @property --accent {
   syntax: '<color>';
@@ -1045,6 +1053,11 @@ button {
   text-transform: uppercase;
   color: var(--dim);
 }
+.standby-foot a {
+  color: inherit;
+  text-decoration: none;
+}
+.standby-foot a:hover,
 .standby-foot button:hover {
   color: var(--fg);
 }
@@ -1053,6 +1066,98 @@ button {
   height: 3px;
   border-radius: 50%;
   background: var(--dim);
+}
+
+/* -------------------------------------------------------------- dock -- */
+
+/* quiet entries, bottom right: icons only, the name slides out on hover / focus */
+.dock {
+  position: fixed;
+  right: calc(clamp(12px, 2.4vw, 36px) + env(safe-area-inset-right));
+  bottom: calc(clamp(16px, 3vh, 30px) + env(safe-area-inset-bottom));
+  z-index: 91; /* above standby (90), below the egg (95) */
+  display: grid;
+  justify-items: end;
+  gap: 10px;
+  animation: fadeIn 1.6s ease 0.8s both;
+}
+.dock-item {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--fg);
+  opacity: 0.5;
+  transition: opacity 0.25s ease;
+}
+.dock-item svg {
+  width: 24px;
+  height: 24px;
+  overflow: visible;
+}
+.dock-item.egg {
+  opacity: 0.9;
+}
+.dock-item.egg svg {
+  width: 30px;
+  height: 30px;
+  transform-origin: 50% 0;
+  animation: sway 4.5s ease-in-out infinite;
+}
+.dock-item:hover,
+.dock-item:focus-visible {
+  opacity: 1;
+}
+.dock-name {
+  position: absolute;
+  right: 100%;
+  top: 50%;
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: rgba(4, 4, 8, 0.8);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate(8px, -50%);
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
+  pointer-events: none;
+}
+.dock-item:hover .dock-name,
+.dock-item:focus-visible .dock-name {
+  opacity: 1;
+  transform: translate(-4px, -50%);
+}
+/* no hover on touch: the egg introduces itself once, then only the icon stays */
+@media (hover: none) {
+  .dock-item.hello .dock-name {
+    animation: dock-hello 5s ease 1.6s both;
+  }
+}
+@keyframes dock-hello {
+  0%,
+  100% {
+    opacity: 0;
+    transform: translate(8px, -50%);
+  }
+  12%,
+  85% {
+    opacity: 1;
+    transform: translate(-4px, -50%);
+  }
+}
+@keyframes sway {
+  0%,
+  100% {
+    transform: rotate(-7deg);
+  }
+  50% {
+    transform: rotate(7deg);
+  }
 }
 
 /* ------------------------------------------------------ console bits -- */

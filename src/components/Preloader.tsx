@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 
-type Props = { onDone: () => void }
+type Props = {
+  /** the 3D code has arrived; until then the count waits just short of 100 */
+  ready: boolean
+  onDone: () => void
+}
 
 const DURATION = 4200 // ms — unhurried, so the decode can be watched
 const NOISE = '01/\\|-+*<>=?:;%'
@@ -39,7 +43,11 @@ async function sampleMask(cols: number, rows: number): Promise<Uint8Array> {
  * gear ring that fills with progress; prism rays refract out of the ring, sparks
  * fly off the progress head, satellites orbit. At 100 the ring blooms open.
  */
-export default function Preloader({ onDone }: Props) {
+export default function Preloader({ ready, onDone }: Props) {
+  const readyRef = useRef(ready)
+  useEffect(() => {
+    readyRef.current = ready
+  }, [ready])
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [count, setCount] = useState(0)
   const [boot, setBoot] = useState(0)
@@ -54,7 +62,7 @@ export default function Preloader({ onDone }: Props) {
     const stalls = [0.2, 0.46, 0.71, 0.88]
     let leaveStart = 0
     const tick = (now: number) => {
-      const raw = Math.min(1, (now - start) / DURATION)
+      const raw = Math.min(readyRef.current ? 1 : 0.94, (now - start) / DURATION)
       let p = easeOut(raw)
       for (const s of stalls) if (raw > s - 0.04 && raw < s + 0.04) p -= 0.025 * Math.sin((raw - s) * 40)
       p = Math.max(0, Math.min(1, p))

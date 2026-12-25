@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ERAS } from './eras'
+import { ERAS } from './eraData'
 
 /**
  * Scroll → story. Every act is a <section data-act="i">. We measure where the

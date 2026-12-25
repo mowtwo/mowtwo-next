@@ -207,7 +207,7 @@ export const projects: Project[] = [
       en: 'A plugin system for productivity software — one plugin codebase runs in Electron apps, on the web and on your own platform. Dynamic install, permissions, hooks, signed packaging, MCP tools.',
       zh: '效率软件的插件系统：同一套插件跑在 Electron 应用、网页和你自己的平台上。动态安装、权限、hook、签名打包、MCP 工具一应俱全。',
     },
-    image: '/shots/whatevertools.png',
+    image: '/shots/whatevertools.webp',
     links: [live('https://whatevertools.mowtwo.com'), gh('whatevertools')],
   },
   {
@@ -220,7 +220,7 @@ export const projects: Project[] = [
       en: 'An image-stitching plugin — equal-height, grid and long-image merges, with built-in editing, batch workflows and AI orchestration.',
       zh: '快拼图：uTools 图片拼接插件，等高拼接、宫格、长图，附带图片编辑、批量工作流与 AI 编排。',
     },
-    image: '/shots/quick-union-image.png',
+    image: '/shots/quick-union-image.webp',
     links: [live('https://whatevertools.mowtwo.com/cases/quick-union-image'), gh('utools-quick-union-image')],
   },
   {
@@ -233,7 +233,7 @@ export const projects: Project[] = [
       en: 'A desktop "clothesline" pinned to the top of your screen — notes, todos, files, screenshots and extensible widgets all hang on it.',
       zh: '桌面晾衣绳：挂在屏幕顶部的一根绳子，便签、待办、文件、截图和可扩展的挂件都挂在上面。',
     },
-    image: '/shots/desktop-widgets.png',
+    image: '/shots/desktop-widgets.webp',
     links: [live('https://whatevertools.mowtwo.com/cases/desktop-widgets'), gh('utools-desktop-widgets')],
   },
   {
@@ -246,7 +246,7 @@ export const projects: Project[] = [
       en: 'A PWA that tracks what your belongings really cost — purchase, one-off and recurring expenses, resale — and works out daily and net cost per asset.',
       zh: '个人资产费用追踪 PWA：记录购买价、一次性与周期性支出、出售收入，自动算出每件资产的日均成本与净成本。',
     },
-    image: '/shots/metering.png',
+    image: '/shots/metering.webp',
     links: [live('https://metering.mowtwo.com'), gh('metering-do')],
   },
   {
@@ -297,7 +297,7 @@ export const projects: Project[] = [
       en: 'A reactive UI language — trailing-closure DSL, scoped styles, TC39 Signals, full LSP. Compiles to a TypeScript shadow for end-to-end types.',
       zh: '一门响应式 UI 语言：尾随闭包 DSL、作用域样式、TC39 Signals、完整 LSP，编译成 TypeScript 影子文件实现端到端类型。',
     },
-    image: '/shots/tu.png',
+    image: '/shots/tu.webp',
     links: [live('https://mowtwo.github.io/tu/'), gh('tu')],
   },
   {
@@ -347,7 +347,7 @@ export const projects: Project[] = [
       en: 'A playground of browser toys — Three.js visuals, AR hand gestures, media processing. 13+ live apps.',
       zh: '浏览器小玩具合集：Three.js 视觉、AR 手势、媒体处理等，13 个以上在线应用。',
     },
-    image: '/shots/giggle-lab.png',
+    image: '/shots/giggle-lab.webp',
     links: [live('https://giggle-lab.vercel.app'), gh('giggle-lab')],
   },
   {
@@ -360,7 +360,7 @@ export const projects: Project[] = [
       en: 'A text rope physics toy — type words and pull the thread.',
       zh: '文字绳子物理玩具：打几个字，然后拽着这根线玩。',
     },
-    image: '/shots/string-string.png',
+    image: '/shots/string-string.webp',
     links: [live('https://mowtwo.github.io/string-string/'), gh('string-string')],
   },
   {

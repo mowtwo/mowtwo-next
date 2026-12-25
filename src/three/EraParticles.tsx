@@ -3,6 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { createEraSample, sampleEra } from '../story/eras'
 import type { Story } from '../story/useStory'
+import { lite } from './quality'
 import { seeded } from './random'
 
 /**
@@ -83,7 +84,7 @@ void main() {
 
 export default function EraParticles({ storyRef, levelRef }: { storyRef: React.MutableRefObject<Story>; levelRef: React.MutableRefObject<number> }) {
   const dpr = useThree((s) => s.viewport.dpr)
-  const count = typeof window !== 'undefined' && window.innerWidth < 760 ? 1400 : 3200
+  const count = typeof window !== 'undefined' && (lite || window.innerWidth < 760) ? 1400 : 3200
   const sample = useMemo(() => createEraSample(), [])
 
   const geo = useMemo(() => {

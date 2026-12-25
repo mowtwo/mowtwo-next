@@ -24,7 +24,7 @@ export default function CursorTrail() {
     let raf = 0
     let w = 0
     let h = 0
-    const dpr = Math.min(window.devicePixelRatio || 1, 2)
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5) // a soft glow: more pixels can't be seen
     const resize = () => {
       w = window.innerWidth
       h = window.innerHeight
@@ -42,6 +42,7 @@ export default function CursorTrail() {
     const onMove = (e: PointerEvent) => {
       mouse = { x: e.clientX, y: e.clientY, speed: Math.hypot(e.clientX - last.x, e.clientY - last.y) }
       last = { x: e.clientX, y: e.clientY }
+      wake()
       pts.push({ x: e.clientX, y: e.clientY, life: 1 })
       if (pts.length > MAX_PTS) pts.shift()
       if (mouse.speed > 18 && embers.length < 80) {
@@ -56,15 +57,22 @@ export default function CursorTrail() {
         }
       }
     }
-    const onLeave = () => (mouse = { x: -999, y: -999, speed: 0 })
+    const onLeave = () => {
+      mouse = { x: -999, y: -999, speed: 0 }
+      wake()
+    }
 
     const accent = () => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#ff9a4a'
     let color = accent()
     let colorTick = 0
 
+    // sleeps once the ribbon has faded; the still frame stays on screen
+    const wake = () => {
+      if (!raf) raf = requestAnimationFrame(draw)
+    }
     const draw = () => {
-      raf = requestAnimationFrame(draw)
-      if (++colorTick % 20 === 0) color = accent()
+      raf = pts.length || embers.length ? requestAnimationFrame(draw) : 0
+      if (colorTick++ % 20 === 0) color = accent()
       // calmer further down the page
       const strength = Math.max(0.35, 1 - window.scrollY / (window.innerHeight * 1.5))
       ctx.clearRect(0, 0, w, h)
@@ -127,13 +135,14 @@ export default function CursorTrail() {
       ctx.globalAlpha = 1
       ctx.globalCompositeOperation = 'source-over'
     }
-    raf = requestAnimationFrame(draw)
     window.addEventListener('pointermove', onMove)
+    window.addEventListener('scroll', wake, { passive: true })
     document.addEventListener('pointerleave', onLeave)
     window.addEventListener('resize', resize)
     return () => {
       cancelAnimationFrame(raf)
       window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('scroll', wake)
       document.removeEventListener('pointerleave', onLeave)
       window.removeEventListener('resize', resize)
     }

@@ -1,13 +1,14 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { Environment, Lightformer } from '@react-three/drei'
+import { Environment, Lightformer, PerformanceMonitor } from '@react-three/drei'
 import { Bloom, EffectComposer, Noise } from '@react-three/postprocessing'
 import type { BloomEffect } from 'postprocessing'
-import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import ModelSlot from './ModelSlot'
 import EraParticles from './EraParticles'
 import EraProps from './EraProps'
 import { Arcs, SparkBursts } from './Sparks'
+import { dprFor, lite, MAX_STEP } from './quality'
 import { createEraSample, ERAS, sampleEra } from '../story/eras'
 import type { Story } from '../story/useStory'
 import type { Stage } from '../App'
@@ -305,7 +306,7 @@ function Post({ levelRef }: Pick<Refs, 'levelRef'>) {
 /** studio reflections built from light panels — no HDR download */
 function Reflections() {
   return (
-    <Environment resolution={256} frames={1}>
+    <Environment resolution={lite ? 128 : 256} frames={1}>
       <Lightformer form="rect" intensity={3} color="#ffffff" position={[3, 3, 4]} scale={[4, 2, 1]} target={[0, 0, 0]} />
       <Lightformer form="rect" intensity={1.6} color="#9fc8ff" position={[-5, 0, 1]} scale={[2, 6, 1]} target={[0, 0, 0]} />
       <Lightformer form="ring" intensity={1.2} color="#ffffff" position={[0, 4, -3]} scale={3} target={[0, 0, 0]} />
@@ -317,10 +318,25 @@ function Reflections() {
 export default function World({ storyRef, pointerRef, levelRef, stage }: Refs) {
   // the mask's group, shared so sparks and arcs can find the robot
   const maskRef = useRef<THREE.Group>(null)
+  // resolution: fits a pixel budget, then steps down if the device still can't keep up
+  const [step, setStep] = useState(0)
+  const [dpr, setDpr] = useState(() => dprFor(0))
+  useEffect(() => {
+    const fit = () => setDpr(dprFor(step))
+    fit()
+    window.addEventListener('resize', fit)
+    return () => window.removeEventListener('resize', fit)
+  }, [step])
   return (
     <div className="world" style={{ position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none' }}>
+      {/* The scene is drawn into the composer's buffers; the canvas itself only receives the result,
+          so its own antialiasing and depth would be paid for and never used. */}
       {/* parked while the Christmas scene covers it */}
-      <Canvas frameloop={stage === 'xmas' ? 'never' : 'always'} camera={{ position: [0, 0, 5.2], fov: 50 }} dpr={[1, 2]} gl={{ antialias: true }} style={{ pointerEvents: 'none' }}>
+      <Canvas frameloop={stage === 'xmas' ? 'never' : 'always'} camera={{ position: [0, 0, 5.2], fov: 50 }} dpr={dpr} gl={{ antialias: false, depth: false, stencil: false }} style={{ pointerEvents: 'none' }}>
+        {/* loading compiles shaders: slow frames there say nothing about the device */}
+        {(stage === 'standby' || stage === 'film') && step < MAX_STEP && (
+          <PerformanceMonitor key={step} bounds={() => [40, 1000]} onDecline={() => setStep((s) => Math.min(MAX_STEP, s + 1))} />
+        )}
         <EraDamper storyRef={storyRef} />
         <Atmosphere storyRef={storyRef} levelRef={levelRef} />
         <EraParticles storyRef={storyRef} levelRef={levelRef} />

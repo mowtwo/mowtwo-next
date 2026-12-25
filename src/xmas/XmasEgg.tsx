@@ -8,8 +8,6 @@ import { at, CUE, DURATION } from './timeline'
 import './xmas.css'
 
 type Props = {
-  /** the visitor closed it (as opposed to it playing out) */
-  onDismiss: () => void
   /** starts fading out: the page underneath may wake up */
   onLeave: () => void
   /** fully gone */
@@ -34,7 +32,7 @@ const FADE_MS = 1000
 /** phones start lower; anything that drops frames steps down further */
 const maxDpr = () => (window.matchMedia('(pointer: coarse)').matches ? 1.5 : 1.75)
 
-export default function XmasEgg({ onDismiss, onLeave, onGone }: Props) {
+export default function XmasEgg({ onLeave, onGone }: Props) {
   const { t } = useLocale()
   const time = useRef(0)
   const score = useRef<XmasScore | null>(null)
@@ -56,12 +54,6 @@ export default function XmasEgg({ onDismiss, onLeave, onGone }: Props) {
     window.setTimeout(onGone, FADE_MS)
   }, [onLeave, onGone])
 
-  const close = useCallback(() => {
-    if (left.current) return
-    onDismiss()
-    leave()
-  }, [onDismiss, leave])
-
   // Music: try right away (allowed on sites the visitor often plays sound on),
   // otherwise it joins in, on the beat, at the first click / tap / key.
   useEffect(() => {
@@ -72,7 +64,7 @@ export default function XmasEgg({ onDismiss, onLeave, onGone }: Props) {
       void score.current.resume().then(() => alive && setAudible(true))
     }
     wake()
-    const onKey = (e: KeyboardEvent) => (e.key === 'Escape' ? close() : wake())
+    const onKey = (e: KeyboardEvent) => (e.key === 'Escape' ? leave() : wake())
     window.addEventListener('pointerdown', wake)
     window.addEventListener('touchend', wake)
     window.addEventListener('keydown', onKey)
@@ -88,7 +80,7 @@ export default function XmasEgg({ onDismiss, onLeave, onGone }: Props) {
       score.current?.stop()
       score.current = null
     }
-  }, [close])
+  }, [leave])
 
   const onTick = useCallback(
     (now: number) => {
@@ -128,7 +120,7 @@ export default function XmasEgg({ onDismiss, onLeave, onGone }: Props) {
         ) : (
           <span className="xmas-tap">♪ {t({ en: 'Tap anywhere for music', zh: '点一下屏幕，打开音乐' })}</span>
         )}
-        <button className="xmas-close" onClick={close}>
+        <button className="xmas-close" onClick={leave}>
           {t({ en: 'Close', zh: '关闭' })} <span aria-hidden>✕</span>
         </button>
       </div>

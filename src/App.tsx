@@ -1,19 +1,24 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentType } from 'react'
-import World from './three/World'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentProps, type ComponentType } from 'react'
 import Preloader from './components/Preloader'
 import Standby from './components/Standby'
 import GearDial from './components/GearDial'
 import ProjectDetail from './components/ProjectDetail'
 import CursorTrail from './components/CursorTrail'
+import Dock from './components/Dock'
 import { ActCircuit, ActClockwork, ActForge, ActNeural, ActOrbit, ActSignal } from './sections/Acts'
 import { useAudio } from './audio/useAudio'
 import { useStory } from './story/useStory'
 import { type Project } from './data/content'
-import { canReplay, remember, shouldAutoplay } from './xmas/season'
+import { rememberSeen, shouldAutoplay } from './xmas/season'
+
+// three.js and the scene are most of the code: fetched behind the preloader. No WebGL chunk → the text still works.
+type WorldType = ComponentType<ComponentProps<typeof import('./three/World').default>>
+const worldChunk: Promise<{ default: WorldType }> = import('./three/World').catch(() => ({ default: () => null }))
+const World = lazy(() => worldChunk)
 
 // Christmas week only (see xmas/season.ts). If the chunk can't load, step aside.
 const loadEgg = () => import('./xmas/XmasEgg')
-type EggProps = { onDismiss: () => void; onLeave: () => void; onGone: () => void }
+type EggProps = { onLeave: () => void; onGone: () => void }
 const XmasEgg = lazy<ComponentType<EggProps>>(() => loadEgg().catch(() => ({ default: SkipEgg })))
 function SkipEgg({ onLeave, onGone }: EggProps) {
   useEffect(() => {
@@ -32,31 +37,22 @@ export default function App() {
   const { storyRef, act } = useStory()
   const pointerRef = useRef({ x: 0, y: 0 })
 
-  // Christmas egg: plays by itself on the first visit, afterwards only from the standby link
+  // Christmas egg: plays by itself on the first visit, afterwards only from the dock
   const [eggFirst] = useState(shouldAutoplay)
-  const [egg, setEgg] = useState<'auto' | 'replay' | null>(null)
-  const [replayable, setReplayable] = useState(canReplay)
+  const [egg, setEgg] = useState(false)
+  const [worldReady, setWorldReady] = useState(false)
+  useEffect(() => {
+    void worldChunk.then(() => setWorldReady(true))
+  }, [])
   useEffect(() => {
     if (eggFirst) void loadEgg().catch(() => {}) // fetch it behind the preloader
   }, [eggFirst])
   const loaded = useCallback(() => {
     if (!eggFirst) return setStage('standby')
-    remember('seen')
-    setEgg('auto')
+    rememberSeen()
+    setEgg(true)
     setStage('xmas')
   }, [eggFirst])
-  const replayEgg = useCallback(() => {
-    setEgg('replay')
-    setStage('xmas')
-  }, [])
-  const dismissEgg = useCallback(() => {
-    if (egg !== 'auto') return // closing a replay you asked for is not a "no"
-    remember('dismissed')
-    setReplayable(false)
-  }, [egg])
-  const leaveEgg = useCallback(() => setStage('standby'), [])
-  const eggGone = useCallback(() => setEgg(null), [])
-
   // Sound is on by default. Browsers only let audio start from a click / key,
   // so a scroll-to-enter "arms" it and the first gesture anywhere starts it.
   const [soundWanted, setSoundWanted] = useState(true)
@@ -99,6 +95,23 @@ export default function App() {
     },
     [toggle],
   )
+
+  // asked for from the dock: pause the film and its music, then come back to the same spot
+  const back = useRef({ stage: 'standby' as Stage, y: 0, music: false })
+  const playEgg = useCallback(() => {
+    back.current = { stage, y: window.scrollY, music: onRef.current }
+    if (onRef.current) toggle()
+    setEgg(true)
+    setStage('xmas')
+  }, [stage, toggle])
+  const leaveEgg = useCallback(() => {
+    const b = back.current
+    back.current = { stage: 'standby', y: 0, music: false }
+    if (b.music) toggle()
+    setStage(b.stage)
+    if (b.stage === 'film') requestAnimationFrame(() => window.scrollTo(0, b.y))
+  }, [toggle])
+  const eggGone = useCallback(() => setEgg(false), [])
 
   // at the very top, keep pulling up → back to standby
   useEffect(() => {
@@ -180,7 +193,9 @@ export default function App() {
 
   return (
     <>
-      <World storyRef={storyRef} pointerRef={pointerRef} levelRef={levelRef} stage={stage} />
+      <Suspense fallback={null}>
+        <World storyRef={storyRef} pointerRef={pointerRef} levelRef={levelRef} stage={stage} />
+      </Suspense>
 
       {/* vignette for text legibility over the world */}
       <div className="vignette" />
@@ -199,11 +214,12 @@ export default function App() {
 
       <ProjectDetail project={selected} onClose={() => setSelected(null)} />
 
-      {stage === 'standby' && <Standby onEnter={enter} onReplayEgg={replayable ? replayEgg : undefined} />}
-      {stage === 'loading' && <Preloader onDone={loaded} />}
+      {stage === 'standby' && <Standby onEnter={enter} />}
+      {stage === 'loading' && <Preloader ready={worldReady} onDone={loaded} />}
+      {(stage === 'standby' || stage === 'film') && !selected && <Dock onEgg={playEgg} />}
       {egg && (
         <Suspense fallback={null}>
-          <XmasEgg onDismiss={dismissEgg} onLeave={leaveEgg} onGone={eggGone} />
+          <XmasEgg onLeave={leaveEgg} onGone={eggGone} />
         </Suspense>
       )}
     </>

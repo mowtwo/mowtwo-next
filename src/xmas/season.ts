@@ -4,22 +4,19 @@
 const ENDS_AT = new Date(2027, 0, 4).getTime()
 const KEY = 'm2.xmas-2026'
 
-/** `seen` = auto-played once · `dismissed` = closed by the visitor, never mention it again */
-type Seen = 'seen' | 'dismissed'
-
 export const inSeason = () => Date.now() < ENDS_AT
 
-function read(): Seen | null | 'blocked' {
+function read(): string | null {
   try {
-    return localStorage.getItem(KEY) as Seen | null
+    return localStorage.getItem(KEY)
   } catch {
     return 'blocked' // can't remember a "no", so never auto-play
   }
 }
 
-export function remember(v: Seen) {
+export function rememberSeen() {
   try {
-    localStorage.setItem(KEY, v)
+    localStorage.setItem(KEY, 'seen')
   } catch {
     /* ignore */
   }
@@ -31,6 +28,3 @@ export function shouldAutoplay() {
   if (new URLSearchParams(window.location.search).has('xmas')) return true
   return read() === null && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
-
-/** the quiet replay link on the standby screen — not for people who closed it */
-export const canReplay = () => inSeason() && read() !== 'dismissed'

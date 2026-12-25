@@ -1,11 +1,10 @@
 import { useEffect, useRef } from 'react'
 import { useLocale } from '../i18n/context'
+import { HOME } from '../data/seo'
 
 type Props = {
   /** `gesture` = the trigger counts as a user activation (click / key), so audio may start now */
   onEnter: (opts: { sound: boolean; gesture: boolean }) => void
-  /** Christmas week only: play the easter egg again */
-  onReplayEgg?: () => void
 }
 
 const ENTER_KEYS = new Set(['ArrowDown', 'PageDown', ' ', 'Enter'])
@@ -16,8 +15,9 @@ const ENTER_KEYS = new Set(['ArrowDown', 'PageDown', ' ', 'Enter'])
  * downward intent enters: wheel, swipe up, arrow / space / enter, or a click
  * on the centre.
  */
-export default function Standby({ onEnter, onReplayEgg }: Props) {
+export default function Standby({ onEnter }: Props) {
   const { t, locale, setLocale } = useLocale()
+  const other = locale === 'en' ? 'zh' : 'en'
   const done = useRef(false)
 
   useEffect(() => {
@@ -89,13 +89,17 @@ export default function Standby({ onEnter, onReplayEgg }: Props) {
       <div className="standby-foot">
         <button onClick={() => enter(false)}>{t({ en: 'Enter muted', zh: '静音进入' })}</button>
         <span className="standby-dot" />
-        <button onClick={() => setLocale(locale === 'en' ? 'zh' : 'en')}>{locale === 'en' ? '中文' : 'English'}</button>
-        {onReplayEgg && (
-          <>
-            <span className="standby-dot" />
-            <button onClick={onReplayEgg}>{t({ en: 'Christmas', zh: '圣诞彩蛋' })}</button>
-          </>
-        )}
+        {/* a real link, so crawlers find the other language; clicking switches in place */}
+        <a
+          href={HOME[other]}
+          hrefLang={other === 'zh' ? 'zh-CN' : 'en'}
+          onClick={(e) => {
+            e.preventDefault()
+            setLocale(other)
+          }}
+        >
+          {other === 'zh' ? '中文' : 'English'}
+        </a>
       </div>
     </div>
   )

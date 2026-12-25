@@ -220,7 +220,7 @@ export default function Archive({ onOpen }: { onOpen: (p: Project) => void }) {
               >
                 <div className="orbit-cover">
                   {p.image ? (
-                    <img src={p.image} alt="" loading="lazy" draggable={false} />
+                    <img src={p.image.replace('.webp', '-sm.webp')} alt="" loading="lazy" decoding="async" draggable={false} />
                   ) : (
                     <div className="orbit-generated">
                       <span>{p.name}</span>

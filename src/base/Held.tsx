@@ -15,6 +15,7 @@ const doorframe = (): G[] => [
 const leaf = (): G[] => [put(block(1, 2, 0.08), '#3fb0a4', [0.5, 1.06, 0]), ...[0.6, 1.5].map((y) => put(block(0.68, 0.66, 0.1, 0.03), '#2f8f86', [0.5, y, 0])), put(prism(0.05, 0.05, 0.2, 8), '#ffd23d', [0.88, 1.05, 0], 1, [PI / 2, 0, 0])]
 /** a brick of baked clay in four coloured layers, with a hole through the middle for carrying */
 const earth = (): G[] => [...['#7a4a86', '#d8573f', '#e8b04a', '#3f7f78'].map((c, i) => put(block(0.9 - (i % 2) * 0.05, 0.225, 0.9 - (i % 2) * 0.05, 0.03), c, [0, 0.1125 + i * 0.225, 0])), ...[0, PI / 2].map((a) => put(prism(0.16, 0.16, 0.93, 8), '#2f2433', [0, 0.46, 0], 1, [PI / 2, 0, a]))]
+const star3 = new THREE.OctahedronGeometry(1).toNonIndexed()
 /** each is held at 0,0,0; +Z is forward, +Y is up the arm */
 const MODELS: Record<ItemId, () => { solid: G[]; glow?: G[]; color?: V3 }> = {
   copter: () => ({ solid: [put(prism(0.09, 0.15, 0.08, 8), '#c8743a', [0, 0.02, 0]), put(prism(0.018, 0.018, 0.16, 6), '#8a5a32', [0, 0.14, 0]), put(block(0.62, 0.018, 0.07, 0.006), '#3fb0a4', [0, 0.23, 0]), put(prism(0.035, 0.035, 0.04, 8), '#8a5a32', [0, 0.235, 0])] }),
@@ -27,6 +28,12 @@ const MODELS: Record<ItemId, () => { solid: G[]; glow?: G[]; color?: V3 }> = {
   disc: () => ({ solid: [put(prism(0.12, 0.12, 0.05, 8), '#d8dee8', [0.07, 0.16, 0], 1, [0, 0, PI / 2]), put(plate([[0, 0.09], [0.5, 0.13], [0.6, 0], [0.5, -0.13], [0, -0.09]], 0.035), '#d8dee8', [0.08, 0.16, 0.05], 1, [0, -PI / 2, 0.15]), ...[0, 1, 2, 3].map((i) => put(block(0.012, 0.12, 0.075), i % 2 ? '#a5673c' : '#24357a', [0.105, 0.175 + i * 0.012, 0.17 + i * 0.1], 1, [-0.15, 0, 0]))], glow: [put(prism(0.06, 0.06, 0.07, 6), '#fff', [0.08, 0.16, 0], 1, [0, 0, PI / 2])], color: [0.5, 1.7, 2.6] }),
   fan: () => ({ solid: [bone('#a5673c', [0, -0.08, 0.02], [0, 0.14, 0.12], 0.018, 0.018), ...[-3, -2, -1, 0, 1, 2, 3].map((k) => put(plate([[-0.032, 0], [0.032, 0], [0.05, 0.22], [0, 0.34 - Math.abs(k) * 0.015], [-0.05, 0.22]], 0.012, 0.004), k % 2 ? '#d8e2ea' : '#ffffff', [0, 0.14, 0.12 + k * 0.002], 1, [0.35, 0, k * 0.27])), put(plate(star(0.045, 0.03, 4), 0.03, 0.004), '#2f7a80', [0, 0.18, 0.145], 1, [0.35, 0, 0])] }),
   cane: () => ({ solid: [bone('#1b1d2b', [0, 0.06, 0.02], [0, -0.38, 0.08], 0.018, 0.014), put(prism(0.035, 0.035, 0.05, 6), '#ffd23d', [0, 0.08, 0.02])] }),
+  lantern: () => ({
+    solid: [put(prism(0.1, 0.13, 0.05, 6), '#3f7f78', [0, -0.03, 0.1]), put(prism(0.13, 0.1, 0.05, 6), '#3f7f78', [0, -0.29, 0.1]), put(torus(0.07, 0.012), '#e8b04a', [0, 0.04, 0.1]), ...[0, 1, 2, 3, 4, 5].map((i) => bone('#e8b04a', [Math.sin(i * 1.047) * 0.12, -0.05, 0.1 + Math.cos(i * 1.047) * 0.12], [Math.sin(i * 1.047) * 0.12, -0.27, 0.1 + Math.cos(i * 1.047) * 0.12], 0.009, 0.009))],
+    glow: [[0.03, -0.12, 0.12], [-0.05, -0.17, 0.07], [0.04, -0.22, 0.06], [-0.02, -0.1, 0.05], [0, -0.23, 0.14]].map((p) => put(star3, '#fff', p as V3, 0.026)), color: [1.8, 2.8, 0.7],
+  }),
+  horn: () => ({ solid: [bone('#e8906a', [0, 0.02, -0.02], [0, 0.06, 0.26], 0.025, 0.05), put(prism(0.15, 0.05, 0.14, 9), '#5a7fd0', [0, 0.07, 0.33], 1, [PI / 2, 0, 0]), put(torus(0.145, 0.018), '#f4ead8', [0, 0.07, 0.4]), put(prism(0.035, 0.035, 0.03, 6), '#f4ead8', [0, 0.02, -0.04], 1, [PI / 2, 0, 0])] }),
+  mallet: () => ({ solid: [put(prism(0.24, 0.24, 0.7, 9), '#e8734a', [0, 0.26, 0], 1, [0, 0, PI / 2]), ...[-1, 1].flatMap((s) => [put(prism(0.27, 0.27, 0.07, 9), '#3f7f78', [s * 0.3, 0.26, 0], 1, [0, 0, PI / 2]), put(prism(0.13, 0.13, 0.04, 9), '#e8b04a', [s * 0.36, 0.26, 0], 1, [0, 0, PI / 2])]), bone('#7a4a86', [0, 0.26, 0], [0, 0.18, -0.85], 0.045, 0.055)] }),
   door: () => ({ solid: [...doorframe(), ...leaf().map((g) => g.translate(-0.5, 0, 0))].map((g) => g.scale(0.6, 0.6, 0.6).rotateX(-PI / 2).translate(0, 0.1, 0.62)) }),
   block: () => ({ solid: earth().map((g) => g.scale(0.72, 0.72, 0.72)) }),
 }
@@ -85,6 +92,7 @@ const cells = () =>
     x.globalAlpha = 1
   })
 const SLOTS = 14
+const SUDS = 22
 /** portals, doors and blocks; and the wall in the air, which shows only where you touch it */
 export function Props({ game }: { game: Game }) {
   const { map, hex, geo } = useMemo(() => ({ map: whirl(), hex: cells(), geo: { frame: mergeGeometries(doorframe()), leaf: mergeGeometries(leaf()), earth: mergeGeometries(earth()) } }), [])
@@ -94,6 +102,9 @@ export function Props({ game }: { game: Game }) {
   const dirt = useRef<THREE.InstancedMesh>(null)
   const wall = useRef<THREE.Mesh>(null)
   const ripple = useRef<THREE.Mesh>(null)
+  const ring = useRef<THREE.Mesh>(null)
+  const suds = useRef<THREE.InstancedMesh>(null)
+  const lamp = useRef<THREE.PointLight>(null)
   const d = useMemo(() => new THREE.Object3D(), [])
   useFrame(({ clock }) => {
     const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
@@ -137,6 +148,38 @@ export function Props({ game }: { game: Game }) {
       wall.current.rotation.y = w.yaw
       ;(wall.current.material as THREE.MeshBasicMaterial).opacity = 0.85 * (1 - w.t / 0.9)
     }
+    const thump = game.props.find((p) => p.kind === 'ring')
+    if (ring.current) {
+      ring.current.visible = !!thump && thump.t < 1.1
+      if (thump) {
+        ring.current.position.set(ox + thump.x, oy + 0.16, oz + thump.z)
+        ring.current.scale.setScalar(0.4 + thump.t * 4.6)
+        ;(ring.current.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 1 - thump.t / 1.1)
+      }
+    }
+    const foam = game.props.find((p) => p.kind === 'bubbles')
+    if (suds.current) {
+      suds.current.visible = !!foam
+      if (foam) {
+        for (let i = 0; i < SUDS; i++) {
+          const t = foam.t - i * 0.07
+          const a = foam.yaw + PI + Math.sin(i * 2.4) * 0.5
+          const far = 0.4 + (1 - Math.exp(-Math.max(0, t) * 1.4)) * (1.2 + (i % 5) * 0.35)
+          d.position.set(ox + foam.x + Math.sin(a) * far + Math.sin(t * 2 + i) * 0.08, oy + 0.95 + Math.max(0, t) * (0.28 + (i % 4) * 0.09), oz + foam.z + Math.cos(a) * far)
+          const end = 2.2 + (i % 6) * 0.35
+          d.scale.setScalar(t > 0 && t < end ? Math.min(1, t * 4) * (0.07 + (i % 4) * 0.035) : 0.0001)
+          d.updateMatrix()
+          suds.current.setMatrixAt(i, d.matrix)
+        }
+        d.scale.setScalar(1)
+        suds.current.instanceMatrix.needsUpdate = true
+      }
+    }
+    if (lamp.current) {
+      const lit = game.life.hands.includes('lantern') && !game.hidden
+      lamp.current.position.set(ox + game.x + Math.sin(game.yaw) * 0.5, oy + game.height + 1, oz + game.z + Math.cos(game.yaw) * 0.5)
+      lamp.current.intensity += ((lit ? 9 + Math.sin(clock.elapsedTime * 7) * 0.7 : 0) - lamp.current.intensity) * 0.12
+    }
     if (ripple.current) {
       const t = clock.elapsedTime
       ripple.current.visible = game.swim
@@ -155,6 +198,9 @@ export function Props({ game }: { game: Game }) {
       </group>
       <instancedMesh ref={dirt} args={[geo.earth, paint, SLOTS]} frustumCulled={false} castShadow />
       <mesh ref={wall} visible={false}><planeGeometry args={[4.2, 4.2]} /><meshBasicMaterial map={hex} transparent depthWrite={false} side={THREE.DoubleSide} color={[0.6, 1.8, 2.4]} toneMapped={false} /></mesh>
+      <mesh ref={ring} visible={false} rotation={[-PI / 2, 0, 0]}><ringGeometry args={[0.84, 1, 36]} /><meshBasicMaterial transparent depthWrite={false} color={[2.4, 1.3, 0.7]} toneMapped={false} /></mesh>
+      <instancedMesh ref={suds} args={[undefined, undefined, SUDS]} visible={false} frustumCulled={false}><icosahedronGeometry args={[1, 2]} /><meshStandardMaterial color="#cfeeff" emissive="#6ab0ff" emissiveIntensity={0.25} transparent opacity={0.45} roughness={0.05} depthWrite={false} /></instancedMesh>
+      <pointLight ref={lamp} color="#d8ff8a" distance={7} intensity={0} />
       <mesh ref={ripple} visible={false} rotation={[-PI / 2, 0, 0]}><ringGeometry args={[0.72, 0.8, 24]} /><meshBasicMaterial transparent depthWrite={false} color="#ffffff" /></mesh>
     </>
   )

@@ -6,7 +6,7 @@ import type { Life } from './life.ts'
  * Things that can be carried. Twenty fit in the backpack and two in the hands; whatever is too
  * big for a hand goes over the head and takes both. A use is a verb, what it does is in Base.
  */
-export const ITEM_IDS = ['copter', 'door', 'gun', 'pick', 'block', 'ball', 'disc', 'fan', 'cane'] as const
+export const ITEM_IDS = ['copter', 'door', 'gun', 'pick', 'block', 'ball', 'disc', 'fan', 'cane', 'lantern', 'horn', 'mallet'] as const
 export type ItemId = (typeof ITEM_IDS)[number]
 export const BAG = 20
 export const ITEMS: Record<ItemId, { name: L; say: L; use: L; color: string; d: string; big?: true }> = {
@@ -19,6 +19,20 @@ export const ITEMS: Record<ItemId, { name: L; say: L; use: L; color: string; d: 
   disc: { name: { en: 'Duel plate', zh: '决斗盘' }, say: { en: 'Five places for cards and one for drama.', zh: '能放五张卡，还能放一点气势。' }, use: { en: 'Draw a card', zh: '抽一张' }, color: '#d8dee8', d: 'M8 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 9l9-2-1 6-8 1M15 8.500V13M18 7.800v5.400' },
   fan: { name: { en: 'Feather fan', zh: '羽毛扇' }, say: { en: 'Waved once, it can borrow the wind.', zh: '摇一摇，就能借来东风。' }, use: { en: 'Borrow the wind', zh: '借东风' }, color: '#eef2ee', d: 'M12 21v-7M12 14C5 13 3 8 4 5c3 0 5 1 6 3 0-3 1-4 2-5 1 1 2 2 2 5 1-2 3-3 6-3 1 3-1 8-8 9Z' },
   cane: { name: { en: 'Gentleman’s cane', zh: '绅士手杖' }, say: { en: 'Three knocks on the ground, and one bow.', zh: '往地上敲三下，再鞠一躬。' }, use: { en: 'Three knocks', zh: '敲三下' }, color: '#ffd23d', d: 'M10 21V7a3 3 0 0 1 6 0v1' },
+  lantern: { name: { en: 'Firefly lantern', zh: '萤火灯笼' }, say: { en: 'The fireflies are volunteers. They clock off when you put it away.', zh: '里面的萤火虫都是自愿来的，收起来就算下班。' }, use: { en: 'Give it a shake', zh: '晃一晃' }, color: '#d8ff7a', d: 'M9 6a3 3 0 0 1 6 0M7 6h10l1 12H6zM10 18v2h4v-2M12 10v4' },
+  horn: { name: { en: 'Bubble horn', zh: '泡泡号角' }, say: { en: 'Blow hard. No sound, plenty of bubbles.', zh: '用力吹。没有声音，全是泡泡。' }, use: { en: 'Blow bubbles', zh: '吹泡泡' }, color: '#9adcff', d: 'M3 14l10-4 5-5v14l-5-5-10 2zM21 8v.500M21 12v.500' },
+  mallet: { name: { en: 'Echo mallet', zh: '回声大锤' }, say: { en: 'It says “thud” twice. The second one is from last time.', zh: '砸一下响两声，第二声是上次的。' }, use: { en: 'Thump the ground', zh: '砸地' }, color: '#ff9a6a', d: 'M5 4h14v7H5zM12 11v10', big: true },
+}
+/** what can be put together from the backpack, in any place: shells and ore */
+export const RECIPES: { id: ItemId; shells: number; ore: number }[] = [
+  { id: 'horn', shells: 12, ore: 0 },
+  { id: 'lantern', shells: 8, ore: 2 },
+  { id: 'mallet', shells: 10, ore: 6 },
+]
+export const canMake = (life: Life, r: { id: ItemId; shells: number; ore: number }) => !life.bag.includes(r.id) && life.bag.length < BAG && life.shells >= r.shells && life.ore >= r.ore
+export const make = (life: Life, id: ItemId): Life => {
+  const r = RECIPES.find((q) => q.id === id)
+  return r && canMake(life, r) ? take({ ...life, shells: life.shells - r.shells, ore: life.ore - r.ore }, id) : life
 }
 /** what comes with the clothes: it goes in the backpack, not in the hands */
 export const GIFT: Partial<Record<HeroId, ItemId>> = { cube: 'pick', catcher: 'ball', duel: 'disc', sage: 'fan', frog: 'cane', doc: 'gun' }

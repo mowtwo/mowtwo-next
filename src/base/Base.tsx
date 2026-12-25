@@ -35,7 +35,7 @@ import { floorAt, Sfx } from './sfx'
 import Loading from './Loading'
 import { BagPanel, Pocket } from './Bag'
 import { Props } from './Held'
-import { DRAWS, drop as lose, GIFT, hold, type ItemId, ITEMS, take } from './items'
+import { DRAWS, drop as lose, GIFT, hold, type ItemId, ITEMS, make, take } from './items'
 import './bag.css'
 import { tuneFor } from './tunes'
 import './base.css'
@@ -952,7 +952,16 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       game.busy = false
       doing.current?.({ id: 'fan', x: 0, z: 0, r: 1, h: 1, name: { en: '', zh: '' }, act: { weather: true } })
       say({ en: 'All is ready, and here comes the wind', zh: '万事俱备，东风也来了' }, 'moon')
-    } else {
+    } else if (id === 'horn') {
+      put('bubbles', 0.2)
+      sfx.ding('pop')
+    } else if (id === 'mallet') {
+      if (game.up || game.swim) return say({ en: 'No ground to thump', zh: '脚下没有地，砸不了' }, 'miss')
+      put('ring', 0.9)
+      sfx.ding('boom')
+      window.setTimeout(() => sfx.ding('plant'), 420)
+    } else if (id === 'lantern') say({ en: 'The fireflies hold on tight', zh: '萤火虫们抓稳了扶手' })
+    else {
       for (const i of [0, 1, 2]) window.setTimeout(() => sfx.ding('plant'), i * 260)
       say({ en: 'Knock, knock, knock. A bow', zh: '咚，咚，咚。鞠躬。' })
     }
@@ -1500,7 +1509,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
 
       {ready && !map && !talk && !about && !warp && !playing && !changing && <Status hero={hero} form={form} touch={touch} onOpen={() => setAbout('state')} />}
       {ready && !map && !talk && !about && !warp && !playing && !changing && <Pocket life={life} touch={touch} flies={flies} up={aloft} onUse={wield} onFly={toggleFly} onOpen={() => setAbout('bag')} />}
-      {about === 'bag' && <BagPanel life={life} onHold={(i) => { const h = hold(game.life, i); tell({ life: h }); sfx.ding(h.hands.includes(i) ? 'pick' : 'back') }} onUse={wield} onClose={() => setAbout(null)} />}
+      {about === 'bag' && <BagPanel life={life} onMake={(i) => tell({ life: make(game.life, i), sound: 'gold', say: { en: `Made it: ${ITEMS[i].name.en}`, zh: `做好了：${ITEMS[i].name.zh}` } })} onHold={(i) => { const h = hold(game.life, i); tell({ life: h }); sfx.ding(h.hands.includes(i) ? 'pick' : 'back') }} onUse={wield} onClose={() => setAbout(null)} />}
       {area === 'planet' && <i ref={gauge} className="base-air" aria-hidden><b>{t({ en: 'Air', zh: '氧气' })}</b></i>}
       {toast && !talk && !map && !about && <p key={toast.id} className={`base-toast ${toast.big ? 'big' : ''}`} role="status">{t(toast.say)}</p>}
 

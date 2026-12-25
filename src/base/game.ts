@@ -86,7 +86,7 @@ const SPEED = 3.7
 /** how high you fly, and where the beach ends */
 const ALOFT = 2.6
 const BEACH = 1.3
-export type Prop = { kind: 'portal' | 'door' | 'block'; x: number; z: number; yaw: number; t: number }
+export type Prop = { kind: 'portal' | 'door' | 'block' | 'ring' | 'bubbles'; x: number; z: number; yaw: number; t: number }
 
 export class Game {
   x = 0
@@ -309,7 +309,7 @@ export class Game {
     const { x: sx, y: sy } = this.stick
     this.wall.t += dt
     for (const p of this.props) p.t += dt
-    this.props = this.props.filter((p) => p.kind === 'block' || p.t < (p.kind === 'door' ? 9 : 3))
+    this.props = this.props.filter((p) => p.kind === 'block' || p.t < (p.kind === 'door' ? 9 : p.kind === 'bubbles' ? 5 : 3))
     this.alt += ((this.fly || this.glide ? ALOFT + Math.sin(performance.now() / 700) * 0.09 : 0) - this.alt) * Math.min(1, dt * 3.2)
     if (!this.fly && !this.glide && this.alt < 0.02) this.alt = 0
     if (this.glide) {

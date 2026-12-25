@@ -16,6 +16,20 @@ type V3 = [number, number, number]
 export type Extra = { name: string; geo: THREE.BufferGeometry; finish: Finish; at: V3; rot?: V3; out: V3; /** ears twitch about their root */ ear?: 1 | -1 }
 export type Skin = { id: SkinId; shell: string; trim: string; dark: string; accent: string; eye: string; /** painted markings: 0 none, 1 tabby, 2 tiger stripes */ marks: number; hide: string[]; extras: Extra[] }
 
+/** where each part flies to in the exploded view (model space, ~units) */
+export const EXPLODE: Record<string, V3> = {
+  Helmet: [0, 0.05, 0.25],
+  Visor: [0, -0.05, 0.7],
+  Skull: [0, 0, -1.0],
+  Cheek_L: [-1.0, -0.1, -0.1],
+  Cheek_R: [1.0, -0.1, -0.1],
+  Antenna_L: [-0.55, 0.75, 0],
+  Antenna_C: [0, 1.0, 0],
+  Antenna_R: [0.55, 0.75, 0],
+  Eye_L: [-0.25, 0, 1.05],
+  Eye_R: [0.25, 0, 1.05],
+}
+
 const ANTENNAS = ['Antenna_C', 'Antenna_L', 'Antenna_R']
 type P2 = [number, number]
 

@@ -68,7 +68,11 @@ html:lang(zh-CN) .egg-show-big {
   margin-top: 18px;
   font-size: clamp(12px, 1.1vw, 17px);
   letter-spacing: 0.12em;
-  color: #cfe0f5;
+  color: #e6effb;
+  /* some films end in daylight */
+  text-shadow:
+    0 0 3px rgba(4, 12, 30, 0.75),
+    0 1px 12px rgba(4, 12, 30, 0.6);
 }
 
 .egg-show-caption {

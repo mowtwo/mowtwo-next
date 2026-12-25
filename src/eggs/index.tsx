@@ -28,6 +28,16 @@ function egg(def: Omit<Egg, 'preload' | 'Player'>, load: () => Promise<{ default
   return { ...def, preload: () => void get(), Player: lazy(get) }
 }
 
+/** same dates every year */
+const yearly = (from: string, to = from): Days => [2027, 2028, 2029, 2030, 2031].map((y) => [`${y}-${from}`, `${y + (Number(to.split('-')[0]) < Number(from.split('-')[0]) ? 1 : 0)}-${to}`])
+/** around a lunar festival, whose date moves (Beijing time) */
+const around = (days: string[], before: number, after: number): Days => days.map((d) => [d, d, -before, after])
+const icon = (body: ReactNode) => (
+  <svg viewBox="0 0 30 30" aria-hidden>
+    {body}
+  </svg>
+)
+
 export const EGGS: Egg[] = [
   egg(
     {
@@ -77,6 +87,46 @@ export const EGGS: Egg[] = [
       ),
     },
     () => import('../xmas'),
+  ),
+  egg(
+    { id: 'valentine', name: { en: "Valentine's Day", zh: '情人节彩蛋' }, days: yearly('2-13', '2-15'), icon: icon(<><path d="M15 25.5C-3 14 7 3 15 10.5 23 3 33 14 15 25.5Z" fill="#ff5a8c" /><path d="M8.5 11.5q1-2.5 3.5-2.5" fill="none" stroke="#ffd0de" strokeWidth="1.6" strokeLinecap="round" /></>) },
+    () => import('../festivals/valentine'),
+  ),
+  egg(
+    { id: 'lantern', name: { en: 'Lantern Festival', zh: '元宵彩蛋' }, days: NEW_YEAR.map((d) => [d, d, 13, 15]), icon: icon(<><circle cx="10.5" cy="12" r="5" fill="#fffaf0" /><circle cx="19.5" cy="12" r="5" fill="#fff3df" /><circle cx="15" cy="9.5" r="5" fill="#ffffff" /><path d="M3 14h24q-1 11-9 11h-6q-8 0-9-11Z" fill="#d8322c" /><path d="M6 17.5h18" stroke="#ffd58a" strokeWidth="1.2" /></>) },
+    () => import('../festivals/lantern'),
+  ),
+  egg(
+    { id: 'dragonboat', name: { en: 'Dragon Boat Festival', zh: '端午彩蛋' }, days: around(['2027-6-9', '2028-5-28', '2029-6-16', '2030-6-5', '2031-6-24'], 1, 1), icon: icon(<><path d="M15 4 27 24q-12 5-24 0Z" fill="#4f8f3f" /><path d="M15 4 11 25.7M15 4l5 21.4" stroke="#2f6a2a" strokeWidth="1.2" /><path d="M6.5 18.5q8.5 4 17 0M15 4q1-3 4-2" fill="none" stroke="#f6e3b0" strokeWidth="1.6" strokeLinecap="round" /></>) },
+    () => import('../festivals/dragonboat'),
+  ),
+  egg(
+    { id: 'qixi', name: { en: 'Qixi', zh: '七夕彩蛋' }, days: around(['2027-8-8', '2028-8-26', '2029-8-16', '2030-8-5', '2031-8-24'], 1, 1), icon: icon(<><path d="M3 23Q15 3 27 23" fill="none" stroke="#a9b8ff" strokeWidth="2" strokeDasharray="0.1 3.6" strokeLinecap="round" /><path d="M7 9l1 2.3 2.3 1-2.3 1-1 2.3-1-2.3-2.3-1 2.3-1ZM22 4l1.3 3 3 1.3-3 1.3-1.3 3-1.3-3-3-1.3 3-1.3Z" fill="#fff2b8" /></>) },
+    () => import('../festivals/qixi'),
+  ),
+  egg(
+    { id: 'midautumn', name: { en: 'Mid-Autumn', zh: '中秋彩蛋' }, days: around(['2027-9-15', '2028-10-3', '2029-9-22', '2030-9-12', '2031-10-1'], 2, 2), icon: icon(<><circle cx="15" cy="15" r="11.5" fill="#ffe9b0" /><circle cx="11" cy="11" r="2.6" fill="#e9c987" /><circle cx="19" cy="17.5" r="3.4" fill="#e9c987" /><circle cx="12" cy="20" r="1.7" fill="#e9c987" /></>) },
+    () => import('../festivals/midautumn'),
+  ),
+  egg(
+    { id: 'fools', name: { en: 'April Fools', zh: '愚人节彩蛋' }, days: yearly('4-1'), icon: icon(<><circle cx="15" cy="15" r="11.5" fill="#ffd23d" /><path d="M9 18.5q6-6 12 0" fill="none" stroke="#5a3a00" strokeWidth="1.8" strokeLinecap="round" transform="rotate(180 15 17)" /><circle cx="11" cy="11.5" r="1.6" fill="#5a3a00" /><path d="m17.5 10 3 3m0-3-3 3" stroke="#5a3a00" strokeWidth="1.6" strokeLinecap="round" /></>) },
+    () => import('../festivals/fools'),
+  ),
+  egg(
+    { id: 'coder', name: { en: "Programmers' Day", zh: '1024 彩蛋' }, days: yearly('10-24'), icon: icon(<><rect x="3" y="3" width="24" height="24" rx="5" fill="#14a578" /><path d="m11 10-5 5 5 5M19 10l5 5-5 5M16.5 8.5l-3 13" fill="none" stroke="#e2fff2" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></>) },
+    () => import('../festivals/coder'),
+  ),
+  egg(
+    { id: 'halloween', name: { en: 'Halloween', zh: '万圣节彩蛋' }, days: yearly('10-25', '11-1'), icon: icon(<><ellipse cx="15" cy="17" rx="12" ry="9.5" fill="#f0852a" /><ellipse cx="15" cy="17" rx="5.5" ry="9.5" fill="none" stroke="#b9560f" strokeWidth="1" /><path d="M15 8q0-4 3-5" fill="none" stroke="#5f8a34" strokeWidth="2.2" strokeLinecap="round" /><path d="m7.5 13 4.5 2.6-4 .4ZM22.5 13 18 15.6l4 .4ZM8 19l3 1.2 2-1.2 2 1.4 2-1.4 2 1.2 3-1.2q-7 7-14 0Z" fill="#2a1206" /></>) },
+    () => import('../festivals/halloween'),
+  ),
+  egg(
+    { id: 'solstice', name: { en: 'Winter Solstice', zh: '冬至彩蛋' }, days: yearly('12-21', '12-23'), icon: icon(<><ellipse cx="15" cy="20" rx="12.5" ry="6" fill="#b98c48" /><ellipse cx="15" cy="18.5" rx="11" ry="4.6" fill="#dfb870" /><circle cx="10" cy="15.5" r="4" fill="#fffaf0" /><circle cx="20" cy="15.5" r="4" fill="#e2ad60" /><circle cx="15" cy="11.5" r="4" fill="#fff4e0" /></>) },
+    () => import('../festivals/solstice'),
+  ),
+  egg(
+    { id: 'newyear', name: { en: 'New Year', zh: '元旦彩蛋' }, days: yearly('12-31', '1-2'), icon: icon(<><path d="M5 19a10 10 0 0 1 20 0Z" fill="#ff9a4a" /><path d="M15 5V1.5M6.5 9 4 6.5M23.5 9 26 6.5M2 19h26M6 23h18M10.5 27h9" stroke="#ffc48a" strokeWidth="1.7" strokeLinecap="round" /></>) },
+    () => import('../festivals/newyear'),
   ),
 ]
 

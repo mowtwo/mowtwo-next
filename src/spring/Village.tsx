@@ -17,10 +17,11 @@ const worldPos = /* glsl */ `varying vec3 vP; void main() { vec4 w = modelMatrix
 
 // Materials are built by hand: uniforms given as a JSX prop are copied by value, so the live
 // numbers would only arrive when React happens to re-render.
+const NIGHT = { value: 0 }
 const useLive = (live: Live, fragmentShader: string, extra?: THREE.ShaderMaterialParameters) =>
-  useMemo(() => new THREE.ShaderMaterial({ uniforms: { uFlash: live.flash, uWarm: live.warm, uTime: live.time }, vertexShader: worldPos, fragmentShader, ...extra }), [live, fragmentShader, extra])
+  useMemo(() => new THREE.ShaderMaterial({ uniforms: { uFlash: live.flash, uWarm: live.warm, uTime: live.time, uDay: live.day ?? NIGHT, uDawn: live.dawn ?? NIGHT }, vertexShader: worldPos, fragmentShader, ...extra }), [live, fragmentShader, extra])
 
-const HEAD = /* glsl */ `varying vec3 vP; uniform vec3 uFlash; uniform float uWarm; uniform float uTime;
+const HEAD = /* glsl */ `varying vec3 vP; uniform vec3 uFlash; uniform float uWarm; uniform float uTime; uniform float uDay; uniform float uDawn;
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float noise(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }`
@@ -32,6 +33,8 @@ const SKY = /* glsl */ `${HEAD}
     c += vec3(0.05, 0.018, 0.012) * exp(-h * 12.0);
     float d = length((vP.xy - vec2(0.0, 12.0)) / vec2(30.0, 18.0));
     c += uFlash * 0.05 * exp(-d * d * 1.6);
+    c = mix(c, mix(vec3(0.50, 0.72, 0.86), vec3(0.09, 0.27, 0.62), pow(h, 0.55)), uDay);
+    c += vec3(0.95, 0.34, 0.10) * uDawn * exp(-h * 7.0) * (0.35 + 0.65 * exp(-vP.x * vP.x * 0.006));
     gl_FragColor = vec4(c, 1.0);
     #include <colorspace_fragment>
   }`
@@ -51,6 +54,8 @@ const WATER = /* glsl */ `${HEAD}
     c += vec3(0.55, 0.15, 0.035) * uWarm * near * streak * (0.25 + crest);
     c += uFlash * (0.03 + 0.16 * crest) * (0.35 + 0.65 * exp(-p.x * p.x * 0.02));
     c = mix(c, vec3(0.036, 0.03, 0.062), smoothstep(-24.0, -40.0, p.y));
+    c = mix(c, mix(vec3(0.02, 0.21, 0.30), vec3(0.12, 0.40, 0.55), far) + vec3(0.22) * crest, uDay);
+    c += vec3(1.0, 0.38, 0.12) * uDawn * (0.12 + crest) * far * exp(-p.x * p.x * 0.03);
     gl_FragColor = vec4(c, 1.0);
     #include <colorspace_fragment>
   }`
@@ -70,10 +75,14 @@ const SLABS = /* glsl */ `${HEAD}
     vec2 m = p - vec2(0.0, 0.2);
     vec3 c = vec3(0.016, 0.018, 0.034) + vec3(0.30, 0.105, 0.034) * uWarm * exp(-dot(m, m) * 0.075);
     c += uFlash * 0.05 * smoothstep(-14.0, 2.0, p.y);
+    c = mix(c, vec3(0.42, 0.38, 0.33), uDay);
+    c += vec3(0.16, 0.07, 0.03) * uDawn;
     gl_FragColor = vec4(c * s, 1.0);
     #include <colorspace_fragment>
   }`
 
+const FAR = ['#0d1024', '#0c0f22', '#101329', '#090b18']
+const HAZE = new THREE.Color('#5f8fa0')
 const BACKDROP = { side: THREE.BackSide, depthWrite: false }
 
 export function Seaside({ live, time, narrow }: { live: Live; time: Time; narrow: boolean }) {
@@ -82,6 +91,8 @@ export function Seaside({ live, time, narrow }: { live: Live; time: Time; narrow
   const slabs = useLive(live, SLABS)
   const blades = useRef<(THREE.Group | null)[]>([])
   const beacons = useRef<(THREE.Mesh | null)[]>([])
+  const far = useRef<(THREE.MeshBasicMaterial | null)[]>([])
+  const starMat = useRef<THREE.PointsMaterial>(null)
   const { stars, isles, sails, rotor } = useMemo(() => {
     const rand = rng(12)
     const p = new Float32Array(300 * 3)
@@ -116,6 +127,9 @@ export function Seaside({ live, time, narrow }: { live: Live; time: Time; narrow
   const mills = narrow ? [[-3.6, 1.6, 1], [3.9, 1.9, 1.1], [6.6, 1.2, 0.8]] : [[-15, 1.3, 1], [-11.5, 1.7, 1.1], [9.5, 1.5, 1.05], [13, 1.8, 1.15], [16.5, 1.1, 0.95]]
   useFrame(() => {
     const t = time.current
+    const day = live.day?.value ?? 0
+    far.current.forEach((m, i) => m?.color.set(FAR[i]).lerp(HAZE, day * 0.62))
+    if (starMat.current) starMat.current.opacity = 0.75 * (1 - day)
     blades.current.forEach((b, i) => b && (b.rotation.z = -t * (0.75 + i * 0.07) + i))
     beacons.current.forEach((b, i) => b && (b.visible = (t * 0.6 + i * 0.13) % 1 < 0.35))
   })
@@ -125,7 +139,7 @@ export function Seaside({ live, time, narrow }: { live: Live; time: Time; narrow
         <sphereGeometry args={[42, 24, 16]} />
       </mesh>
       <points geometry={stars}>
-        <pointsMaterial color="#c4d0f2" size={0.11} transparent opacity={0.75} depthWrite={false} />
+        <pointsMaterial ref={starMat} color="#c4d0f2" size={0.11} transparent opacity={0.75} depthWrite={false} />
       </points>
       <mesh material={water} position={[0, SEA, -10]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[90, 62]} />
@@ -139,11 +153,11 @@ export function Seaside({ live, time, narrow }: { live: Live; time: Time; narrow
         { g: isles[2], p: [1, SEA, -30], c: '#101329' },
       ].map(({ g, p, c }, i) => (
         <mesh key={i} geometry={g} position={p as [number, number, number]}>
-          <meshBasicMaterial color={c} />
+          <meshBasicMaterial ref={(m) => void (far.current[i] = m)} color={c} />
         </mesh>
       ))}
       <mesh geometry={sails} position={[narrow ? -3.7 : -7.6, SEA, -19]} scale={narrow ? 0.62 : 0.85}>
-        <meshBasicMaterial color="#090b18" />
+        <meshBasicMaterial ref={(m) => void (far.current[3] = m)} color="#090b18" />
       </mesh>
       {mills.map(([x, y, s], i) => (
         <group key={i} position={[x, SEA + y, -27.5]} scale={s}>
@@ -536,7 +550,8 @@ export function Church({ glow }: { glow: THREE.Material }) {
 /* ------------------------------------------------------------- boat -- */
 
 /** a small Fujian fishing boat: raised bow, red rail, painted eyes so it can find its way home */
-function hull() {
+// oxlint-disable-next-line react/only-export-components
+export function hull() {
   const g = new THREE.SphereGeometry(1, 40, 24)
   const p = g.attributes.position
   for (let i = 0; i < p.count; i++) {

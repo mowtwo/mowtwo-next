@@ -4,7 +4,7 @@ import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { createEraSample, sampleEra } from '../story/eras'
 import { currentSkin } from '../robot/store'
-import { newPaint, paintMarks, skins, SKIN_IDS, type SkinId } from '../robot/skins'
+import { EXPLODE, newPaint, paintMarks, skins, SKIN_IDS, type SkinId } from '../robot/skins'
 import type { Story } from '../story/useStory'
 
 /**
@@ -38,20 +38,6 @@ type Props = {
   introRef: React.MutableRefObject<number>
   /** 1 = dormant (standby): parts hover apart, eyes breathe dimly */
   dormantRef: React.MutableRefObject<number>
-}
-
-/** where each part flies to in the exploded view (model space, ~units) */
-const EXPLODE: Record<string, [number, number, number]> = {
-  Helmet: [0, 0.05, 0.25],
-  Visor: [0, -0.05, 0.7],
-  Skull: [0, 0, -1.0],
-  Cheek_L: [-1.0, -0.1, -0.1],
-  Cheek_R: [1.0, -0.1, -0.1],
-  Antenna_L: [-0.55, 0.75, 0],
-  Antenna_C: [0, 1.0, 0],
-  Antenna_R: [0.55, 0.75, 0],
-  Eye_L: [-0.25, 0, 1.05],
-  Eye_R: [0.25, 0, 1.05],
 }
 
 type Part = {

@@ -30,10 +30,11 @@ export type RobotModel = {
 }
 
 /** an assembled robot for the festival scenes, in its own materials; the main World keeps the original */
-export function useRobot(id: SkinId): RobotModel {
+export function useRobot(id: SkinId, wear: SkinId = id): RobotModel {
   const { scene } = useGLTF(MASK_URL, DRACO_PATH)
   return useMemo(() => {
     const skin = skins()[id]
+    const parts = skins()[wear]
     const shell = new THREE.MeshPhysicalMaterial({ color: skin.shell, metalness: 0.35, roughness: 0.3, clearcoat: 0.7, clearcoatRoughness: 0.22 })
     const helmet = shell.clone()
     paintMarks(helmet, newPaint(skin))
@@ -42,7 +43,8 @@ export function useRobot(id: SkinId): RobotModel {
     const visor = new THREE.MeshPhysicalMaterial({ color: '#020409', metalness: 0.9, roughness: 0.07, clearcoat: 1 })
     const accent = new THREE.MeshPhysicalMaterial({ color: skin.accent, metalness: 0.2, roughness: 0.4, clearcoat: 0.4 })
     const eyeMat = new THREE.MeshStandardMaterial({ color: skin.eye, emissive: skin.eye, emissiveIntensity: 1.6, toneMapped: false })
-    const finish: Record<Finish, THREE.Material> = { shell, trim, dark, accent, glow: eyeMat }
+    const other = (color: string) => new THREE.MeshPhysicalMaterial({ color, metalness: 0.35, roughness: 0.3, clearcoat: 0.6 })
+    const finish: Record<Finish, THREE.Material> = wear === id ? { shell, trim, dark, accent, glow: eyeMat } : { shell: other(parts.shell), trim: other(parts.trim), dark, accent: other(parts.accent), glow: eyeMat }
     const model = scene.clone(true) as THREE.Group
     model.rotation.set(0, 0, 0)
     const eyes: THREE.Object3D[] = []
@@ -51,7 +53,7 @@ export function useRobot(id: SkinId): RobotModel {
     model.traverse((o) => {
       const m = o as THREE.Mesh
       if (!m.isMesh) return
-      if (skin.hide.includes(o.name) || o.userData.skin) // userData.skin: parts the main World added to the shared original
+      if (parts.hide.includes(o.name) || o.userData.skin) // userData.skin: parts the main World added to the shared original
         return void gone.push(o)
       m.material = o.name.startsWith('Eye') ? eyeMat : o.name === 'Visor' ? visor : o.name === 'Skull' ? dark : o.name === 'Helmet' ? helmet : o.name.startsWith('Cheek') ? trim : shell
       o.visible = true
@@ -64,7 +66,7 @@ export function useRobot(id: SkinId): RobotModel {
       if (o.name.startsWith('Antenna')) top.push(o)
     })
     for (const o of gone) o.removeFromParent()
-    for (const e of skin.extras) {
+    for (const e of parts.extras) {
       const m = new THREE.Mesh(e.geo, finish[e.finish])
       m.name = e.name
       m.position.set(...e.at)
@@ -73,5 +75,5 @@ export function useRobot(id: SkinId): RobotModel {
       if (e.ear) top.push(m)
     }
     return { model, eyes, eyeMat, top }
-  }, [scene, id])
+  }, [scene, id, wear])
 }

@@ -874,6 +874,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     tell({ life: game.life, sound: 'morph' })
     window.setTimeout(() => setToast((was) => ({ id: (was?.id ?? 0) + 1, say: FORMS[to].name, big: true })), MORPH * 880)
   }, [game, tell])
+  useEffect(() => void (import.meta.env.DEV && Object.assign(window, { m2change: change })), [change])
   const give = useCallback((id: ItemId, wait = 0) => {
     const got = take(game.life, id)
     if (got === game.life) return
@@ -1140,7 +1141,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     game.onNear = setNear
     game.onLock = (n) => {
       if (n === 'lock') sfx.ding('mark')
-      else tell({ life: game.life, sound: 'boom', say: { en: 'Five into one!', zh: '五机合体，完成！' }, big: true })
+      else tell({ life: game.life, sound: 'boom', say: { en: 'Breakfast is served!', zh: '合体完成，开饭！' }, big: true })
     }
     game.onCity = (n) => {
       if (typeof n === 'number') sfx.ding('mark')

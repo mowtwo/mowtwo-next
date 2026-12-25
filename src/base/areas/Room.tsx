@@ -77,8 +77,8 @@ export default function Room({ hero, crew }: { hero: HeroId; crew: HeroId[] }) {
             const [s, c] = [Math.sin(turn), Math.cos(turn)]
             const at = (a: number, y: number, b: number): V3 => [x + a * c + b * s, y, z - a * s + b * c]
             out.push(put(cyl, '#2b2436', [x, 0.1, z], [0.78, 0.2, 0.78]), put(cyl, PEOPLE[h].color, [x, 0.205, z], [0.7, 0.03, 0.7]), put(cyl, '#2b2436', [x, 0.215, z], [0.62, 0.03, 0.62]))
-            for (const a of [-0.86, 0.86]) out.push(put(box, '#d8b078', at(a, 1.35, -0.92), [0.1, 2.7, 0.1]))
-            out.push(put(box, '#d8b078', at(0, 2.7, -0.92), turn ? [0.1, 0.1, 1.82] : [1.82, 0.1, 0.1]))
+            for (const a of [-0.82, 0.82]) out.push(put(box, '#d8b078', at(a, 1.35, -0.92), [0.1, 2.7, 0.1]))
+            out.push(put(box, '#d8b078', at(0, 2.7, -0.92), turn ? [0.1, 0.1, 1.74] : [1.74, 0.1, 0.1]))
           }
           // two rails of clothes in the front corners
           for (const s of [-1, 1]) {
@@ -92,7 +92,7 @@ export default function Room({ hero, crew }: { hero: HeroId; crew: HeroId[] }) {
         color={[2.6, 1.9, 1.05]}
         build={() => STANDS.flatMap(({ x, z, turn }) => {
           const [s, c] = [Math.sin(turn), Math.cos(turn)]
-          return [...[-0.86, 0.86].flatMap((a) => [0.6, 1.2, 1.8, 2.4].map((y) => [a, y])), [-0.5, 2.7], [0, 2.7], [0.5, 2.7]].map(([a, y]) => put(ball, '#fff', [x + a * c - 0.84 * s, y, z - a * s - 0.84 * c], 0.055))
+          return [...[-0.82, 0.82].flatMap((a) => [0.6, 1.2, 1.8, 2.4].map((y) => [a, y])), [-0.5, 2.7], [0, 2.7], [0.5, 2.7]].map(([a, y]) => put(ball, '#fff', [x + a * c - 0.84 * s, y, z - a * s - 0.84 * c], 0.055))
         })}
       />
       {STANDS.map(({ hero: h, x, z, turn }) => h !== hero && <group key={h} position={[x, 0.23, z]} rotation={[0, turn, 0]}><Standing id={h} /></group>)}

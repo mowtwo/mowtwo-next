@@ -12,11 +12,11 @@ const say = (id: string, x: number, z: number, r: number, h: number, name: L, ..
 export const PODS = [-4.6, -1.9, 0.8, 3.5]
 /** where everybody stands in the changing room */
 export const STANDS: { hero: HeroId; x: number; z: number; turn: number }[] = [
-  ...(['goggles', 'catcher', 'duel', 'sage', 'rider', 'ninja', 'pirate', 'fighter', 'jumper', 'sword', 'pioneer'] as const).map((hero, i) => ({ hero, x: (i - 5) * 2.02, z: -5.7, turn: 0 })),
+  ...(['goggles', 'catcher', 'duel', 'sage', 'biker', 'scout', 'ninja', 'pirate', 'fighter', 'jumper', 'sword', 'pioneer'] as const).map((hero, i) => ({ hero, x: (i - 5.5) * 1.86, z: -5.7, turn: 0 })),
   ...(['tin', 'mole', 'elf', 'nova'] as const).map((hero, i) => ({ hero, x: -11.6, z: -3.1 + i * 2.35, turn: Math.PI / 2 })),
   ...(['carton', 'sheet', 'frog', 'cube'] as const).map((hero, i) => ({ hero, x: 11.6, z: -3.1 + i * 2.35, turn: -Math.PI / 2 })),
 ]
-const become = (hero: HeroId): Pick<Spot, 'name' | 'act'> => ({ name: { en: `Become: ${PEOPLE[hero].name.en}`, zh: `变成${PEOPLE[hero].name.zh}` }, act: { hero } })
+const become = (hero: HeroId): Pick<Spot, 'name' | 'act'> => ({ name: { en: `Dress as: ${PEOPLE[hero].name.en}`, zh: `换成${PEOPLE[hero].name.zh}` }, act: { hero } })
 const ship: AreaRules = {
   id: 'ship',
   name: { en: 'Teleport deck', zh: '传送舱' },
@@ -363,7 +363,7 @@ export const AREAS: Record<AreaId, AreaRules> = { ship, room, isle, quay, cards,
 /** the star map; without `go` the gate is still being built */
 export const STARS: { id: string; go?: AreaId; /** through a door, not through the gate */ door?: true; x: number; y: number; color: string; name: L; note: L }[] = [
   { id: 'ship', go: 'ship', x: 50, y: 52, color: '#5fe6ff', name: { en: 'The ship', zh: '飞船' }, note: { en: 'You are aboard', zh: '宇宙探险队' } },
-  { id: 'room', go: 'room', door: true, x: 0, y: 0, color: '#ffc98a', name: { en: 'Changing room', zh: '更衣室' }, note: { en: 'Nineteen people to be', zh: '十九个人等你换' } },
+  { id: 'room', go: 'room', door: true, x: 0, y: 0, color: '#ffc98a', name: { en: 'Changing room', zh: '更衣室' }, note: { en: 'Twenty people to be', zh: '二十个人等你换' } },
   { id: 'isle', go: 'isle', x: 24, y: 34, color: '#8be08a', name: { en: 'The island nobody left', zh: '没人长大的小岛' }, note: { en: 'Castle, burrows and a big tree', zh: '城堡、地洞和大树' } },
   { id: 'quay', go: 'quay', x: 74, y: 30, color: '#ff9a4a', name: { en: "M2's quay", zh: 'M2 的码头' }, note: { en: 'Main site, blog, toys', zh: '官网、博客、小玩具' } },
   { id: 'pets', go: 'pets', x: 16, y: 70, color: '#ffd23d', name: { en: 'Partner land', zh: '伙伴大陆' }, note: { en: 'Six worlds, six partners', zh: '六块土地，六种伙伴' } },

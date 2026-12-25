@@ -7,12 +7,13 @@ import { type Life, NEW_LIFE, Rod } from './life.ts'
 
 /** The secret base's rules, free of rendering: where you can walk, what you can use, how you get there. */
 export type View = 'classic' | 'third' | 'first'
-export const HEROES = ['tin', 'mole', 'elf', 'nova', 'goggles', 'catcher', 'duel', 'sage', 'rider', 'ninja', 'pirate', 'fighter', 'jumper', 'sword', 'pioneer', 'carton', 'sheet', 'frog', 'cube'] as const
+export const HEROES = ['tin', 'mole', 'elf', 'nova', 'goggles', 'catcher', 'duel', 'sage', 'biker', 'scout', 'ninja', 'pirate', 'fighter', 'jumper', 'sword', 'pioneer', 'carton', 'sheet', 'frog', 'cube'] as const
 export type HeroId = (typeof HEROES)[number]
 /** the four who wait by the door until you say otherwise */
 export const CREW: HeroId[] = ['tin', 'mole', 'elf', 'nova']
 /** what you can turn into yourself */
-export type FormId = 'flame' | 'light' | 'beetle' | 'giant'
+export const CHANGES = ['flame', 'light', 'beetle', 'giant', 'sun', 'horn', 'gold'] as const
+export type FormId = (typeof CHANGES)[number]
 /** how long that takes, in seconds */
 export const MORPH = 3.4
 export type PetId = 'leaf' | 'ember' | 'drop' | 'fox' | 'dino' | 'volt' | 'lumi' | 'tiger' | 'orbit'

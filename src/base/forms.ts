@@ -1,7 +1,9 @@
 import type { L } from '../i18n/types'
 import type { Look } from './Hero'
 import type { FormId } from './game'
-import { block, eye, type G, hull, pair, plate, prism, put, solid, star, type V3 } from './shape'
+import * as THREE from 'three'
+import { GOLD, SUN } from './people3d'
+import { block, bone, eye, type G, hull, pair, plate, prism, put, solid, star, type V3 } from './shape'
 
 /**
  * Two warriors to turn into, after the season in which the children became the monsters
@@ -117,4 +119,32 @@ export const FORMS: Record<FormId, { name: L; color: V3; hex: string; look: () =
       leg: () => [put(block(0.15, 0.2, 0.16), '#c9d2de', [0, 0.02, 0]), put(block(0.13, 0.14, 0.14), '#3a4aa8', [0, -0.12, 0]), put(hull([[0.075, -0.17, 0.08], [0.075, -0.17, -0.08], [0.1, -0.36, 0.19], [0.1, -0.36, -0.12]]), '#c8322e')],
     }),
   },
+  sun: { name: { en: 'Rider of the sun', zh: '太阳骑手' }, color: [0.5, 2.6, 1.1], hex: '#4fe07a', look: SUN },
+  // the visitor's cousin, red all over, with two horns
+  horn: {
+    name: { en: 'Horned visitor', zh: '双角巨人' },
+    color: [3, 1.1, 0.6],
+    hex: '#ff6a4a',
+    look: () => {
+      const l = FORMS.giant.look()
+      const swap = (g: G) => {
+        const c = g.getAttribute('color') as THREE.BufferAttribute
+        const [silver, red, blue] = ['#c9d2de', '#c8322e', '#3a4aa8'].map((h) => new THREE.Color(h))
+        const near = (k: THREE.Color, i: number) => Math.abs(k.r - c.getX(i)) + Math.abs(k.g - c.getY(i)) + Math.abs(k.b - c.getZ(i)) < 0.02
+        for (let i = 0; i < c.count; i++) {
+          const to = near(silver, i) ? red : near(red, i) || near(blue, i) ? silver : null
+          if (to) c.setXYZ(i, to.r, to.g, to.b)
+        }
+        return g
+      }
+      return {
+        ...l,
+        body: [...l.body.map(swap), ...pair((s) => [put(solid(mir(s, [[0.01, 0.98, 0.12], [0.26, 1.0, 0.02], [0.26, 0.95, 0.08], [0.02, 0.86, 0.18], [0.1, 0.94, 0.16]])), '#e8c04a')])],
+        head: [...l.head, ...pair((s) => [bone('#d9e0ea', [s * 0.09, 0.34, 0.02], [s * 0.2, 0.44, 0.02], 0.045, 0.035), bone('#d9e0ea', [s * 0.2, 0.44, 0.02], [s * 0.22, 0.64, 0.06], 0.036, 0.004)])],
+        arm: (s) => l.arm(s).map(swap),
+        leg: (s) => l.leg(s).map(swap),
+      }
+    },
+  },
+  gold: { name: { en: 'Golden fighter', zh: '金发形态' }, color: [3, 2.2, 0.5], hex: '#ffd23d', look: GOLD },
 }

@@ -392,6 +392,67 @@
   width: 46px;
   height: 46px;
 }
+/* who you are right now, and whether you have changed */
+.base .base-status {
+  position: absolute;
+  right: calc(24px + env(safe-area-inset-right));
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  text-align: right;
+  transform: perspective(500px) rotateY(-12deg);
+  transform-origin: right;
+}
+.base-status b {
+  display: block;
+  font-size: 15px;
+  font-weight: 300;
+  letter-spacing: 0.1em;
+}
+.base-status small {
+  display: block;
+  margin-top: 3px;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  opacity: 0.8;
+}
+.base-status > i {
+  position: relative;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border: 0.5px solid;
+  border-radius: 50%;
+}
+.base-status > i::after {
+  content: '';
+  position: absolute;
+  inset: 9px;
+  border-radius: 50%;
+  background: var(--c);
+}
+.base-status.changed small {
+  color: var(--c);
+  opacity: 1;
+}
+.base-status.changed > i {
+  border: 1px solid var(--c);
+  box-shadow: 0 0 14px var(--c), inset 0 0 10px var(--c);
+}
+.state-now {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 0.5px solid color-mix(in srgb, currentColor, transparent 70%);
+}
+.state-now span {
+  font-size: 13px;
+  opacity: 0.75;
+}
 /* who waits by the door */
 .crew-pods {
   display: grid;
@@ -639,6 +700,10 @@
   opacity: 1;
 }
 @media (max-width: 640px) {
+  .base-hint {
+    right: 46%;
+    text-align: left;
+  }
   /* under the clock and the buttons, not beside them */
   .base-place {
     top: calc(64px + env(safe-area-inset-top));

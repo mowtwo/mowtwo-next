@@ -1,0 +1,62 @@
+import { useLocale } from '../i18n/context'
+import type { L } from '../i18n/types'
+import { FORMS } from './forms'
+import { CHANGES, type FormId, type HeroId } from './game'
+import { PEOPLE } from './people'
+
+/** what you can turn into: what you have learnt, and what whoever you are was born with */
+export const waysOf = (hero: HeroId, forms: FormId[]) => CHANGES.filter((f) => forms.includes(f) || PEOPLE[hero].form === f)
+/** where to learn the others */
+const WHERE: Partial<Record<FormId, L>> = {
+  flame: { en: 'Partner land, or the kid with goggles', zh: '伙伴大陆，或者换成护目镜少年' },
+  light: { en: 'Partner land', zh: '伙伴大陆' },
+  beetle: { en: 'City of heroes, the belt', zh: '英雄之城的腰带' },
+  giant: { en: 'City of heroes, the light', zh: '英雄之城的那道光' },
+  sun: { en: 'Be the one in the white jacket', zh: '换成白夹克青年' },
+  horn: { en: 'Be the patrol cadet', zh: '换成巡逻队员' },
+  gold: { en: 'Be the martial artist', zh: '换成武道家' },
+}
+
+export function Status({ hero, form, touch, onOpen }: { hero: HeroId; form: FormId | null; touch: boolean; onOpen: () => void }) {
+  const { t } = useLocale()
+  const p = PEOPLE[hero]
+  return (
+    <button className={`base-status ${form ? 'changed' : ''}`} style={{ '--c': form ? FORMS[form].hex : p.color } as React.CSSProperties} onClick={(e) => { e.currentTarget.blur(); onOpen() }}>
+      <span>
+        <b>{t(form ? FORMS[form].name : p.name)}</b>
+        <small>{form ? t({ en: `Changed · ${p.name.en}`, zh: `变身中 · ${p.name.zh}` }) : t({ en: 'Not changed', zh: '未变身' })}{!touch && ' · F'}</small>
+      </span>
+      <i aria-hidden />
+    </button>
+  )
+}
+
+export function StatePanel({ hero, form, forms, onChange, onClose }: { hero: HeroId; form: FormId | null; forms: FormId[]; onChange: (f: FormId | null) => void; onClose: () => void }) {
+  const { t } = useLocale()
+  const mine = waysOf(hero, forms)
+  return (
+    <div className="base-map" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <article className="base-about base-crew">
+        <button className="base-x" aria-label={t({ en: 'Close', zh: '关闭' })} onClick={onClose}>
+          <svg viewBox="0 0 24 24" aria-hidden><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+        <h2>{t({ en: 'Right now', zh: '现在的状态' })}</h2>
+        <div className="state-now"><span>{t({ en: 'Dressed as', zh: '衣服' })}</span><b>{t(PEOPLE[hero].name)}</b></div>
+        <div className="state-now"><span>{t({ en: 'Change', zh: '变身' })}</span><b>{form ? t(FORMS[form].name) : t({ en: 'None', zh: '没有' })}</b></div>
+        <h2>{t({ en: 'Changes', zh: '变身' })}</h2>
+        <div className="crew-all">
+          {form && <button style={{ '--c': '#ffffff' } as React.CSSProperties} onClick={() => onChange(null)}>{t({ en: 'Change back', zh: '解除变身' })}</button>}
+          {mine.map((f) => (
+            <button key={f} className={f === form ? 'on' : ''} disabled={f === form} style={{ '--c': FORMS[f].hex } as React.CSSProperties} onClick={() => onChange(f)}>{t(FORMS[f].name)}</button>
+          ))}
+        </div>
+        {mine.length < CHANGES.length && (
+          <>
+            <h2>{t({ en: 'Still to find', zh: '还没学会' })}</h2>
+            <ul>{CHANGES.filter((f) => !mine.includes(f)).map((f) => <li key={f}>{t(WHERE[f]!)}</li>)}</ul>
+          </>
+        )}
+      </article>
+    </div>
+  )
+}

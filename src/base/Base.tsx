@@ -9,6 +9,7 @@ import { BASE_SEO } from '../data/seo'
 import { AREAS, setCrew, STARS } from './areas/rules'
 import { PEOPLE } from './people'
 import { CrewPanel } from './CrewPanel'
+import { StatePanel, Status, waysOf } from './Status'
 import { Light } from './areas/light'
 import Ship from './areas/Ship'
 import Arcade from './arcade/Arcade'
@@ -509,7 +510,8 @@ const GUIDE: Record<AreaId, L[]> = {
     { en: 'You can see this place three ways. Tap the icon at the top right to change.', zh: '这里有三种视角可以看，点右上角的图标就能换。' },
   ],
   room: [
-    { en: 'Walk up to anyone and become them. The empty stand is yours.', zh: '走到谁面前就能变成谁，空着的那个台子就是你自己。' },
+    { en: 'Walk up to anyone and dress as them. The empty stand is yours.', zh: '走到谁面前就能换成谁，空着的那个台子就是你自己。' },
+    { en: 'Clothes are one thing, changing is another. Some people here have a second self: look at the bottom right.', zh: '换衣服和变身是两回事。有几位有另一面，看右下角就知道。' },
     { en: 'The round table in the middle decides which four wait by the pods on the ship.', zh: '中间的圆桌可以安排哪四个人站在飞船的角色舱里。' },
   ],
   isle: [
@@ -605,7 +607,7 @@ type Talk = { name: L; lines: L[]; i: number; /** where to look for each line */
 
 export default function Base({ onLeave }: { onLeave: () => void }) {
   const { t, locale } = useLocale()
-  const [about, setAbout] = useState<'menu' | 'how' | 'save' | 'phone' | 'crew' | null>(null)
+  const [about, setAbout] = useState<'menu' | 'how' | 'save' | 'phone' | 'crew' | 'state' | null>(null)
   // an address that asks for a place wins over where you left off
   const [link] = useState(() => readLink(window.location.search))
   const asked = useRef(link)
@@ -638,7 +640,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const [life, setLife] = useState(first.life)
   const [line, setLine] = useState(game.rod.phase)
   const [capped, setCapped] = useState(false)
-  const [form, setForm] = useState<FormId | null>(null)
+  const [form, setForm] = useState<FormId | null>(() => (game.form = first.form))
+  const [forms, setForms] = useState(first.forms)
   const world = useRef<THREE.Group>(null)
   const gauge = useRef<HTMLElement>(null)
   const [riding, setRiding] = useState(false)
@@ -732,17 +735,20 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     setWho({ hero: s.hero, pet: s.pet, grown: s.grown })
     setCrew(s.crew)
     setTeam(s.crew)
+    game.form = s.form
+    setForm(s.form)
+    setForms(s.forms)
   }, [game])
   const cloud = useCloud(kept, apply)
   const { touch: upload, other } = cloud
   useEffect(() => {
-    const now: Save = { ...kept.current, hero, crew, pet, grown, view, area, muted, life }
+    const now: Save = { ...kept.current, hero, crew, forms, form, pet, grown, view, area, muted, life }
     if (sameGame(now, kept.current)) return
     kept.current = { ...now, at: Date.now() }
     writeSave(kept.current)
     setSaved(kept.current)
     upload()
-  }, [hero, crew, pet, grown, view, area, muted, life, upload])
+  }, [hero, crew, forms, form, pet, grown, view, area, muted, life, upload])
   // two different saves: this needs an answer, so show it
   useEffect(() => {
     if (other) setAbout('save')
@@ -791,6 +797,28 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     ;[17, 8].forEach((y, i) => window.setTimeout(() => jump(y), 2150 + i * 520))
     window.setTimeout(() => setBetween(false), 3200)
   }, [game, sfx])
+  /** into a change, or out of it: a state of its own, kept until you say so */
+  const change = useCallback((to: FormId | null) => {
+    setAbout(null)
+    game.path = []
+    if (!to) {
+      if (!game.form) return
+      const was = FORMS[game.form].name
+      game.form = null
+      setForm(null)
+      tell({ life: game.life, sound: 'back', say: { en: `${was.en}: changed back`, zh: `已解除变身：${was.zh}` } })
+      return
+    }
+    game.form = to
+    if (game.view === 'classic') game.yaw = 0
+    game.morph = { form: to, t: 0 }
+    game.close = { look: [game.x, 0.85, game.z], eye: [game.x, 1.9, game.z + 3.5], you: true }
+    setForm(to)
+    setForms((f) => (f.includes(to) ? f : [...f, to]))
+    setMorphing(true)
+    tell({ life: game.life, sound: 'morph' })
+    window.setTimeout(() => setToast((was) => ({ id: (was?.id ?? 0) + 1, say: FORMS[to].name, big: true })), MORPH * 880)
+  }, [game, tell])
   const act = useCallback((s: Spot | null) => {
     if (!s || game.busy) return
     const a = s.act
@@ -843,22 +871,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       tell({ life: game.life, sound: 'pop', say: PEOPLE[a.hero].say })
     } else if ('crew' in a) setAbout('crew')
     else if ('form' in a) {
-      if (game.form === a.form) {
-        game.form = null
-        setForm(null)
-        sfx.ding('back')
-        return
-      }
-      game.form = a.form
-      game.path = []
-      if (game.view === 'classic') game.yaw = 0
-      game.morph = { form: a.form, t: 0 }
-      game.close = { look: [game.x, 0.85, game.z], eye: [game.x, 1.9, game.z + 3.5], you: true }
-      setForm(a.form)
-      setMorphing(true)
-      const { name } = FORMS[a.form]
-      tell({ life: game.life, sound: 'morph' })
-      window.setTimeout(() => setToast((was) => ({ id: (was?.id ?? 0) + 1, say: name, big: true })), MORPH * 880)
+      change(game.form === a.form ? null : a.form)
     }
     else if ('ore' in a) {
       if (game.trek.cut || !game.trek.full(a.ore)) return
@@ -898,6 +911,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       window.setTimeout(() => setWatching(false), 5800)
     } else if ('raise' in a) {
       const n = game.city.raise()
+      if (n === 'come') setForms((f) => (f.includes('giant') ? f : [...f, 'giant']))
       if (n === 'come') tell({ life: game.life, sound: 'moon', say: { en: 'Somebody very tall heard you. Hold it up again', zh: '有个很高的人听见了。再举一次' } })
       else if (n === 'strike') sfx.ding('beam')
       else if (n === 'quiet') tell({ life: game.life, sound: 'miss', say: { en: 'All quiet. Let them rest', zh: '现在很太平，让人家歇一会儿' } })
@@ -920,7 +934,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     else if ('draw' in a) setTalk({ name: s.name, lines: [a.draw[Math.floor(Math.random() * a.draw.length)]], i: 0 })
     else if ('summon' in a) setCalled((c) => (c.includes(a.summon) ? c.filter((x) => x !== a.summon) : [...c, a.summon]))
     else setTalk({ name: s.name, lines: [{ en: 'This door leads out of the base.', zh: '从这扇门出去，就离开基地了。' }], i: 0, href: a.href })
-  }, [game, go, pet, machine, sfx, tell])
+  }, [game, go, pet, machine, sfx, tell, change])
   /** what happens when somebody picks up */
   const rich = useRef(false)
   const dial = (n: string): L => {
@@ -1080,6 +1094,13 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         if (talk) next()
         else if (!map) act(game.near)
       } else if (e.code === 'KeyV') turnView()
+      else if (e.code === 'KeyF' && !game.busy) {
+        // F: into your own change or the last one you learnt; F again: out
+        const ways = waysOf(hero, forms)
+        if (game.form) change(null)
+        else if (ways.length) change(PEOPLE[hero].form ?? ways[ways.length - 1])
+        else setAbout('state')
+      }
       else if (e.code === 'KeyP' && !about) setAbout('phone')
       else if (e.code === 'KeyM') setMap((m) => !m && !talk && !about)
       else if (e.code === 'KeyH') chat()
@@ -1107,7 +1128,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       window.removeEventListener('blur', blur)
       game.stick = { x: 0, y: 0 }
     }
-  }, [game, act, chat, next, turnView, about, talk, map, playing])
+  }, [game, act, chat, next, turnView, about, talk, map, playing, hero, forms, change])
 
   // music: a song per place and one for the console, started by the first click or key
   const song = playing ? 'arcade' : (station ?? area)
@@ -1314,6 +1335,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         </>
       )}
 
+      {ready && !map && !talk && !about && !warp && !playing && !changing && <Status hero={hero} form={form} touch={touch} onOpen={() => setAbout('state')} />}
       {area === 'planet' && <i ref={gauge} className="base-air" aria-hidden><b>{t({ en: 'Air', zh: '氧气' })}</b></i>}
       {toast && !talk && !map && !about && <p key={toast.id} className={`base-toast ${toast.big ? 'big' : ''}`} role="status">{t(toast.say)}</p>}
 
@@ -1360,6 +1382,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         </div>
       )}
 
+      {about === 'state' && <StatePanel hero={hero} form={form} forms={forms} onClose={() => setAbout(null)} onChange={change} />}
       {about === 'crew' && <CrewPanel crew={crew} onClose={() => setAbout(null)} onCrew={(c) => { setCrew(c); setTeam(c); sfx.ding('pick') }} />}
 
       {map && (

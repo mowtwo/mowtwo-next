@@ -44,6 +44,8 @@ export class Game {
   stick = { x: 0, y: 0 }
   /** the stick is held by a thumb, not by keys */
   thumb = false
+  /** the prompt on the page takes the place of the marker it belongs to */
+  labelled = false
   path: [number, number][] = []
   goal: Spot | null = null
   near: Spot | null = null

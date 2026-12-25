@@ -32,7 +32,7 @@ const VIEWS: { id: View; name: L; d: string }[] = [
   { id: 'first', name: { en: 'First person', zh: '第一人称' }, d: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12ZM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z' },
 ]
 const Icon = ({ d }: { d: string }) => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="0.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
     <path d={d} />
   </svg>
 )
@@ -113,7 +113,7 @@ function Marks({ game }: { game: Game }) {
       d.position.set(ox + s.x, oy + s.h + Math.sin(t * 2.4 + i) * 0.07, oz + s.z)
       d.rotation.y = t * 1.6
       // near the eye they would fill the view
-      d.scale.setScalar((near ? 1.6 : 1) * THREE.MathUtils.clamp((camera.position.distanceTo(d.position) - 0.6) / 9, 0.001, 1)).multiply(TALL)
+      d.scale.setScalar((near ? (game.labelled ? 0.001 : 1.6) : 1) * THREE.MathUtils.clamp((camera.position.distanceTo(d.position) - 0.6) / 9, 0.001, 1)).multiply(TALL)
       d.updateMatrix()
       m.setMatrixAt(i, d.matrix)
       m.setColorAt(i, near ? on : off)
@@ -392,7 +392,7 @@ const GUIDE: Record<AreaId, L[]> = {
   ship: [
     { en: 'Welcome aboard. Step onto the big ring and I will open the star map.', zh: '欢迎登船！站到中间的大圆台上，我就给你打开星图。' },
     { en: 'Four suits stand along the wall. Change into one and I change too.', zh: '墙边有四个角色舱，你换谁，我也跟着换一身。' },
-    { en: 'You can see this place three ways. The buttons are at the top right.', zh: '这里有三种视角可以看，按钮在右上角。' },
+    { en: 'You can see this place three ways. Tap the icon at the top right to change.', zh: '这里有三种视角可以看，点右上角的图标就能换。' },
   ],
   isle: [
     { en: 'There are three little ones by the landing. One of them would like to come along.', zh: '传送点右边有三只小家伙，挑一只带走吧。' },
@@ -408,7 +408,7 @@ type Talk = { name: L; lines: L[]; i: number; href?: string }
 
 export default function Base({ onLeave }: { onLeave: () => void }) {
   const { t, locale } = useLocale()
-  const [about, setAbout] = useState<'how' | 'save' | null>(null)
+  const [about, setAbout] = useState<'menu' | 'how' | 'save' | null>(null)
   const [first] = useState(readSave)
   const [game] = useState(() => {
     const g = new Game(AREAS[first.area])
@@ -431,6 +431,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const tag = useRef<HTMLButtonElement>(null)
   const stick = useRef<HTMLDivElement>(null)
   const onTouch = useCallback(() => setTouch(true), [])
+  useEffect(() => void (game.labelled = !touch), [game, touch])
   const time = useRef(0)
   const music = useRef<{ tune: ReturnType<typeof tuneFor>; from: number } | null>(null)
   const pal = useRef(new THREE.Vector3())
@@ -475,6 +476,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     setView(v)
     setHint(true)
   }, [game])
+  const turnView = useCallback(() => look(VIEWS[(VIEWS.findIndex((v) => v.id === game.view) + 1) % 3].id), [game, look])
   const go = useCallback((id: AreaId) => {
     setMap(false)
     if (id === game.area.id) return
@@ -535,14 +537,14 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         e.preventDefault()
         if (talk) next()
         else if (!map) act(game.near)
-      } else if (e.code === 'KeyV') look(VIEWS[(VIEWS.findIndex((v) => v.id === game.view) + 1) % 3].id)
+      } else if (e.code === 'KeyV') turnView()
       else if (e.code === 'KeyM') setMap((m) => !m && !talk && !about)
       else if (e.code === 'KeyH') chat()
       else if (e.code === 'Escape') {
         if (about) setAbout(null)
         else if (talk) setTalk(null)
         else if (map) setMap(false)
-        else onLeave()
+        else setAbout('menu')
       }
     }
     const up = (e: KeyboardEvent) => {
@@ -561,7 +563,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       window.removeEventListener('blur', blur)
       game.stick = { x: 0, y: 0 }
     }
-  }, [game, act, chat, next, look, onLeave, about, talk, map])
+  }, [game, act, chat, next, turnView, about, talk, map])
 
   // music: a tune per place, started by the first click or key
   const quiet = useRef(muted)
@@ -627,28 +629,39 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         </Canvas>
       </Guard>
       <div className={`base-warp ${warp ? 'on' : ''}`} />
-      {view === 'first' && !map && !talk && <i className="base-dot" aria-hidden />}
+      <i className="base-vig" aria-hidden />
+      {view === 'first' && !map && !talk && !about && <i className="base-dot" aria-hidden />}
 
-      <div className="base-bar">
-        {VIEWS.map((v) => (
-          <button key={v.id} className={view === v.id ? 'on' : ''} aria-pressed={view === v.id} aria-label={t(v.name)} data-name={t(v.name)} onClick={(e) => { e.currentTarget.blur(); look(v.id) }}>
-            <Icon d={v.d} />
+      {!map && !talk && !about && !warp && (
+        <div className="base-bar">
+          <button aria-label={t({ en: 'Change the view', zh: '切换视角' })} data-name={t(VIEWS.find((v) => v.id === view)!.name)} onClick={(e) => { e.currentTarget.blur(); turnView() }}>
+            <Icon d={VIEWS.find((v) => v.id === view)!.d} />
           </button>
-        ))}
-        <span />
-        <button className={about === 'how' ? 'on' : ''} aria-expanded={about === 'how'} aria-label={t({ en: 'How to play', zh: '玩法说明' })} data-name={t({ en: 'How to play', zh: '玩法说明' })} onClick={(e) => { e.currentTarget.blur(); setMap(false); setTalk(null); setAbout((a) => (a === 'how' ? null : 'how')) }}>
-          <Icon d="M9 9.2a3 3 0 1 1 4.3 2.7c-.9.5-1.3 1-1.3 2.1M12 17.5v.1" />
-        </button>
-        <button className={about === 'save' ? 'on' : ''} aria-expanded={about === 'save'} aria-label={t({ en: 'Save', zh: '存档' })} data-name={t({ en: 'Save', zh: '存档' })} onClick={(e) => { e.currentTarget.blur(); setMap(false); setTalk(null); setAbout((a) => (a === 'save' ? null : 'save')) }}>
-          <Icon d="M5 4h11l3 3v13H5ZM8 4v5h7V4M8 20v-6h8v6" />
-        </button>
-        <button aria-label={muted ? t({ en: 'Sound off', zh: '声音：关' }) : t({ en: 'Sound on', zh: '声音：开' })} data-name={muted ? t({ en: 'Sound off', zh: '声音：关' }) : t({ en: 'Sound on', zh: '声音：开' })} onClick={(e) => { e.currentTarget.blur(); setMuted((m) => !m) }}>
-          <Icon d={muted ? 'M4 9.5v5h3.5L12 19V5L7.5 9.5ZM16 9.5l5 5M21 9.5l-5 5' : 'M4 9.5v5h3.5L12 19V5L7.5 9.5ZM15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11'} />
-        </button>
-        <button aria-label={t({ en: 'Leave', zh: '离开基地' })} data-name={t({ en: 'Leave', zh: '离开基地' })} onClick={onLeave}>
-          <Icon d="M6 6l12 12M18 6 6 18" />
-        </button>
-      </div>
+          <button aria-label={t({ en: 'Menu', zh: '菜单' })} data-name={t({ en: 'Menu', zh: '菜单' })} onClick={(e) => { e.currentTarget.blur(); setAbout('menu') }}>
+            <Icon d="M4 7.5h16M8 12h12M12 16.5h8" />
+          </button>
+        </div>
+      )}
+      {about === 'menu' && (
+        <div className="base-map" onClick={(e) => e.target === e.currentTarget && setAbout(null)}>
+          <div className="base-menu">
+            <button autoFocus onClick={() => setAbout(null)}>{t({ en: 'Resume', zh: '继续' })}</button>
+            <button onClick={() => { setAbout(null); setMap(true) }}>{t({ en: 'Star map', zh: '星图' })}</button>
+            <div className="base-views">
+              {VIEWS.map((v) => (
+                <button key={v.id} className={view === v.id ? 'on' : ''} aria-pressed={view === v.id} onClick={() => look(v.id)}>
+                  <Icon d={v.d} />
+                  {t(v.name)}
+                </button>
+              ))}
+            </div>
+            <button onClick={() => setAbout('save')}>{t({ en: 'Save', zh: '存档' })}</button>
+            <button onClick={() => setAbout('how')}>{t({ en: 'How to play', zh: '玩法说明' })}</button>
+            <button onClick={() => setMuted((m) => !m)}>{muted ? t({ en: 'Sound: off', zh: '声音 关' }) : t({ en: 'Sound: on', zh: '声音 开' })}</button>
+            <button onClick={onLeave}>{t({ en: 'Leave the base', zh: '离开基地' })}</button>
+          </div>
+        </div>
+      )}
 
       {ready && !warp && !about && !map && (
         <p key={area} className="base-place" aria-hidden>
@@ -656,10 +669,10 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
           <small>{t(STARS.find((s) => s.go === area)!.note)}</small>
         </p>
       )}
-      {hint && !near && !map && !talk && !warp && <p key={view} className="base-hint">{t(tips[view])}</p>}
-      {near && !map && !talk && !warp && (
+      {hint && !near && !map && !talk && !about && !warp && <p key={view} className="base-hint">{t(tips[view])}</p>}
+      {!touch && near && !map && !talk && !about && !warp && (
         <button ref={tag} key={near.id} className="base-use" onClick={() => act(near)}>
-          <kbd>{touch ? '' : 'E'}</kbd>
+          <kbd>E</kbd>
           <i />
           <span>{t(pet && near.id === pet ? { en: 'Let it stay here', zh: '让它留在这里' } : near.name)}</span>
         </button>
@@ -668,8 +681,9 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         <>
           <Stick at={stick} />
           {near && (
-            <button className="base-act" aria-label={t(near.name)} onClick={() => act(near)}>
+            <button className="base-act" onClick={() => act(near)}>
               <Icon d="M9 11.500V5.2a1.6 1.6 0 0 1 3.2 0V10l4.900 1.1a2.2 2.2 0 0 1 1.7 2.5L18 18.5a3 3 0 0 1-3 2.5h-2.6a3 3 0 0 1-2.3-1.1L5.600 14.5a1.5 1.5 0 0 1 2.2-2Z" />
+              <span>{t(pet && near.id === pet ? { en: 'Let it stay here', zh: '让它留在这里' } : near.name)}</span>
             </button>
           )}
         </>
@@ -685,7 +699,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
               <button onClick={() => setTalk(null)}>{t({ en: 'Stay', zh: '再待会儿' })}</button>
             </div>
           ) : (
-            <i aria-hidden>▾</i>
+            <i aria-hidden />
           )}
         </div>
       )}

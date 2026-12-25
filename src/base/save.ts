@@ -1,0 +1,59 @@
+import type { AreaId, HeroId, PetId, View } from './game'
+
+/** The save: kept in this browser, exportable as a file, and in the cloud for those who sign in. */
+export type Save = {
+  v: 1
+  hero: HeroId
+  pet: PetId | null
+  view: View
+  area: AreaId
+  muted: boolean
+  /** when it last changed; 0 = never touched */
+  at: number
+  /** `at` of the cloud copy this one agrees with; 0 = never synced */
+  synced: number
+}
+const KEY = 'm2.base'
+export const FRESH: Save = { v: 1, hero: 'tin', pet: null, view: 'classic', area: 'ship', muted: false, at: 0, synced: 0 }
+
+const one = <T extends string>(all: readonly T[], x: unknown, or: T): T => all.find((a) => a === x) ?? or
+const when = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x > 0 ? x : 0)
+/** files and servers can hold anything: keep what we know, drop the rest */
+export function clean(x: unknown): Save | null {
+  if (typeof x !== 'object' || x === null) return null
+  const s = x as Record<string, unknown>
+  if (typeof s.hero !== 'string') return null
+  return {
+    v: 1,
+    hero: one(['tin', 'mole', 'elf', 'nova'] as const, s.hero, FRESH.hero),
+    pet: (['leaf', 'ember', 'drop'] as const).find((p) => p === s.pet) ?? null,
+    view: one(['classic', 'third', 'first'] as const, s.view, FRESH.view),
+    area: one(['ship', 'isle', 'quay'] as const, s.area, FRESH.area),
+    muted: s.muted === true,
+    at: when(s.at),
+    synced: when(s.synced),
+  }
+}
+export function readSave(): Save {
+  try {
+    return clean(JSON.parse(localStorage.getItem(KEY) ?? 'null')) ?? FRESH
+  } catch {
+    return FRESH
+  }
+}
+export function writeSave(s: Save) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(s))
+  } catch {
+    /* private mode: it lasts as long as the page */
+  }
+}
+export const sameGame = (a: Save, b: Save) => (['hero', 'pet', 'view', 'area', 'muted'] as const).every((k) => a[k] === b[k])
+
+/** which copy wins when this browser meets the cloud */
+export function meet(local: Save, cloud: Save | null): 'push' | 'pull' | 'ask' | 'same' {
+  if (!cloud) return 'push'
+  if (local.synced === cloud.at) return local.at === cloud.at ? 'same' : 'push'
+  if (local.at === 0 || local.at === local.synced) return 'pull' // nothing new here
+  return sameGame(local, cloud) ? 'pull' : 'ask'
+}

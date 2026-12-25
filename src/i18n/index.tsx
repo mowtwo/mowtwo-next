@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { LocaleContext, type Ctx } from './context.ts'
 
-import { HOME, SEO } from '../data/seo.ts'
+import { BASE_SEO, HOME, isBase, SEO } from '../data/seo.ts'
 import type { L, Locale } from './types.ts'
 export type { L, Locale }
 
@@ -34,7 +34,7 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     document.documentElement.lang = locale === 'zh' ? 'zh-CN' : 'en'
-    document.title = SEO[locale].title
+    document.title = (isBase(window.location.pathname) ? BASE_SEO : SEO)[locale].title
   }, [locale])
 
   const value = useMemo<Ctx>(() => ({ locale, setLocale, t: (s) => s[locale] }), [locale, setLocale])

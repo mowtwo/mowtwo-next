@@ -1,6 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "redirects": [{ "source": "/blog/", "destination": "/blog", "permanent": true }],
+  "redirects": [
+    { "source": "/blog/", "destination": "/blog", "permanent": true },
+    { "source": "/secret-base/", "destination": "/secret-base", "permanent": true },
+    { "source": "/zh/secret-base/", "destination": "/zh/secret-base", "permanent": true }
+  ],
   "rewrites": [
     { "source": "/blog", "destination": "https://mowtwo-blog-mowtwos-projects.vercel.app/blog" },
     { "source": "/blog/:path*", "destination": "https://mowtwo-blog-mowtwos-projects.vercel.app/blog/:path*" }

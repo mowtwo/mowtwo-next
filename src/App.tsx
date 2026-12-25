@@ -10,23 +10,31 @@ import { useAudio } from './audio/useAudio'
 import { useStory } from './story/useStory'
 import { type Project } from './data/content'
 import { openingEgg, rememberSeen, type Egg } from './eggs'
+import { BASE, BASE_SEO, HOME, isBase, SEO } from './data/seo'
+import { useLocale } from './i18n/context'
 
 // three.js and the scene are most of the code: fetched behind the preloader. No WebGL chunk → the text still works.
 type WorldType = ComponentType<ComponentProps<typeof import('./three/World').default>>
 const worldChunk: Promise<{ default: WorldType }> = import('./three/World').catch(() => ({ default: () => null }))
 const World = lazy(() => worldChunk)
+const Base = lazy(() => import('./base/Base'))
 
 export type Stage = 'loading' | 'egg' | 'standby' | 'film'
 
 export default function App() {
-  const [stage, setStage] = useState<Stage>('loading')
+  const { locale } = useLocale()
+  // the secret base has its own address; everything else is the front page
+  const [base, setBase] = useState(() => isBase(window.location.pathname))
+  // came straight to the base: the film behind it is only built once you leave
+  const [direct, setDirect] = useState(base)
+  const [stage, setStage] = useState<Stage>(base ? 'egg' : 'loading')
   const [selected, setSelected] = useState<Project | null>(null)
   const { on, toggle, setUnderwater, setIntensity, levelRef } = useAudio()
   const { storyRef, act } = useStory()
   const pointerRef = useRef({ x: 0, y: 0 })
 
   // festival eggs: the dock offers them; one may also open by itself after loading (see eggs/index.tsx)
-  const [opening] = useState(openingEgg)
+  const [opening] = useState(() => (base ? null : openingEgg()))
   const [egg, setEgg] = useState<Egg | null>(null)
   const [worldReady, setWorldReady] = useState(false)
   useEffect(() => {
@@ -99,6 +107,45 @@ export default function App() {
     if (b.stage === 'film') requestAnimationFrame(() => window.scrollTo(0, b.y))
   }, [toggle])
   const eggGone = useCallback(() => setEgg(null), [])
+
+  // the secret base: five knocks on the robot's forehead (see World > Rig), or its address.
+  // The address follows it, so back and forward work and the page can be shared.
+  const openBase = useCallback(() => {
+    back.current = { stage, y: window.scrollY, music: onRef.current }
+    if (onRef.current) toggle()
+    setBase(true)
+    setStage('egg')
+    document.title = BASE_SEO[locale].title
+  }, [stage, toggle, locale])
+  const closeBase = useCallback(() => {
+    setBase(false)
+    setDirect(false)
+    leaveEgg()
+    document.title = SEO[locale].title
+  }, [leaveEgg, locale])
+  useEffect(() => {
+    const knock = () => {
+      if (stage !== 'film') return
+      window.history.pushState({ knocked: true }, '', BASE[locale])
+      openBase()
+    }
+    const moved = () => {
+      const want = isBase(window.location.pathname)
+      if (want && !base && stage !== 'loading') openBase()
+      if (!want && base) closeBase()
+    }
+    window.addEventListener('m2:knock', knock)
+    window.addEventListener('popstate', moved)
+    return () => {
+      window.removeEventListener('m2:knock', knock)
+      window.removeEventListener('popstate', moved)
+    }
+  }, [stage, base, locale, openBase, closeBase])
+  const leaveBase = useCallback(() => {
+    if ((window.history.state as { knocked?: boolean } | null)?.knocked) return window.history.back() // → popstate
+    window.history.replaceState(null, '', HOME[locale])
+    closeBase()
+  }, [closeBase, locale])
 
   // at the very top, keep pulling up → back to standby
   useEffect(() => {
@@ -191,12 +238,16 @@ export default function App() {
       {stage === 'film' && <GearDial storyRef={storyRef} act={act} audioOn={on || soundWanted} onToggleAudio={toggleSound} />}
 
       <main className={`film ${stage === 'film' ? 'in' : ''}`} aria-hidden={stage !== 'film'}>
-        <ActForge />
-        <ActClockwork />
-        <ActCircuit />
-        <ActNeural />
-        <ActOrbit onOpen={setSelected} />
-        <ActSignal />
+        {!direct && (
+          <>
+            <ActForge />
+            <ActClockwork />
+            <ActCircuit />
+            <ActNeural />
+            <ActOrbit onOpen={setSelected} />
+            <ActSignal />
+          </>
+        )}
       </main>
 
       <ProjectDetail project={selected} onClose={() => setSelected(null)} />
@@ -204,6 +255,11 @@ export default function App() {
       {stage === 'standby' && <Standby onEnter={enter} />}
       {stage === 'loading' && <Preloader ready={worldReady} onDone={loaded} />}
       {(stage === 'standby' || stage === 'film') && !selected && <Dock onEgg={playEgg} />}
+      {base && (
+        <Suspense fallback={<div style={{ position: 'fixed', inset: 0, zIndex: 95, background: '#070b1c' }} />}>
+          <Base onLeave={leaveBase} />
+        </Suspense>
+      )}
       {egg && (
         <Suspense fallback={null}>
           <egg.Player onLeave={leaveEgg} onGone={eggGone} />

@@ -1,0 +1,661 @@
+import { PerformanceMonitor } from '@react-three/drei'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { Bloom, EffectComposer } from '@react-three/postprocessing'
+import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import * as THREE from 'three'
+import { useLocale } from '../i18n/context'
+import type { L } from '../i18n/types'
+import { BASE_SEO } from '../data/seo'
+import { AREAS, PODS, STARS } from './areas/rules'
+import Ship from './areas/Ship'
+import { type AreaId, Game, type HeroId, type PetId, type Spot, type View } from './game'
+import { Helper } from './Helper'
+import { Hero } from './Hero'
+import { Pet } from './Pet'
+import { useCloud } from './cloud'
+import { readSave, sameGame, type Save, writeSave } from './save'
+import SavePanel from './SavePanel'
+import { tuneFor } from './tunes'
+import './base.css'
+
+/**
+ * The secret base: a teleport deck and the places it reaches. One set of models, three ways to
+ * see it: from above like an old web game, over the shoulder, or through the eyes.
+ */
+const Isle = lazy(() => import('./areas/Isle'))
+const Quay = lazy(() => import('./areas/Quay'))
+
+const VIEWS: { id: View; name: L; d: string }[] = [
+  { id: 'classic', name: { en: 'Classic view', zh: '经典视角' }, d: 'M12 4 21 9 12 14 3 9ZM3 14l9 5 9-5' },
+  { id: 'third', name: { en: 'Third person', zh: '第三人称' }, d: 'M12 8.5a2.8 2.8 0 1 0 0-5.6 2.8 2.8 0 0 0 0 5.6ZM6 21v-4a6 6 0 0 1 12 0v4' },
+  { id: 'first', name: { en: 'First person', zh: '第一人称' }, d: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12ZM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z' },
+]
+const Icon = ({ d }: { d: string }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d={d} />
+  </svg>
+)
+/* ----------------------------------------------------------- in 3D -- */
+
+const HEAD = 1.25
+function Rig({ game }: { game: Game }) {
+  const v = useMemo(() => ({ at: new THREE.Vector3(), eye: new THREE.Vector3(), want: new THREE.Vector3(), look: new THREE.Vector3(), aim: new THREE.Vector3() }), [])
+  const last = useRef<unknown>(null)
+  useFrame(({ camera, size }, dt) => {
+    const cam = camera as THREE.PerspectiveCamera
+    game.step(Math.min(dt, 0.05))
+    const { area, view, look } = game
+    const [ox, oy, oz] = area.origin ?? [0, 0, 0]
+    v.at.set(ox + game.x, oy + game.height, oz + game.z)
+    const slim = size.width / size.height < 0.8
+    let fov = 60
+    if (view === 'classic') {
+      fov = slim ? 34 : 26
+      // follow, but stop at the edges so the place fills the screen
+      const d = area.roof ? 21.5 : slim ? 27 : 28
+      const lim = (h: number, seen: number) => Math.max(0, h - seen)
+      const halfW = Math.tan((fov / 2) * (Math.PI / 180)) * d * (size.width / size.height)
+      const lx = lim(area.half[0] + 0.6, halfW)
+      v.look.set(ox + THREE.MathUtils.clamp(game.x, -lx, lx), oy + 0.9, oz + THREE.MathUtils.clamp(game.z, -area.half[1] + 5.4, area.half[1] - (area.roof ? 5.3 : 4.4)) - (area.disc ? 2.6 : 0))
+      const tilt = area.disc ? 0.5 : 0.6
+      v.want.set(v.look.x, v.look.y + d * tilt, v.look.z + d * Math.sqrt(1 - tilt * tilt))
+    } else {
+      const c = Math.cos(look.pitch)
+      v.aim.set(Math.sin(look.yaw) * c, -Math.sin(look.pitch), Math.cos(look.yaw) * c)
+      v.eye.copy(v.at)
+      v.eye.y += HEAD
+      if (view === 'first') {
+        fov = slim ? 78 : 68
+        v.want.copy(v.eye)
+        v.look.copy(v.eye).add(v.aim)
+      } else {
+        let far = slim ? look.zoom + 1 : look.zoom
+        // indoors, come closer rather than go through a wall
+        if (area.roof) {
+          const inside = (k: number) => Math.abs(game.x - v.aim.x * k) < area.half[0] + 0.1 && Math.abs(game.z - v.aim.z * k) < area.half[1] + 0.1 && HEAD - v.aim.y * k < area.roof!
+          while (far > 0.8 && !inside(far)) far -= 0.1
+        }
+        v.want.copy(v.eye).addScaledVector(v.aim, -far)
+        v.want.y = Math.max(oy + 0.3, v.want.y + 0.25)
+        v.look.copy(v.eye).addScaledVector(v.aim, 3)
+      }
+    }
+    const jump = last.current !== area
+    last.current = area
+    // first person must not lag behind the mouse
+    const k = jump || (view === 'first' && cam.position.distanceTo(v.want) < 0.4) ? 1 : 1 - Math.exp(-dt * (view === 'classic' ? 5 : 14))
+    cam.position.lerp(v.want, k)
+    if (jump) cam.userData.look = v.look.clone()
+    const l = (cam.userData.look ??= v.look.clone()) as THREE.Vector3
+    l.lerp(v.look, k)
+    cam.lookAt(l)
+    if (Math.abs(cam.fov - fov) > 0.05) {
+      cam.fov += (fov - cam.fov) * (jump ? 1 : 1 - Math.exp(-dt * 8))
+      cam.updateProjectionMatrix()
+    }
+  }, -1)
+  return null
+}
+
+/** a small light above everything you can use; the one in reach is bigger */
+function Marks({ game }: { game: Game }) {
+  const mesh = useRef<THREE.InstancedMesh>(null)
+  const { geo, d, on, off } = useMemo(() => ({ geo: new THREE.OctahedronGeometry(0.13), d: new THREE.Object3D(), on: new THREE.Color(3, 1.9, 0.5), off: new THREE.Color(0.5, 1.7, 2.2) }), [])
+  useFrame(({ clock, camera }) => {
+    const m = mesh.current
+    if (!m) return
+    const t = clock.elapsedTime
+    const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
+    m.count = game.area.spots.length
+    game.area.spots.forEach((s, i) => {
+      const near = game.near === s
+      d.position.set(ox + s.x, oy + s.h + Math.sin(t * 2.4 + i) * 0.07, oz + s.z)
+      d.rotation.y = t * 1.6
+      // near the eye they would fill the view
+      d.scale.setScalar((near ? 1.6 : 1) * THREE.MathUtils.clamp((camera.position.distanceTo(d.position) - 0.6) / 9, 0.001, 1)).multiply(TALL)
+      d.updateMatrix()
+      m.setMatrixAt(i, d.matrix)
+      m.setColorAt(i, near ? on : off)
+    })
+    m.instanceMatrix.needsUpdate = true
+    if (m.instanceColor) m.instanceColor.needsUpdate = true
+  })
+  return (
+    <instancedMesh ref={mesh} args={[geo, undefined, 24]} frustumCulled={false}>
+      <meshBasicMaterial toneMapped={false} />
+    </instancedMesh>
+  )
+}
+const TALL = new THREE.Vector3(1, 1.5, 1)
+
+/** where you asked to go */
+function Target({ game }: { game: Game }) {
+  const ring = useRef<THREE.Mesh>(null)
+  useFrame(({ clock }) => {
+    const m = ring.current
+    if (!m) return
+    const end = game.path.at(-1)
+    m.visible = !!end
+    if (!end) return
+    const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
+    m.position.set(ox + end[0], oy + 0.05 + (game.area.steps?.some((s) => Math.hypot(end[0] - s.x, end[1] - s.z) < s.r) ? 0.19 : 0), oz + end[1])
+    m.scale.setScalar(1 + Math.sin(clock.elapsedTime * 7) * 0.12)
+  })
+  return (
+    <mesh ref={ring} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
+      <ringGeometry args={[0.22, 0.3, 28]} />
+      <meshBasicMaterial color={[2.4, 1.8, 0.6]} toneMapped={false} />
+    </mesh>
+  )
+}
+
+function You({ game, hero, pet }: { game: Game; hero: HeroId; pet: PetId | null }) {
+  const pal = useRef({ x: 0, z: 0, area: null as unknown })
+  return (
+    <>
+      <Hero
+        id={hero}
+        pose={(g) => {
+          const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
+          g.position.set(ox + game.x, THREE.MathUtils.lerp(g.position.y, oy + game.height, 0.35), oz + game.z)
+          g.rotation.y = game.yaw
+          return { pace: game.pace, show: game.view !== 'first' }
+        }}
+      />
+      {pet && (
+        <Pet
+          id={pet}
+          pose={(g, t, dt) => {
+            const p = pal.current
+            const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
+            if (p.area !== game.area) Object.assign(p, { x: game.x + 0.7, z: game.z + 0.3, area: game.area })
+            const [dx, dz] = [game.x - p.x, game.z - p.z]
+            const d = Math.hypot(dx, dz)
+            const go = Math.max(0, d - 1)
+            if (go > 0.01) {
+              const k = Math.min(1, dt * 5) * (go / d)
+              p.x += dx * k
+              p.z += dz * k
+            }
+            g.rotation.y = Math.atan2(dx, dz)
+            const hop = Math.min(1, go * 3)
+            g.position.set(ox + p.x, oy + Math.abs(Math.sin(t * 9)) * 0.16 * hop + Math.sin(t * 2) * 0.01 + 0.01, oz + p.z)
+          }}
+        />
+      )}
+    </>
+  )
+}
+
+/** mouse and touch on the picture itself */
+function Hands({ game, onUse, pal, onPal }: { game: Game; onUse: () => void; pal: React.RefObject<THREE.Vector3>; onPal: () => void }) {
+  const { gl, camera, size } = useThree()
+  const st = useRef({ camera, size, onUse, onPal })
+  useEffect(() => {
+    st.current = { camera, size, onUse, onPal }
+  })
+  useEffect(() => {
+    const el = gl.domElement
+    const ray = new THREE.Raycaster()
+    const [ndc, hit, tmp] = [new THREE.Vector2(), new THREE.Vector3(), new THREE.Vector3()]
+    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0))
+    let press: { id: number; x: number; y: number; lx: number; ly: number; moved: boolean } | null = null
+    const turn = (dx: number, dy: number, k: number) => {
+      game.look.yaw -= dx * k
+      game.look.pitch = THREE.MathUtils.clamp(game.look.pitch + dy * k, game.view === 'first' ? -1.2 : -0.25, 1.2)
+    }
+    const pick = (cx: number, cy: number) => {
+      const { camera: cam, size: s } = st.current
+      const r = el.getBoundingClientRect()
+      const [px, py] = [cx - r.left, cy - r.top]
+      const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
+      ray.setFromCamera(ndc.set((px / s.width) * 2 - 1, 1 - (py / s.height) * 2), cam)
+      plane.constant = -oy
+      const ground = ray.ray.intersectPlane(plane, hit)
+      let best: Spot | null = null
+      let bd = 40
+      for (const spot of game.area.spots) {
+        for (const h of [spot.h, spot.h * 0.55, 0.2]) {
+          tmp.set(ox + spot.x, oy + h, oz + spot.z).project(cam)
+          if (tmp.z > 1) continue
+          const d = Math.hypot((tmp.x * 0.5 + 0.5) * s.width - px, (0.5 - tmp.y * 0.5) * s.height - py)
+          if (d < bd) [best, bd] = [spot, d]
+        }
+      }
+      tmp.copy(pal.current).project(cam)
+      const friend = tmp.z < 1 && Math.hypot((tmp.x * 0.5 + 0.5) * s.width - px, (0.5 - tmp.y * 0.5) * s.height - py) < (game.view === 'classic' ? 24 : 46)
+      return { friend, ground: ground && ground.distanceTo(cam.position) < 60 ? ([ground.x - ox, ground.z - oz] as const) : null, spot: best }
+    }
+    const down = (e: PointerEvent) => {
+      if (game.busy || press) return
+      press = { id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, moved: false }
+    }
+    const move = (e: PointerEvent) => {
+      if (document.pointerLockElement === el) return void (!game.busy && turn(e.movementX, e.movementY, 0.0024))
+      if (!press || press.id !== e.pointerId) {
+        if (e.pointerType === 'mouse' && e.target === el) el.style.cursor = !game.busy && pick(e.clientX, e.clientY).spot ? 'pointer' : game.view === 'classic' ? 'default' : 'grab'
+        return
+      }
+      if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) press.moved = true
+      if (press.moved && game.view !== 'classic') turn(e.clientX - press.lx, e.clientY - press.ly, e.pointerType === 'mouse' ? 0.005 : 0.007)
+      press.lx = e.clientX
+      press.ly = e.clientY
+    }
+    const up = (e: PointerEvent) => {
+      if (!press || press.id !== e.pointerId) return
+      const tap = !press.moved
+      press = null
+      if (!tap || e.type === 'pointercancel' || game.busy) return
+      if (document.pointerLockElement === el) return st.current.onUse()
+      const { ground, spot, friend } = pick(e.clientX, e.clientY)
+      if (friend) return st.current.onPal()
+      if (spot && spot === game.near) return st.current.onUse()
+      if (spot) return game.walkTo(spot.x, spot.z, spot)
+      // the mouse looks around by itself in first person, as in any shooter
+      if (game.view === 'first' && e.pointerType === 'mouse') return void Promise.resolve(el.requestPointerLock?.()).catch(() => {})
+      if (ground) game.walkTo(ground[0], ground[1])
+    }
+    const wheel = (e: WheelEvent) => {
+      if (game.view === 'third') game.look.zoom = THREE.MathUtils.clamp(game.look.zoom + e.deltaY * 0.004, 2, 7)
+    }
+    el.addEventListener('pointerdown', down)
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up)
+    el.addEventListener('wheel', wheel, { passive: true })
+    return () => {
+      el.removeEventListener('pointerdown', down)
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', up)
+      el.removeEventListener('wheel', wheel)
+      if (document.pointerLockElement === el) document.exitPointerLock()
+    }
+  }, [gl, game, pal])
+  return null
+}
+
+function Clock({ time, onTick }: { time: React.RefObject<number>; onTick: (t: number) => void }) {
+  useFrame((_, dt) => {
+    // oxlint-disable-next-line react/immutability
+    time.current += Math.min(dt, 0.1)
+    onTick(time.current)
+  }, -2)
+  return null
+}
+
+/* ------------------------------------------------------------ page -- */
+
+class Guard extends Component<{ onFail: () => void; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  componentDidCatch() {
+    this.props.onFail()
+  }
+  render() {
+    return this.state.failed ? null : this.props.children
+  }
+}
+
+function Stick({ game }: { game: Game }) {
+  const [knob, setKnob] = useState({ x: 0, y: 0 })
+  const move = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
+    const r = e.currentTarget.getBoundingClientRect()
+    let [x, y] = [(e.clientX - r.left - r.width / 2) / (r.width / 2), (e.clientY - r.top - r.height / 2) / (r.height / 2)]
+    const l = Math.max(1, Math.hypot(x, y))
+    x /= l
+    y /= l
+    setKnob({ x, y })
+    game.stick = Math.hypot(x, y) < 0.18 ? { x: 0, y: 0 } : { x, y: -y }
+  }
+  const end = () => {
+    setKnob({ x: 0, y: 0 })
+    game.stick = { x: 0, y: 0 }
+  }
+  useEffect(() => () => void (game.stick = { x: 0, y: 0 }), [game])
+  return (
+    <div className="base-stick" onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); move(e) }} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
+      <i style={{ transform: `translate(${knob.x * 34}px, ${knob.y * 34}px)` }} />
+    </div>
+  )
+}
+
+const MOVES: Record<string, [number, number]> = { KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] }
+const HELPER: L = { en: 'M2, your helper', zh: '助手 M2' }
+const GUIDE: Record<AreaId, L[]> = {
+  ship: [
+    { en: 'Welcome aboard. Step onto the big ring and I will open the star map.', zh: '欢迎登船！站到中间的大圆台上，我就给你打开星图。' },
+    { en: 'Four suits stand along the wall. Change into one and I change too.', zh: '墙边有四个角色舱，你换谁，我也跟着换一身。' },
+    { en: 'You can see this place three ways. The buttons are at the top right.', zh: '这里有三种视角可以看，按钮在右上角。' },
+  ],
+  isle: [
+    { en: 'There are three little ones by the landing. One of them would like to come along.', zh: '传送点右边有三只小家伙，挑一只带走吧。' },
+    { en: 'The carpet leads to the castle; the burrow and the farm are on the left.', zh: '红毯通向城堡，左边是地洞和菜地，右边有许愿池。' },
+  ],
+  quay: [
+    { en: 'I live here. That big mask on the plinth is me, on my serious days.', zh: '这里是我家。台子上那个大面具也是我，上班时的样子。' },
+    { en: 'The letterbox goes to the blog, the flasks go to the Giggle Lab.', zh: '信箱通向博客，那排瓶子通向 Giggle Lab。' },
+  ],
+}
+const coarse = () => window.matchMedia('(pointer: coarse)').matches
+type Talk = { name: L; lines: L[]; i: number; href?: string }
+
+export default function Base({ onLeave }: { onLeave: () => void }) {
+  const { t, locale } = useLocale()
+  const [about, setAbout] = useState<'how' | 'save' | null>(null)
+  const [first] = useState(readSave)
+  const [game] = useState(() => {
+    const g = new Game(AREAS[first.area])
+    g.setView(first.view)
+    return g
+  })
+  useEffect(() => void (import.meta.env.DEV && Object.assign(window, { m2base: game })), [game])
+  const [area, setArea] = useState<AreaId>(first.area)
+  const [view, setView] = useState<View>(first.view)
+  const [{ hero, pet }, setWho] = useState(() => ({ hero: first.hero, pet: first.pet }))
+  const [near, setNear] = useState<Spot | null>(null)
+  const [map, setMap] = useState(false)
+  const [talk, setTalk] = useState<Talk | null>(null)
+  const [warp, setWarp] = useState(false)
+  const [ready, setReady] = useState(false)
+  const [muted, setMuted] = useState(first.muted)
+  const [hint, setHint] = useState(true)
+  const [touch] = useState(coarse)
+  const [dpr, setDpr] = useState(() => (touch ? 1.5 : 1.75))
+  const time = useRef(0)
+  const music = useRef<{ tune: ReturnType<typeof tuneFor>; from: number } | null>(null)
+  const pal = useRef(new THREE.Vector3())
+
+  useEffect(() => {
+    game.busy = map || warp || !!about || !!talk
+    if (game.busy && document.pointerLockElement) document.exitPointerLock()
+  }, [game, map, warp, about, talk])
+
+  // the save follows whatever changes; loading one puts it back into the game
+  const kept = useRef(first)
+  const [saved, setSaved] = useState(first)
+  const apply = useCallback((s: Save) => {
+    kept.current = s
+    writeSave(s)
+    setSaved(s)
+    if (game.area.id !== s.area) game.enter(AREAS[s.area])
+    if (game.view !== s.view) game.setView(s.view)
+    setArea(s.area)
+    setView(s.view)
+    setMuted(s.muted)
+    setWho({ hero: s.hero, pet: s.pet })
+  }, [game])
+  const cloud = useCloud(kept, apply)
+  const { touch: upload, other } = cloud
+  useEffect(() => {
+    const now: Save = { ...kept.current, hero, pet, view, area, muted }
+    if (sameGame(now, kept.current)) return
+    kept.current = { ...now, at: Date.now() }
+    writeSave(kept.current)
+    setSaved(kept.current)
+    upload()
+  }, [hero, pet, view, area, muted, upload])
+  // two different saves: this needs an answer, so show it
+  useEffect(() => {
+    if (other) setAbout('save')
+  }, [other])
+
+  const look = useCallback((v: View) => {
+    if (v !== 'first' && document.pointerLockElement) document.exitPointerLock()
+    game.setView(v)
+    setView(v)
+    setHint(true)
+  }, [game])
+  const go = useCallback((id: AreaId) => {
+    setMap(false)
+    if (id === game.area.id) return
+    setWarp(true)
+    window.setTimeout(() => {
+      game.enter(AREAS[id])
+      setArea(id)
+      window.setTimeout(() => setWarp(false), 450)
+    }, 650)
+  }, [game])
+  const act = useCallback((s: Spot | null) => {
+    if (!s || game.busy) return
+    const a = s.act
+    if ('map' in a) setMap(true)
+    else if ('go' in a) go(a.go)
+    else if ('hero' in a) setWho((w) => ({ ...w, hero: a.hero }))
+    else if ('pet' in a) setWho((w) => ({ ...w, pet: w.pet === a.pet ? null : a.pet }))
+    else if ('say' in a) setTalk({ name: s.name, lines: a.say, i: 0 })
+    else setTalk({ name: s.name, lines: [{ en: 'This door leads out of the base.', zh: '从这扇门出去，就离开基地了。' }], i: 0, href: a.href })
+  }, [game, go])
+  useEffect(() => {
+    game.onArrive = act
+    game.onNear = setNear
+  }, [game, act])
+  /** the helper says something about the place, a different line each time */
+  const said = useRef(0)
+  const chat = useCallback(() => {
+    if (game.busy) return
+    const lines = GUIDE[game.area.id]
+    setTalk({ name: HELPER, lines: [lines[said.current++ % lines.length]], i: 0 })
+  }, [game])
+  const next = useCallback(() => setTalk((k) => (k && !k.href && k.i < k.lines.length - 1 ? { ...k, i: k.i + 1 } : null)), [])
+
+  useEffect(() => {
+    if (!hint) return
+    const id = window.setTimeout(() => setHint(false), 7000)
+    return () => window.clearTimeout(id)
+  }, [hint, view])
+
+  // keys
+  useEffect(() => {
+    const held = new Set<string>()
+    const steer = () => {
+      let [x, y] = [0, 0]
+      for (const k of held) [x, y] = [x + MOVES[k][0], y + MOVES[k][1]]
+      game.stick = { x, y }
+    }
+    const down = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      if (e.code in MOVES) {
+        e.preventDefault()
+        held.add(e.code)
+        return steer()
+      }
+      if (e.repeat) return
+      const onButton = e.target instanceof HTMLElement && !!e.target.closest('a, button')
+      if (e.code === 'KeyE' || ((e.code === 'Space' || e.code === 'Enter') && !onButton)) {
+        e.preventDefault()
+        if (talk) next()
+        else if (!map) act(game.near)
+      } else if (e.code === 'KeyV') look(VIEWS[(VIEWS.findIndex((v) => v.id === game.view) + 1) % 3].id)
+      else if (e.code === 'KeyM') setMap((m) => !m && !talk && !about)
+      else if (e.code === 'KeyH') chat()
+      else if (e.code === 'Escape') {
+        if (about) setAbout(null)
+        else if (talk) setTalk(null)
+        else if (map) setMap(false)
+        else onLeave()
+      }
+    }
+    const up = (e: KeyboardEvent) => {
+      if (held.delete(e.code)) steer()
+    }
+    const blur = () => {
+      held.clear()
+      steer()
+    }
+    window.addEventListener('keydown', down)
+    window.addEventListener('keyup', up)
+    window.addEventListener('blur', blur)
+    return () => {
+      window.removeEventListener('keydown', down)
+      window.removeEventListener('keyup', up)
+      window.removeEventListener('blur', blur)
+      game.stick = { x: 0, y: 0 }
+    }
+  }, [game, act, chat, next, look, onLeave, about, talk, map])
+
+  // music: a tune per place, started by the first click or key
+  const quiet = useRef(muted)
+  useEffect(() => {
+    quiet.current = muted
+    music.current?.tune.setMuted(muted)
+  }, [muted])
+  useEffect(() => {
+    const wake = () => {
+      music.current ??= { tune: tuneFor(area), from: time.current }
+      music.current.tune.setMuted(quiet.current)
+      void music.current.tune.resume()
+    }
+    wake()
+    const seen = () => document.visibilityState === 'visible' && wake()
+    window.addEventListener('pointerdown', wake)
+    window.addEventListener('touchend', wake)
+    window.addEventListener('keydown', wake)
+    document.addEventListener('visibilitychange', seen)
+    return () => {
+      window.removeEventListener('pointerdown', wake)
+      window.removeEventListener('touchend', wake)
+      window.removeEventListener('keydown', wake)
+      document.removeEventListener('visibilitychange', seen)
+      music.current?.tune.stop()
+      music.current = null
+    }
+  }, [area])
+  const onTick = useCallback((now: number) => {
+    const m = music.current
+    if (m) m.tune.sync(now - m.from)
+    if (now > 0.25) setReady(true)
+  }, [])
+
+  const tips: Record<View, L> = touch
+    ? { classic: { en: 'Tap where you want to go', zh: '点哪里，走到哪里' }, third: { en: 'Stick to walk, drag to look', zh: '左边摇杆走路，拖动画面转视角' }, first: { en: 'Stick to walk, drag to look', zh: '左边摇杆走路，拖动画面转视角' } }
+    : { classic: { en: 'Click to walk · V changes the view', zh: '点地面走过去 · 按 V 换视角' }, third: { en: 'WASD to walk · drag to look · E to use', zh: 'WASD 走路 · 拖动转视角 · E 互动' }, first: { en: 'Click to look with the mouse · WASD · E · Esc frees the mouse', zh: '点一下画面用鼠标看 · WASD 走路 · E 互动 · Esc 放开鼠标' } }
+
+  return (
+    <div className={`base ${ready ? 'ready' : ''}`} role="dialog" aria-label={t({ en: 'Secret base', zh: '秘密基地' })} data-no-drag>
+      <Guard onFail={onLeave}>
+        <Canvas shadows camera={{ position: [0, 15, 20], fov: 26, near: 0.1, far: 120 }} dpr={dpr} gl={{ antialias: false }}>
+          {ready && <PerformanceMonitor key={area} bounds={() => [40, 1000]} onDecline={() => setDpr((d) => Math.max(0.75, d - 0.3))} />}
+          <Clock time={time} onTick={onTick} />
+          <Rig game={game} />
+          <Suspense fallback={null}>
+            {area === 'ship' && <Ship hero={hero} />}
+            {area === 'isle' && <Isle pet={pet} />}
+            {area === 'quay' && <Quay time={time} />}
+          </Suspense>
+          <You game={game} hero={hero} pet={pet} />
+          <Suspense fallback={null}>
+            <Helper game={game} hero={hero} time={time} at={pal} />
+          </Suspense>
+          <Marks game={game} />
+          <Target game={game} />
+          <Hands game={game} onUse={() => act(game.near)} pal={pal} onPal={chat} />
+          <EffectComposer multisampling={touch ? 2 : 4}>
+            <Bloom mipmapBlur luminanceThreshold={1} luminanceSmoothing={0.15} intensity={0.7} radius={0.62} />
+          </EffectComposer>
+        </Canvas>
+      </Guard>
+      <div className={`base-warp ${warp ? 'on' : ''}`} />
+      {view === 'first' && !map && !talk && <i className="base-dot" aria-hidden />}
+
+      <div className="base-bar">
+        {VIEWS.map((v) => (
+          <button key={v.id} className={view === v.id ? 'on' : ''} aria-pressed={view === v.id} aria-label={t(v.name)} data-name={t(v.name)} onClick={(e) => { e.currentTarget.blur(); look(v.id) }}>
+            <Icon d={v.d} />
+          </button>
+        ))}
+        <span />
+        <button className={about === 'how' ? 'on' : ''} aria-expanded={about === 'how'} aria-label={t({ en: 'How to play', zh: '玩法说明' })} data-name={t({ en: 'How to play', zh: '玩法说明' })} onClick={(e) => { e.currentTarget.blur(); setMap(false); setTalk(null); setAbout((a) => (a === 'how' ? null : 'how')) }}>
+          <Icon d="M9 9.2a3 3 0 1 1 4.3 2.7c-.9.5-1.3 1-1.3 2.1M12 17.5v.1" />
+        </button>
+        <button className={about === 'save' ? 'on' : ''} aria-expanded={about === 'save'} aria-label={t({ en: 'Save', zh: '存档' })} data-name={t({ en: 'Save', zh: '存档' })} onClick={(e) => { e.currentTarget.blur(); setMap(false); setTalk(null); setAbout((a) => (a === 'save' ? null : 'save')) }}>
+          <Icon d="M5 4h11l3 3v13H5ZM8 4v5h7V4M8 20v-6h8v6" />
+        </button>
+        <button aria-label={muted ? t({ en: 'Sound off', zh: '声音：关' }) : t({ en: 'Sound on', zh: '声音：开' })} data-name={muted ? t({ en: 'Sound off', zh: '声音：关' }) : t({ en: 'Sound on', zh: '声音：开' })} onClick={(e) => { e.currentTarget.blur(); setMuted((m) => !m) }}>
+          <Icon d={muted ? 'M4 9.5v5h3.5L12 19V5L7.5 9.5ZM16 9.5l5 5M21 9.5l-5 5' : 'M4 9.5v5h3.5L12 19V5L7.5 9.5ZM15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11'} />
+        </button>
+        <button aria-label={t({ en: 'Leave', zh: '离开基地' })} data-name={t({ en: 'Leave', zh: '离开基地' })} onClick={onLeave}>
+          <Icon d="M6 6l12 12M18 6 6 18" />
+        </button>
+      </div>
+
+      {hint && !near && !map && !talk && !warp && <p key={view} className="base-hint">{t(tips[view])}</p>}
+      {near && !map && !talk && !warp && (
+        <button className="base-use" onClick={() => act(near)}>
+          {!touch && <kbd>E</kbd>}
+          {t(pet && near.id === pet ? { en: 'Let it stay here', zh: '让它留在这里' } : near.name)}
+        </button>
+      )}
+      {touch && view !== 'classic' && !map && !talk && <Stick game={game} />}
+
+      {talk && (
+        <div className="base-talk" onClick={talk.href ? undefined : next}>
+          <b>{t(talk.name)}</b>
+          <p key={talk.i}>{t(talk.lines[talk.i])}</p>
+          {talk.href ? (
+            <div className="base-out">
+              {talk.href === '/' ? <button onClick={onLeave}>{t({ en: 'Go', zh: '出发' })}</button> : <a href={talk.href} {...(talk.href.startsWith('http') ? { target: '_blank', rel: 'noreferrer' } : {})}>{t({ en: 'Go', zh: '出发' })}</a>}
+              <button onClick={() => setTalk(null)}>{t({ en: 'Stay', zh: '再待会儿' })}</button>
+            </div>
+          ) : (
+            <i aria-hidden>▾</i>
+          )}
+        </div>
+      )}
+
+      {/* always in the page, so it can be read without playing */}
+      <div className="base-map" hidden={about !== 'how'} onClick={(e) => e.target === e.currentTarget && setAbout(null)}>
+        <article className="base-about">
+          <button className="base-x" aria-label={t({ en: 'Close', zh: '关闭' })} onClick={() => setAbout(null)}>
+            <Icon d="M6 6l12 12M18 6 6 18" />
+          </button>
+          <h1>{BASE_SEO[locale].h1}</h1>
+          {BASE_SEO[locale].intro.map((p) => <p key={p}>{p}</p>)}
+          <h2>{t({ en: 'How to play', zh: '怎么玩' })}</h2>
+          <ul>{BASE_SEO[locale].how.map((p) => <li key={p}>{p}</li>)}</ul>
+          <h2>{t({ en: 'Places to go', zh: '可以去的地方' })}</h2>
+          <ul>{STARS.filter((s) => s.go).map((s) => <li key={s.id}><b>{t(s.name)}</b> · {t(s.note)}</li>)}</ul>
+          <h2>{t({ en: 'Who you can be', zh: '可以扮演的角色' })}</h2>
+          <p>{PODS.map((p) => t(p.name)).join(t({ en: ', ', zh: '、' }))}</p>
+        </article>
+      </div>
+
+      {about === 'save' && (
+        <div className="base-map" onClick={(e) => e.target === e.currentTarget && setAbout(null)}>
+          <article className="base-about">
+            <button className="base-x" aria-label={t({ en: 'Close', zh: '关闭' })} onClick={() => setAbout(null)}>
+              <Icon d="M6 6l12 12M18 6 6 18" />
+            </button>
+            <SavePanel save={saved} cloud={cloud} onImport={(s) => { apply({ ...s, at: Date.now(), synced: kept.current.synced }); upload() }} />
+          </article>
+        </div>
+      )}
+
+      {map && (
+        <div className="base-map" onClick={(e) => e.target === e.currentTarget && setMap(false)}>
+          <div className="base-sky">
+            <h2>{t({ en: 'Star map', zh: '星图' })}</h2>
+            <button className="base-x" aria-label={t({ en: 'Close', zh: '关闭' })} onClick={() => setMap(false)}>
+              <Icon d="M6 6l12 12M18 6 6 18" />
+            </button>
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
+              {STARS.slice(1).map((s) => (
+                <line key={s.id} x1={STARS[0].x} y1={STARS[0].y} x2={s.x} y2={s.y} className={s.go ? 'open' : ''} vectorEffect="non-scaling-stroke" />
+              ))}
+            </svg>
+            {STARS.map((s) => (
+              <button key={s.id} className={`base-star ${s.go === area ? 'here' : ''}`} disabled={!s.go} style={{ left: `${s.x}%`, top: `${s.y}%`, '--c': s.color } as React.CSSProperties} onClick={() => s.go && go(s.go)}>
+                <i />
+                <b>{t(s.name)}</b>
+                <small>{s.go === area ? t({ en: 'You are here', zh: '你在这里' }) : t(s.note)}</small>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

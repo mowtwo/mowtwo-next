@@ -156,6 +156,7 @@ function Rig({ storyRef, pointerRef, levelRef, stage = 'loading', group }: Refs 
   const spin = useRef({ yaw: 0, vel: 0, dragging: false, lastX: 0, lastT: 0, startX: 0, startY: 0 })
   // where the mask sits on screen (NDC) — for hover + click hit testing
   const screen = useRef({ x: 0, y: 0, r: 0.3 })
+  const knocks = useRef<number[]>([])
   const tmp = useMemo(() => new THREE.Vector3(), [])
   const pose = useMemo(() => new THREE.Vector3(), [])
 
@@ -202,7 +203,17 @@ function Rig({ storyRef, pointerRef, levelRef, stage = 'loading', group }: Refs 
       end()
       if (performance.now() - s.lastT > 90) s.vel = 0 // held still before letting go
       const moved = Math.hypot(e.clientX - s.startX, e.clientY - s.startY)
-      if (moved < 6 && nearMask(e)) pulseRef.current = performance.now()
+      if (moved < 6 && nearMask(e)) {
+        const now = performance.now()
+        pulseRef.current = now
+        // five quick knocks on the forehead open the secret base
+        const y = -((e.clientY / window.innerHeight) * 2 - 1)
+        knocks.current = y > screen.current.y + screen.current.r * 0.15 ? [...knocks.current.filter((k) => now - k < 2600), now] : []
+        if (knocks.current.length >= 5) {
+          knocks.current = []
+          window.dispatchEvent(new Event('m2:knock'))
+        }
+      }
     }
     window.addEventListener('pointerdown', down)
     window.addEventListener('pointermove', move)

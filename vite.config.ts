@@ -1,7 +1,9 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import { about, acts, categories, experience, profile, projects, skills } from './src/data/content.ts'
-import { HOME, SEO } from './src/data/seo.ts'
+import { AREAS, PODS, STARS } from './src/base/areas/rules.ts'
+import type { Spot } from './src/base/game.ts'
+import { BASE, BASE_SEO, HOME, SEO } from './src/data/seo.ts'
 import type { Locale } from './src/i18n/types.ts'
 
 /**
@@ -9,6 +11,7 @@ import type { Locale } from './src/i18n/types.ts'
  *   - <head>: TDK, canonical, Open Graph / Twitter, JSON-LD (ProfilePage + Person + ItemList)
  *   - <noscript>: the whole site as plain HTML for crawlers that don't run JS
  *   - /zh/: the Chinese page, linked both ways with hreflang
+ *   - /secret-base and /zh/secret-base: the secret base, with a head and text of its own
  *   - robots.txt, sitemap.xml
  *   - llms.txt (summary) + llms-full.txt (everything) for answer engines
  */
@@ -148,7 +151,70 @@ function seo(site: string): Plugin {
           )
           .join('')}</ul></section>
         <section><h2>${h('Contact', '联系')}</h2><p><a href="mailto:${esc(profile.links.email)}">${esc(profile.links.email)}</a> · <a href="${esc(profile.links.github)}">GitHub</a> · <a href="${esc(profile.links.site)}">mowtwo.com</a></p><p><a href="${esc(profile.links.playbook)}">${both(profile.playbookLabel)}</a></p></section>
+        <p><a href="${BASE[l]}">${esc(BASE_SEO[l].h1)}</a>: ${esc(BASE_SEO[l].description)}</p>
         <p><a href="${HOME[l === 'zh' ? 'en' : 'zh']}" hreflang="${l === 'zh' ? 'en' : 'zh-CN'}">${l === 'zh' ? 'English' : '中文版'}</a></p>
+      </main>
+    </noscript>`
+  }
+
+  /* ---- the secret base: same app, its own page ---- */
+  const baseUrl = (l: Locale) => url + BASE[l]
+  const baseHead = (l: Locale) => {
+    const s = BASE_SEO[l]
+    const ld = {
+      '@context': 'https://schema.org',
+      '@type': ['VideoGame', 'WebApplication'],
+      '@id': `${baseUrl(l)}#game`,
+      name: s.h1,
+      url: baseUrl(l),
+      description: s.description,
+      image: `${url}/og-secret-base.jpg`,
+      inLanguage: ['en', 'zh-CN'],
+      applicationCategory: 'GameApplication',
+      operatingSystem: 'Any (web browser)',
+      gamePlatform: 'Web browser',
+      playMode: 'SinglePlayer',
+      isAccessibleForFree: true,
+      offers: { '@type': 'Offer', price: 0, priceCurrency: 'USD' },
+      author: { '@type': 'Person', '@id': `${url}/#person`, name: profile.name[l], url: home(l) },
+    }
+    return `
+    <title>${esc(s.title)}</title>
+    <meta name="description" content="${esc(s.description)}" />
+    <meta name="author" content="${esc(profile.name[l])}" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <link rel="canonical" href="${baseUrl(l)}" />
+    <link rel="alternate" hreflang="en" href="${baseUrl('en')}" />
+    <link rel="alternate" hreflang="zh-CN" href="${baseUrl('zh')}" />
+    <link rel="alternate" hreflang="x-default" href="${baseUrl('en')}" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="M2" />
+    <meta property="og:url" content="${baseUrl(l)}" />
+    <meta property="og:title" content="${esc(s.title)}" />
+    <meta property="og:description" content="${esc(s.description)}" />
+    <meta property="og:image" content="${url}/og-secret-base.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:locale" content="${l === 'zh' ? 'zh_CN' : 'en_US'}" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`
+  }
+  const baseText = (l: Locale) => {
+    const zh = l === 'zh'
+    const s = BASE_SEO[l]
+    return `
+    <noscript>
+      <main class="seo-static">
+        <h1>${esc(s.h1)}</h1>
+        ${s.intro.map((p) => `<p>${esc(p)}</p>`).join('')}
+        <h2>${zh ? '怎么玩' : 'How to play'}</h2>
+        <ul>${s.how.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>
+        <h2>${zh ? '可以去的地方' : 'Places to go'}</h2>
+        <ul>${STARS.flatMap((p) => (p.go ? [`<li><h3>${esc(p.name[l])}</h3><p>${esc(p.note[l])}</p><p>${AREAS[p.go].spots.flatMap((x: Spot) => ('say' in x.act ? [esc(x.name[l])] : [])).join(zh ? '、' : ', ')}</p></li>`] : [])).join('')}</ul>
+        <h2>${zh ? '可以扮演的角色' : 'Who you can be'}</h2>
+        <ul>${PODS.map((p) => `<li>${esc(p.name[l])}</li>`).join('')}</ul>
+        <p>${zh ? '这个小世界需要打开 JavaScript 才能玩。' : 'The world itself needs JavaScript.'}</p>
+        <p><a href="${HOME[l]}">${zh ? '回到 M2 的主页' : "M2's home page"}</a> · <a href="${BASE[zh ? 'en' : 'zh']}" hreflang="${zh ? 'en' : 'zh-CN'}">${zh ? 'English' : '中文版'}</a></p>
       </main>
     </noscript>`
   }
@@ -173,6 +239,7 @@ function seo(site: string): Plugin {
     '',
     '## More',
     `- [中文版](${home('zh')}): the same site in Simplified Chinese`,
+    `- [${BASE_SEO.en.h1}](${baseUrl('en')}): ${BASE_SEO.en.description}`,
     `- [Full text for LLMs](${url}/llms-full.txt): about, experience, skills and every project in both languages`,
     `- [How this site was built](${profile.links.playbook}): the agent playbook — workflow, MCP tooling, skills and the full prompt set`,
     '',
@@ -238,6 +305,12 @@ ${(['en', 'zh'] as const)
       `  <url><loc>${home(l)}</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>1.0</priority><xhtml:link rel="alternate" hreflang="en" href="${home('en')}"/><xhtml:link rel="alternate" hreflang="zh-CN" href="${home('zh')}"/></url>`,
   )
   .join('\n')}
+${(['en', 'zh'] as const)
+  .map(
+    (l) =>
+      `  <url><loc>${baseUrl(l)}</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority><xhtml:link rel="alternate" hreflang="en" href="${baseUrl('en')}"/><xhtml:link rel="alternate" hreflang="zh-CN" href="${baseUrl('zh')}"/></url>`,
+  )
+  .join('\n')}
   <url><loc>${url}/llms.txt</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>0.3</priority></url>
 </urlset>
 `,
@@ -265,16 +338,19 @@ ${(['en', 'zh'] as const)
         // /zh/ is the same page with its text swapped
         const page = bundle['index.html']
         if (page?.type !== 'asset') return this.error('index.html is missing, cannot build /zh/')
-        let html = String(page.source)
-        for (const [from, to] of [
-          ['<html lang="en">', '<html lang="zh-CN">'],
-          [head('en'), head('zh')],
-          [noscript('en'), noscript('zh')],
-        ]) {
-          if (!html.includes(from)) return this.error(`/zh/: could not find the English part to replace: ${from.trim().slice(0, 60)}`)
-          html = html.replace(from, () => to)
+        const english = String(page.source)
+        const make = (fileName: string, swaps: [string, string][]) => {
+          let source = english
+          for (const [from, to] of swaps) {
+            if (!source.includes(from)) return this.error(`${fileName}: could not find the English part to replace: ${from.trim().slice(0, 60)}`)
+            source = source.replace(from, () => to)
+          }
+          this.emitFile({ type: 'asset', fileName, source })
         }
-        this.emitFile({ type: 'asset', fileName: 'zh/index.html', source: html })
+        const zh: [string, string] = ['<html lang="en">', '<html lang="zh-CN">']
+        make('zh/index.html', [zh, [head('en'), head('zh')], [noscript('en'), noscript('zh')]])
+        make('secret-base/index.html', [[head('en'), baseHead('en')], [noscript('en'), baseText('en')]])
+        make('zh/secret-base/index.html', [zh, [head('en'), baseHead('zh')], [noscript('en'), baseText('zh')]])
       },
     },
   }

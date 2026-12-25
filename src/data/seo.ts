@@ -16,3 +16,40 @@ export const SEO: Record<Locale, { title: string; description: string }> = {
     description: `${profile.name.zh}（M2、mowtwo）的个人网站。${profile.role.zh}，做 React 前端、FastAPI 后端、RAG 与 Agent 系统，现任 RankAI 高级开发，负责 SEO / AEO。`,
   },
 }
+
+/** the secret base is a page of its own: a small 3D world you can walk around in */
+export const BASE: Record<Locale, string> = { en: '/secret-base', zh: '/zh/secret-base' }
+export const isBase = (path: string) => /^(\/zh)?\/secret-base\/?$/.test(path)
+/** the page's words: used in <head>, in the plain-HTML copy and in the panel behind "?" */
+export const BASE_SEO: Record<Locale, { title: string; description: string; h1: string; intro: string[]; how: string[] }> = {
+  en: {
+    title: "M2's Secret Base — free 3D browser game, no download",
+    description: 'A free 3D browser game on phone and computer: board a teleport ship, pick a character and explore an island with a castle, burrows and a wishing pond.',
+    h1: "M2's Secret Base",
+    intro: [
+      'A free little 3D game that runs in the browser, on phones and computers, with nothing to install and no sign-up. It is a thank-you to the web games, card games and cartoons its maker grew up with.',
+      'Start on the teleport deck of a ship, pick who you want to be, open the star map and go. A flying robot helper shows you around.',
+    ],
+    how: [
+      'Three views of the same world: from above like an old web game, third person, or first person. Switch at the top right, or press V.',
+      'Computer: click the ground to walk, or use WASD. E uses what is in front of you, M opens the star map, H asks the helper.',
+      'Phone: tap where you want to go. In third and first person, walk with the stick and drag the picture to look around.',
+      'On the island, one of three small partners can come along with you.',
+    ],
+  },
+  zh: {
+    title: 'M2 的秘密基地 — 免费网页 3D 小游戏，不用下载打开就玩',
+    description: '免费的网页 3D 小游戏，不用下载，手机电脑都能玩。登上传送飞船，选个角色，去有城堡、地洞和许愿池的小岛逛逛，找回童年玩页游的感觉。',
+    h1: 'M2 的秘密基地',
+    intro: [
+      '一个打开网页就能玩的 3D 小游戏，免费，不用下载也不用注册，手机和电脑都能玩。它致敬的是作者小时候玩过的网页游戏、卡牌，还有看过的动画。',
+      '从飞船的传送舱出发，选一个角色，打开星图就能传送。身边还有一个会飞的机器人助手带路。',
+    ],
+    how: [
+      '同一个世界有三种视角：像老网页游戏那样俯视、第三人称、第一人称。在右上角切换，或者按 V。',
+      '电脑：点地面走过去，也可以用 WASD。E 互动，M 打开星图，H 问助手。',
+      '手机：点哪里就走到哪里。第三人称和第一人称用左边的摇杆走路，拖动画面转视角。',
+      '小岛上有三只小伙伴，可以选一只带走。',
+    ],
+  },
+}

@@ -32,6 +32,7 @@ import { bedName, buy, chore, DECOR, errands, findMoon, land, type News, rainOn,
 import { readSave, sameGame, type Save, writeSave } from './save'
 import SavePanel from './SavePanel'
 import { floorAt, Sfx } from './sfx'
+import Loading from './Loading'
 import { tuneFor } from './tunes'
 import './base.css'
 
@@ -605,6 +606,13 @@ const SIGNS: Record<Weather | 'moon', string> = {
 const coarse = () => window.matchMedia('(pointer: coarse)').matches
 type Talk = { name: L; lines: L[]; i: number; /** where to look for each line */ sees?: Close[]; href?: string; then?: AreaId }
 
+/** how long a picture stays up at the least, in milliseconds */
+const READ = 2900
+/** mounts together with an area, after its code has arrived */
+function Landed({ flag }: { flag: RefObject<boolean> }) {
+  useEffect(() => { flag.current = true }, [flag])
+  return null
+}
 export default function Base({ onLeave }: { onLeave: () => void }) {
   const { t, locale } = useLocale()
   const [about, setAbout] = useState<'menu' | 'how' | 'save' | 'phone' | 'crew' | 'state' | null>(null)
@@ -633,6 +641,9 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const [map, setMap] = useState(false)
   const [talk, setTalk] = useState<Talk | null>(null)
   const [warp, setWarp] = useState(false)
+  /** the name of the place being loaded, while its picture is up */
+  const [to, setTo] = useState<L | null>(null)
+  const landed = useRef(false)
   const [playing, setPlaying] = useState(false)
   const [sky, setSky] = useState({ time: clockText(air.hour), weather: air.weather as Weather, night: false })
   const [machine] = useState(() => new Machine())
@@ -770,14 +781,24 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       window.history.replaceState(window.history.state, '', window.location.pathname)
     }
     setWarp(true)
+    setTo(AREAS[id].name)
+    const began = Date.now()
+    landed.current = false
     window.setTimeout(() => {
       game.enter(AREAS[id])
       setArea(id)
       setCapped(false)
       setRiding(false)
       setLine('idle')
-      window.setTimeout(() => setWarp(false), 450)
-    }, 650)
+      // long enough to read one line, and never before the place is there
+      const wait = window.setInterval(() => {
+        const t = Date.now() - began
+        if ((t < READ || !landed.current) && t < 15_000) return
+        window.clearInterval(wait)
+        setWarp(false)
+        window.setTimeout(() => setTo(null), 450)
+      }, 80)
+    }, 420)
   }, [game])
   /** up in three jumps, across, and down on somebody else */
   const swap = useCallback((to: HeroId) => {
@@ -1230,6 +1251,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
             {area === 'planet' && <Planet game={game} kit={life.kit} cubes={life.cubes} gauge={gauge} />}
             {area === 'arena' && <ArenaGround game={game} />}
             {area === 'pets' && <Partners game={game} pet={pet} form={form} />}
+            <Landed key={'at' + area} flag={landed} />
           </Suspense>
           <Suspense fallback={null}>
             <Helper game={game} hero={hero} time={time} at={pal} />
@@ -1245,7 +1267,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
           </EffectComposer>
         </Canvas>
       </Guard>
-      <div className={`base-warp ${warp ? 'on' : ''}`} />
+      <div className={`base-warp ${warp ? 'on' : ''}`}>{to && <Loading to={to} />}</div>
       <i className="base-vig" aria-hidden />
       {view === 'first' && !map && !talk && !about && !playing && <i className="base-dot" aria-hidden />}
 

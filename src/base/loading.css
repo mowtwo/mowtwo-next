@@ -1,0 +1,162 @@
+/* between two places: plaster and ochre, or candlelight and vellum */
+.base-load {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(14px, 3.5vh, 34px);
+  padding: 24px 24px calc(92px + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  text-shadow: none;
+  animation: base-load-in 0.35s ease both;
+  --a: #5a2316;
+  --b: #c0582a;
+}
+.base-load.cave {
+  color: #4a2114;
+  background: radial-gradient(ellipse at 50% 42%, #e6c898, #cda06a 58%, #7f5230 100%);
+}
+.base-load.book {
+  color: #e9d6ae;
+  background: radial-gradient(ellipse at 50% 38%, #4c2a20, #1d0f14 52%, #0a0609 100%);
+  --a: #33201a;
+  --b: #9a2a22;
+}
+.base .base-load svg {
+  filter: none;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.base .base-load-wall {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  stroke: rgba(84, 44, 24, 0.28);
+  stroke-width: 2;
+}
+.base .base-load-art {
+  position: relative;
+  width: min(86vw, 72vh, 620px);
+  height: auto;
+  max-height: 56vh;
+}
+.base-load .sa,
+.base-load .sb {
+  stroke: var(--a);
+}
+.base-load .sb {
+  stroke: var(--b);
+}
+.base-load .fa {
+  fill: var(--a);
+}
+.base-load .fb {
+  fill: var(--b);
+}
+.base-load .patch {
+  fill: rgba(246, 224, 184, 0.55);
+  stroke: rgba(110, 58, 30, 0.35);
+  stroke-width: 1.5;
+}
+.base-load .cover {
+  fill: #2a1218;
+  stroke: #a8823e;
+  stroke-width: 1.4;
+}
+.base-load .page {
+  fill: #dcc592;
+  stroke: #8a6a3a;
+  stroke-width: 0.8;
+}
+.base-load .fold {
+  stroke: rgba(60, 32, 18, 0.55);
+  stroke-width: 2.4;
+}
+.base-load .seal {
+  stroke: #9a2a22;
+  stroke-width: 2;
+}
+.base-load .script {
+  stroke: #4a3020;
+  stroke-width: 1;
+}
+.base-load .spell {
+  stroke: #9a2a22;
+  stroke-width: 0.9;
+  transform-box: fill-box;
+}
+.base-load .spell path,
+.base-load .spell circle {
+  animation: base-load-glow 1.8s ease-in-out infinite alternate;
+}
+.base-load-say {
+  position: relative;
+  max-width: 34em;
+  text-align: center;
+}
+.base-load-say small {
+  font-size: 13px;
+  letter-spacing: 0.24em;
+  opacity: 0.75;
+}
+.base-load-say p {
+  margin: 10px 0 0;
+  font-size: clamp(17px, 2.3vw, 23px);
+  font-weight: 400;
+  line-height: 1.65;
+  text-wrap: balance;
+}
+.base-load-to {
+  position: absolute;
+  right: 28px;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  left: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.base-load-to b {
+  font-size: 19px;
+  font-weight: 300;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+}
+.base-load-to span {
+  display: flex;
+  gap: clamp(5px, 1.2vw, 14px);
+}
+.base-load-to svg {
+  width: 21px;
+  height: 21px;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  opacity: 0.22;
+  animation: base-load-lit 0.5s ease forwards;
+}
+@keyframes base-load-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes base-load-lit {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes base-load-glow {
+  to {
+    stroke: #e0563a;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .base-load .spell,
+  .base-load .spell * {
+    animation: none;
+  }
+}

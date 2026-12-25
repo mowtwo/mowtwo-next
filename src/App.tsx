@@ -7,6 +7,7 @@ import CursorTrail from './components/CursorTrail'
 import Dock from './components/Dock'
 import { ActCircuit, ActClockwork, ActForge, ActNeural, ActOrbit, ActSignal } from './sections/Acts'
 import { useAudio } from './audio/useAudio'
+import Knock from './components/Knock'
 import { useStory } from './story/useStory'
 import { type Project } from './data/content'
 import { openingEgg, rememberSeen, type Egg } from './eggs'
@@ -108,7 +109,7 @@ export default function App() {
   }, [toggle])
   const eggGone = useCallback(() => setEgg(null), [])
 
-  // the secret base: five knocks on the robot's forehead (see World > Rig), or its address.
+  // the secret base: knocks on the robot's forehead (see World > Rig), or its address.
   // The address follows it, so back and forward work and the page can be shared.
   const openBase = useCallback(() => {
     back.current = { stage, y: window.scrollY, music: onRef.current }
@@ -256,6 +257,7 @@ export default function App() {
 
       {stage === 'standby' && <Standby onEnter={enter} />}
       {stage === 'loading' && <Preloader ready={worldReady} onDone={loaded} />}
+      {stage === 'film' && !selected && <Knock sound={on} />}
       {(stage === 'standby' || stage === 'film') && !selected && <Dock onBase={enterBase} onEgg={playEgg} />}
       {base && (
         <Suspense fallback={<div style={{ position: 'fixed', inset: 0, zIndex: 95, background: '#070b1c' }} />}>

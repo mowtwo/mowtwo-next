@@ -1,4 +1,5 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { KNOCKS, tellBrow } from '../robot/brow'
 import { Environment, Lightformer, PerformanceMonitor } from '@react-three/drei'
 import { Bloom, EffectComposer, Noise } from '@react-three/postprocessing'
 import type { BloomEffect } from 'postprocessing'
@@ -168,6 +169,17 @@ function Rig({ storyRef, pointerRef, levelRef, stage = 'loading', group }: Refs 
       const aspect = window.innerWidth / window.innerHeight
       return Math.hypot((x - screen.current.x) * aspect, y - screen.current.y) < screen.current.r
     }
+    // the forehead: the upper part of the mask, generously
+    const brow = () => {
+      const [w, h] = [window.innerWidth, window.innerHeight]
+      const r = (screen.current.r * h) / 2
+      return { x: ((screen.current.x + 1) * w) / 2, y: ((1 - screen.current.y) * h) / 2 - r * 0.5, r }
+    }
+    const onBrow = (e: PointerEvent) => {
+      if (stage !== 'film' || !nearMask(e)) return false
+      const b = brow()
+      return Math.abs(e.clientX - b.x) < b.r * 0.72 && e.clientY < b.y + b.r * 0.42
+    }
     const end = () => {
       s.dragging = false
       document.documentElement.style.cursor = ''
@@ -186,7 +198,8 @@ function Rig({ storyRef, pointerRef, levelRef, stage = 'loading', group }: Refs 
     }
     const move = (e: PointerEvent) => {
       const hovering = nearMask(e) && !(e.target as Element | null)?.closest?.(INTERACTIVE)
-      document.documentElement.style.cursor = s.dragging ? 'grabbing' : hovering ? 'grab' : ''
+      document.documentElement.style.cursor = s.dragging ? 'grabbing' : hovering ? (onBrow(e) ? 'pointer' : 'grab') : ''
+      if (hovering && !s.dragging && e.pointerType === 'mouse' && onBrow(e)) tellBrow({ kind: 'over', ...brow(), px: e.clientX, py: e.clientY, n: 0 })
       if (!s.dragging) return
       if (e.pointerType === 'mouse' && e.buttons === 0) return end() // released outside the window
       const now = performance.now()
@@ -206,12 +219,14 @@ function Rig({ storyRef, pointerRef, levelRef, stage = 'loading', group }: Refs 
       if (moved < 6 && nearMask(e)) {
         const now = performance.now()
         pulseRef.current = now
-        // five quick knocks on the forehead open the secret base
-        const y = -((e.clientY / window.innerHeight) * 2 - 1)
-        knocks.current = y > screen.current.y + screen.current.r * 0.15 ? [...knocks.current.filter((k) => now - k < 2600), now] : []
-        if (knocks.current.length >= 5) {
+        // knocks on the forehead open the secret base
+        knocks.current = onBrow(e) ? [...knocks.current.filter((k) => now - k < 2600), now] : []
+        const n = knocks.current.length
+        if (n) tellBrow({ kind: 'knock', ...brow(), px: e.clientX, py: e.clientY, n })
+        if (n >= KNOCKS) {
           knocks.current = []
-          window.dispatchEvent(new Event('m2:knock'))
+          // long enough to see the last lamp come on
+          window.setTimeout(() => window.dispatchEvent(new Event('m2:knock')), 380)
         }
       }
     }
@@ -220,7 +235,13 @@ function Rig({ storyRef, pointerRef, levelRef, stage = 'loading', group }: Refs 
     window.addEventListener('pointerup', up)
     window.addEventListener('pointercancel', up)
     window.addEventListener('blur', end)
+    // a glint now and then, while the mask is in plain view
+    const glint = window.setInterval(() => {
+      const b = brow()
+      if (stage === 'film' && window.scrollY < window.innerHeight * 0.6 && document.visibilityState === 'visible') tellBrow({ kind: 'glint', ...b, px: b.x, py: b.y, n: 0 })
+    }, 9000)
     return () => {
+      window.clearInterval(glint)
       window.removeEventListener('blur', end)
       window.removeEventListener('pointerdown', down)
       window.removeEventListener('pointermove', move)
@@ -228,7 +249,7 @@ function Rig({ storyRef, pointerRef, levelRef, stage = 'loading', group }: Refs 
       window.removeEventListener('pointercancel', up)
       end()
     }
-  }, [])
+  }, [stage])
 
   useFrame((state, dt) => {
     const t = state.clock.elapsedTime

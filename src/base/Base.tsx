@@ -1008,13 +1008,14 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       }
     }
     game.onCart = (n) => tell(n === 'won' ? { life: game.life, sound: 'win', say: { en: 'Delivered!', zh: '护送成功！' }, big: true } : { life: game.life, sound: 'horn', say: { en: 'Stay by the cart and it moves', zh: '待在车旁边，它就会往前走' } })
-    game.onFoot = () => sfx.foot(floorAt(game.area.id, game.x, game.z))
+    game.onFoot = () => sfx.foot(floorAt(game.area.id, game.x, game.z), game.form)
     machine.onNoise = (n) => sfx.beep(n)
   }, [game, act, machine, sfx, tell])
   useEffect(() => {
     // oxlint-disable-next-line react/immutability
     sfx.muted = muted
-  }, [sfx, muted])
+    sfx.hero = hero
+  }, [sfx, muted, hero])
   useEffect(() => {
     const wake = () => sfx.wake()
     window.addEventListener('pointerdown', wake)

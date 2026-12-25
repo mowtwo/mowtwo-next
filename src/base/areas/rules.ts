@@ -2,6 +2,7 @@ import { type Act, type AreaId, type AreaRules, type CardId, CREW, type HeroId, 
 import { PEOPLE } from '../people.ts'
 import type { L } from '../../i18n/types.ts'
 import { GIANTS, giantSees, MASKS, maskSees } from '../gallery.ts'
+import { ODD, oddSees, outSees, VIEWS_OUT } from '../lookout.ts'
 import { CROPS } from '../life.ts'
 import { ORES } from '../planet.ts'
 
@@ -33,10 +34,12 @@ const ship: AreaRules = {
     { x: 9.3, z: 2.7, w: 0.9, d: 4.5 },
     { x: 7.4, z: 5.4, r: 1.05 },
     { x: -5, z: -5.8, r: 0.75 },
+    { x: 2.6, z: -6.1, r: 0.35 },
   ],
   spots: [
     { id: 'gate', x: 0, z: -0.6, r: 1.5, h: 2.7, name: { en: 'Teleporter', zh: '传送门' }, act: { map: true } },
-    { id: 'helm', x: 0, z: -3.9, r: 0.7, h: 1.9, name: { en: 'Star map', zh: '星图' }, act: { map: true } },
+    { id: 'helm', x: 0, z: -3.9, r: 0.7, h: 1.9, name: { en: 'Lookout', zh: '瞭望台' }, act: { tour: VIEWS_OUT.map((v) => v.say), sees: outSees } },
+    { id: 'odd', x: 2.6, z: -5.25, r: 0.5, h: 1.8, name: { en: 'Lost in space', zh: '宇宙走失名单' }, act: { tour: ODD.map((v) => v.say), sees: oddSees }, at: { x: 2.6, z: -6.1, w: 0.4, d: 0.5, h: 1.6 } },
     ...PODS.map((z, i): Spot => ({ id: `pod${i + 1}`, x: -7.1, z, r: 0.6, h: 2.7, ...become(CREW[i]) })),
     { id: 'door', x: -8.5, z: 5.65, r: 0.7, h: 2.5, name: { en: 'Changing room', zh: '更衣室' }, act: { go: 'room' }, at: { x: -9.7, z: 5.65, w: 0.2, d: 0.8, h: 2.3 } },
     { id: 'cards', x: 6.1, z: 3.95, r: 0.6, h: 1.7, name: { en: 'Card table', zh: '牌桌' }, act: { say: [{ en: 'Two decks on one table. One side guesses who the traitor is; the other side draws the monster it needs, every time.', zh: '一张桌子，两副牌。一边在猜谁是内奸，一边每回合都能抽到想要的怪兽。' }, { en: 'Lean in a little closer. Closer. There.', zh: '凑近一点看。再近一点。好，进来了。' }], then: 'cards' } },

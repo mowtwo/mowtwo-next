@@ -5,6 +5,8 @@ import * as THREE from 'three'
 import { Hero } from '../Hero'
 import { CREW, type Game, type HeroId } from '../game'
 import Gallery from './Gallery'
+import Lookout from './Lookout'
+import Drifters from './Drifters'
 import { ball, box, cone, cyl, flat, type G, Gate, Lit, painted, put, Solid, Spin, torus, type V3 } from './shared'
 import { PODS } from './rules'
 
@@ -86,7 +88,7 @@ function Shell() {
   }, [])
   const stars = useMemo(() => {
     const p = new Float32Array(900)
-    for (let i = 0; i < 300; i++) p.set([Math.sin(i * 12.9) * 46, Math.sin(i * 7.7) * 26 + 6, -44 - (i % 9)], i * 3)
+    for (let i = 0; i < 300; i++) p.set([Math.sin(i * 12.9) * 105, Math.sin(i * 7.7) * 60 + 8, -100 - (i % 9)], i * 3)
     return new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(p, 3))
   }, [])
   // the north wall is cut round a wide window
@@ -126,14 +128,14 @@ function Shell() {
         <meshStandardMaterial color="#e6dfcd" roughness={0.6} />
       </mesh>
       <points geometry={stars}>
-        <pointsMaterial color="#dfe8ff" size={0.2} />
+        <pointsMaterial color="#dfe8ff" size={0.42} />
       </points>
-      <Spin f={(g, t) => { g.position.set(9, 5, -42); g.rotation.set(0.25, t * 0.03, 0.3) }}>
-        <mesh geometry={ball} scale={8.5}>
+      <Spin f={(g, t) => { g.position.set(15, -5, -88); g.rotation.set(0.25, t * 0.03, 0.3) }}>
+        <mesh geometry={ball} scale={14}>
           <meshStandardMaterial map={m.sky} roughness={0.9} emissive="#ffffff" emissiveMap={m.sky} emissiveIntensity={0.35} />
         </mesh>
         <mesh rotation={[PI / 2, 0, 0]}>
-          <ringGeometry args={[10.6, 14.5, 80]} />
+          <ringGeometry args={[17.5, 24, 80]} />
           <meshBasicMaterial color="#e8c79a" transparent opacity={0.5} side={THREE.DoubleSide} />
         </mesh>
       </Spin>
@@ -155,7 +157,7 @@ function Shell() {
           // console
           put(box, '#d9d2bf', [0, 0.4, -4.9], [3.1, 0.8, 0.8]), put(box, '#2b5f70', [0, 0.86, -4.8], [3.3, 0.12, 1], [0.3, 0, 0]),
           ...[-1.2, -0.75, 0.75, 1.2].flatMap((x, i) => [put(cyl, ['#ff5a6a', '#ffc93c', '#5fe6ff', '#8be08a'][i], [x, 0.96, -4.62], [0.07, 0.06, 0.07], [0.3, 0, 0])]),
-          put(cyl, '#39465e', [0, 0.98, -4.9], [0.3, 0.18, 0.3]),
+          put(cyl, '#39465e', [0, 0.93, -4.9], [0.3, 0.1, 0.3]),
         ]}
       />
       <Lit
@@ -172,13 +174,6 @@ function Shell() {
           <meshBasicMaterial color={[1.6, 2.1, 2.3]} toneMapped={false} />
         </mesh>
       ))}
-      {/* the star map above the console */}
-      <Spin f={(g, t) => { g.position.set(0, 1.62 + Math.sin(t) * 0.04, -4.9); g.rotation.y = t * 0.4 }}>
-        <mesh geometry={ball} scale={0.44}>
-          <meshBasicMaterial color={[0.3, 1.1, 1.6]} wireframe toneMapped={false} transparent opacity={0.55} />
-        </mesh>
-        <Lit color={[2.4, 1.6, 0.5]} build={() => [0, 1, 2, 3, 4, 5].map((i) => put(ball, '#fff', [Math.cos(i * 1.05) * 0.62, Math.sin(i * 2.1) * 0.22, Math.sin(i * 1.05) * 0.62], 0.045))} />
-      </Spin>
     </>
   )
 }
@@ -342,6 +337,8 @@ export default function Ship({ game, hero, crew, machine }: { game: Game; hero: 
       <color attach="background" args={['#070b1c']} />
       <pointLight ref={lamp} position={[0, 1.8, -0.6]} color="#5fe6ff" intensity={16} distance={8} />
       <Shell />
+      <Lookout />
+      <Drifters />
       <Gate at={[0, 0, -0.6]} color="#4ad2ff" size={1.5} />
       <Pods wearing={hero} crew={crew} />
       <Doorway />

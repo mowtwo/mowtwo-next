@@ -1,5 +1,5 @@
 import type { Noise } from './arcade/run'
-import type { AreaId } from './game'
+import type { AreaId, FormId, HeroId } from './game'
 import type { Sound } from './life'
 
 /** Small sounds: feet on different floors, and the beeps of the old console. */
@@ -13,6 +13,20 @@ const FLOORS: Record<Floor, [number, number, number, number, number]> = {
   sand: [2100, 0.5, 0.13, 0.13, 0],
   stone: [1050, 1.3, 0.05, 0.25, 190],
 }
+/** what is on the feet: pitch, length, loudness, and a ring of its own (0: none) */
+type Shoe = [number, number, number, number]
+const SHOES = {
+  sneaker: [1, 1, 1, 0],
+  tin: [1.5, 1, 1.05, 880],
+  boot: [0.62, 1.35, 1.35, 92],
+  soft: [0.8, 1.2, 0.5, 0],
+  clog: [0.95, 0.8, 1.15, 520],
+  flap: [0.5, 1.7, 1.05, 210],
+  paper: [2.1, 1.3, 0.8, 0],
+  block: [0.75, 0.7, 1.25, 165],
+  armour: [1.15, 1.4, 1.35, 240],
+} satisfies Record<string, Shoe>
+const WEARS: Partial<Record<HeroId, keyof typeof SHOES>> = { tin: 'tin', mole: 'boot', elf: 'soft', nova: 'boot', sage: 'clog', biker: 'boot', scout: 'boot', ninja: 'soft', pirate: 'clog', sword: 'boot', pioneer: 'boot', carton: 'paper', sheet: 'soft', frog: 'flap', cube: 'block' }
 export function floorAt(area: AreaId, x: number, z: number): Floor {
   if (area === 'ship') return 'metal'
   if (area === 'quay' || area === 'room') return 'wood'
@@ -67,6 +81,7 @@ const DINGS: Record<Sound, [number, number, number, OscillatorType][]> = {
 }
 export class Sfx {
   muted = false
+  hero: HeroId = 'tin'
   private ctx: AudioContext | null = null
   private hiss: AudioBuffer | null = null
   private left = false
@@ -83,10 +98,13 @@ export class Sfx {
   private get live() {
     return !this.muted && this.ctx?.state === 'running' ? this.ctx : null
   }
-  foot(floor: Floor) {
+  foot(floor: Floor, form: FormId | null) {
     const c = this.live
     if (!c || !this.hiss) return
-    const [f, q, len, loud, ring] = FLOORS[floor]
+    const [f0, q, len0, loud0, ring] = FLOORS[floor]
+    const [pitch, long, weight, own] = SHOES[form ? 'armour' : (WEARS[this.hero] ?? 'sneaker')]
+    // the band filter eats most of the noise, hence the large number: a step has to be heard over the music
+    const [f, len, loud] = [f0 * pitch, len0 * long, loud0 * weight * 3.4]
     const at = c.currentTime
     this.left = !this.left
     const pan = c.createStereoPanner()
@@ -102,16 +120,18 @@ export class Sfx {
     g.gain.exponentialRampToValueAtTime(0.0005, at + len)
     src.connect(band).connect(g).connect(pan)
     src.start(at, Math.random() * 0.3, len + 0.02)
-    if (!ring) return
-    const [o, h] = [c.createOscillator(), c.createGain()]
-    o.type = 'sine'
-    o.frequency.setValueAtTime(ring * (this.left ? 1 : 1.07), at)
-    o.frequency.exponentialRampToValueAtTime(ring * 0.7, at + 0.07)
-    h.gain.setValueAtTime(loud * 0.22, at)
-    h.gain.exponentialRampToValueAtTime(0.0005, at + 0.08)
-    o.connect(h).connect(pan)
-    o.start(at)
-    o.stop(at + 0.1)
+    for (const [i, hz] of [ring, own].entries()) {
+      if (!hz) continue
+      const [o, h] = [c.createOscillator(), c.createGain()]
+      o.type = i ? 'triangle' : 'sine'
+      o.frequency.setValueAtTime(hz * (this.left ? 1 : 1.07), at)
+      o.frequency.exponentialRampToValueAtTime(hz * 0.7, at + 0.07)
+      h.gain.setValueAtTime(i ? 0.09 * weight : loud * 0.2, at)
+      h.gain.exponentialRampToValueAtTime(0.0005, at + 0.09)
+      o.connect(h).connect(pan)
+      o.start(at)
+      o.stop(at + 0.1)
+    }
   }
   beep(n: Noise) {
     this.play(BEEPS[n])

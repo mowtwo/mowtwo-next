@@ -1,0 +1,22 @@
+{
+  "name": "mowtwo-blog",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro check && astro build",
+    "preview": "astro preview",
+    "sample": "BLOG_FIXTURES=1 astro build && BLOG_FIXTURES=1 astro preview"
+  },
+  "dependencies": {
+    "astro": "^7.5.3",
+    "sanitize-html": "^2.19.0",
+    "sharp": "^0.35.6"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@types/node": "^26.6.12",
+    "@types/sanitize-html": "^2.16.2",
+    "typescript": "~6.0.2"
+  }
+}

@@ -80,3 +80,7 @@ export function bone(color: string, a: V3, b: V3, ra: number, rb: number): G {
 }
 export const pair = (f: (s: 1 | -1) => G[]) => [...f(1), ...f(-1)]
 export const star = (r: number, q: number, n = 5): [number, number][] => Array.from({ length: n * 2 }, (_, i) => { const a = Math.PI / 2 + (i * Math.PI) / n; const k = i % 2 ? q : r; return [Math.cos(a) * k, Math.sin(a) * k] })
+
+/** a slanted slit of light, like the robot's own eyes */
+export const eye = (s: 1 | -1, x: number, y: number, z: number, w: number, h: number, tilt: number, turn = 0.25) =>
+  put(plate([[-w / 2, -h / 2], [w / 2, -h * 0.32], [w / 2, h / 2], [-w / 2, h * 0.3]].map(([a, b]) => [a * s, b] as [number, number]), 0.02, 0.004), '#fff', [s * x, y, z], 1, [0, s * turn, s * tilt])

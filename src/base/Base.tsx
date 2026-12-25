@@ -12,10 +12,12 @@ import Ship from './areas/Ship'
 import Arcade from './arcade/Arcade'
 import { Machine } from './arcade/machine'
 import { air, blow, clockText, mine, WEATHER_NAME, type Weather, WEATHERS } from './air'
-import { type AreaId, boxOf, type CardId, closeOf, Game, type HeroId, type PetId, type Spot, type View } from './game'
+import { type AreaId, boxOf, type CardId, closeOf, type FormId, Game, type HeroId, MORPH, type PetId, type Spot, type View } from './game'
 import { Helper } from './Helper'
-import { Hero } from './Hero'
+import { Hero, skin } from './Hero'
 import { Capped } from './areas/Life'
+import { FORMS } from './forms'
+import { Morph } from './Morph'
 import { Pet } from './Pet'
 import { IDLE_FPS, POWERS, readPower, SPEC, writePower } from './power'
 import { useCloud } from './cloud'
@@ -63,7 +65,7 @@ function Rig({ game }: { game: Game }) {
     const near = game.close
     const head = Math.hypot(cam.position.x - v.at.x, cam.position.y - v.at.y - HEAD, cam.position.z - v.at.z)
     // out of the way once the camera has come in, and until it has left again
-    game.hidden = !!near && (!!near.fit || head < 4) ? true : game.hidden && head < 1.5 && view !== 'first'
+    game.hidden = !!near && !near.you && (!!near.fit || head < 4) ? true : game.hidden && head < 1.5 && view !== 'first'
     if (near) {
       v.look.set(ox + near.look[0], oy + near.look[1], oz + near.look[2])
       if (near.fit) {
@@ -201,8 +203,9 @@ function Target({ game }: { game: Game }) {
   )
 }
 
-function You({ game, hero, pet, grown, capped }: { game: Game; hero: HeroId; pet: PetId | null; grown: boolean; capped: boolean }) {
+function You({ game, hero, pet, grown, capped, form }: { game: Game; hero: HeroId; pet: PetId | null; grown: boolean; capped: boolean; form: FormId | null }) {
   const cap = useRef<THREE.Group>(null)
+  const worn = form
   useFrame(({ clock }) => {
     const g = cap.current
     if (!g) return
@@ -222,9 +225,24 @@ function You({ game, hero, pet, grown, capped }: { game: Game; hero: HeroId; pet
           const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
           g.position.set(ox + game.x, THREE.MathUtils.lerp(g.position.y, oy + game.height, 0.35), oz + game.z)
           g.rotation.y = game.yaw
-          return { pace: game.pace, show: game.view !== 'first' && !game.hidden && !game.shroom }
+          // white all over by the middle; then you are the other one
+          const u = game.morph ? game.morph.t / MORPH : 0
+          skin.emissiveIntensity = game.morph ? 0.9 * THREE.MathUtils.smoothstep(u, 0.12, 0.4) * (1 - THREE.MathUtils.smoothstep(u, 0.5, 0.9)) : 0
+          return { pace: game.pace, show: (!!game.morph || game.view !== 'first') && !game.hidden && !game.shroom && (game.morph ? u < 0.46 : !form) }
         }}
       />
+      {worn && (
+        <Hero
+          id={worn}
+          pose={(g) => {
+            const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
+            g.position.set(ox + game.x, oy + game.height, oz + game.z)
+            g.rotation.y = game.yaw
+            const u = game.morph ? game.morph.t / MORPH : 1
+            return { pace: game.pace, built: game.morph ? Math.max(0, (u - 0.46) * 11) : 4, show: (!!game.morph || game.view !== 'first') && !game.hidden && !game.shroom && u >= 0.46 }
+          }}
+        />
+      )}
       <group
         ref={(g) => {
           cap.current = g
@@ -248,7 +266,7 @@ function You({ game, hero, pet, grown, capped }: { game: Game; hero: HeroId; pet
               p.x += dx * k
               p.z += dz * k
             }
-            g.visible = !game.hidden
+            g.visible = !game.hidden && !game.away
             g.rotation.y = Math.atan2(dx, dz)
             const hop = Math.min(1, go * 3)
             g.position.set(ox + p.x, oy + Math.abs(Math.sin(t * 9)) * 0.16 * hop + Math.sin(t * 2) * 0.01 + 0.01, oz + p.z)
@@ -492,6 +510,7 @@ const GUIDE: Record<AreaId, L[]> = {
   pets: [
     { en: 'Six slices of land, each from a different world. The pale paths keep them apart.', zh: '这里切成六块，每一块来自一个不同的世界，中间用浅色小路隔开。' },
     { en: 'One partner lives in each. Take one along, then bring it to the altar in the middle.', zh: '每块地里住着一只伙伴。带上一只，再去中间的进化台试试。' },
+    { en: 'On the beach stand two warriors’ spirits. Touch one and you are the one who changes.', zh: '海滩那块地上有两座斗士之魂，碰一下，变身的就是你自己。' },
     { en: 'Look at the tall grass from a distance. Then walk up to it.', zh: '远远地看一眼草丛，再走过去试试。' },
   ],
   cards: [
@@ -569,6 +588,9 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const [life, setLife] = useState(first.life)
   const [line, setLine] = useState(game.rod.phase)
   const [capped, setCapped] = useState(false)
+  const [form, setForm] = useState<FormId | null>(null)
+  const world = useRef<THREE.Group>(null)
+  const [changing, setChanging] = useState(false)
   const [toast, setToast] = useState<{ id: number; say: L; big?: boolean } | null>(null)
   // the cap gets bored after a minute
   useEffect(() => {
@@ -618,10 +640,20 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const pal = useRef(new THREE.Vector3())
 
   useEffect(() => {
-    game.busy = map || warp || !!about || !!talk || playing
-    if (!talk && !playing) game.close = null
+    game.busy = map || warp || !!about || !!talk || playing || changing
+    if (!talk && !playing && !changing) game.close = null
     if (game.busy && document.pointerLockElement) document.exitPointerLock()
-  }, [game, map, warp, about, talk, playing])
+  }, [game, map, warp, about, talk, playing, changing])
+  useEffect(() => {
+    if (!changing) return
+    const id = window.setTimeout(() => {
+      game.morph = null
+      game.away = false
+      if (world.current) world.current.visible = true
+      setChanging(false)
+    }, MORPH * 1000 + 350)
+    return () => window.clearTimeout(id)
+  }, [changing, game])
 
   // the save follows whatever changes; loading one puts it back into the game
   const kept = useRef(first)
@@ -718,7 +750,28 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       if (game.shroom) tell({ life: game.life, say: { en: 'The cap takes over. You are a toadstool now', zh: '帽子自己戴好了，你变成了一朵蘑菇' } })
     } else if ('map' in a) setMap(true)
     else if ('go' in a) go(a.go)
-    else if ('hero' in a) setWho((w) => ({ ...w, hero: a.hero }))
+    else if ('hero' in a) {
+      game.form = null
+      setForm(null)
+      setWho((w) => ({ ...w, hero: a.hero }))
+    } else if ('form' in a) {
+      if (game.form === a.form) {
+        game.form = null
+        setForm(null)
+        sfx.ding('back')
+        return
+      }
+      game.form = a.form
+      game.path = []
+      if (game.view === 'classic') game.yaw = 0
+      game.morph = { form: a.form, t: 0 }
+      game.close = { look: [game.x, 0.85, game.z], eye: [game.x, 1.9, game.z + 3.5], you: true }
+      setForm(a.form)
+      setChanging(true)
+      const { name } = FORMS[a.form]
+      tell({ life: game.life, sound: 'morph' })
+      window.setTimeout(() => setToast((was) => ({ id: (was?.id ?? 0) + 1, say: name, big: true })), MORPH * 880)
+    }
     else if ('pet' in a) setWho((w) => ({ ...w, pet: w.pet === a.pet ? null : a.pet }))
     else if ('grow' in a) {
       if (pet) setWho((w) => ({ ...w, grown: w.grown.includes(pet) ? w.grown.filter((p) => p !== pet) : [...w.grown, pet] }))
@@ -770,6 +823,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const nameOf = (s: Spot): L => ('bed' in s.act ? bedName(life, s.act.bed, Date.now())
     : 'fish' in s.act ? (line === 'bite' ? { en: 'Pull!', zh: '快拉！' } : line === 'wait' ? { en: 'Wait for it…', zh: '等浮标沉下去…' } : s.name)
     : 'cap' in s.act && capped ? { en: 'Take the cap off', zh: '摘下帽子' }
+    : 'form' in s.act && form === s.act.form ? { en: 'Change back', zh: '解除变身' }
     : 'shake' in s.act && s === near ? { en: 'Shake the tree', zh: '摇一摇大树' }
     : 'shop' in s.act && DECOR[life.decor] ? { en: `Buy: ${DECOR[life.decor].name.en} (${life.shells}/${DECOR[life.decor].price} shells)`, zh: `换${DECOR[life.decor].name.zh}（贝壳 ${life.shells}/${DECOR[life.decor].price}）` }
     : 'weather' in s.act ? { en: `Turn the vane (now: ${WEATHER_NAME[sky.weather].en})`, zh: `转风向标（现在${WEATHER_NAME[sky.weather].zh}）` } : pet && s.id === pet ? { en: 'Let it stay here', zh: '让它留在这里' } : pet && 'grow' in s.act ? (grown.includes(pet) ? { en: 'Back to small', zh: '变回小时候' } : { en: 'Evolve!', zh: '进化！' }) : 'summon' in s.act && called.includes(s.act.summon) ? { en: 'Back into the card', zh: '收回牌里' } : s.name)
@@ -916,19 +970,22 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
           <Light area={area} />
           <Label game={game} tag={tag} />
           <Label game={game} tag={tip} over />
+          <group ref={world}>
           <Suspense fallback={null}>
             {area === 'ship' && <Ship hero={hero} machine={machine} />}
             {area === 'isle' && <Isle game={game} pet={pet} decor={life.decor} />}
             {area === 'quay' && <Quay time={time} />}
             {area === 'cards' && <Cards called={called} />}
-            {area === 'pets' && <Partners game={game} pet={pet} />}
+            {area === 'pets' && <Partners game={game} pet={pet} form={form} />}
           </Suspense>
-          <You game={game} hero={hero} pet={pet} grown={!!pet && grown.includes(pet)} capped={capped} />
           <Suspense fallback={null}>
             <Helper game={game} hero={hero} time={time} at={pal} />
           </Suspense>
           <Marks game={game} />
           <Target game={game} />
+          </group>
+          <You game={game} hero={hero} pet={pet} grown={!!pet && grown.includes(pet)} capped={capped} form={form} />
+          <Morph game={game} world={world} />
           <Hands game={game} onUse={() => act(game.near)} pal={pal} onPal={chat} stick={stick} onTouch={onTouch} onHover={setHover} />
           <EffectComposer key={spec.msaa} multisampling={spec.msaa}>
             <Bloom mipmapBlur luminanceThreshold={1} luminanceSmoothing={0.15} intensity={0.7} radius={0.62} />
@@ -940,7 +997,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       {view === 'first' && !map && !talk && !about && !playing && <i className="base-dot" aria-hidden />}
 
       {playing && <Arcade machine={machine} touch={touch} onQuit={quit} />}
-      {!map && !talk && !about && !warp && !playing && (
+      {!map && !talk && !about && !warp && !playing && !changing && (
         <div className="base-bar">
           {OUTSIDE.includes(area) && (
             <button className="base-clock" aria-label={t({ en: `Island time ${sky.time}. Three hours on`, zh: `现在 ${sky.time}，拨快三小时` })} data-name={t({ en: 'Three hours on', zh: '拨快三小时' })} onClick={(e) => { e.currentTarget.blur(); mine.skip = (mine.skip + 3) % 24 }}>
@@ -978,22 +1035,22 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         </div>
       )}
 
-      {ready && !warp && !about && !map && !playing && (
+      {ready && !warp && !about && !map && !playing && !changing && (
         <p key={area} className="base-place" aria-hidden>
           <b>{t(STARS.find((s) => s.go === area)!.name)}</b>
           <small>{t(STARS.find((s) => s.go === area)!.note)}</small>
         </p>
       )}
-      {hint && !near && !map && !talk && !about && !warp && !playing && <p key={view} className="base-hint">{t(tips[view])}</p>}
-      {!touch && hover && hover !== near && !map && !talk && !about && !warp && !playing && <span ref={tip} key={'o' + hover.id} className="base-use base-tip" aria-hidden><i /><span>{t(nameOf(hover))}</span></span>}
-      {!touch && near && !map && !talk && !about && !warp && !playing && (
+      {hint && !near && !map && !talk && !about && !warp && !playing && !changing && <p key={view} className="base-hint">{t(tips[view])}</p>}
+      {!touch && hover && hover !== near && !map && !talk && !about && !warp && !playing && !changing && <span ref={tip} key={'o' + hover.id} className="base-use base-tip" aria-hidden><i /><span>{t(nameOf(hover))}</span></span>}
+      {!touch && near && !map && !talk && !about && !warp && !playing && !changing && (
         <button ref={tag} key={near.id} className="base-use" onClick={() => act(near)}>
           <kbd>E</kbd>
           <i />
           <span>{t(nameOf(near))}</span>
         </button>
       )}
-      {touch && !map && !talk && !about && !warp && !playing && (
+      {touch && !map && !talk && !about && !warp && !playing && !changing && (
         <>
           <Stick at={stick} />
           {near && (

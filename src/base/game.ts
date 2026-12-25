@@ -4,18 +4,22 @@ import { type Life, NEW_LIFE, Rod } from './life.ts'
 /** The secret base's rules, free of rendering: where you can walk, what you can use, how you get there. */
 export type View = 'classic' | 'third' | 'first'
 export type HeroId = 'tin' | 'mole' | 'elf' | 'nova'
+/** what you can turn into yourself */
+export type FormId = 'flame' | 'light'
+/** how long that takes, in seconds */
+export const MORPH = 3.4
 export type PetId = 'leaf' | 'ember' | 'drop' | 'fox' | 'dino' | 'volt' | 'lumi' | 'tiger' | 'orbit'
 export const PETS: PetId[] = ['leaf', 'ember', 'drop', 'fox', 'dino', 'volt', 'lumi', 'tiger', 'orbit']
 export type AreaId = 'ship' | 'isle' | 'quay' | 'cards' | 'pets'
 /** the big cards you can turn over */
 export type CardId = 'crescent' | 'plumes' | 'wyrm' | 'mage'
-export type Act = { map: true } | { hero: HeroId } | { say: L[]; then?: AreaId } | { draw: L[] } | { summon: CardId } | { grow: L[] } | { go: AreaId } | { pet: PetId } | { href: string } | { play: true } | { weather: true } | { bed: number } | { errands: L[] } | { fish: true } | { shake: L[] } | { shop: L[] } | { moon: string } | { cap: true }
+export type Act = { map: true } | { hero: HeroId } | { say: L[]; then?: AreaId } | { draw: L[] } | { summon: CardId } | { grow: L[] } | { go: AreaId } | { pet: PetId } | { href: string } | { play: true } | { weather: true } | { bed: number } | { errands: L[] } | { fish: true } | { shake: L[] } | { shop: L[] } | { moon: string } | { cap: true } | { form: FormId }
 /** something to use; `h` is how high its marker floats */
 export type Spot = { id: string; x: number; z: number; r: number; h: number; name: L; act: Act; at?: Box; see?: Close; /** no marker: you have to come across it */ quiet?: boolean }
 /** the thing itself, as a box to click on and to look at: middle, half size, height */
 export type Box = { x: number; z: number; w: number; d: number; h: number }
 /** a close look: from where, at what; or, for something flat, how much of it has to fit */
-export type Close = { look: V3; eye?: V3; fit?: { w: number; h: number; from: V3 } }
+export type Close = { look: V3; eye?: V3; fit?: { w: number; h: number; from: V3 }; /** you are what is being looked at */ you?: boolean }
 type V3 = [number, number, number]
 export type Block = { x: number; z: number; r: number } | { x: number; z: number; w: number; d: number }
 export type AreaRules = {
@@ -99,6 +103,12 @@ export class Game {
   extra: Block[] = []
   /** wearing the cap: for the time being you are a toadstool */
   shroom = false
+  /** wearing a warrior's shape: a third faster on your feet */
+  form: FormId | null = null
+  /** the place is out of sight while you change */
+  away = false
+  /** in the middle of changing */
+  morph: { form: FormId; t: number } | null = null
   /** when the big tree was last shaken, on the sky's clock */
   shaken = -99
   private stride = 0
@@ -219,7 +229,7 @@ export class Game {
     } else if (!this.busy && this.path.length) {
       const [px, pz] = this.path[0]
       const d = Math.hypot(px - this.x, pz - this.z)
-      if (d < SPEED * dt * 1.2) {
+      if (d < SPEED * dt * 1.7) {
         this.x = px
         this.z = pz
         this.path.shift()
@@ -234,8 +244,9 @@ export class Game {
     if (v > 0.2 && Math.floor(this.stride / Math.PI) !== was) this.onFoot()
     if (v > 0.01) {
       this.fresh = false
-      const nx = this.x + vx * SPEED * dt
-      const nz = this.z + vz * SPEED * dt
+      const speed = SPEED * (this.form ? 1.35 : 1)
+      const nx = this.x + vx * speed * dt
+      const nz = this.z + vz * speed * dt
       // slide along whatever is in the way
       if (this.free(nx, nz)) [this.x, this.z] = [nx, nz]
       else if (this.free(nx, this.z)) this.x = nx

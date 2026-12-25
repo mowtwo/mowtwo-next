@@ -179,6 +179,12 @@ export const HOMES: { id: PetId; x: number; z: number; name: L }[] = [
   { id: 'tiger', x: -5.2, z: -5.6, name: { en: 'Take the little swordtiger', zh: '带走小剑虎' } },
   { id: 'orbit', x: 4.7, z: -5.1, name: { en: 'Take the ringed star', zh: '带走环星' } },
 ]
+/** where the two warriors' spirits stand, and where you stand to take one on */
+export const SPIRITS: { form: 'flame' | 'light'; x: number; z: number; sx: number; sz: number; name: L }[] = [
+  { form: 'flame', x: 3.1, z: 6.1, sx: 2.2, sz: 5.4, name: { en: 'Spirit of flame: change!', zh: '火之魂：变身！' } },
+  { form: 'light', x: 3.6, z: 3.2, sx: 2.75, sz: 3.7, name: { en: 'Spirit of light: change!', zh: '光之魂：变身！' } },
+]
+export const TABLETS = [0, 1, 2, 3, 4, 5].map((i): [number, number] => { const a = ((42 + i * 3.1) * Math.PI) / 180; return [Math.sin(a) * 11.2, Math.cos(a) * 11.2] })
 const pets: AreaRules = {
   id: 'pets',
   name: { en: 'Partner land', zh: '伙伴大陆' },
@@ -190,7 +196,7 @@ const pets: AreaRules = {
     // grass
     { x: -7, z: 6.6, r: 1.55 }, { x: -2.7, z: 4.9, r: 0.75 }, { x: -8.6, z: 4.2, r: 0.75 },
     // beach
-    { x: 2.92, z: 10.19, r: 0.55 }, { x: 4.81, z: 9.44, r: 0.55 }, { x: 6.53, z: 8.35, r: 0.55 }, { x: 6.6, z: 5.0, r: 0.75 }, { x: 7.4, z: 5.6, r: 0.75 }, { x: 8.2, z: 6.2, r: 0.75 }, { x: 2.5, z: 7.6, r: 0.25 }, { x: 4.9, z: 4.1, r: 0.55 }, { x: 5.9, z: 3.75, r: 0.35 },
+    { x: 2.92, z: 10.19, r: 0.55 }, { x: 4.81, z: 9.44, r: 0.55 }, { x: 6.53, z: 8.35, r: 0.55 }, { x: 6.6, z: 5.0, r: 0.75 }, { x: 7.4, z: 5.6, r: 0.75 }, { x: 8.2, z: 6.2, r: 0.75 }, { x: 2.5, z: 7.6, r: 0.25 }, { x: 4.9, z: 4.1, r: 0.55 }, { x: 5.9, z: 3.75, r: 0.35 }, ...SPIRITS.map((p) => ({ x: p.x, z: p.z, r: 0.42 })), ...TABLETS.map(([x, z]) => ({ x, z, r: 0.28 })),
     // planet
     { x: -9.8, z: -2.5, r: 1.15 }, { x: -8.9, z: 3.4, r: 0.45 }, { x: -6.3, z: 2.3, r: 0.6 }, { x: -10.4, z: 1.1, r: 0.8 }, { x: -8.5, z: -4.85, r: 0.55 },
     // lawn
@@ -206,6 +212,14 @@ const pets: AreaRules = {
     ...HOMES.map((h): Spot => ({ id: h.id, x: h.x, z: h.z, r: 0.75, h: 1.25, name: h.name, act: { pet: h.id } })),
     { ...say('grass', -2.4, 7.4, 0.6, 1.3, { en: 'Tall grass', zh: '草丛' }, { en: 'Something is moving in there. Save first.', zh: '草在动。别急，先存个档。' }, { en: 'Every time you walk through here with one health point left, that is when it happens.', zh: '每次只剩一滴血的时候，偏偏就会在草里遇到东西。' }), see: { look: [-4, 0.5, 7.4], eye: [-1.6, 1.4, 8.1] } },
     say('balls', -3.1, 5.85, 0.45, 1.5, { en: 'Three balls', zh: '三选一' }, { en: 'Grass, fire or water. The most serious decision of the whole summer holiday.', zh: '草、火、水，选一个。整个暑假最严肃的一次决定。' }, { en: 'These three are already living on the island. Fetch one there.', zh: '这三只已经搬去小岛了，想带走就去那边找它们。' }),
+    ...SPIRITS.map((p): Spot => ({ id: p.form, x: p.sx, z: p.sz, r: 0.5, h: 2.1, name: p.name, act: { form: p.form }, at: { x: p.x, z: p.z, w: 0.45, d: 0.45, h: 1.9 } })),
+    { ...say('tablets', 7, 7.15, 0.5, 1.7, { en: 'Six tablets', zh: '六块石板' },
+      { en: 'First stone: seven children, one summer, and a whistle.', zh: '第一块：七个小孩，一个暑假，还有一声哨子。' },
+      { en: 'Second stone: two of them could become one. It took a proper quarrel first.', zh: '第二块：两只可以合成一只，不过要先大吵一架。' },
+      { en: 'Third stone: swipe a card. The rain never stopped in that town.', zh: '第三块：刷一张卡。那座城市老是在下雨。' },
+      { en: 'Fourth stone: no partner this time. You have to change yourself. Go and see the two spirits.', zh: '第四块：这次没有伙伴，要自己变。去看看旁边那两座斗士之魂。' },
+      { en: 'Fifth stone: settle it with your fists, then call each other brother.', zh: '第五块：先用拳头打一架，打完就叫大哥。' },
+      { en: 'Sixth stone: anybody can be combined with anybody. The bigger the better.', zh: '第六块：谁都能和谁合体，越合越大。' }), at: { x: 8.45, z: 7.35, w: 1.1, d: 1.1, h: 1.5 }, see: { look: [8.4, 0.7, 7.3], eye: [5.7, 1.75, 5.9] } },
     say('phone', 4.4, 8.4, 0.5, 2.5, { en: 'Telephone boxes by the sea', zh: '海边的电话亭' }, { en: 'You pick it up and a voice reads out the weather for a place that does not exist.', zh: '拿起来，里面在播一个不存在的地方的天气预报。' }, { en: 'Seven children once tried every single one.', zh: '以前有七个小孩，把每一台都打了一遍。' }),
     say('egg', 4.2, 5.0, 0.45, 1.5, { en: 'Cradle', zh: '摇篮' }, { en: 'Rock it gently. If you do it right, it hatches and says your name.', zh: '轻轻摇。摇对了，它会孵出来，还会喊你的名字。' }),
     say('pod', -8.4, -2.0, 0.5, 2.8, { en: 'Landing pod', zh: '登陆舱' }, { en: 'Ship’s log: we came for energy ore. We stayed for the locals.', zh: '航行日志：我们是来找能源的，结果被这里的精灵留下来了。' }),

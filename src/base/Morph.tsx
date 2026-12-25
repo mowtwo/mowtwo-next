@@ -1,0 +1,114 @@
+import { useFrame } from '@react-three/fiber'
+import { type RefObject, useMemo, useRef } from 'react'
+import * as THREE from 'three'
+import { FORMS } from './forms'
+import { MORPH, type Game } from './game'
+
+/**
+ * The change happens nowhere: the place you were in goes dark and code streams past.
+ * Bits of it wind up round you, and a ring goes out when it is done.
+ */
+const N = 96
+const RAIN = 220
+export function Morph({ game, world }: { game: Game; world: RefObject<THREE.Group | null> }) {
+  const sky = useRef<THREE.Mesh>(null)
+  const lamps = useRef<THREE.Group>(null)
+  const [rain, dark, bits, pillar, ring, root] = [useRef<THREE.InstancedMesh>(null), useRef<THREE.MeshBasicMaterial>(null), useRef<THREE.InstancedMesh>(null), useRef<THREE.Mesh>(null), useRef<THREE.Mesh>(null), useRef<THREE.Group>(null)]
+  const { d, box, c } = useMemo(() => ({ d: new THREE.Object3D(), box: new THREE.BoxGeometry(1, 1, 1), c: new THREE.Color() }), [])
+  useFrame((_, dt) => {
+    const g = root.current
+    const m = game.morph
+    if (!g) return
+    g.visible = !!m
+    game.away = !!m && m.t / MORPH > 0.07
+    if (sky.current) sky.current.visible = game.away
+    if (lamps.current) lamps.current.visible = game.away
+    if (world.current) world.current.visible = !game.away
+    if (!m || !bits.current || !pillar.current || !ring.current || !rain.current || !dark.current) return
+    m.t += Math.min(dt, 0.05)
+    const u = Math.min(1, m.t / MORPH)
+    const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
+    g.position.set(ox + game.x, oy + game.height, oz + game.z)
+    // the picture swings round to the front and ends a little low, looking up
+    if (game.close?.eye) {
+      const a = game.yaw + (1 - u) * (1 - u) * 2.4 + 0.25
+      const r = 3.5 - Math.sin(u * Math.PI) * 0.8
+      game.close.eye[0] = game.x + Math.sin(a) * r
+      game.close.eye[1] = 1.9 - u * 1.25
+      game.close.eye[2] = game.z + Math.cos(a) * r
+      game.close.look[1] = 0.85 + u * 0.12
+    }
+    const [cr, cg, cb] = FORMS[m.form].color
+    c.setRGB(cr, cg, cb)
+    const busy = Math.min(1, u * 6) * (1 - THREE.MathUtils.smoothstep(u, 0.82, 0.95))
+    for (let i = 0; i < N; i++) {
+      const row = i % 4
+      const a = (Math.floor(i / 4) / (N / 4)) * Math.PI * 2 + (row % 2 ? -1 : 1) * m.t * (2.6 + row * 0.5)
+      const y = 0.15 + ((row * 0.5 + m.t * 0.75) % 2)
+      const r = 0.95 - 0.25 * Math.sin(y * 1.5)
+      d.position.set(Math.cos(a) * r, y, Math.sin(a) * r)
+      d.rotation.y = -a
+      // ones and noughts: long and short
+      d.scale.set(0.015, ((i * 7) % 3 ? 0.13 : 0.05) * busy + 1e-4, 0.05)
+      d.updateMatrix()
+      bits.current.setMatrixAt(i, d.matrix)
+    }
+    bits.current.instanceMatrix.needsUpdate = true
+    ;(bits.current.material as THREE.MeshBasicMaterial).color.copy(c)
+    rain.current.visible = game.away
+    dark.current.color.setRGB(cr * 0.012, cg * 0.012, cb * 0.02)
+    for (let i = 0; i < RAIN; i++) {
+      const a = i * 2.39996
+      const r = 5.5 + (i % 7) * 0.9
+      const v = 3 + (i % 5) * 1.6
+      d.position.set(Math.cos(a) * r, ((i * 1.37 + m.t * v) % 12) - 3.5, Math.sin(a) * r)
+      d.rotation.y = -a
+      d.scale.set(0.02, 0.25 + (i % 4) * 0.4, 0.035)
+      d.updateMatrix()
+      rain.current.setMatrixAt(i, d.matrix)
+    }
+    rain.current.instanceMatrix.needsUpdate = true
+    ;(rain.current.material as THREE.MeshBasicMaterial).color.setRGB(cr * 0.42, cg * 0.42, cb * 0.42)
+    const pm = pillar.current.material as THREE.MeshBasicMaterial
+    pm.color.copy(c)
+    pm.opacity = 0.035 * busy
+    pillar.current.scale.set(1 + Math.sin(m.t * 30) * 0.03, 1, 1)
+    const out = THREE.MathUtils.clamp((u - 0.84) / 0.16, 0, 1)
+    ring.current.visible = out > 0
+    ring.current.scale.setScalar(0.5 + out * 4)
+    const rm = ring.current.material as THREE.MeshBasicMaterial
+    rm.color.copy(c)
+    rm.opacity = 1 - out
+  })
+  return (
+    <group ref={root} visible={false}>
+      <mesh ref={sky}>
+        <sphereGeometry args={[16, 20, 12]} />
+        <meshBasicMaterial ref={dark} side={THREE.BackSide} />
+      </mesh>
+      <instancedMesh ref={rain} args={[box, undefined, RAIN]} frustumCulled={false}>
+        <meshBasicMaterial toneMapped={false} />
+      </instancedMesh>
+      {/* its own lamps, lit only once the place is gone: the two together would burn everything white */}
+      <group ref={lamps} visible={false}>
+        <hemisphereLight args={['#dfe8ff', '#4a3a60', 1.6]} />
+        <directionalLight position={[3, 5, 4]} intensity={2.4} />
+      </group>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]}>
+        <ringGeometry args={[1.18, 1.22, 6]} />
+        <meshBasicMaterial color={[1.4, 1.6, 2]} toneMapped={false} />
+      </mesh>
+      <instancedMesh ref={bits} args={[box, undefined, N]} frustumCulled={false}>
+        <meshBasicMaterial toneMapped={false} />
+      </instancedMesh>
+      <mesh ref={pillar} position={[0, 2, 0]}>
+        <cylinderGeometry args={[0.8, 0.8, 4, 10, 1, true]} />
+        <meshBasicMaterial toneMapped={false} transparent depthWrite={false} side={THREE.DoubleSide} blending={THREE.AdditiveBlending} />
+      </mesh>
+      <mesh ref={ring} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.05, 0]}>
+        <ringGeometry args={[0.86, 1, 28]} />
+        <meshBasicMaterial toneMapped={false} transparent depthWrite={false} side={THREE.DoubleSide} />
+      </mesh>
+    </group>
+  )
+}

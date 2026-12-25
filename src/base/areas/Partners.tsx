@@ -1,9 +1,11 @@
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import type { Game, PetId } from '../game'
+import { FORMS } from '../forms'
+import type { FormId, Game, PetId } from '../game'
+import { Hero } from '../Hero'
 import { Pet } from '../Pet'
 import { block, bone, hull, pair, plate, prism, rock, solid, star } from '../shape'
-import { HOMES } from './rules'
+import { HOMES, SPIRITS, TABLETS } from './rules'
 import { ball, box, cyl, flat, type G, Gate, half, Lit, painted, put, Solid, Spin, torus, type V3 } from './shared'
 import { dim, Flags, Open, Sky } from './sky'
 
@@ -176,7 +178,40 @@ function Tail({ game }: { game: Game }) {
 }
 
 const BANNERS = [{ at: [-6.76, 1.75, -4.9] as V3, w: 0.95, h: 1, color: '#c22f3a' }, { at: [-2.06, 1.75, -9.6] as V3, w: 0.95, h: 1, color: '#2f5fb8' }]
-export default function Partners({ game, pet }: { game: Game; pet: PetId | null }) {
+/** the emblems on the six stones: sun, two halves, card, flame, fist, cross of two */
+const SIGNS: (() => G[])[] = [
+  () => [put(plate(star(0.17, 0.09, 8), 0.03), '#fff')],
+  () => [put(plate([[-0.16, -0.14], [0.13, 0.16], [-0.16, 0.16]], 0.03), '#fff'), put(plate([[-0.12, -0.17], [0.16, -0.17], [0.16, 0.12]], 0.03), '#fff')],
+  () => [put(box, '#fff', [0, 0, 0], [0.24, 0.32, 0.03], [0, 0, 0.2])],
+  () => [put(plate([[-0.13, -0.16], [0.13, -0.16], [0.15, 0.02], [0.06, -0.02], [0.02, 0.2], [-0.06, 0.02], [-0.15, 0.08]], 0.03), '#fff')],
+  () => [...[-1.5, -0.5, 0.5, 1.5].map((i) => put(box, '#fff', [i * 0.075, 0.05, 0], [0.06, 0.16, 0.03])), put(box, '#fff', [-0.02, -0.09, 0], [0.26, 0.09, 0.03])],
+  () => [put(box, '#fff', [0, 0, 0], [0.08, 0.36, 0.03], [0, 0, 0.7]), put(box, '#fff', [0, 0, 0], [0.08, 0.36, 0.03], [0, 0, -0.7])],
+]
+const HUE: V3[] = [[2.7, 1.3, 0.4], [0.6, 1.5, 2.8], [2.6, 0.6, 0.6], [2.8, 0.9, 0.2], [2.7, 1.9, 0.4], [1.8, 0.8, 2.8]]
+const turnIn = (x: number, z: number) => Math.atan2(-x, -z)
+const stones = (): G[] => [
+  ...TABLETS.flatMap(([x, z], i) => { const a = turnIn(x, z); return [put(box, ['#5d6b86', '#66758f'][i % 2], [x, 0.62, z], [0.5, 1.24 + (i % 3) * 0.12, 0.16], [0, a, 0]), put(box, '#48546c', [x, 0.06, z], [0.62, 0.14, 0.34], [0, a, 0])] }),
+  ...SPIRITS.flatMap(({ x, z }) => [put(cyl, '#48546c', [x, 0.1, z], [0.46, 0.2, 0.46]), put(cyl, '#8a97b4', [x, 0.22, z], [0.36, 0.06, 0.36])]),
+]
+function Spirits({ form }: { form: FormId | null }) {
+  return (
+    <>
+      <Solid rough={0.7} build={stones} />
+      {TABLETS.map(([x, z], i) => <group key={i} position={[x - Math.sin((42 + i * 3.1) * PI / 180) * 0.1, 0.85, z - Math.cos((42 + i * 3.1) * PI / 180) * 0.1]} rotation={[0, turnIn(x, z), 0]}><Lit color={HUE[i]} build={SIGNS[i]} /></group>)}
+      {SPIRITS.map((p, i) => (
+        <group key={p.form} visible={form !== p.form}>
+          <group position={[p.x, 0.62, p.z]} scale={0.72}>
+            <Hero id={p.form} pose={(g, t) => { g.position.y = Math.sin(t * 1.5 + i * 2) * 0.06; g.rotation.y = Math.atan2(p.sx - p.x, p.sz - p.z) + Math.sin(t * 0.6 + i) * 0.3; return { pace: 0 } }} />
+          </group>
+          <Spin f={(g, t) => { g.position.set(p.x, 0.32, p.z); g.rotation.y = t * (i ? -0.8 : 0.8) }}>
+            <Lit color={FORMS[p.form].color} build={() => [put(torus(0.4, 0.014, PI * 1.5), '#fff', [0, 0, 0], 1, flat), put(torus(0.31, 0.01, PI * 1.2), '#fff', [0, 0.06, 0], 1, [PI / 2, 0, 1])]} />
+          </Spin>
+        </group>
+      ))}
+    </>
+  )
+}
+export default function Partners({ game, pet, form }: { game: Game; pet: PetId | null; form: FormId | null }) {
   const map = useMemo(ground, [])
   const haze = useRef<THREE.MeshBasicMaterial>(null)
   return (
@@ -227,6 +262,7 @@ export default function Partners({ game, pet }: { game: Game; pet: PetId | null 
         <Lit color={[1.1, 1.9, 2.8]} build={() => [0, 1].flatMap((s) => Array.from({ length: 18 }, (_, i) => { const p = (k: number): V3 => [Math.cos(k * 0.5 + s * PI) * 0.4, k * 0.1, Math.sin(k * 0.5 + s * PI) * 0.4]; return bone('#fff', p(i), p(i + 1), 0.025, 0.025) }))} />
       </Spin>
       <Tail game={game} />
+      <Spirits form={form} />
       {HOMES.map(({ id, x, z }, i) => (
         <Pet key={id} id={id} pose={(g, t) => { g.visible = pet !== id; g.position.set(x, Math.abs(Math.sin(t * 2.2 + i)) * 0.07, z); g.rotation.y = Math.sin(t * 0.7 + i) * 0.4 }} />
       ))}

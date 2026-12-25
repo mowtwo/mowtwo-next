@@ -45,6 +45,8 @@ const DINGS: Record<Sound, [number, number, number, OscillatorType][]> = {
   bite: [[620, 300, 0.07, 'triangle'], [620, 300, 0.07, 'triangle'], [620, 300, 0.09, 'triangle']],
   miss: [[330, 300, 0.12, 'triangle'], [247, 220, 0.2, 'triangle']],
   moon: [[523, 523, 0.11, 'triangle'], [659, 659, 0.11, 'triangle'], [880, 880, 0.11, 'triangle'], [784, 784, 0.11, 'triangle'], [1175, 1175, 0.45, 'triangle']],
+  morph: [...[262, 330, 392, 523, 392, 523, 659, 784, 659, 784, 1047].map((f): [number, number, number, OscillatorType] => [f, f * 1.01, 0.24, 'triangle']), [131, 1047, 0.4, 'sawtooth'], [1047, 1047, 0.7, 'triangle']],
+  back: [[784, 392, 0.2, 'triangle'], [392, 196, 0.3, 'triangle']],
   pop: [[180, 900, 0.12, 'triangle'], [600, 1200, 0.1, 'triangle']],
 }
 export class Sfx {

@@ -2,17 +2,15 @@ import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { block, type G, hull, pair, plate, prism, put, solid, star, type V3 } from './shape'
-import type { HeroId } from './game'
+import { block, eye, type G, hull, pair, plate, prism, put, solid, star, type V3 } from './shape'
+import { FORMS } from './forms'
+import type { FormId, HeroId } from './game'
 
 /**
  * Four people to be, about 1.5 tall, facing +Z. Silhouettes and colours follow the web games
  * we grew up with; the build (plates, visor, slits of light) is the site's own robot's.
  */
-type Look = { body: G[]; head: G[]; glow: G[]; glowColor: V3; arm: (s: 1 | -1) => G[]; leg: (s: 1 | -1) => G[]; headY: number; armAt: V3; legX: number }
-/** a slanted slit of light, like the robot's own eyes */
-const eye = (s: 1 | -1, x: number, y: number, z: number, w: number, h: number, tilt: number, turn = 0.25) =>
-  put(plate([[-w / 2, -h / 2], [w / 2, -h * 0.32], [w / 2, h / 2], [-w / 2, h * 0.3]].map(([a, b]) => [a * s, b] as [number, number]), 0.02, 0.004), '#fff', [s * x, y, z], 1, [0, s * turn, s * tilt])
+export type Look = { body: G[]; head: G[]; glow: G[]; glowColor: V3; arm: (s: 1 | -1) => G[]; leg: (s: 1 | -1) => G[]; headY: number; armAt: V3; legX: number }
 const BLACK = '#0b0f18'
 const LOOKS: Record<HeroId, () => Look> = {
   // a tin pot of a robot: the body is the head, a bolted porthole is the face, a valve sits on top
@@ -112,22 +110,23 @@ const LOOKS: Record<HeroId, () => Look> = {
   }),
 }
 const LEG_Y = 0.36
-const cache = new Map<HeroId, { body: G; head: G; glow: G; arms: G[]; legs: G[]; look: Look }>()
-function parts(id: HeroId) {
+const cache = new Map<HeroId | FormId, { body: G; head: G; glow: G; arms: G[]; legs: G[]; look: Look }>()
+function parts(id: HeroId | FormId) {
   let p = cache.get(id)
   if (!p) {
-    const look = LOOKS[id]()
+    const look = id === 'flame' || id === 'light' ? FORMS[id].look() : LOOKS[id]()
     p = { look, body: mergeGeometries(look.body), head: mergeGeometries(look.head), glow: mergeGeometries(look.glow), arms: ([1, -1] as const).map((s) => mergeGeometries(look.arm(s))), legs: ([1, -1] as const).map((s) => mergeGeometries(look.leg(s))) }
     cache.set(id, p)
   }
   return p
 }
-const skin = new THREE.MeshPhysicalMaterial({ vertexColors: true, metalness: 0.3, roughness: 0.32, clearcoat: 0.7, clearcoatRoughness: 0.22, side: THREE.DoubleSide })
+export const skin = new THREE.MeshPhysicalMaterial({ emissive: '#ffffff', emissiveIntensity: 0, vertexColors: true, metalness: 0.3, roughness: 0.32, clearcoat: 0.7, clearcoatRoughness: 0.22, side: THREE.DoubleSide })
 
-export type Pose = { pace: number; /** hidden in first person */ show?: boolean }
-export function Hero({ id, pose }: { id: HeroId; pose: (root: THREE.Group, t: number) => Pose }) {
+export type Pose = { pace: number; /** hidden in first person */ show?: boolean; /** 0 … 4: legs, body, arms, head snap on one after the other */ built?: number }
+export function Hero({ id, pose }: { id: HeroId | FormId; pose: (root: THREE.Group, t: number) => Pose }) {
   const root = useRef<THREE.Group>(null)
   const torso = useRef<THREE.Group>(null)
+  const chest = useRef<THREE.Mesh>(null)
   const head = useRef<THREE.Group>(null)
   const limbs = useRef<(THREE.Group | null)[]>([])
   const walked = useRef(0)
@@ -135,7 +134,11 @@ export function Hero({ id, pose }: { id: HeroId; pose: (root: THREE.Group, t: nu
   useFrame(({ clock }, dt) => {
     if (!root.current || !torso.current || !head.current) return
     const t = clock.elapsedTime
-    const { pace, show = true } = pose(root.current, t)
+    const { pace, show = true, built = 4 } = pose(root.current, t)
+    const on = (i: number) => { const u = Math.max(0, Math.min(1, built - i)); return u < 1 ? Math.max(0.001, u * (1 + Math.sin(u * Math.PI) * 0.5)) : 1 }
+    chest.current?.scale.setScalar(on(1))
+    head.current.scale.setScalar(on(3))
+    limbs.current.forEach((g, i) => g?.scale.setScalar(on(i < 2 ? 2 : 0)))
     root.current.visible = show
     walked.current += Math.min(dt, 0.1) * 10 * pace
     const w = walked.current
@@ -153,7 +156,7 @@ export function Hero({ id, pose }: { id: HeroId; pose: (root: THREE.Group, t: nu
   return (
     <group ref={root}>
       <group ref={torso}>
-        <mesh geometry={p.body} material={skin} castShadow />
+        <mesh ref={chest} geometry={p.body} material={skin} castShadow />
         <group ref={head} position={[0, look.headY, 0]}>
           <mesh geometry={p.head} material={skin} castShadow />
           <mesh geometry={p.glow}>

@@ -18,6 +18,7 @@ export function floorAt(area: AreaId, x: number, z: number): Floor {
   if (area === 'quay') return 'wood'
   if (area === 'cards') return 'cloth'
   if (area === 'isle') return 'grass'
+  if (area === 'city') return x > 4.6 && z < 1.2 ? 'sand' : 'stone'
   if (area === 'planet') return Math.abs(x + 9.6) < 4 && Math.abs(z - 6.6) < 4 ? 'grass' : 'sand'
   if (area === 'arena') {
     const a = (Math.atan2(x, z) * 180) / Math.PI
@@ -55,6 +56,9 @@ const DINGS: Record<Sound, [number, number, number, OscillatorType][]> = {
   gold: [[180, 260, 0.09, 'triangle'], [659, 659, 0.1, 'triangle'], [988, 988, 0.1, 'triangle'], [1319, 1319, 0.5, 'triangle']],
   drill: [[90, 210, 0.35, 'sawtooth'], [120, 260, 0.35, 'sawtooth'], [160, 340, 0.3, 'sawtooth']],
   launch: [[440, 440, 0.3, 'triangle'], [440, 440, 0.3, 'triangle'], [440, 440, 0.3, 'triangle'], [60, 180, 2.2, 'sawtooth']],
+  mark: [[660, 660, 0.06, 'triangle'], [990, 990, 0.16, 'triangle']],
+  boom: [[160, 38, 0.7, 'sawtooth'], [523, 523, 0.12, 'triangle'], [784, 784, 0.12, 'triangle'], [1047, 1047, 0.5, 'triangle']],
+  beam: [[300, 1500, 0.5, 'triangle'], [1500, 1200, 1.3, 'sawtooth'], [140, 40, 0.8, 'sawtooth']],
   moo: [[150, 196, 0.18, 'sawtooth'], [196, 130, 0.55, 'sawtooth']],
   horn: [[196, 196, 0.22, 'sawtooth'], [294, 294, 0.4, 'sawtooth']],
   win: [[392, 392, 0.13, 'triangle'], [523, 523, 0.13, 'triangle'], [659, 659, 0.13, 'triangle'], [784, 784, 0.26, 'triangle'], [659, 659, 0.13, 'triangle'], [1047, 1047, 0.6, 'triangle']],

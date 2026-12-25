@@ -114,7 +114,7 @@ const cache = new Map<HeroId | FormId, { body: G; head: G; glow: G; arms: G[]; l
 function parts(id: HeroId | FormId) {
   let p = cache.get(id)
   if (!p) {
-    const look = id === 'flame' || id === 'light' ? FORMS[id].look() : LOOKS[id]()
+    const look = id in FORMS ? FORMS[id as FormId].look() : LOOKS[id as HeroId]()
     p = { look, body: mergeGeometries(look.body), head: mergeGeometries(look.head), glow: mergeGeometries(look.glow), arms: ([1, -1] as const).map((s) => mergeGeometries(look.arm(s))), legs: ([1, -1] as const).map((s) => mergeGeometries(look.leg(s))) }
     cache.set(id, p)
   }

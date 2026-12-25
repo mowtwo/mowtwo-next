@@ -270,5 +270,39 @@ const planet: Song = {
       e5 - - - . . . .`, { double: 'bell' }),
   },
 }
-export const SONGS: Record<AreaId | 'arcade', Song> = { ship, isle, cards, pets, quay, arena, planet, arcade }
+/** half past seven, dinner on your knees: a guitar opening, a walk in the rain, the last charge */
+const city: Song = {
+  bpm: 144,
+  order: 'A B A C B',
+  parts: {
+    A: part('rock', 'brass', 'Em C D Em Em C D B', `
+      e5 - - g5 b5 - a5 -
+      g5 - e5 - c5 - - -
+      d5 - - f#5 a5 - f#5 -
+      e5 - - - b4 - - -
+      e5 - - g5 b5 - d6 -
+      c6 - b5 - g5 - e5 -
+      f#5 - a5 - d6 - a5 -
+      b5 - - - d#5 - f#5 -`, { double: 'square' }),
+    B: part('rock', 'brass', 'C D Bm Em C D Em Em', `
+      g5 - - - e5 - g5 -
+      a5 - - - f#5 - a5 -
+      b5 - a5 - f#5 - d5 -
+      e5 - - - g5 - - -
+      c6 - b5 - g5 - e5 -
+      d6 - c6 - a5 - f#5 -
+      e6 - - - b5 - - -
+      e5 - - - - - . .`, { double: 'flute' }),
+    C: part('space', 'flute', 'Am Em C D Am Em C B', `
+      c5 - - - e5 - a5 -
+      g5 - - - e5 - b4 -
+      c5 - e5 - g5 - e5 -
+      f#5 - - - d5 - - -
+      a5 - - - c6 - a5 -
+      b5 - - - g5 - e5 -
+      e5 - g5 - c6 - g5 -
+      f#5 - - - d#5 - - -`, { double: 'bell' }),
+  },
+}
+export const SONGS: Record<AreaId | 'arcade', Song> = { ship, isle, cards, pets, quay, arena, planet, city, arcade }
 export const tuneFor = (id: AreaId | 'arcade') => new Band(SONGS[id])

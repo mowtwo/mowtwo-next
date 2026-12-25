@@ -38,6 +38,7 @@ import './base.css'
 const Isle = lazy(() => import('./areas/Isle'))
 const Quay = lazy(() => import('./areas/Quay'))
 const Cards = lazy(() => import('./areas/Cards'))
+const CityStreets = lazy(() => import('./areas/City'))
 const Planet = lazy(() => import('./areas/Planet'))
 const ArenaGround = lazy(() => import('./areas/Arena'))
 const Partners = lazy(() => import('./areas/Partners'))
@@ -518,6 +519,11 @@ const GUIDE: Record<AreaId, L[]> = {
     { en: 'On the beach stand two warriors’ spirits. Touch one and you are the one who changes.', zh: '海滩那块地上有两座斗士之魂，碰一下，变身的就是你自己。' },
     { en: 'Look at the tall grass from a distance. Then walk up to it.', zh: '远远地看一眼草丛，再走过去试试。' },
   ],
+  city: [
+    { en: 'There is a belt on a stand in the lane on the left. Go on, nobody is looking.', zh: '左边巷子里放着一条腰带。去吧，没人在看。' },
+    { en: 'Hold up the light in the middle. Twice, if you mean it.', zh: '中间那束光可以举起来。认真的话，就举两次。' },
+    { en: 'Five circles in the quarry. Quick feet.', zh: '右边采石场有五个圈，脚步要快。' },
+  ],
   planet: [
     { en: 'Just walk. The line comes with you, and the posts go in by themselves.', zh: '放心往外走，氧气线会跟着你，桩子会自己插好。' },
     { en: 'Bring ore back to the printer by the camp. There is a rover in it for you.', zh: '挖到的矿拿回营地的打印台，能造出一辆越野车。' },
@@ -850,6 +856,11 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     } else if ('reel' in a) {
       game.trek.posts = []
       tell({ life: game.life, sound: 'pick', say: { en: 'Nine posts back in the pack', zh: '九根桩都收回背包了' } })
+    } else if ('raise' in a) {
+      const n = game.city.raise()
+      if (n === 'come') tell({ life: game.life, sound: 'moon', say: { en: 'Somebody very tall heard you. Hold it up again', zh: '有个很高的人听见了。再举一次' } })
+      else if (n === 'strike') sfx.ding('beam')
+      else if (n === 'quiet') tell({ life: game.life, sound: 'miss', say: { en: 'All quiet. Let them rest', zh: '现在很太平，让人家歇一会儿' } })
     } else if ('loot' in a) {
       const last = game.arena.loot
       if (last && last.t < 3) return
@@ -881,7 +892,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       }, 350)
     }
     const hello: Record<string, () => L | void> = {
-      321: () => later({ form: game.form ?? (Math.random() < 0.5 ? 'flame' : 'light') }),
+      321: () => later({ form: game.form ?? (['flame', 'light', 'beetle'] as const)[Math.floor(Math.random() * 3)] }),
       9527: () => later({ cap: true }),
       8888: () => {
         if (rich.current) return { en: 'Once is luck. Twice is greed', zh: '一次叫运气，两次就是贪心了' }
@@ -911,6 +922,12 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   useEffect(() => {
     game.onArrive = act
     game.onNear = setNear
+    game.onCity = (n) => {
+      if (typeof n === 'number') sfx.ding('mark')
+      else if (n === 'pose') tell({ life: game.life, sound: 'boom', say: { en: 'All five, assembled!', zh: '五色集合！' }, big: true })
+      else if (n === 'won') tell({ life: game.life, sound: 'win', say: { en: 'The town is safe until next week', zh: '小镇平安，下周再见' }, big: true })
+      else tell({ life: game.life, sound: 'back', say: { en: 'Out of time. The lamp on the chest was blinking', zh: '时间到了，胸口的灯一直在闪' } })
+    }
     game.onTrek = (n) => {
       if (n === 'post') sfx.ding('plant')
       else if (n === 'last') tell({ life: game.life, sound: 'plant', say: { en: 'That was the last post', zh: '这是最后一根桩了' } })
@@ -1131,6 +1148,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
             {area === 'isle' && <Isle game={game} pet={pet} decor={life.decor} />}
             {area === 'quay' && <Quay time={time} />}
             {area === 'cards' && <Cards called={called} />}
+            {area === 'city' && <CityStreets game={game} form={form} />}
             {area === 'planet' && <Planet game={game} kit={life.kit} cubes={life.cubes} gauge={gauge} />}
             {area === 'arena' && <ArenaGround game={game} />}
             {area === 'pets' && <Partners game={game} pet={pet} form={form} />}

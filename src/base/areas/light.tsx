@@ -66,6 +66,24 @@ export function Light({ area }: { area: AreaId }) {
         </Environment>
       </>
     )
+  if (area === 'city')
+    return (
+      <>
+        {/* night after rain: a cold moon behind, shop signs and street lamps in front */}
+        <hemisphereLight args={['#8090e0', '#3a2844', 1.2]} />
+        <Sun at={[-7, 13, 6]} power={1.5} color="#c0ccff" reach={16} />
+        <pointLight position={[-10, 2.8, -5]} color="#ff6aa8" intensity={32} distance={8} />
+        <pointLight position={[-5.9, 2.9, 0.6]} color="#ffb76a" intensity={26} distance={7} />
+        <pointLight position={[0, 2.6, -1.2]} color="#7ac8ff" intensity={26} distance={8} />
+        <pointLight position={[9, 3, -3.4]} color="#ffc08a" intensity={36} distance={9.5} />
+        <pointLight position={[3.2, 2.7, 5.8]} color="#ffcf90" intensity={18} distance={7} />
+        <pointLight position={[-6.2, 1.6, 6.3]} color="#6af0ff" intensity={12} distance={5} />
+        <Environment key="city" resolution={128} frames={1} environmentIntensity={0.5}>
+          <Lightformer form="rect" intensity={3} color="#ff7ab4" position={[-5, 2, 2]} scale={[3, 2, 1]} target={[0, 0, 0]} />
+          <Lightformer form="rect" intensity={2.4} color="#6ac8ff" position={[5, 3, 1]} scale={[3, 3, 1]} target={[0, 0, 0]} />
+        </Environment>
+      </>
+    )
   if (area === 'cards')
     return (
       <>

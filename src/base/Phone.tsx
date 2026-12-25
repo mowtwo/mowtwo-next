@@ -20,6 +20,7 @@ const STATIONS: { id: Station; name: L; note: L }[] = [
   { id: 'pets', name: { en: 'Summer Holiday', zh: '暑假频道' }, note: { en: 'March for two', zh: '和伙伴一起走' } },
   { id: 'arena', name: { en: 'Storm Rock', zh: '风暴摇滚' }, note: { en: 'Loud', zh: '有点吵' } },
   { id: 'planet', name: { en: 'Nobody About', zh: '四下无人' }, note: { en: 'Slow synths', zh: '很慢的合成器' } },
+  { id: 'city', name: { en: 'Half Past Seven', zh: '晚上七点半' }, note: { en: 'Opening theme', zh: '片头曲' } },
   { id: 'quay', name: { en: 'Harbour Nights', zh: '码头夜班车' }, note: { en: 'For the way home', zh: '适合回家路上' } },
   { id: 'arcade', name: { en: '8-bit 88.8', zh: '八位机 88.8' }, note: { en: 'Beep', zh: '哔哔哔' } },
 ]

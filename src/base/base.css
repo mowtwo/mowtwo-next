@@ -780,7 +780,7 @@
   font-size: 16px;
   font-weight: 400;
   /* a breath of dusk behind the words: they have to read over snow and castle walls */
-  background: radial-gradient(ellipse 46% 78% at 50% 50%, rgba(var(--deep), 0.62), rgba(var(--deep), 0.34) 55%, transparent);
+  background: radial-gradient(ellipse 50% 50% at 50% 50%, rgba(var(--deep), 0.66), rgba(var(--deep), 0.46) 45%, transparent);
   letter-spacing: 0.08em;
   text-align: center;
   text-wrap: balance;

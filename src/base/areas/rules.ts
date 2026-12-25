@@ -306,7 +306,30 @@ const planet: AreaRules = {
     say('tree', -7.6, 8, 0.4, 2.4, { en: 'Square tree', zh: '方块树' }, { en: 'Somebody took the bottom block out. The rest did not notice.', zh: '有人把最下面那块挖走过，上面的完全没发现。' }),
   ],
 }
-export const AREAS: Record<AreaId, AreaRules> = { ship, isle, quay, cards, pets, arena, planet }
+const city: AreaRules = {
+  id: 'city',
+  name: { en: 'City of heroes', zh: '英雄之城' },
+  half: [13.6, 9.6],
+  spawn: [0, 5.9, Math.PI],
+  blocks: [
+    { x: -9.6, z: -8, w: 6.6, d: 2.8 }, { x: -12.9, z: -5.6, r: 0.5 }, { x: -5.4, z: -7.2, r: 0.32 }, { x: -5.4, z: 0.3, r: 0.12 }, { x: -7.4, z: -2.8, r: 0.6 }, { x: -11, z: -2.6, r: 0.8 },
+    { x: 0, z: -5.6, w: 9.2, d: 8.6 }, { x: 0, z: -0.75, w: 1, d: 1 },
+    { x: 9, z: -8.6, w: 9.4, d: 2.2 }, { x: 9, z: -7.5, w: 3, d: 1.5 }, { x: 13.2, z: -5.6, r: 0.7 }, { x: 13.4, z: -0.2, r: 0.5 }, { x: 5.2, z: -6.6, r: 0.5 }, { x: 5.4, z: 0.1, r: 0.35 },
+    { x: -6.4, z: 7.4, w: 1, d: 0.8 }, { x: 7.2, z: 7.4, w: 3, d: 0.3 }, { x: -10.8, z: 7.3, w: 1.9, d: 0.7 }, { x: -3.2, z: 5.6, r: 0.12 }, { x: 3.2, z: 5.6, r: 0.12 }, { x: 11.8, z: 5.4, r: 0.12 },
+  ],
+  spots: [
+    { id: 'home', x: 0, z: 7.8, r: 0.9, h: 2.2, name: { en: 'Back to the ship', zh: '回飞船' }, act: { go: 'ship' } },
+    { id: 'belt', x: -7.4, z: -1.6, r: 0.5, h: 2.2, name: { en: 'Put the belt on', zh: '系上腰带' }, act: { form: 'beetle' }, at: { x: -7.4, z: -2.8, w: 0.5, d: 0.5, h: 1.9 } },
+    { id: 'light', x: 0, z: 0.35, r: 0.5, h: 1.8, name: { en: 'Hold up the light', zh: '举起那束光' }, act: { raise: true }, at: { x: 0, z: -0.55, w: 0.4, d: 0.4, h: 1.4 } },
+    say('bike', -10, -1.6, 0.5, 1.9, { en: 'Motorbike', zh: '摩托车' }, { en: 'It arrives before the hero does. Nobody has ever seen it refuelled.', zh: '每次都是车先到，人再从车上跳下来。从来没人见过它加油。' }, { en: 'On weekends its owner mends bicycles.', zh: '车主平时在隔壁修自行车。' }),
+    say('cafe', -9.6, -5.7, 0.6, 3.4, { en: 'Coffee shop', zh: '街角的咖啡店' }, { en: 'Four people live upstairs, all of them out of work, and not one has asked why the bills are paid.', zh: '楼上住着四个人，全都没有正经工作，也没人问过房租是谁付的。' }, { en: 'The coffee is terrible. They come back anyway.', zh: '咖啡很难喝，但打完架大家还是会回来。' }),
+    { ...say('marks', 9, -4.9, 0.5, 1.4, { en: 'The quarry', zh: '采石场' }, { en: 'Five marks on the ground. Stand on every one of them, quickly, and see what is behind you.', zh: '地上画了五个圈。快点把每个都站一遍，然后看看身后会怎样。' }, { en: 'Every week something explodes here. The rocks have stopped taking it personally.', zh: '每个星期这里都要爆炸一次，石头都习惯了。' }), at: { x: 9, z: -8, w: 1.3, d: 0.8, h: 3.4 } },
+    say('drinks', -6.4, 6.3, 0.45, 2.1, { en: 'Drinks machine', zh: '自动售货机' }, { en: 'One can of something warm. It is what heroes hand each other instead of saying thank you.', zh: '掉出来一罐热的。英雄之间不说谢谢，只会丢一罐饮料过去。' }),
+    { id: 'wall', x: 7.2, z: 6.4, r: 0.5, h: 2.7, name: { en: 'Posters', zh: '海报墙' }, act: { draw: [{ en: 'Missing: one mask, black, white and red. The finder should not put it on.', zh: '寻物启事：黑白红面具一个。捡到的人请千万不要戴。' }, { en: 'Auditions: wanted, five people with nothing in common.', zh: '招募：需要五个性格完全合不来的人。' }, { en: 'Night school for sidekicks. Lesson one: do not say “it is over”.', zh: '助手夜校招生。第一课：不要在烟雾散开之前说「解决了」。' }, { en: 'Saturday, eight in the morning. Everybody remembers the time.', zh: '周末早上八点。那个时间点，大家到现在都还记得。' }] } },
+    say('bench', -10.8, 6.4, 0.5, 1.5, { en: 'Bench', zh: '长椅' }, { en: 'Somebody sits here after every episode and looks at the sky. You may too.', zh: '每次打完，都会有人坐在这里看一会儿天。你也可以。' }),
+  ],
+}
+export const AREAS: Record<AreaId, AreaRules> = { ship, isle, quay, cards, pets, arena, planet, city }
 
 /** the star map; without `go` the gate is still being built */
 export const STARS: { id: string; go?: AreaId; x: number; y: number; color: string; name: L; note: L }[] = [
@@ -315,7 +338,7 @@ export const STARS: { id: string; go?: AreaId; x: number; y: number; color: stri
   { id: 'quay', go: 'quay', x: 74, y: 30, color: '#ff9a4a', name: { en: "M2's quay", zh: 'M2 的码头' }, note: { en: 'Main site, blog, toys', zh: '官网、博客、小玩具' } },
   { id: 'pets', go: 'pets', x: 16, y: 70, color: '#ffd23d', name: { en: 'Partner land', zh: '伙伴大陆' }, note: { en: 'Six worlds, six partners', zh: '六块土地，六种伙伴' } },
   { id: 'cards', go: 'cards', x: 40, y: 82, color: '#c79bff', name: { en: 'The card table', zh: '牌桌世界' }, note: { en: 'Generals, monsters, a tavern', zh: '武将、怪兽和酒馆' } },
-  { id: 'planet', go: 'planet', x: 49, y: 20, color: '#ffa86a', name: { en: 'The little planet', zh: '小小拓荒星' }, note: { en: 'Air on a line, and a corner of cubes', zh: '牵着氧气线探险，还有一角方块地' } },
-  { id: 'heroes', x: 66, y: 78, color: '#ff5a6a', name: { en: 'City of heroes', zh: '英雄之城' }, note: { en: 'Being built: henshin', zh: '建造中：变身' } },
-  { id: 'arena', go: 'arena', x: 87, y: 62, color: '#7fa8ff', name: { en: 'The arena', zh: '竞技场' }, note: { en: 'A storm, three worlds and a cart', zh: '风暴里的三个世界' } },
+  { id: 'planet', go: 'planet', x: 49, y: 20, color: '#ffa86a', name: { en: 'The little planet', zh: '小小拓荒星' }, note: { en: 'Air on a line, and a corner of cubes', zh: '氧气线和方块地' } },
+  { id: 'heroes', go: 'city', x: 66, y: 78, color: '#ff5a6a', name: { en: 'City of heroes', zh: '英雄之城' }, note: { en: 'A belt, a light, five marks', zh: '腰带、光和五个圈' } },
+  { id: 'arena', go: 'arena', x: 87, y: 62, color: '#7fa8ff', name: { en: 'The arena', zh: '竞技场' }, note: { en: 'A storm, three worlds and a cart', zh: '风暴三界' } },
 ]

@@ -1,5 +1,6 @@
 import type { L } from '../i18n/types.ts'
 import { Arena } from './arena.ts'
+import { City } from './city.ts'
 import { Trek } from './planet.ts'
 import { type Life, NEW_LIFE, Rod } from './life.ts'
 
@@ -7,15 +8,15 @@ import { type Life, NEW_LIFE, Rod } from './life.ts'
 export type View = 'classic' | 'third' | 'first'
 export type HeroId = 'tin' | 'mole' | 'elf' | 'nova'
 /** what you can turn into yourself */
-export type FormId = 'flame' | 'light'
+export type FormId = 'flame' | 'light' | 'beetle' | 'giant'
 /** how long that takes, in seconds */
 export const MORPH = 3.4
 export type PetId = 'leaf' | 'ember' | 'drop' | 'fox' | 'dino' | 'volt' | 'lumi' | 'tiger' | 'orbit'
 export const PETS: PetId[] = ['leaf', 'ember', 'drop', 'fox', 'dino', 'volt', 'lumi', 'tiger', 'orbit']
-export type AreaId = 'ship' | 'isle' | 'quay' | 'cards' | 'pets' | 'arena' | 'planet'
+export type AreaId = 'ship' | 'isle' | 'quay' | 'cards' | 'pets' | 'arena' | 'planet' | 'city'
 /** the big cards you can turn over */
 export type CardId = 'crescent' | 'plumes' | 'wyrm' | 'mage'
-export type Act = { map: true } | { hero: HeroId } | { say: L[]; then?: AreaId } | { draw: L[] } | { summon: CardId } | { grow: L[] } | { go: AreaId } | { pet: PetId } | { href: string } | { play: true } | { weather: true } | { bed: number } | { errands: L[] } | { fish: true } | { shake: L[] } | { shop: L[] } | { moon: string } | { cap: true } | { form: FormId } | { loot: true } | { moo: true } | { ore: number } | { kit: L[] } | { ride: true } | { launch: true } | { reel: true } | { build: L[] }
+export type Act = { map: true } | { hero: HeroId } | { say: L[]; then?: AreaId } | { draw: L[] } | { summon: CardId } | { grow: L[] } | { go: AreaId } | { pet: PetId } | { href: string } | { play: true } | { weather: true } | { bed: number } | { errands: L[] } | { fish: true } | { shake: L[] } | { shop: L[] } | { moon: string } | { cap: true } | { form: FormId } | { loot: true } | { moo: true } | { ore: number } | { kit: L[] } | { ride: true } | { launch: true } | { reel: true } | { build: L[] } | { raise: true }
 /** something to use; `h` is how high its marker floats */
 export type Spot = { id: string; x: number; z: number; r: number; h: number; name: L; act: Act; at?: Box; see?: Close; /** no marker: you have to come across it */ quiet?: boolean }
 /** the thing itself, as a box to click on and to look at: middle, half size, height */
@@ -104,6 +105,9 @@ export class Game {
   /** the little planet: air, posts, rover, rocket */
   trek = new Trek()
   onTrek: (news: 'post' | 'last' | 'low' | 'out' | 'ore' | 'down') => void = () => {}
+  /** the city: five marks, and the tall visitor */
+  city = new City()
+  onCity: (news: number | 'pose' | 'tired' | 'won') => void = () => {}
   onCart: (news: 'off' | 'won') => void = () => {}
   /** spots that are not there just now */
   gone = new Set<string>()

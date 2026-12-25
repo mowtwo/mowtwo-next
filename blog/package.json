@@ -6,6 +6,7 @@
     "dev": "astro dev",
     "build": "astro check && astro build",
     "preview": "astro preview",
+    "staging": "SANITY_DATASET=staging astro dev --port 4190 --host 127.0.0.1",
     "sample": "BLOG_FIXTURES=1 astro build && BLOG_FIXTURES=1 astro preview"
   },
   "dependencies": {

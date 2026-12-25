@@ -2,7 +2,8 @@ import { readFile } from 'node:fs/promises'
 
 /** Public dataset, read at build time only. Neither value is a secret. */
 const PROJECT = 'm9avnozq'
-const DATASET = 'production'
+/** `staging` holds test articles sent from RankAI's staging site; they never reach the live blog */
+const DATASET = process.env.SANITY_DATASET === 'staging' ? 'staging' : 'production'
 
 /** What RankAI saves per article, plus Sanity's own timestamps. */
 export type RawPost = {

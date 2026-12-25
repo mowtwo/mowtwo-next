@@ -124,7 +124,9 @@ async function render(raw: RawPost): Promise<Post> {
   }
 }
 
+const load = async () => Promise.all((await fetchPosts()).filter((p) => p.slug && p.title).map(render))
 let cache: Promise<Post[]> | undefined
-export const getPosts = () => (cache ??= fetchPosts().then((all) => Promise.all(all.filter((p) => p.slug && p.title).map(render))))
+/** one fetch per build; the dev server asks again on every refresh */
+export const getPosts = () => (import.meta.env.DEV ? load() : (cache ??= load()))
 
 export const day = (d: Date) => d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })

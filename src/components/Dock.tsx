@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react'
-import { currentEgg } from '../eggs'
+import { currentEggs, type Egg } from '../eggs'
 import { useLocale } from '../i18n/context'
 
 /** touch screens show the egg's name once per visit, not every time the dock comes back */
 let greeted = false
 
 /** Quiet corner entries: other places to go, plus the festival egg while there is one. */
-export default function Dock({ onEgg }: { onEgg: () => void }) {
+export default function Dock({ onEgg }: { onEgg: (egg: Egg) => void }) {
   const { t } = useLocale()
-  const [egg] = useState(currentEgg)
+  const [eggs] = useState(currentEggs)
   const [hello] = useState(() => !greeted)
   useEffect(() => {
     greeted = true
@@ -22,12 +22,12 @@ export default function Dock({ onEgg }: { onEgg: () => void }) {
         </svg>
         <span className="dock-name">{t({ en: 'Giggle Lab', zh: 'Giggle Lab 小玩具' })}</span>
       </a>
-      {egg && (
-        <button className={`dock-item egg ${hello ? 'hello' : ''}`} onClick={onEgg} aria-label={t(egg.name)}>
+      {eggs.map((egg) => (
+        <button key={egg.id} className={`dock-item egg ${hello ? 'hello' : ''}`} onClick={() => onEgg(egg)} aria-label={t(egg.name)}>
           {egg.icon}
           <span className="dock-name">{t(egg.name)}</span>
         </button>
-      )}
+      ))}
     </nav>
   )
 }

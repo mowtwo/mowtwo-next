@@ -227,7 +227,7 @@ function Rig({ storyRef, pointerRef, levelRef, stage = 'loading', group }: Refs 
     const s = spin.current
     const g = group.current
     if (!g) return
-    if (stage !== 'loading' && stage !== 'xmas') introRef.current = Math.min(1, introRef.current + dt / 2.2)
+    if (stage !== 'loading' && stage !== 'egg') introRef.current = Math.min(1, introRef.current + dt / 2.2)
     const intro = 1 - Math.pow(1 - introRef.current, 3)
     dormantRef.current += ((stage === 'film' ? 0 : 1) - dormantRef.current) * (1 - Math.exp(-dt * 2.4))
     const dormant = dormantRef.current
@@ -331,8 +331,8 @@ export default function World({ storyRef, pointerRef, levelRef, stage }: Refs) {
     <div className="world" style={{ position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none' }}>
       {/* The scene is drawn into the composer's buffers; the canvas itself only receives the result,
           so its own antialiasing and depth would be paid for and never used. */}
-      {/* parked while the Christmas scene covers it */}
-      <Canvas frameloop={stage === 'xmas' ? 'never' : 'always'} camera={{ position: [0, 0, 5.2], fov: 50 }} dpr={dpr} gl={{ antialias: false, depth: false, stencil: false }} style={{ pointerEvents: 'none' }}>
+      {/* parked while a festival scene covers it */}
+      <Canvas frameloop={stage === 'egg' ? 'never' : 'always'} camera={{ position: [0, 0, 5.2], fov: 50 }} dpr={dpr} gl={{ antialias: false, depth: false, stencil: false }} style={{ pointerEvents: 'none' }}>
         {/* loading compiles shaders: slow frames there say nothing about the device */}
         {(stage === 'standby' || stage === 'film') && step < MAX_STEP && (
           <PerformanceMonitor key={step} bounds={() => [40, 1000]} onDecline={() => setStep((s) => Math.min(MAX_STEP, s + 1))} />

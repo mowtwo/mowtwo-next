@@ -1,13 +1,31 @@
-import { Component, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Component, Suspense, useCallback, useEffect, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { PerformanceMonitor } from '@react-three/drei'
-import XmasScene from '../three/XmasScene'
 import { useLocale } from '../i18n/context'
-import { XmasScore } from './score'
-import { at, CUE, DURATION } from './timeline'
-import './xmas.css'
+import type { L } from '../i18n/types'
+import type { Time } from './parts'
+import type { Score } from './score'
+import './egg.css'
+
+/** what one festival brings; everything around it (sound, title, closing, fallback) is shared */
+export type Show = {
+  Scene: ComponentType<{ time: Time; onTick: (t: number) => void }>
+  score: () => Score
+  /** seconds: when the greeting appears / when it ends */
+  titleAt: number
+  duration: number
+  camera: { position: [number, number, number]; fov: number }
+  title: L
+  sub: L
+  /** one line at a time: [from second, text]; null clears it */
+  captions?: [number, L | null][]
+  /** background while loading, greeting glow */
+  sky: string
+  glow: string
+}
 
 type Props = {
+  show: Show
   /** starts fading out: the page underneath may wake up */
   onLeave: () => void
   /** fully gone */
@@ -32,12 +50,13 @@ const FADE_MS = 1000
 /** phones start lower; anything that drops frames steps down further */
 const maxDpr = () => (window.matchMedia('(pointer: coarse)').matches ? 1.5 : 1.75)
 
-export default function XmasEgg({ onLeave, onGone }: Props) {
+export default function EggPlayer({ show, onLeave, onGone }: Props) {
   const { t } = useLocale()
   const time = useRef(0)
-  const score = useRef<XmasScore | null>(null)
+  const score = useRef<Score | null>(null)
   const [ready, setReady] = useState(false)
   const [title, setTitle] = useState(false)
+  const [caption, setCaption] = useState<L | null>(null)
   const [leaving, setLeaving] = useState(false)
   const [audible, setAudible] = useState(false)
   const [muted, setMuted] = useState(false)
@@ -60,7 +79,7 @@ export default function XmasEgg({ onLeave, onGone }: Props) {
     let alive = true
     const wake = () => {
       if (left.current) return
-      score.current ??= new XmasScore()
+      score.current ??= show.score()
       void score.current.resume().then(() => alive && setAudible(true))
     }
     wake()
@@ -80,16 +99,17 @@ export default function XmasEgg({ onLeave, onGone }: Props) {
       score.current?.stop()
       score.current = null
     }
-  }, [leave])
+  }, [leave, show])
 
   const onTick = useCallback(
     (now: number) => {
       score.current?.sync(now)
       setReady(true)
-      if (now > at(CUE.star)) setTitle(true)
-      if (now > DURATION) leave()
+      if (now > show.titleAt) setTitle(true)
+      setCaption(show.captions?.findLast(([from]) => now >= from)?.[1] ?? null)
+      if (now > show.duration) leave()
     },
-    [leave],
+    [leave, show],
   )
 
   const toggleMute = () => {
@@ -98,29 +118,35 @@ export default function XmasEgg({ onLeave, onGone }: Props) {
   }
 
   return (
-    <div className={`xmas ${ready ? 'ready' : ''} ${leaving ? 'leaving' : ''}`} role="dialog" aria-label={t({ en: 'Christmas greeting', zh: '圣诞彩蛋' })}>
+    <div className={`egg-show ${ready ? 'ready' : ''} ${leaving ? 'leaving' : ''}`} style={{ '--sky': show.sky, '--glow': show.glow } as CSSProperties} role="dialog" aria-label={t(show.title)}>
       <Guard onFail={leave}>
-        <Canvas camera={{ position: [2.2, -1.5, 5.2], fov: 40 }} dpr={[Math.min(1, dpr), dpr]} gl={{ antialias: false }}>
+        <Canvas camera={show.camera} dpr={[Math.min(1, dpr), dpr]} gl={{ antialias: false }}>
           {/* not during warm-up, whose slow frames say nothing about the device */}
           {ready && <PerformanceMonitor onDecline={() => setDpr((d) => Math.max(0.75, d - 0.35))} />}
           <Suspense fallback={null}>
-            <XmasScene time={time} onTick={onTick} />
+            <show.Scene time={time} onTick={onTick} />
           </Suspense>
         </Canvas>
       </Guard>
 
-      <div className={`xmas-title ${title ? 'in' : ''}`}>
-        <div className="xmas-big">{t({ en: 'Merry Christmas', zh: '圣诞快乐' })}</div>
-        <div className="xmas-small">{t({ en: '& a happy 2027 — from M2', zh: '2027 新年快乐 —— M2' })}</div>
+      <div className={`egg-show-title ${title ? 'in' : ''}`}>
+        <div className="egg-show-big">{t(show.title)}</div>
+        <div className="egg-show-small">{t(show.sub)}</div>
       </div>
 
-      <div className="xmas-bar">
+      {caption && (
+        <p key={caption.en} className="egg-show-caption">
+          {t(caption)}
+        </p>
+      )}
+
+      <div className="egg-show-bar">
         {audible ? (
           <button onClick={toggleMute}>{muted ? t({ en: 'Sound off', zh: '声音：关' }) : t({ en: 'Sound on', zh: '声音：开' })}</button>
         ) : (
-          <span className="xmas-tap">♪ {t({ en: 'Tap anywhere for music', zh: '点一下屏幕，打开音乐' })}</span>
+          <span className="egg-show-tap">♪ {t({ en: 'Tap anywhere for music', zh: '点一下屏幕，打开音乐' })}</span>
         )}
-        <button className="xmas-close" onClick={leave}>
+        <button className="egg-show-close" onClick={leave}>
           {t({ en: 'Close', zh: '关闭' })} <span aria-hidden>✕</span>
         </button>
       </div>

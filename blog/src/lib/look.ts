@@ -8,7 +8,7 @@ export type Face = keyof typeof FACES
 export const ERAS = { forge: '#ff9a4a', clockwork: '#f2c46a', circuit: '#4dffb8', neural: '#5fe6ff', orbit: '#c4a0ff', signal: '#8ff0ff' } as const
 export type EraName = keyof typeof ERAS
 
-const BY_TOPIC: Record<string, EraName> = { Agents: 'neural', RAG: 'orbit', WebGL: 'forge', SEO: 'signal', Frontend: 'circuit', Backend: 'clockwork' }
+const BY_TOPIC: Record<string, EraName> = { Agents: 'neural', RAG: 'orbit', WebGL: 'forge', SEO: 'signal', Frontend: 'circuit', Backend: 'clockwork', Electron: 'circuit', Plugins: 'clockwork' }
 const hash = (s: string) => [...s].reduce((h, c) => Math.imul(h ^ c.codePointAt(0)!, 16777619) >>> 0, 2166136261)
 const pick = <T>(list: T[], n: number) => list[n % list.length]
 

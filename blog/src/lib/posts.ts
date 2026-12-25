@@ -1,5 +1,6 @@
 import { getImage } from 'astro:assets'
 import sanitize from 'sanitize-html'
+import { highlight } from './code'
 import { lookOf, type Look } from './look'
 import { fetchPosts, type RawPost } from './sanity'
 
@@ -10,6 +11,8 @@ export type Post = {
   slug: string
   description: string
   html: string
+  /** the summary RankAI puts first, without its label */
+  tldr: string
   toc: Heading[]
   faq: { q: string; a: string }[]
   cover: Picture | null
@@ -24,6 +27,8 @@ export type Post = {
 const TOPICS: [string, RegExp][] = [
   ['Agents', /\bagents?\b|\bmcp\b/i],
   ['RAG', /\brag\b|retrieval|vector|embedding/i],
+  ['Electron', /electron/i],
+  ['Plugins', /plugins?\b|extensions?\b/i],
   ['WebGL', /webgl|three\.?js|shader|\b3d\b/i],
   ['SEO', /\bseo\b|\baeo\b|\bgeo\b|search engine|structured data/i],
   ['Frontend', /react|next\.?js|frontend|front-end|typescript/i],
@@ -43,6 +48,13 @@ const slugify = (s: string) =>
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, '-')
     .replace(/^-|-$/g, '') || 'section'
+
+const words = (s: string) => new Set(s.toLowerCase().match(/[\p{L}\p{N}]+/gu)?.filter((w) => w.length > 3))
+/** a first heading that only says the title again */
+const repeats = (heading: string, title: string) => {
+  const [h, t] = [words(heading), words(title)]
+  return !heading.includes('?') && [...t].filter((w) => h.has(w)).length >= t.size * 0.8
+}
 
 /** first paragraph, cut at a word */
 const opening = (html: string) => {
@@ -70,7 +82,8 @@ async function replaceAsync(s: string, re: RegExp, fn: (m: RegExpMatchArray) => 
 async function render(raw: RawPost, i: number, all: RawPost[]): Promise<Post> {
   let html = sanitize(raw.htmlContent, {
     allowedTags: [...sanitize.defaults.allowedTags, 'img', 'details', 'summary', 'del', 'ins'],
-    allowedAttributes: { a: ['href', 'title', 'rel', 'target'], img: ['src', 'alt'], th: ['colspan', 'rowspan'], td: ['colspan', 'rowspan'], code: ['class'], ol: ['start'] },
+    allowedAttributes: { a: ['href', 'title', 'rel', 'target'], img: ['src', 'alt'], th: ['colspan', 'rowspan'], td: ['colspan', 'rowspan'], code: ['class'], ol: ['start'], p: ['class'], h2: ['class'] },
+    allowedClasses: { p: ['rankai-tldr'], h2: ['rankai-tldr'] },
     allowedSchemes: ['https', 'http', 'mailto'],
     transformTags: {
       a: (tagName, attribs) => {
@@ -81,6 +94,15 @@ async function render(raw: RawPost, i: number, all: RawPost[]): Promise<Post> {
       },
     },
   })
+  html = html.replace(/<div>\s*<\/div>/g, '')
+  html = html.replace(/^\s*<h2>([\s\S]*?)<\/h2>/, (m, t) => (repeats(text(t), raw.title) ? '' : m))
+  let tldr = ''
+  html = html
+    .replace(/(?:<h2 class="rankai-tldr">[\s\S]*?<\/h2>\s*)?((?:<p class="rankai-tldr">[\s\S]*?<\/p>\s*)+)/, (_, p: string) => {
+      tldr = p.replace(/ class="rankai-tldr"/g, '').replace(/<strong>\s*TL;?DR:?\s*<\/strong>:?\s*/i, '')
+      return ''
+    })
+    .replace(/ class="rankai-tldr"/g, '')
   // the page prints the title itself; any other h1 becomes a section
   html = html.replace(/^\s*<h1>[\s\S]*?<\/h1>/, '').replace(/<(\/?)h1>/g, '<$1h2>')
 
@@ -110,13 +132,21 @@ async function render(raw: RawPost, i: number, all: RawPost[]): Promise<Post> {
   const faqPart = html.split(/<h2 /).find((s) => /^[^>]*>[^<]*(faq|frequently asked)/i.test(s)) ?? ''
   const faq = [...faqPart.matchAll(/<h3[^>]*>([\s\S]*?)<\/h3>([\s\S]*?)(?=<h3|$)/g)].map((m) => ({ q: text(m[1]), a: text(m[2]) })).filter((x) => x.a)
 
-  const plain = text(html)
+  // answers fold away: they are often the longest part of the page
+  if (faq.length)
+    html = html
+      .split(/(?=<h2 )/)
+      .map((s) => (/^[^>]*>[^<]*(faq|frequently asked)/i.test(s) ? s.replace(/(<h3[^>]*>[\s\S]*?<\/h3>)([\s\S]*?)(?=<h3|<\/body|$)/g, '<details class="faq"><summary>$1</summary><div>$2</div></details>') : s))
+      .join('')
+
+  const plain = text(tldr + html)
   const tags = TOPICS.filter(([, re]) => re.test(raw.title)).map(([t]) => t)
   return {
     title: raw.title,
     slug: raw.slug,
-    description: raw.metaDescription?.trim() || opening(html),
-    html,
+    description: raw.metaDescription?.trim() || opening(tldr || html),
+    html: await highlight(html),
+    tldr,
     toc,
     faq,
     cover,

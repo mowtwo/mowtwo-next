@@ -73,18 +73,31 @@ const jsonLd = {
         {
           post.toc.length > 2 && (
             <nav class="toc" aria-label="Contents">
-              <ol>
-                {post.toc.map((h) => (
-                  <li>
-                    <a href={`#${h.id}`}>{h.text}</a>
-                  </li>
-                ))}
-              </ol>
+              <details open>
+                <summary>Contents</summary>
+                <ol>
+                  {post.toc.map((h) => (
+                    <li>
+                      <a href={`#${h.id}`}>{h.text}</a>
+                    </li>
+                  ))}
+                </ol>
+              </details>
+              {/* folded on phones before the first paint, so the article does not jump */}
+              <script is:inline>if (matchMedia('(max-width: 860px)').matches) document.querySelector('.toc details').open = false</script>
             </nav>
           )
         }
       </div>
-      <div class="body" set:html={post.html} />
+      <div class="body">
+        {post.tldr && (
+          <section class="tldr" aria-label="Summary">
+            <b>In short</b>
+            <Fragment set:html={post.tldr} />
+          </section>
+        )}
+        <Fragment set:html={post.html} />
+      </div>
     </div>
   </article>
   <a class="built" href={`/?skin=${look.face}`}>
@@ -104,3 +117,28 @@ const jsonLd = {
     )
   }
 </Page>
+
+<script>
+  for (const box of document.querySelectorAll<HTMLElement>('.code')) {
+    const b = document.createElement('button')
+    b.type = 'button'
+    b.textContent = 'Copy'
+    b.addEventListener('click', async () => {
+      const ok = await navigator.clipboard.writeText(box.querySelector('pre')!.innerText).then(() => true, () => false)
+      b.textContent = ok ? 'Copied' : 'Select it by hand'
+      setTimeout(() => (b.textContent = 'Copy'), 1600)
+    })
+    box.append(b)
+  }
+  // the contents list follows the reading
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('.toc a')]
+  const heads = links.map((a) => document.getElementById(decodeURIComponent(a.hash.slice(1)))!)
+  const follow = () => {
+    const at = heads.findLastIndex((h) => h.getBoundingClientRect().top < innerHeight * 0.3)
+    links.forEach((a, i) => (i === at ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')))
+    const list = links[0]?.closest('.toc')
+    if (list && list.scrollHeight > list.clientHeight) list.scrollTop = at < 0 ? 0 : links[at].offsetTop - list.clientHeight / 2
+  }
+  let due = 0
+  if (links.length) addEventListener('scroll', () => (due ||= requestAnimationFrame(() => ((due = 0), follow()))), { passive: true })
+</script>

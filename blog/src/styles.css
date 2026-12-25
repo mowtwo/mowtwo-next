@@ -154,11 +154,12 @@ h4 {
 /* ---- index */
 .hero {
   position: relative;
-  margin-top: clamp(8px, 3vh, 32px);
+  max-width: 780px;
+  margin: clamp(0px, 1vh, 12px) auto 0;
 }
 .hero h1 {
   /* five monospace letters across the column */
-  font: 800 min(31vw, 318px) / 0.8 var(--mono);
+  font: 800 min(31vw, 258px) / 0.8 var(--mono);
   letter-spacing: -0.03em;
   text-transform: uppercase;
   text-align: center;
@@ -170,13 +171,13 @@ h4 {
 .hero img {
   position: relative;
   width: 100%;
-  margin-top: max(-15vw, -154px);
+  margin-top: max(-15vw, -125px);
 }
 .index-lead {
   font: 500 clamp(19px, 2.6vw, 26px) / 1.45 var(--mono);
   color: var(--strong);
   max-width: 30em;
-  margin: clamp(28px, 6vh, 56px) 0 clamp(40px, 8vh, 88px);
+  margin: clamp(24px, 4vh, 36px) 0 clamp(20px, 3vh, 32px);
   text-wrap: balance;
 }
 .empty {
@@ -243,6 +244,8 @@ h4 {
 }
 .cover {
   width: 100%;
+  aspect-ratio: 21 / 9;
+  object-fit: cover;
   border-radius: 12px;
   margin-bottom: 40px;
 }
@@ -266,6 +269,7 @@ h4 {
   display: none;
 }
 .toc {
+  position: relative;
   max-height: calc(100vh - 320px);
   overflow-y: auto;
   font-size: 14px;
@@ -279,6 +283,12 @@ h4 {
   padding: 6px 0;
   color: var(--dim);
   text-decoration: none;
+}
+.toc summary {
+  display: none;
+}
+.toc a[aria-current] {
+  color: var(--strong);
 }
 .toc a:hover {
   color: var(--accent);
@@ -330,6 +340,109 @@ h4 {
   background: rgba(255, 255, 255, 0.08);
   padding: 0.15em 0.4em;
   border-radius: 4px;
+  overflow-wrap: anywhere;
+}
+.tldr {
+  padding: 22px 24px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 9%, var(--bg));
+  color: var(--strong);
+}
+.tldr b {
+  display: block;
+  margin-bottom: 6px;
+  font: 700 15px/1.4 var(--mono);
+  color: var(--accent);
+}
+.tldr p + p {
+  margin-top: 0.8em;
+}
+.code {
+  position: relative;
+  --code-foreground: #d5dfe6;
+  --code-background: #0b1020;
+  --code-token-keyword: var(--accent);
+  --code-token-string: #a9dba0;
+  --code-token-string-expression: #a9dba0;
+  --code-token-constant: #ffc58a;
+  --code-token-function: #9cc9ff;
+  --code-token-parameter: #d5dfe6;
+  --code-token-punctuation: #8b9aa6;
+  --code-token-comment: #7f8f9b;
+  --code-token-link: #9cc9ff;
+}
+.code button {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: #1a2338;
+  color: var(--fg);
+  font: 13px var(--sans);
+  cursor: pointer;
+}
+.code button:hover {
+  color: var(--accent);
+}
+.code button:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+/* no hover, so the button is always there: keep the first line clear of it */
+@media (hover: none) {
+  .body .code pre {
+    padding-top: 46px;
+  }
+}
+@media (hover: hover) {
+  .code button {
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+  .code:hover button,
+  .code button:focus-visible {
+    opacity: 1;
+  }
+}
+.faq {
+  border-bottom: 1px solid var(--line);
+}
+.body .faq + .faq {
+  margin-top: 0;
+}
+.faq summary {
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 14px 0;
+  list-style: none;
+  cursor: pointer;
+}
+.faq summary::-webkit-details-marker {
+  display: none;
+}
+.faq summary::after {
+  content: '+';
+  font: 400 22px/1 var(--mono);
+  color: var(--accent);
+}
+.faq[open] summary::after {
+  content: '−';
+}
+.body .faq h3 {
+  margin: 0;
+  font-size: 17px;
+}
+.faq > div {
+  padding-bottom: 18px;
+}
+.faq > div > * + * {
+  margin-top: 0.8em;
 }
 .body pre {
   overflow-x: auto;
@@ -346,6 +459,29 @@ h4 {
 }
 .table {
   overflow-x: auto;
+}
+@media (max-width: 640px) {
+  /* columns keep a readable width and the table scrolls sideways */
+  .table th,
+  .table td {
+    min-width: 132px;
+  }
+  .table :is(th, td):last-child:nth-child(n + 3) {
+    min-width: 240px;
+  }
+  .body pre {
+    padding: 16px;
+  }
+  .body pre code {
+    font-size: 13px;
+  }
+  .tldr {
+    padding: 18px;
+  }
+  .post .cover {
+    aspect-ratio: 16 / 9;
+    margin-bottom: 28px;
+  }
 }
 table {
   width: 100%;
@@ -413,8 +549,17 @@ th {
   }
   .toc {
     max-height: none;
-    padding: 14px 0;
     border-block: 1px solid var(--line);
+  }
+  .toc summary {
+    display: list-item;
+    padding: 12px 0;
+    color: var(--fg);
+    font-size: 15px;
+    cursor: pointer;
+  }
+  .toc ol {
+    padding-bottom: 12px;
   }
   /* narrow screens have no side column: the robot rides in a bar that stays on top */
   .top:has(.small) {

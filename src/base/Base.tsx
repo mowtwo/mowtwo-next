@@ -7,6 +7,7 @@ import { useLocale } from '../i18n/context'
 import type { L } from '../i18n/types'
 import { BASE_SEO } from '../data/seo'
 import { AREAS, setCrew, STARS } from './areas/rules'
+import { CALLS, CLUES, COMBO_CLUES, known, PAIRS, RUSH, TRICKS } from './numbers'
 import { PEOPLE } from './people'
 import { CrewPanel } from './CrewPanel'
 import { StatePanel, Status, waysOf } from './Status'
@@ -16,7 +17,7 @@ import Arcade from './arcade/Arcade'
 import { linkTo, readLink } from './link'
 import { Machine } from './arcade/machine'
 import { air, blow, clockText, mine, WEATHER_NAME, type Weather, WEATHERS } from './air'
-import { type AreaId, type Block, boxOf, type CardId, type Close, closeOf, type FormId, Game, type HeroId, MORPH, type PetId, HEROES, type Prop, type Spot, type View } from './game'
+import { type AreaId, type Block, boxOf, CHANGES, type CardId, type Close, closeOf, type FormId, Game, type HeroId, MORPH, type PetId, HEROES, type Prop, type Spot, type View } from './game'
 import { Helper } from './Helper'
 import { Hero, skin } from './Hero'
 import { drop, GRADES, MOOS } from './arena'
@@ -25,7 +26,7 @@ import { Capped } from './areas/Life'
 import { FORMS } from './forms'
 import { Morph } from './Morph'
 import { Pet } from './Pet'
-import { Phone, type Station } from './Phone'
+import { Phone, type Answer, type Station } from './Phone'
 import { IDLE_FPS, POWERS, readPower, SPEC, writePower } from './power'
 import { useCloud } from './cloud'
 import { bedName, buy, chore, DECOR, errands, findMoon, land, type News, rainOn, shake, tend } from './life'
@@ -1098,41 +1099,73 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   }, [game, go, pet, machine, sfx, tell, change, give])
   /** what happens when somebody picks up */
   const rich = useRef(false)
-  const dial = (n: string): L => {
-    const later = (a: Spot['act']) => {
+  const lastCall = useRef({ n: '', at: 0 })
+  const dial = (n: string): Answer => {
+    const later = (a: Spot['act']) => () => {
       setAbout(null)
       window.setTimeout(() => {
         game.busy = false
         act({ id: 'phone', x: game.x, z: game.z, r: 1, h: 1, name: { en: '', zh: '' }, act: a })
-      }, 350)
+      }, 120)
     }
-    const hello: Record<string, () => L | void> = {
-      321: () => later({ form: game.form ?? (['flame', 'light', 'beetle'] as const)[Math.floor(Math.random() * 3)] }),
-      9527: () => later({ cap: true }),
-      8888: () => {
-        if (rich.current) return { en: 'Once is luck. Twice is greed', zh: '一次叫运气，两次就是贪心了' }
-        rich.current = true
-        tell({ life: { ...game.life, shells: game.life.shells + 88 }, sound: 'coin' })
-        return { en: '88 shells have arrived. Do not ask', zh: '到账 88 个贝壳，别问哪来的' }
-      },
-      1024: () => {
-        mine.skip = (mine.skip + 12) % 24
-        return { en: 'Day and night have changed places', zh: '白天和黑夜换过来了，到户外看看' }
-      },
-      5201314: () => {
-        sfx.ding('moon')
-        return { en: 'Got it. Same here', zh: '收到。我也是' }
-      },
+    const into = (to: FormId) => () => change(to)
+    const before = lastCall.current
+    const quick = performance.now() - before.at < 45000
+    lastCall.current = { n, at: performance.now() }
+    const pair = quick && PAIRS.find((q) => q.first === before.n && q.then === n)
+    if (pair) {
+      sfx.ding('standby')
+      return { say: pair.say, go: into(pair.to) }
     }
-    const known = hello[n]
-    if (known) return known() ?? { en: 'Hold on…', zh: '稍等…' }
+    const to = CALLS[n]
+    if (to && game.form === to) {
+      sfx.ding('standby')
+      return { say: { en: 'Start up: ten seconds, go!', zh: '加速装置启动，只有十秒！' }, go: () => { setAbout(null); game.rush = RUSH; tell({ life: game.life, sound: 'beam', say: { en: 'Ten seconds!', zh: '十秒加速！' }, big: true }) } }
+    }
+    if (to) {
+      sfx.ding('standby')
+      return { say: { en: `${FORMS[to].name.en}: standing by`, zh: `${FORMS[to].name.zh}：待命` }, go: into(to) }
+    }
+    const trick = TRICKS[n]?.trick
+    if (trick === 'random') {
+      sfx.ding('standby')
+      const rest = CHANGES.filter((f) => f !== game.form)
+      return { say: { en: 'Somebody is standing by. It will not say who', zh: '有人待命，但它不肯说是谁' }, go: into(rest[Math.floor(Math.random() * rest.length)]) }
+    }
+    if (trick === 'back') return game.form ? { say: { en: 'Well done. Get some rest', zh: '辛苦了，回去歇会儿吧' }, go: () => change(null) } : { say: { en: 'You are yourself already', zh: '你现在就是你自己' } }
+    if (trick === 'cap') return { say: { en: 'On its way', zh: '帽子已发货，马上就到' }, go: later({ cap: true }) }
+    if (trick === 'coins') {
+      if (rich.current) return { say: { en: 'Once is luck. Twice is greed', zh: '一次叫运气，两次就是贪心了' } }
+      rich.current = true
+      tell({ life: { ...game.life, shells: game.life.shells + 88 }, sound: 'coin' })
+      return { say: { en: '88 shells have arrived. Do not ask', zh: '到账 88 个贝壳，别问哪来的' } }
+    }
+    if (trick === 'night') {
+      mine.skip = (mine.skip + 12) % 24
+      return { say: { en: 'Day and night have changed places', zh: '白天和黑夜换过来了，到户外看看' } }
+    }
+    if (trick === 'love') {
+      sfx.ding('moon')
+      return { say: { en: 'Got it. Same here', zh: '收到。我也是' } }
+    }
+    if (trick === 'five') {
+      sfx.ding('standby')
+      return { say: { en: 'Five lights are coming on, one by one', zh: '五盏灯，一盏接一盏亮起来了' }, go: () => { setAbout(null); game.rush = RUSH; tell({ life: game.life, sound: 'boom', say: { en: 'All five, answering!', zh: '五路呼叫，全部接通！' }, big: true }) } }
+    }
+    if (trick === 'tip') {
+      sfx.ding('mark')
+      const have = known()
+      const clues = CLUES.filter(([k]) => !have.includes(k)).map(([, l]) => l)
+      const list = clues.length > 3 ? clues : [...clues, ...COMBO_CLUES]
+      return { say: list[Math.floor(Math.random() * list.length)] }
+    }
     sfx.ding('miss')
     const away: L[] = [
       { en: 'The person you have called is in a dungeon', zh: '你拨打的用户正在下副本' },
-      { en: 'Nobody. Only the sea', zh: '没人接，听筒里只有海浪声' },
+      { en: 'Nobody. Only the sea. Try 114', zh: '没人接，只有海浪声。可以问问 114' },
       { en: 'Wrong number, but they wish you a good evening', zh: '打错了，不过对方祝你今晚愉快' },
     ]
-    return away[n.length % away.length]
+    return { say: away[n.length % away.length] }
   }
   useEffect(() => {
     game.onArrive = act
@@ -1453,6 +1486,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
           onMenu={() => setAbout('menu')}
           onSwap={swap}
           onDial={dial}
+          onKey={(k) => sfx.key(k)}
+          glow={form ? FORMS[form].hex : undefined}
           onSnap={() => snap.current()}
           onClose={() => setAbout(null)}
         />

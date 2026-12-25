@@ -94,6 +94,8 @@ export class Game {
   yaw = 0
   /** 0 … 1, for the walk cycle */
   pace = 0
+  /** seconds left of being much faster */
+  rush = 0
   view: View = 'classic'
   /** where the camera looks in third and first person */
   look = { yaw: Math.PI, pitch: 0.18, zoom: 4.2 }
@@ -344,6 +346,7 @@ export class Game {
       } else [vx, vz] = [(px - this.x) / d, (pz - this.z) / d]
     }
     const v = Math.hypot(vx, vz)
+    if (this.rush > 0) this.rush = Math.max(0, this.rush - dt)
     this.pace += (v - this.pace) * Math.min(1, dt * 12)
     // the same beat the legs move to (see Hero)
     const was = Math.floor(this.stride / Math.PI)
@@ -351,7 +354,7 @@ export class Game {
     if (v > 0.2 && Math.floor(this.stride / Math.PI) !== was && !this.trek.riding && !this.up) this.onFoot()
     if (v > 0.01) {
       this.fresh = false
-      const speed = SPEED * (this.trek.riding ? 2 : this.form ? 1.35 : 1) * (this.up ? 1.5 : this.swim ? 0.62 : 1)
+      const speed = SPEED * (this.trek.riding ? 2 : this.form ? 1.35 : 1) * (this.up ? 1.5 : this.swim ? 0.62 : 1) * (this.rush > 0 ? 1.9 : 1)
       const nx = this.x + vx * speed * dt
       const nz = this.z + vz * speed * dt
       // slide along whatever is in the way

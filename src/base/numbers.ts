@@ -1,0 +1,66 @@
+import type { L } from '../i18n/types.ts'
+import type { FormId } from './game.ts'
+
+/**
+ * What the phone's keys can do. Every change has a number; a few numbers in a row do more than
+ * either would alone. Found numbers are kept in the address book on this device.
+ */
+export const CALLS: Record<string, FormId> = { 119: 'flame', 2002: 'light', 555: 'beetle', 78: 'giant', 1010: 'sun', 1971: 'horn', 9000: 'gold' }
+export type Trick = 'random' | 'back' | 'cap' | 'coins' | 'night' | 'love' | 'tip' | 'five'
+export const TRICKS: Record<string, { trick: Trick; name: L }> = {
+  321: { trick: 'random', name: { en: 'Any change will do', zh: '随便变一个' } },
+  '000': { trick: 'back', name: { en: 'Change back', zh: '解除变身' } },
+  9527: { trick: 'cap', name: { en: 'A cap by express', zh: '帽子快递' } },
+  8888: { trick: 'coins', name: { en: 'Shells, no questions', zh: '贝壳到账' } },
+  1024: { trick: 'night', name: { en: 'Day for night', zh: '昼夜对调' } },
+  5201314: { trick: 'love', name: { en: 'Same here', zh: '我也是' } },
+  114: { trick: 'tip', name: { en: 'Directory enquiries', zh: '查号台' } },
+  12345: { trick: 'five', name: { en: 'Five in a row', zh: '五连呼叫' } },
+}
+/** one call right after another */
+export const PAIRS: { first: string; then: string; to: FormId; say: L }[] = [
+  { first: '119', then: '2002', to: 'gold', say: { en: 'Fire and light, both at once!', zh: '火与光，合二为一！' } },
+  { first: '555', then: '1010', to: 'horn', say: { en: 'Two belts, one very big horn!', zh: '两条腰带一起响，头上长出了角！' } },
+  { first: '78', then: '119', to: 'sun', say: { en: 'Light plus fire makes a sun!', zh: '光加上火，等于太阳！' } },
+]
+/** how long a second call to the same number makes you faster */
+export const RUSH = 10
+/** what directory enquiries gives away: the next one you have not found */
+export const CLUES: [string, L][] = [
+  ['555', { en: 'Three fives. Then the call key, firmly', zh: '三个五，然后用力按接通' }],
+  ['119', { en: 'Something is on fire. You know the number', zh: '着火了该打几？打打看' }],
+  ['2002', { en: 'The year the wolf learned to walk on light: 2002', zh: '狼学会踩着光走路的那一年：2002' }],
+  ['9000', { en: 'How high is the reading? Over 9000', zh: '战斗力是多少？超过 9000 了' }],
+  ['78', { en: 'Somebody very tall lives at number 78, far away', zh: '很远很远的 78 号，住着一个高个子' }],
+  ['1010', { en: 'Ten past ten, the sun is up: 1010', zh: '十点十分，太阳正好：1010' }],
+  ['1971', { en: 'A pair of horns, first seen in 1971', zh: '有一对角，1971 年就有人见过' }],
+  ['12345', { en: 'Count to five without stopping', zh: '一口气从一数到五' }],
+  ['000', { en: 'Three noughts and you are yourself again', zh: '三个零，变回自己' }],
+  ['8888', { en: 'Short of shells? Four eights', zh: '缺贝壳的话，试试四个八' }],
+  ['1024', { en: '1024 turns day into night', zh: '打 1024，白天黑夜会对调' }],
+  ['9527', { en: 'A certain servant’s number brings a cap: 9527', zh: '9527，会有人送帽子来' }],
+  ['5201314', { en: 'The one everybody knows by heart: 520…', zh: '有个号码大家都会背：520 开头' }],
+]
+export const COMBO_CLUES: L[] = [
+  { en: 'In costume already? Call the same number again', zh: '已经变身了？把同一个号码再拨一次' },
+  { en: 'Fire first, light straight after', zh: '先打火的号码，马上再打光的' },
+  { en: 'Some numbers like company. Try two in a row', zh: '有些号码喜欢结伴，连着拨两个试试' },
+]
+const KEY = 'm2.base.numbers'
+export function known(): string[] {
+  try {
+    const x: unknown = JSON.parse(localStorage.getItem(KEY) ?? '[]')
+    return Array.isArray(x) ? Object.keys({ ...CALLS, ...TRICKS }).filter((n) => x.includes(n)) : []
+  } catch {
+    return []
+  }
+}
+export function found(n: string): string[] {
+  const list = [...new Set([...known(), n])]
+  try {
+    localStorage.setItem(KEY, JSON.stringify(list))
+  } catch {
+    // private window: remembered until the phone is put away
+  }
+  return list
+}

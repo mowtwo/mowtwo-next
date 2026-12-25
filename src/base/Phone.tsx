@@ -1,16 +1,18 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { useLocale } from '../i18n/context'
 import type { L } from '../i18n/types'
 import { type AreaId, type HeroId, HEROES, type PetId } from './game'
 import { PEOPLE } from './people'
 import { errands, type Life, MOONS } from './life'
 import { HOUSE, KITS } from './planet'
+import { FORMS } from './forms'
+import { CALLS, CLUES, found, known, TRICKS } from './numbers'
 import './phone.css'
 
 /**
- * The phone in your pocket: Giggle Lab's pocket phone in its island dress, with what is of use
- * out here. Half of it is a tribute: radio stations to drive to, somebody else to become from
- * high above, and numbers that do things if you know them.
+ * The phone in your pocket: a flip phone out of dark metal, a screen in the lid and real keys
+ * below the hinge. Radio stations to drive to, somebody else to become from high above, and
+ * numbers that change you: key them in, press the call key, and it snaps shut.
  */
 export type Station = AreaId | 'arcade'
 const STATIONS: { id: Station; name: L; note: L }[] = [
@@ -24,12 +26,8 @@ const STATIONS: { id: Station; name: L; note: L }[] = [
   { id: 'quay', name: { en: 'Harbour Nights', zh: '码头夜班车' }, note: { en: 'For the way home', zh: '适合回家路上' } },
   { id: 'arcade', name: { en: '8-bit 88.8', zh: '八位机 88.8' }, note: { en: 'Beep', zh: '哔哔哔' } },
 ]
-const HINTS: L[] = [
-  { en: 'They say 3-2-1 is a good number', zh: '听说 321 这个号码很灵' },
-  { en: 'Four eights, if you are short of shells', zh: '缺贝壳的话，试试四个八' },
-  { en: '1024 turns day into night', zh: '打 1024，白天黑夜会对调' },
-  { en: 'There is one everybody knows by heart: 520…', zh: '有个号码大家都会背：520 开头' },
-]
+/** what the other end says; `go` is what happens once the phone has snapped shut */
+export type Answer = { say: L; go?: () => void }
 type App = 'jobs' | 'camera' | 'radio' | 'swap' | 'dial'
 type Props = {
   time: string
@@ -41,7 +39,10 @@ type Props = {
   onMap: () => void
   onMenu: () => void
   onSwap: (h: HeroId) => void
-  onDial: (n: string) => L
+  onDial: (n: string) => Answer
+  onKey: (k: string) => void
+  /** the colour of who you have changed into */
+  glow?: string
   onSnap: () => string | null
   onClose: () => void
 }
@@ -50,29 +51,55 @@ const Glyph = ({ d }: { d: string }) => (
     <path d={d} />
   </svg>
 )
-const APPS: { id: App | 'map' | 'menu'; name: L; color: string; d: string }[] = [
-  { id: 'map', name: { en: 'Map', zh: '星图' }, color: '#4aa8b8', d: 'm4 7 5-2 6 2 5-2v12l-5 2-6-2-5 2ZM9 5v12M15 7v12' },
-  { id: 'jobs', name: { en: 'To do', zh: '要做的事' }, color: '#5fae62', d: 'm5 7 1.500 1.500L9 6M5 13l1.500 1.500L9 12M12.500 7.500H19M12.500 13.500H19M6 19h13' },
-  { id: 'camera', name: { en: 'Camera', zh: '拍照' }, color: '#e8864a', d: 'M4 8h3.500L9 5.500h6L16.500 8H20v11H4ZM12 16.500a3.200 3.200 0 1 0 0-6.400 3.200 3.200 0 0 0 0 6.400Z' },
-  { id: 'radio', name: { en: 'Radio', zh: '电台' }, color: '#b46ac0', d: 'M4 10h16v9H4ZM7 10l9-5M15.500 14.500h.010M7 13.500h4M7 16h4' },
-  { id: 'swap', name: { en: 'Swap', zh: '换人' }, color: '#e0564c', d: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM3.500 19c.500-3.500 2.500-5 5.500-5s5 1.500 5.500 5M16 5l3 3-3 3M19 8h-4' },
-  { id: 'dial', name: { en: 'Dial', zh: '拨号' }, color: '#5a86d8', d: 'M6 4h4l1.500 5-2.500 1.500a11 11 0 0 0 4.500 4.500L15 12.500l5 1.500v4a2 2 0 0 1-2 2A14 14 0 0 1 4 6a2 2 0 0 1 2-2Z' },
+const APPS: { id: App | 'map' | 'menu'; name: L; d: string }[] = [
+  { id: 'map', name: { en: 'Map', zh: '星图' }, d: 'm4 7 5-2 6 2 5-2v12l-5 2-6-2-5 2ZM9 5v12M15 7v12' },
+  { id: 'jobs', name: { en: 'To do', zh: '要做的事' }, d: 'm5 7 1.500 1.500L9 6M5 13l1.500 1.500L9 12M12.500 7.500H19M12.500 13.500H19M6 19h13' },
+  { id: 'camera', name: { en: 'Camera', zh: '拍照' }, d: 'M4 8h3.500L9 5.500h6L16.500 8H20v11H4ZM12 16.500a3.200 3.200 0 1 0 0-6.400 3.200 3.200 0 0 0 0 6.400Z' },
+  { id: 'radio', name: { en: 'Radio', zh: '电台' }, d: 'M4 10h16v9H4ZM7 10l9-5M15.500 14.500h.010M7 13.500h4M7 16h4' },
+  { id: 'swap', name: { en: 'Swap', zh: '换人' }, d: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM3.500 19c.500-3.500 2.500-5 5.500-5s5 1.500 5.500 5M16 5l3 3-3 3M19 8h-4' },
+  { id: 'dial', name: { en: 'Numbers', zh: '号码簿' }, d: 'M6 4h4l1.500 5-2.500 1.500a11 11 0 0 0 4.500 4.500L15 12.500l5 1.500v4a2 2 0 0 1-2 2A14 14 0 0 1 4 6a2 2 0 0 1 2-2Z' },
 ]
 export function Phone(p: Props) {
   const { t } = useLocale()
   const [app, setApp] = useState<App | null>(null)
   const [shot, setShot] = useState<string | null>(null)
-  const { onSnap, onClose } = p
+  const [n, setN] = useState('')
+  const [say, setSay] = useState<L | null>(null)
+  const [book, setBook] = useState(known)
+  /** standing by, then shut */
+  const [shut, setShut] = useState<'ready' | 'shut' | null>(null)
+  const { onSnap, onClose, onDial, onKey } = p
   const snap = useCallback(() => setShot(onSnap()), [onSnap])
+  const press = useCallback((k: string) => {
+    if (shut) return
+    onKey(k)
+    setApp('dial')
+    if (k === 'del') return setN((v) => v.slice(0, -1))
+    if (k !== 'call') {
+      setSay(null)
+      return setN((v) => (v + k).slice(0, 11))
+    }
+    if (!n) return
+    const { say, go } = onDial(n)
+    if (n in CALLS || n in TRICKS) setBook(found(n))
+    setSay(say)
+    if (!go) return setN('')
+    setShut('ready')
+    window.setTimeout(() => setShut('shut'), 900)
+    window.setTimeout(go, 1250)
+  }, [n, onDial, onKey, shut])
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.code !== 'KeyP' && e.code !== 'Backspace') return
-      if (e.code === 'KeyP') onClose()
-      else if (app !== 'dial') setApp(null)
+      const digit = /^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1]
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      if (digit) press(digit)
+      else if (e.code === 'KeyP') onClose()
+      else if (e.code === 'Backspace') { if (app === 'dial' && n) press('del'); else setApp(null) }
+      else if ((e.code === 'Enter' || e.code === 'NumpadEnter') && app === 'dial' && n) { e.preventDefault(); press('call') }
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  }, [app, onClose])
+  }, [app, n, onClose, press])
   const open = (id: (typeof APPS)[number]['id']) => {
     if (id === 'map') p.onMap()
     else if (id === 'menu') p.onMenu()
@@ -84,8 +111,8 @@ export function Phone(p: Props) {
   const title = APPS.find((a) => a.id === app)?.name
   return (
     <div className="phone-room" onClick={(e) => e.target === e.currentTarget && p.onClose()}>
-      <div className="phone" role="dialog" aria-label={t({ en: 'Pocket phone', zh: '口袋手机' })}>
-        <div className="phone-screen">
+      <div className={`phone ${shut ?? ''}`} style={p.glow ? ({ '--lit': p.glow } as CSSProperties) : undefined} role="dialog" aria-label={t({ en: 'Pocket phone', zh: '口袋手机' })}>
+        <div className="phone-lid"><div className="phone-screen">
           <header>
             <span>{t({ en: 'Base signal', zh: '基地信号' })}</span>
             <time>{p.time}</time>
@@ -99,7 +126,7 @@ export function Phone(p: Props) {
               <div className="phone-apps">
                 {APPS.map((a, i) => (
                   <button key={a.id} autoFocus={!i} onClick={() => open(a.id)}>
-                    <i style={{ background: a.color }}><Glyph d={a.d} /></i>
+                    <i><Glyph d={a.d} /></i>
                     {t(a.name)}
                   </button>
                 ))}
@@ -123,7 +150,7 @@ export function Phone(p: Props) {
                   ))}
                 </Rows>
               )}
-              {app === 'dial' && <Dial onDial={p.onDial} />}
+              {app === 'dial' && <Numbers n={n} say={say} book={book} ready={!!shut} />}
               {app === 'camera' && (
                 <div className="phone-photo">
                   {shot ? <img key={shot.length} src={shot} alt={t({ en: 'What you were looking at', zh: '刚才看到的画面' })} /> : <p>{t({ en: 'The picture did not come out.', zh: '这张没拍出来。' })}</p>}
@@ -135,16 +162,36 @@ export function Phone(p: Props) {
               )}
             </div>
           )}
+        </div></div>
+        <div className="phone-hinge" aria-hidden><i /><i /><i /></div>
+        <div className="phone-deck">
           <nav>
             <button aria-label={t({ en: 'Back', zh: '返回' })} onClick={() => (app ? setApp(null) : p.onClose())}><Glyph d="M15 6 9 12l6 6" /></button>
-            <button aria-label={t({ en: 'Phone home', zh: '手机桌面' })} onClick={() => setApp(null)}><Glyph d="M12 17.500a5.500 5.500 0 1 0 0-11 5.500 5.500 0 0 0 0 11Z" /></button>
+            <button className="pad" aria-label={t({ en: 'Phone home', zh: '手机桌面' })} onClick={() => setApp(null)}><i /></button>
             <button aria-label={t({ en: 'Put it away', zh: '收起手机' })} onClick={p.onClose}><Glyph d="M7 7l10 10M17 7 7 17" /></button>
           </nav>
+          <div className="phone-keys">
+            {KEYS.map(([k, sub]) => (
+              <button key={k} className={k} aria-label={k === 'call' ? t({ en: 'Call', zh: '接通' }) : k === 'del' ? t({ en: 'Delete', zh: '删除' }) : k} onClick={() => press(k)}>
+                {k === 'call' ? <b>{t({ en: 'CALL', zh: '接通' })}</b> : k === 'del' ? <Glyph d="M9 6h11v12H9l-6-6ZM12 9.500l5 5M17 9.500l-5 5" /> : <><b>{k}</b><small>{sub}</small></>}
+              </button>
+            ))}
+          </div>
         </div>
+        <Charm />
       </div>
     </div>
   )
 }
+const KEYS: [string, string][] = [['1', ''], ['2', 'ABC'], ['3', 'DEF'], ['4', 'GHI'], ['5', 'JKL'], ['6', 'MNO'], ['7', 'PQRS'], ['8', 'TUV'], ['9', 'WXYZ'], ['del', ''], ['0', '+'], ['call', '']]
+/** a small armoured figure on a strap: its chest is lit in the colour of whoever you are now */
+const Charm = () => (
+  <svg className="phone-charm" viewBox="0 0 40 96" aria-hidden>
+    <path className="strap" d="M20 0C8 12 30 20 20 38" />
+    <path className="steel" d="m12 46 3-7h10l3 7-2 7H14ZM8 55h24l2 7-6 3v10H12V65l-6-3ZM12 77h7v13h-9ZM21 77h7l2 13h-9ZM4 64l5 2-1 12H3ZM36 64l-5 2 1 12h5Z" />
+    <path className="lit" d="m14 47 5 2v2l-5-1ZM26 47l-5 2v2l5-1ZM20 58l4 4-4 5-4-5ZM20 36l1.500-6L23 37Z" />
+  </svg>
+)
 const Rows = ({ children }: { children: ReactNode }) => <div className="phone-rows">{children}</div>
 function Jobs({ life, grown }: { life: Life; grown: PetId[] }) {
   const { t } = useLocale()
@@ -159,28 +206,19 @@ function Jobs({ life, grown }: { life: Life; grown: PetId[] }) {
   ]
   return <ul className="phone-jobs">{list.map((j) => <li key={j.where.en} className={j.done ? 'done' : ''}><b>{t(j.where)}</b>{t(j.what)}</li>)}</ul>
 }
-function Dial({ onDial }: { onDial: (n: string) => L }) {
+function Numbers({ n, say, book, ready }: { n: string; say: L | null; book: string[]; ready: boolean }) {
   const { t } = useLocale()
-  const [n, setN] = useState('')
-  const [say, setSay] = useState<L>(() => HINTS[Math.floor(Math.random() * HINTS.length)])
-  const press = (k: string) => {
-    if (k === '⌫') return setN((v) => v.slice(0, -1))
-    if (k !== '☎') return setN((v) => (v + k).slice(0, 11))
-    if (!n) return
-    setSay(onDial(n))
-    setN('')
-  }
+  const [hint] = useState(() => (CLUES.find(([k]) => !book.includes(k)) ?? CLUES[0])[1])
   return (
-    <div className="phone-dial">
-      <output>{n || ' '}</output>
-      <p>{t(say)}</p>
-      <div>
-        {['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', '☎'].map((k) => (
-          <button key={k} className={k === '☎' ? 'call' : ''} aria-label={k === '☎' ? t({ en: 'Call', zh: '拨打' }) : k === '⌫' ? t({ en: 'Delete', zh: '删除' }) : k} onClick={() => press(k)}>
-            {k === '☎' ? <Glyph d="M6 4h4l1.500 5-2.500 1.500a11 11 0 0 0 4.500 4.500L15 12.500l5 1.500v4a2 2 0 0 1-2 2A14 14 0 0 1 4 6a2 2 0 0 1 2-2Z" /> : k === '⌫' ? <Glyph d="M9 6h11v12H9l-6-6ZM12 9.500l5 5M17 9.500l-5 5" /> : k}
-          </button>
-        ))}
-      </div>
+    <div className={`phone-dial ${ready ? 'ready' : ''}`}>
+      <output>{n || '—'}</output>
+      <p aria-live="polite">{t(say ?? hint)}</p>
+      {!ready && (
+        <ul>
+          {book.map((k) => <li key={k}><b>{k}</b><span>{t(k in CALLS ? FORMS[CALLS[k]].name : TRICKS[k].name)}</span></li>)}
+          <li className="rest">{t({ en: `${Object.keys(CALLS).length + Object.keys(TRICKS).length - book.length} numbers still unknown`, zh: `还有 ${Object.keys(CALLS).length + Object.keys(TRICKS).length - book.length} 个号码没找到` })}</li>
+        </ul>
+      )}
     </div>
   )
 }

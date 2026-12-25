@@ -80,6 +80,7 @@ const DINGS: Record<Sound, [number, number, number, OscillatorType][]> = {
   moo: [[150, 196, 0.18, 'sawtooth'], [196, 130, 0.55, 'sawtooth']],
   horn: [[196, 196, 0.22, 'sawtooth'], [294, 294, 0.4, 'sawtooth']],
   win: [[392, 392, 0.13, 'triangle'], [523, 523, 0.13, 'triangle'], [659, 659, 0.13, 'triangle'], [784, 784, 0.26, 'triangle'], [659, 659, 0.13, 'triangle'], [1047, 1047, 0.6, 'triangle']],
+  standby: [0, 1, 2, 3].flatMap((): [number, number, number, OscillatorType][] => [[1175, 1175, 0.08, 'triangle'], [880, 880, 0.12, 'triangle']]),
   back: [[784, 392, 0.2, 'triangle'], [392, 196, 0.3, 'triangle']],
   pop: [[180, 900, 0.12, 'triangle'], [600, 1200, 0.1, 'triangle']],
 }
@@ -141,6 +142,13 @@ export class Sfx {
     this.play(BEEPS[n])
   }
   /** the island's little noises */
+  /** two tones at once, the way keys on a phone have always sounded */
+  key(k: string) {
+    const i = '123456789'.indexOf(k)
+    const [low, high] = k === '0' ? [941, 1336] : i < 0 ? [k === 'call' ? 660 : 380, k === 'call' ? 990 : 420] : [[697, 770, 852][Math.floor(i / 3)], [1209, 1336, 1477][i % 3]]
+    this.play([[low, low, 0.09, 'sine']])
+    this.play([[high, high, 0.09, 'sine']])
+  }
   ding(n: Sound) {
     this.play(DINGS[n])
   }

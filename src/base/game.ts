@@ -1,4 +1,5 @@
 import type { L } from '../i18n/types.ts'
+import { Arena } from './arena.ts'
 import { type Life, NEW_LIFE, Rod } from './life.ts'
 
 /** The secret base's rules, free of rendering: where you can walk, what you can use, how you get there. */
@@ -10,10 +11,10 @@ export type FormId = 'flame' | 'light'
 export const MORPH = 3.4
 export type PetId = 'leaf' | 'ember' | 'drop' | 'fox' | 'dino' | 'volt' | 'lumi' | 'tiger' | 'orbit'
 export const PETS: PetId[] = ['leaf', 'ember', 'drop', 'fox', 'dino', 'volt', 'lumi', 'tiger', 'orbit']
-export type AreaId = 'ship' | 'isle' | 'quay' | 'cards' | 'pets'
+export type AreaId = 'ship' | 'isle' | 'quay' | 'cards' | 'pets' | 'arena'
 /** the big cards you can turn over */
 export type CardId = 'crescent' | 'plumes' | 'wyrm' | 'mage'
-export type Act = { map: true } | { hero: HeroId } | { say: L[]; then?: AreaId } | { draw: L[] } | { summon: CardId } | { grow: L[] } | { go: AreaId } | { pet: PetId } | { href: string } | { play: true } | { weather: true } | { bed: number } | { errands: L[] } | { fish: true } | { shake: L[] } | { shop: L[] } | { moon: string } | { cap: true } | { form: FormId }
+export type Act = { map: true } | { hero: HeroId } | { say: L[]; then?: AreaId } | { draw: L[] } | { summon: CardId } | { grow: L[] } | { go: AreaId } | { pet: PetId } | { href: string } | { play: true } | { weather: true } | { bed: number } | { errands: L[] } | { fish: true } | { shake: L[] } | { shop: L[] } | { moon: string } | { cap: true } | { form: FormId } | { loot: true } | { moo: true }
 /** something to use; `h` is how high its marker floats */
 export type Spot = { id: string; x: number; z: number; r: number; h: number; name: L; act: Act; at?: Box; see?: Close; /** no marker: you have to come across it */ quiet?: boolean }
 /** the thing itself, as a box to click on and to look at: middle, half size, height */
@@ -97,6 +98,9 @@ export class Game {
   /** the island as you left it, for whoever draws it */
   life: Life = NEW_LIFE
   rod = new Rod()
+  /** the arena's cart, chest and cow */
+  arena = new Arena()
+  onCart: (news: 'off' | 'won') => void = () => {}
   /** spots that are not there just now */
   gone = new Set<string>()
   /** things put up since */

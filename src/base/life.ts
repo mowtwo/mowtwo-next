@@ -54,7 +54,7 @@ export function choresOf(day: string): Chore[] {
   return all.filter((_, i) => i !== skip && i !== other)
 }
 
-export type Sound = 'plant' | 'water' | 'pick' | 'coin' | 'shake' | 'splash' | 'bite' | 'miss' | 'moon' | 'pop' | 'morph' | 'back'
+export type Sound = 'plant' | 'water' | 'pick' | 'coin' | 'shake' | 'splash' | 'bite' | 'miss' | 'moon' | 'pop' | 'morph' | 'back' | 'loot' | 'gold' | 'moo' | 'horn' | 'win'
 export type News = { life: Life; say?: L; sound?: Sound; big?: boolean }
 const plus = (n: number): L => ({ en: `+${n} shells`, zh: `+${n} 贝壳` })
 const join = (...p: L[]): L => ({ en: p.map((x) => x.en).join(' · '), zh: p.map((x) => x.zh).join(' · ') })

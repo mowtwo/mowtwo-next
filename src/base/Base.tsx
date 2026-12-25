@@ -15,6 +15,7 @@ import { air, blow, clockText, mine, WEATHER_NAME, type Weather, WEATHERS } from
 import { type AreaId, boxOf, type CardId, closeOf, type FormId, Game, type HeroId, MORPH, type PetId, type Spot, type View } from './game'
 import { Helper } from './Helper'
 import { Hero, skin } from './Hero'
+import { drop, GRADES, MOOS } from './arena'
 import { Capped } from './areas/Life'
 import { FORMS } from './forms'
 import { Morph } from './Morph'
@@ -35,6 +36,7 @@ import './base.css'
 const Isle = lazy(() => import('./areas/Isle'))
 const Quay = lazy(() => import('./areas/Quay'))
 const Cards = lazy(() => import('./areas/Cards'))
+const ArenaGround = lazy(() => import('./areas/Arena'))
 const Partners = lazy(() => import('./areas/Partners'))
 
 const VIEWS: { id: View; name: L; d: string }[] = [
@@ -513,6 +515,11 @@ const GUIDE: Record<AreaId, L[]> = {
     { en: 'On the beach stand two warriors’ spirits. Touch one and you are the one who changes.', zh: '海滩那块地上有两座斗士之魂，碰一下，变身的就是你自己。' },
     { en: 'Look at the tall grass from a distance. Then walk up to it.', zh: '远远地看一眼草丛，再走过去试试。' },
   ],
+  arena: [
+    { en: 'Somebody left a cart on the road down here. Stand beside it.', zh: '南边路上停着一辆车，站到它旁边试试。' },
+    { en: 'The chest over there never runs out. The colours matter.', zh: '那边的箱子可以一直开，看颜色就知道运气好不好。' },
+    { en: 'Leave the cow alone. Seriously. Do not touch her three times.', zh: '别去惹那头奶牛，尤其别连着点三下。' },
+  ],
   cards: [
     { en: 'The tavern is on the far left, the tournament mat on the far right. Every game has its own end of the table.', zh: '最左边是酒馆，最右边是对战垫，每种牌都有自己的地盘。' },
     { en: 'Bring a partner to the card reader. A blue card does wonders.', zh: '带着伙伴去刷卡机那边，刷一张蓝色的卡试试。' },
@@ -772,6 +779,17 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       tell({ life: game.life, sound: 'morph' })
       window.setTimeout(() => setToast((was) => ({ id: (was?.id ?? 0) + 1, say: name, big: true })), MORPH * 880)
     }
+    else if ('loot' in a) {
+      const last = game.arena.loot
+      if (last && last.t < 3) return
+      const { grade, find } = drop(Math.random(), Math.random())
+      game.arena.loot = { grade, t: 0 }
+      const { name } = GRADES[grade]
+      tell({ life: game.life, sound: grade === 'legend' || grade === 'set' ? 'gold' : 'loot', say: { en: `${name.en} · ${find.en}`, zh: `${name.zh} · ${find.zh}` } })
+    } else if ('moo' in a) {
+      const n = game.arena.poke()
+      tell({ life: game.life, sound: 'moo', say: n === 'moo' ? MOOS[game.arena.moos - 1] : n === 'herd' ? { en: 'You did not see this', zh: '你什么都没看见' } : { en: 'She is busy', zh: '她现在很忙' }, big: n === 'herd' })
+    }
     else if ('pet' in a) setWho((w) => ({ ...w, pet: w.pet === a.pet ? null : a.pet }))
     else if ('grow' in a) {
       if (pet) setWho((w) => ({ ...w, grown: w.grown.includes(pet) ? w.grown.filter((p) => p !== pet) : [...w.grown, pet] }))
@@ -784,9 +802,10 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   useEffect(() => {
     game.onArrive = act
     game.onNear = setNear
+    game.onCart = (n) => tell(n === 'won' ? { life: game.life, sound: 'win', say: { en: 'Delivered!', zh: '护送成功！' }, big: true } : { life: game.life, sound: 'horn', say: { en: 'Stay by the cart and it moves', zh: '待在车旁边，它就会往前走' } })
     game.onFoot = () => sfx.foot(floorAt(game.area.id, game.x, game.z))
     machine.onNoise = (n) => sfx.beep(n)
-  }, [game, act, machine, sfx])
+  }, [game, act, machine, sfx, tell])
   useEffect(() => {
     // oxlint-disable-next-line react/immutability
     sfx.muted = muted
@@ -976,6 +995,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
             {area === 'isle' && <Isle game={game} pet={pet} decor={life.decor} />}
             {area === 'quay' && <Quay time={time} />}
             {area === 'cards' && <Cards called={called} />}
+            {area === 'arena' && <ArenaGround game={game} />}
             {area === 'pets' && <Partners game={game} pet={pet} form={form} />}
           </Suspense>
           <Suspense fallback={null}>

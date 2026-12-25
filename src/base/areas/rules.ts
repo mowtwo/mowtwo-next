@@ -229,7 +229,52 @@ const pets: AreaRules = {
     say('dome', 3.7, -7.0, 0.5, 2.9, { en: 'Observatory', zh: '观星台' }, { en: 'Point it anywhere and there is a star with somebody’s partner waiting on it.', zh: '随便对准哪里，那颗星星上都有一只伙伴在等人。' }),
   ],
 }
-export const AREAS: Record<AreaId, AreaRules> = { ship, isle, quay, cards, pets }
+/** the arena in angles: 0 is towards you, 90 to the right, 180 the far side */
+export const arenaAt = (deg: number, r: number): [number, number] => [Math.sin((deg * Math.PI) / 180) * r, Math.cos((deg * Math.PI) / 180) * r]
+const ring = (deg: number, r: number, size: number) => { const [x, z] = arenaAt(deg, r); return { x, z, r: size } }
+/** something at `deg`, used from closer in */
+const by = (id: string, deg: number, r: number, h: number, name: L, act: Act, box: [number, number, number, number]): Spot => {
+  const [x, z] = arenaAt(deg, r)
+  const [bx, bz] = arenaAt(box[0], box[1])
+  return { id, x, z, r: 0.5, h, name, act, at: { x: bx, z: bz, w: box[2], d: box[2], h: box[3] } }
+}
+const arena: AreaRules = {
+  id: 'arena',
+  name: { en: 'The arena', zh: '竞技场' },
+  half: [12.6, 12.6],
+  disc: 12.4,
+  spawn: [0, 8.9, Math.PI],
+  blocks: [
+    { x: 0, z: 0, r: 1.8 },
+    ...[-150, -72, 72, 150].flatMap((a) => [...[5.5, 6.05, 6.6, 7.15, 7.7, 8.25, 8.8, 9.35, 9.9, 10.45, 11].map((r) => ring(a, r, 0.26)), ring(a, 4.9, 0.36), ring(a, 11.6, 0.36)]),
+    // red earth
+    ring(-128, 10.2, 1.1), ring(-117.5, 9.9, 0.85), ring(-138.5, 9.9, 0.85), ring(-84, 10, 1.7), ring(-105, 11, 1.25), ring(-97, 7.4, 0.42),
+    // the dark place
+    ring(180, 11, 1), ring(171, 10.9, 0.95), ring(189, 10.9, 0.95), ring(172, 6.9, 0.62), ring(196, 7.7, 0.55), ring(204, 10.2, 0.6),
+    // the far front
+    ring(88, 9.9, 1.75), ring(124, 9.7, 0.7), ring(106, 7.3, 0.5), ring(103, 11.6, 0.5), ring(109, 11.6, 0.5), ring(115, 11.6, 0.5), ring(121, 11.8, 0.5),
+    // the road's doors, hammer, boxes
+    ...[-65, 65].flatMap((a) => [ring(a, 5.65, 0.4), ring(a, 8.15, 0.4)]), ring(-33, 9.9, 0.6), ring(32, 10.2, 0.75), ring(27.5, 10.2, 0.4),
+  ],
+  spots: [
+    { id: 'home', x: 0, z: 10.2, r: 0.9, h: 2.2, name: { en: 'Back to the ship', zh: '回飞船' }, act: { go: 'ship' } },
+    say('core', 0, 2.5, 0.6, 3.1, { en: 'The heart of the storm', zh: '风暴之心' }, { en: 'Heroes from every world end up here and squabble over who carries.', zh: '不同世界的英雄都被卷到这里，然后开始争谁当主力。' }, { en: 'Escort the cart along the road and watch what it does.', zh: '把南边那辆车护送到终点，看看它会怎样。' }),
+    by('portal', -128, 8.3, 3.6, { en: 'The dark gate', zh: '黑暗大门' }, { say: [{ en: 'Forty people used to stand in front of this on a school night. Thirty-nine were ready.', zh: '以前有四十个人站在这门口等开打，三十九个都准备好了。' }, { en: 'The fortieth had gone to fetch a glass of water.', zh: '剩下那个说去倒杯水，马上回来。' }] }, [-128, 9.9, 1.6, 3.4]),
+    by('hut', -84, 7.7, 2.7, { en: 'A hut with tusks', zh: '长獠牙的帐篷' }, { draw: [{ en: 'You need more farms.', zh: '人口满了，先去盖农场吧。' }, { en: 'Somebody has painted a red line on the floor: do not stand in the fire.', zh: '地上用红漆写着：别站在火里。' }, { en: 'A mount is parked outside. It costs more than the hut.', zh: '门口停着一头坐骑，比整间帐篷都贵。' }] }, [-84, 10, 1.3, 2.4]),
+    by('worker', -97, 6.4, 1.6, { en: 'A worker', zh: '苦工' }, { draw: [{ en: 'Job done? No. It is never done.', zh: '干完了？没有，活儿是干不完的。' }, { en: 'Stop clicking me. I am a professional.', zh: '别一直点我，我是有尊严的打工人。' }, { en: 'I dig, you spend. That is how it has always been.', zh: '我挖矿，你花钱，一直都是这样。' }, { en: 'Something needs doing? Naturally.', zh: '又来活儿了是吧，我就知道。' }] }, [-97, 7.4, 0.4, 1.2]),
+    by('pit', 180, 9.3, 4, { en: 'The red door', zh: '通往地底的门' }, { say: [{ en: 'It goes down sixteen floors. Everyone remembers the butcher on the second.', zh: '下面有十六层。不过大家印象最深的，都是第二层那个屠夫。' }, { en: 'Stay a moment, there is a fire over there.', zh: '先别急着下去，旁边有火，坐一会儿。' }] }, [180, 10.9, 1.4, 3.6]),
+    by('fire', 178, 5.75, 1.4, { en: 'Camp fire', zh: '营火' }, { draw: [{ en: 'You sit down. Nobody attacks. This is the best part of the game.', zh: '坐下来，没有怪会过来。这其实是整个游戏里最舒服的地方。' }, { en: 'An old man offers to look at your things for free, if you stay and listen.', zh: '有个老人说可以免费帮你鉴定，条件是坐下来听他讲故事。' }] }, [172, 6.9, 0.5, 0.9]),
+    by('stone', 160, 9.3, 1.2, { en: 'Road stone', zh: '传送石' }, { say: [{ en: 'It lights up the first time you step on it. After that you never walk anywhere again.', zh: '第一次踩上去会亮，从那以后就再也不用走路了。' }] }, [160, 9.3, 0.8, 0.3]),
+    by('chest', 196, 6.5, 1.5, { en: 'Open the chest', zh: '开箱子' }, { loot: true }, [196, 7.7, 0.45, 0.8]),
+    by('cow', 201, 8.95, 1.6, { en: 'A cow', zh: '一头奶牛' }, { moo: true }, [204, 10.2, 0.45, 1.1]),
+    by('hive', 94, 7.95, 2.5, { en: 'Something growing', zh: '会长大的房子' }, { say: [{ en: 'The floor is spreading. It was a metre smaller this morning.', zh: '脚下这层东西还在往外长，早上还没到这里。' }, { en: 'Six of them came before you had finished your first building.', zh: '你第一个建筑还没盖好，六只小狗就已经到门口了。' }] }, [88, 9.9, 1.3, 1.9]),
+    by('crystal', 124, 8.5, 2.6, { en: 'Power crystal', zh: '能量水晶' }, { say: [{ en: 'Nothing works outside the ring. You build two more, just in case.', zh: '圈外面什么都用不了，所以你又多造了两个，以防万一。' }] }, [124, 9.7, 0.5, 2]),
+    by('marine', 106, 6.2, 2, { en: 'Blue armour', zh: '蓝盔甲的大兵' }, { draw: [{ en: 'Ready when you are, chief. You are never ready.', zh: '随时可以出发，就等你了。你怎么每次都没准备好。' }, { en: 'Took something to run faster. It hurt.', zh: '为了跑快点打了一针，挺疼的。' }, { en: 'Everybody in one group, right click over there. That is my whole life.', zh: '全部编成一队，往那边一点，我的一生就这样了。' }] }, [106, 7.3, 0.45, 1.5]),
+    by('shield', -33, 8.1, 2.8, { en: 'Big shield', zh: '大盾' }, { say: [{ en: 'Get behind it. No, behind it.', zh: '站到盾后面。不是，是后面。' }, { en: 'The one with the hammer has charged off on their own again.', zh: '拿锤子的那位又自己一个人冲出去了。' }] }, [-33, 9.7, 0.9, 2.4]),
+    by('boxes', 29, 9, 1.6, { en: 'Unopened boxes', zh: '没拆的箱子' }, { draw: [{ en: 'Three sprays and a voice line.', zh: '三个喷漆，一句语音。' }, { en: 'A skin! For the hero you never play.', zh: '出皮肤了！是你从来不玩的那个英雄。' }] }, [32, 10.2, 0.6, 1]),
+  ],
+}
+export const AREAS: Record<AreaId, AreaRules> = { ship, isle, quay, cards, pets, arena }
 
 /** the star map; without `go` the gate is still being built */
 export const STARS: { id: string; go?: AreaId; x: number; y: number; color: string; name: L; note: L }[] = [
@@ -239,5 +284,5 @@ export const STARS: { id: string; go?: AreaId; x: number; y: number; color: stri
   { id: 'pets', go: 'pets', x: 16, y: 70, color: '#ffd23d', name: { en: 'Partner land', zh: '伙伴大陆' }, note: { en: 'Six worlds, six partners', zh: '六块土地，六种伙伴' } },
   { id: 'cards', go: 'cards', x: 40, y: 82, color: '#c79bff', name: { en: 'The card table', zh: '牌桌世界' }, note: { en: 'Generals, monsters, a tavern', zh: '武将、怪兽和酒馆' } },
   { id: 'heroes', x: 66, y: 78, color: '#ff5a6a', name: { en: 'City of heroes', zh: '英雄之城' }, note: { en: 'Being built: henshin', zh: '建造中：变身' } },
-  { id: 'arena', x: 87, y: 62, color: '#7fa8ff', name: { en: 'The arena', zh: '竞技场' }, note: { en: 'Being built: five against five', zh: '建造中：五打五' } },
+  { id: 'arena', go: 'arena', x: 87, y: 62, color: '#7fa8ff', name: { en: 'The arena', zh: '竞技场' }, note: { en: 'A storm, three worlds and a cart', zh: '一场风暴、三个世界、一辆车' } },
 ]

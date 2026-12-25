@@ -36,6 +36,23 @@ export function Light({ area }: { area: AreaId }) {
         </Environment>
       </>
     )
+  if (area === 'arena')
+    return (
+      <>
+        {/* a storm overhead: cold violet, and each corner has its own colour */}
+        <hemisphereLight args={['#93a4ff', '#3a2a50', 1.15]} />
+        <Sun at={[5, 12, 8]} power={1.55} color="#d3d8ff" reach={14} />
+        <pointLight position={[0, 2.6, 0]} color="#7a9cff" intensity={34} distance={9} />
+        <pointLight position={[-6.6, 2, -5.2]} color="#7dff6a" intensity={24} distance={6.5} />
+        <pointLight position={[0.9, 1.6, -6.9]} color="#ff8a3c" intensity={30} distance={7.5} />
+        <pointLight position={[0, 2.4, -9.8]} color="#ff3a24" intensity={24} distance={6} />
+        <pointLight position={[8.4, 2.2, -2.4]} color="#c86aff" intensity={24} distance={7.5} />
+        <Environment key="arena" resolution={128} frames={1} environmentIntensity={0.42}>
+          <Lightformer form="rect" intensity={2.4} color="#a9b4ff" position={[4, 4, 3]} scale={[5, 2, 1]} target={[0, 0, 0]} />
+          <Lightformer form="rect" intensity={1.6} color="#d08aff" position={[-5, 2, -3]} scale={[4, 3, 1]} target={[0, 0, 0]} />
+        </Environment>
+      </>
+    )
   if (area === 'cards')
     return (
       <>

@@ -39,6 +39,8 @@ export type AreaRules = {
   disc?: number
   /** a round island you can swim round: how far out */
   sea?: number
+  /** a second, smaller piece of land, with a bridge of planks to it along z */
+  shoal?: { x: number; z: number; r: number }
   /** nobody flies over these */
   nofly?: { x: number; z: number; r: number }[]
   /** where the area's (0, 0, 0) sits in the world */
@@ -196,8 +198,16 @@ export class Game {
   get up() {
     return this.fly || !!this.glide || this.alt > 0.5
   }
+  /** how far out from dry land, in metres; below zero on it */
+  offshore(x = this.x, z = this.z) {
+    const { disc, shoal } = this.area
+    const d = Math.hypot(x, z) - disc!
+    if (!shoal) return d
+    const bridge = x > disc! && x < shoal.x ? BEACH + (Math.abs(z - shoal.z) - 0.65) * 4 : 99
+    return Math.min(d, Math.hypot(x - shoal.x, z - shoal.z) - shoal.r, bridge)
+  }
   get swim() {
-    return !!this.area.sea && !this.up && Math.hypot(this.x, this.z) > this.area.disc! + BEACH + 0.6
+    return !!this.area.sea && !this.up && this.offshore() > BEACH + 0.6
   }
   takeOff() {
     this.fly = true
@@ -218,7 +228,8 @@ export class Game {
   free(x: number, z: number, pad = RADIUS, up = this.up) {
     const [hx, hz] = this.area.half
     if (Math.abs(x) > hx - pad || Math.abs(z) > hz - pad) return false
-    if (this.area.disc && Math.hypot(x, z) > (this.area.sea ?? this.area.disc) - pad) return false
+    const far = this.area.sea ? this.offshore(x, z) + this.area.disc! : Math.hypot(x, z)
+    if (this.area.disc && far > (this.area.sea ?? this.area.disc) - pad) return false
     if (up) return !this.area.nofly?.some((n) => Math.hypot(x - n.x, z - n.z) < n.r) && [...this.tall].every((b) => ('r' in b ? Math.hypot(x - b.x, z - b.z) > b.r + pad : Math.abs(x - b.x) > b.w / 2 + pad || Math.abs(z - b.z) > b.d / 2 + pad))
     if (this.props.some((p) => p.kind === 'block' && Math.abs(x - p.x) < 0.45 + pad && Math.abs(z - p.z) < 0.45 + pad)) return false
     const clear = (b: Block) => ('r' in b ? Math.hypot(x - b.x, z - b.z) > b.r + pad : Math.abs(x - b.x) > b.w / 2 + pad || Math.abs(z - b.z) > b.d / 2 + pad)
@@ -227,7 +238,7 @@ export class Game {
   get height() {
     if (this.area.sea && this.alt < 0.5) {
       // the beach runs down into the water
-      const k = Math.max(0, Math.min(1, (Math.hypot(this.x, this.z) - this.area.disc! - BEACH) / 1.1))
+      const k = Math.max(0, Math.min(1, (this.offshore() - BEACH) / 1.1))
       if (k > 0) return this.alt - k * (0.96 + Math.sin(performance.now() / 520) * 0.04)
     }
     return this.alt + Math.max(0, ...(this.area.steps ?? []).map((s) => (Math.hypot(this.x - s.x, this.z - s.z) < s.r ? s.h : 0))) + (this.trek.riding ? 0.3 : 0)

@@ -12,6 +12,8 @@ const say = (id: string, x: number, z: number, r: number, h: number, name: L, ..
 /** the four pods on the ship; who is in them is up to you (see setCrew) */
 export const PODS = [-4.6, -1.9, 0.8, 3.5]
 /** where everybody stands in the changing room */
+/** the sandbank to the east of the island */
+export const SHOAL = { x: 18.8, z: 2, r: 4.9 }
 export const STANDS: { hero: HeroId; x: number; z: number; turn: number }[] = [
   ...(['goggles', 'catcher', 'duel', 'sage', 'biker', 'scout', 'ninja', 'pirate', 'fighter', 'jumper', 'sword', 'pioneer'] as const).map((hero, i) => ({ hero, x: (i - 5.5) * 1.86, z: -5.7, turn: 0 })),
   ...(['tin', 'mole', 'elf', 'nova'] as const).map((hero, i) => ({ hero, x: -11.6, z: -3.1 + i * 2.35, turn: Math.PI / 2 })),
@@ -77,9 +79,10 @@ const turned = (s: Spot, to: (say: L[]) => Act): Spot => ({ ...s, act: to('say' 
 const isle: AreaRules = {
   id: 'isle',
   name: { en: 'The island nobody left', zh: '没人长大的小岛' },
-  half: [16.4, 16.4],
+  half: [29.6, 16.4],
   disc: 10.6,
   sea: 16,
+  shoal: SHOAL,
   nofly: [{ x: 0, z: -7.8, r: 4.6 }],
   spawn: [0, 7.4, Math.PI],
   blocks: [
@@ -97,6 +100,9 @@ const isle: AreaRules = {
     { x: -1.9, z: 5.3, r: 0.22 },
     { x: 3.5, z: 8, r: 0.3 },
     { x: 4.7, z: -1, r: 0.5 },
+    // over the bridge
+    { x: SHOAL.x - 2.6, z: SHOAL.z - 2.4, w: 2, d: 0.9 }, { x: SHOAL.x, z: SHOAL.z - 2.3, r: 1.05 }, { x: SHOAL.x + 2.7, z: SHOAL.z - 1.9, w: 1.7, d: 1 }, { x: SHOAL.x + 2.6, z: SHOAL.z + 2, w: 2, d: 1.3 },
+    { x: SHOAL.x - 3.3, z: SHOAL.z + 2.9, r: 0.12 }, { x: SHOAL.x - 0.1, z: SHOAL.z + 2.9, r: 0.12 }, { x: SHOAL.x - 4.2, z: SHOAL.z + 0.2, r: 0.2 }, { x: SHOAL.x + 4.2, z: SHOAL.z - 0.4, r: 0.2 },
   ],
   spots: [
     { id: 'home', x: 0, z: 8.6, r: 0.9, h: 2.2, name: { en: 'Back to the ship', zh: '回飞船' }, act: { go: 'ship' } },
@@ -109,6 +115,10 @@ const isle: AreaRules = {
     { id: 'pier', x: -3.4, z: 9.7, r: 0.5, h: 1.7, name: { en: 'Cast a line', zh: '抛竿' }, act: { fish: true }, at: { x: -3.4, z: 10.7, w: 0.75, d: 1, h: 1.1 }, see: { look: [-3.1, 0.5, 11.5], eye: [-7, 3.5, 7.1] } },
     { id: 'cap', x: 3.5, z: 7.3, r: 0.45, h: 1.75, name: { en: 'Pick up the cap', zh: '拿起那顶帽子' }, act: { cap: true }, at: { x: 3.5, z: 8, w: 0.5, d: 0.5, h: 1.3 } },
     { id: 'tanuki', x: 4.5, z: 0.1, r: 0.55, h: 2, name: { en: 'Pocket pedlar', zh: '口袋货郎' }, act: { gift: [{ en: 'Eleven pockets, and I have looked in all twelve.', zh: '我有十一个口袋，十二个都翻过了。' }, { en: 'Sold out for today. Nice weather for an empty apron.', zh: '今天卖空了，围裙轻了，走路都快了。' }] }, at: { x: 4.7, z: -1, w: 0.5, d: 0.5, h: 1.6 }, see: { look: [4.7, 0.72, -1], eye: [4, 1.35, 1.9] } },
+    { ...say('tub', SHOAL.x, SHOAL.z - 0.8, 0.6, 2.2, { en: 'Uncle Start', zh: '启动叔' }, { en: 'Other people go to the sea to swim. I bring my own bath. It is called having standards.', zh: '别人来海边游泳，我自带浴缸。这叫讲究。' }, { en: 'I say START and the lights come on. The eel says it is the eel. We do not discuss it.', zh: '我喊一声启动，灯就亮了。鳗鱼说是它的功劳，这事我们不聊。' }, { en: 'Tomorrow I will start getting up early. Tomorrow.', zh: '明天开始，我也要启动早起。明天。' }), at: { x: SHOAL.x, z: SHOAL.z - 2.3, w: 1.6, d: 1, h: 1.8 } },
+    { ...say('eel', SHOAL.x + 2.7, SHOAL.z - 0.7, 0.5, 1.7, { en: 'Eel generator', zh: '鳗鱼发电机' }, { en: 'One eel, forty volts, two tea breaks a day. The kettle is for the eel.', zh: '一条鳗鱼，四十伏，一天要休息两次喝下午茶。旁边那个水壶就是它的。' }), at: { x: SHOAL.x + 2.7, z: SHOAL.z - 1.9, w: 1.5, d: 0.9, h: 1.5 } },
+    { ...say('lolly', SHOAL.x - 2.6, SHOAL.z - 1.4, 0.55, 2.6, { en: 'Lolly stall', zh: '冰棍摊' }, { en: 'Flavours today: blue, yellow, and “ask again in summer”. Pay with a shell or a good joke.', zh: '今天的口味：蓝色、黄色，还有「夏天再来问」。付贝壳可以，讲个笑话也行。' }), at: { x: SHOAL.x - 2.6, z: SHOAL.z - 2.4, w: 2, d: 0.9, h: 2.4 } },
+    { ...say('washing', SHOAL.x - 1.6, SHOAL.z + 2, 0.5, 2.1, { en: 'Washing line', zh: '晾衣绳' }, { en: 'Two socks, neither of which knows the other. The big spotted shorts are said to double as a sail.', zh: '两只袜子互相不认识。那条大花裤衩，听说刮风的时候能当船帆用。' }), at: { x: SHOAL.x - 1.7, z: SHOAL.z + 2.9, w: 3, d: 0.3, h: 1.8 } },
     { id: 'moon-mill', x: -8.4, z: -5.2, r: 0.5, h: 0.8, name: { en: '???', zh: '？？？' }, act: { moon: 'mill' }, quiet: true },
     { id: 'moon-tree', x: 7.6, z: -5.9, r: 0.5, h: 0.8, name: { en: '???', zh: '？？？' }, act: { moon: 'tree' }, quiet: true },
     { id: 'moon-night', x: -6.6, z: 7.9, r: 0.5, h: 0.8, name: { en: '???', zh: '？？？' }, act: { moon: 'night' }, quiet: true },

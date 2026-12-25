@@ -5,6 +5,7 @@ import { Hero } from '../Hero'
 import { Pet } from '../Pet'
 import type { Game, PetId } from '../game'
 import IslandLife from './Life'
+import Beach from './Beach'
 import { air } from '../air'
 import { ball, box, cone, cyl, flat, type G, Gate, half, Lit, painted, put, Solid, Spin, torus, type V3 } from './shared'
 import { Bow, dim, Falling, Fireflies, Flags, Lamp, Mist, Open, outdoors, Sky } from './sky'
@@ -111,7 +112,7 @@ const vane = (): G[] => [
   put(cyl, '#4b4566', [-1.9, 0.1, 5.3], [0.2, 0.2, 0.2]), put(cyl, '#4b4566', [-1.9, 0.95, 5.3], [0.045, 1.7, 0.045]), ...[0, 1].map((k) => put(box, '#4b4566', [-1.9, 1.5, 5.3], [0.7, 0.035, 0.035], [0, k * PI / 2, 0])),
 ]
 const shore = (): G[] => [
-  ...Array.from({ length: 46 }, (_, i) => { const a = i * 0.1366 + 0.05; const r = 11.7 + (i % 3) * 0.22; const s = 0.28 + ((i * 7) % 5) * 0.1; return put(boulder, ['#c9b98e', '#a99c80', '#d8c89c'][i % 3], [Math.cos(a) * r, -0.18, Math.sin(a) * r], [s * 1.3, s, s], [i, i * 2, 0]) }),
+  ...Array.from({ length: 46 }, (_, i) => { const a = i * 0.1366 + 0.05; const r = 11.7 + (i % 3) * 0.22; const s = 0.28 + ((i * 7) % 5) * 0.1; return { a, g: put(boulder, ['#c9b98e', '#a99c80', '#d8c89c'][i % 3], [Math.cos(a) * r, -0.18, Math.sin(a) * r], [s * 1.3, s, s], [i, i * 2, 0]) } }).filter((b) => Math.abs(b.a - 0.17) > 0.13).map((b) => b.g),
 ]
 const trim = (): G[] => {
   const out: G[] = []
@@ -232,6 +233,7 @@ export default function Isle({ game, pet, decor }: { game: Game; pet: PetId | nu
         <Solid rough={0.4} metal={0.4} build={() => [put(box, '#e0b04a', [0, 0, 0], [0.9, 0.04, 0.04]), put(cone, '#e0b04a', [0.52, 0, 0], [0.09, 0.2, 0.04], [0, 0, -PI / 2]), put(box, '#e0b04a', [-0.4, 0, 0], [0.24, 0.2, 0.025]), put(cone, '#d8453c', [0, 0.2, 0], [0.13, 0.26, 0.03]), put(ball, '#d8453c', [0.1, 0.33, 0], [0.09, 0.08, 0.03])]} />
       </Spin>
       <Open rough={0.9} build={shore} />
+      <Beach game={game} />
       <group position={[4.7, 0.02, -1]} rotation={[0, -0.2, 0]} scale={0.95}><Solid rough={0.35} build={pedlar} /></group>
       <Open rough={0.7} build={trim} />
       <Lamp day={[1.25, 1.05, 0.7]} night={[3.4, 2.3, 0.9]} build={() => LAMPS.map(([x, z]) => put(box, '#fff', [x, 1.68, z], [0.2, 0.28, 0.2]))} />

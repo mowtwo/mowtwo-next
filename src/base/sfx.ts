@@ -32,6 +32,7 @@ export function floorAt(area: AreaId, x: number, z: number): Floor {
   if (area === 'ship') return 'metal'
   if (area === 'quay' || area === 'room') return 'wood'
   if (area === 'cards') return 'cloth'
+  if (area === 'isle' && x > 11 && Math.abs(z - 2) < 5.5) return x < 14.2 ? 'wood' : 'sand'
   if (area === 'isle') return Math.hypot(x, z) > 11.9 ? 'water' : Math.hypot(x, z) > 9.9 ? 'sand' : 'grass'
   if (area === 'city') return x > 4.6 && z < 1.2 ? 'sand' : 'stone'
   if (area === 'planet') return Math.abs(x + 9.6) < 4 && Math.abs(z - 6.6) < 4 ? 'grass' : 'sand'

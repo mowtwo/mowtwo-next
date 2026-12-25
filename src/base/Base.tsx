@@ -103,8 +103,8 @@ function Rig({ game }: { game: Game }) {
       const d = area.roof ? THREE.MathUtils.clamp((area.half[0] + 1) / wide, 21.5, slim ? 21.5 : 27) : slim ? 27 : 28
       const lim = (h: number, seen: number) => Math.max(0, h - seen)
       const halfW = wide * d
-      const edge = area.sea && !game.swim && !game.up ? area.disc! + 1.4 : area.half[1]
-      const lx = lim((area.sea && !game.swim && !game.up ? area.disc! + 1.4 : area.half[0]) + 0.6, halfW)
+      const edge = area.sea && !game.swim && !game.up && game.x < 11.5 ? area.disc! + 1.4 : area.half[1]
+      const lx = lim((area.sea && !game.swim && !game.up && game.x < 11.5 ? area.disc! + 1.4 : area.half[0]) + 0.6, halfW)
       v.look.set(ox + THREE.MathUtils.clamp(game.x, -lx, lx), oy + 0.9, oz + THREE.MathUtils.clamp(game.z, -edge + 5.4, edge - (area.roof ? 5.3 : 4.4)) - (area.disc ? 2.6 : 0))
       const tilt = area.disc ? 0.5 : 0.6
       v.want.set(v.look.x, v.look.y + d * tilt, v.look.z + d * Math.sqrt(1 - tilt * tilt))
@@ -174,7 +174,7 @@ function Marks({ game }: { game: Game }) {
     if (m.instanceColor) m.instanceColor.needsUpdate = true
   })
   return (
-    <instancedMesh ref={mesh} args={[geo, undefined, 24]} frustumCulled={false}>
+    <instancedMesh ref={mesh} args={[geo, undefined, 32]} frustumCulled={false}>
       <meshBasicMaterial toneMapped={false} />
     </instancedMesh>
   )

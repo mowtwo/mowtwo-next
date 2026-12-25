@@ -1,0 +1,53 @@
+---
+import Glyph from '../components/Glyph.astro'
+import Robot from '../components/Robot.astro'
+import { ERAS, type Look } from '../lib/look'
+import '../styles.css'
+type Props = { title: string; description: string; path: string; type?: 'website' | 'article'; image?: string; jsonLd: object; noindex?: boolean; published?: Date; updated?: Date; /** the article's robot and era */ look?: Look }
+const { title, description, path, type = 'website', image = '/og.png', jsonLd, noindex, published, updated, look } = Astro.props
+const url = new URL(path, Astro.site).href
+const og = new URL(image, Astro.site).href
+---
+
+<!doctype html>
+<html lang="en" style={look && `--accent: ${ERAS[look.era]}`}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#000004" />
+    <meta name="color-scheme" content="dark" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="robots" content={noindex ? 'noindex' : 'index, follow, max-image-preview:large'} />
+    <link rel="canonical" href={url} />
+    <link rel="icon" type="image/svg+xml" href="/blog/favicon.svg" />
+    <link rel="preload" href="/blog/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="alternate" type="application/rss+xml" title="M2 — Notes" href="/blog/rss.xml" />
+    <meta property="og:type" content={type} />
+    <meta property="og:site_name" content="M2" />
+    <meta property="og:url" content={url} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={og} />
+    <meta name="twitter:card" content="summary_large_image" />
+    {published && <meta property="article:published_time" content={published.toISOString()} />}
+    {updated && <meta property="article:modified_time" content={updated.toISOString()} />}
+    <script is:inline type="application/ld+json" set:html={JSON.stringify(jsonLd).replace(/</g, '\\u003c')} />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="top">
+      <a class="brand" href="/" aria-label="M2 — home"><Glyph /></a>
+      <nav>
+        <a href="/blog" aria-current={path === '/blog' ? 'page' : undefined}>Notes</a>
+        <a href="https://github.com/mowtwo" rel="me noopener" target="_blank">GitHub</a>
+        {look && <Robot face={look.face} class="reading small" eager />}
+      </nav>
+    </header>
+    <main id="main"><slot /></main>
+    <footer class="foot">
+      <span>Chen Wencheng · M2</span>
+      <a href="/blog/rss.xml">RSS</a>
+    </footer>
+  </body>
+</html>

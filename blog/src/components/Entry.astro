@@ -1,0 +1,24 @@
+---
+/** one article in a list; its robot comes together as the row scrolls into view, and again on hover */
+import Robot from './Robot.astro'
+import { ERAS } from '../lib/look'
+import { day, type Post } from '../lib/posts'
+type Props = { post: Post; eager?: boolean; level?: 'h2' | 'h3' }
+const { post, eager, level: H = 'h2' } = Astro.props
+const { face, era } = post.look
+---
+
+<li style={`--accent: ${ERAS[era]}`}>
+  <a href={`/blog/${post.slug}`}>
+    <Robot face={face} eager={eager} name={`robot-${post.slug.replace(/[^\w-]/g, '_')}`} />
+    <div>
+      <H>{post.title}</H>
+      <p>{post.description}</p>
+      <div class="meta">
+        <time datetime={post.published.toISOString()}>{day(post.published)}</time>
+        <span>{post.minutes} min</span>
+        {post.tags.map((t) => <span class="tag">{t}</span>)}
+      </div>
+    </div>
+  </a>
+</li>

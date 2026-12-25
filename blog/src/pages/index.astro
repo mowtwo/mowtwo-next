@@ -1,0 +1,28 @@
+---
+import Page from '../layouts/Page.astro'
+import Entry from '../components/Entry.astro'
+import { getPosts } from '../lib/posts'
+import { PERSON } from '../lib/person'
+const posts = await getPosts()
+const description = 'Notes by Chen Wencheng (M2) on building AI agents, RAG systems, WebGL sites and SEO engineering, from work that shipped.'
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Blog',
+  '@id': 'https://mowtwo.com/blog#blog',
+  url: 'https://mowtwo.com/blog',
+  name: 'M2 — Notes',
+  description,
+  author: PERSON,
+  blogPost: posts.map((p) => ({ '@type': 'BlogPosting', headline: p.title, url: `https://mowtwo.com/blog/${p.slug}`, datePublished: p.published.toISOString() })),
+}
+---
+
+<Page title="Notes on agents, RAG, WebGL and SEO — Chen Wencheng (M2)" description={description} path="/blog" jsonLd={jsonLd} noindex={posts.length === 0}>
+  <div class="hero">
+    <h1>Notes</h1>
+    <img src="/blog/robots/family-1500.webp" srcset="/blog/robots/family-800.webp 800w, /blog/robots/family-1500.webp 1500w" sizes="(max-width: 1100px) 92vw, 1000px" width="1500" height="571" alt="Four robot masks: a rabbit, a cat, M2 and a tiger" fetchpriority="high" />
+  </div>
+  <p class="index-lead">What I learned building AI agents, RAG systems, WebGL sites and SEO engineering.</p>
+  {posts.length === 0 && <p class="empty">The first note is being written.</p>}
+  <ol class="list">{posts.map((p, i) => <Entry post={p} eager={i < 2} />)}</ol>
+</Page>

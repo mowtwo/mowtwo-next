@@ -1,0 +1,106 @@
+---
+import type { GetStaticPaths } from 'astro'
+import Page from '../layouts/Page.astro'
+import Entry from '../components/Entry.astro'
+import Era from '../components/Era.astro'
+import Robot from '../components/Robot.astro'
+import { FACES } from '../lib/look'
+import { day, getPosts, type Post } from '../lib/posts'
+import { PERSON } from '../lib/person'
+
+export const getStaticPaths = (async () => {
+  const posts = await getPosts()
+  return posts.map((post) => {
+    const others = posts.filter((p) => p !== post)
+    const related = [...others].sort((a, b) => b.tags.filter((t) => post.tags.includes(t)).length - a.tags.filter((t) => post.tags.includes(t)).length).slice(0, 2)
+    return { params: { slug: post.slug }, props: { post, related } }
+  })
+}) satisfies GetStaticPaths
+
+type Props = { post: Post; related: Post[] }
+const { post, related } = Astro.props
+const { look } = post
+const url = `https://mowtwo.com/blog/${post.slug}`
+// a republish within a day is a typo fix, not an update worth showing
+const revised = post.updated.getTime() - post.published.getTime() > 864e5
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'BlogPosting',
+      '@id': `${url}#post`,
+      mainEntityOfPage: url,
+      headline: post.title,
+      description: post.description,
+      image: new URL(post.cover?.src ?? '/og.png', Astro.site).href,
+      datePublished: post.published.toISOString(),
+      dateModified: post.updated.toISOString(),
+      inLanguage: 'en',
+      keywords: post.tags.join(', ') || undefined,
+      author: PERSON,
+      publisher: PERSON,
+    },
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'M2', item: 'https://mowtwo.com/' },
+        { '@type': 'ListItem', position: 2, name: 'Notes', item: 'https://mowtwo.com/blog' },
+        { '@type': 'ListItem', position: 3, name: post.title },
+      ],
+    },
+    ...(post.faq.length ? [{ '@type': 'FAQPage', mainEntity: post.faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) }] : []),
+  ],
+}
+---
+
+<Page title={`${post.title} — M2`} description={post.description} path={`/blog/${post.slug}`} type="article" image={post.cover?.src} jsonLd={jsonLd} published={post.published} updated={post.updated} look={look}>
+  <article class="post">
+    <header>
+      <Era era={look.era} />
+      <h1>{post.title}</h1>
+      <div class="meta">
+        <a href="/" rel="author">Chen Wencheng</a>
+        <time datetime={post.published.toISOString()}>{day(post.published)}</time>
+        {revised && <span>Updated <time datetime={post.updated.toISOString()}>{day(post.updated)}</time></span>}
+        <span>{post.minutes} min</span>
+        {post.tags.map((t) => <span class="tag">{t}</span>)}
+      </div>
+    </header>
+    {post.cover && <img class="cover" src={post.cover.src} srcset={post.cover.srcset} sizes="(max-width: 1040px) 92vw, 960px" width={post.cover.width} height={post.cover.height} alt="" fetchpriority="high" />}
+    <div class="columns">
+      <div class="side">
+        <Robot face={look.face} size={440} class="reading" name={`robot-${post.slug.replace(/[^\w-]/g, '_')}`} />
+        {
+          post.toc.length > 2 && (
+            <nav class="toc" aria-label="Contents">
+              <ol>
+                {post.toc.map((h) => (
+                  <li>
+                    <a href={`#${h.id}`}>{h.text}</a>
+                  </li>
+                ))}
+              </ol>
+            </nav>
+          )
+        }
+      </div>
+      <div class="body" set:html={post.html} />
+    </div>
+  </article>
+  <a class="built" href={`/?skin=${look.face}`}>
+    <Robot face={look.face} />
+    <span>You read it to the end, so {FACES[look.face]} is back in one piece. <b>See it move on the home page</b></span>
+  </a>
+  {
+    related.length > 0 && (
+      <aside class="related">
+        <h2>Read next</h2>
+        <ul class="list">
+          {related.map((p) => (
+            <Entry post={p} level="h3" />
+          ))}
+        </ul>
+      </aside>
+    )
+  }
+</Page>

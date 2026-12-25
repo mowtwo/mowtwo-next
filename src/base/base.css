@@ -719,3 +719,16 @@
 .base-play .pad svg.on {
   opacity: 1;
 }
+
+/* what time it is outside */
+.base-bar .base-clock {
+  display: flex;
+  gap: 7px;
+  width: auto;
+  padding: 0 8px;
+  font-variant-numeric: tabular-nums;
+}
+.base-clock svg {
+  width: 19px;
+  height: 19px;
+}

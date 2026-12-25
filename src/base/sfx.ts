@@ -99,7 +99,36 @@ export class Sfx {
       at += len * 0.9
     }
   }
+  private winds: { rain: GainNode; wind: GainNode; tone: BiquadFilterNode } | null = null
+  /** the noise the weather makes; both 0 … 1 */
+  weather(rain: number, wind: number) {
+    const c = this.ctx
+    if (!c || c.state !== 'running' || !this.hiss) return
+    if (!this.winds) {
+      if (this.muted || rain + wind < 0.02) return
+      const make = (type: BiquadFilterType, f: number, q: number) => {
+        const [s, b, g] = [c.createBufferSource(), c.createBiquadFilter(), c.createGain()]
+        s.buffer = this.hiss
+        s.loop = true
+        s.playbackRate.value = 0.8
+        b.type = type
+        b.frequency.value = f
+        b.Q.value = q
+        g.gain.value = 0
+        s.connect(b).connect(g).connect(c.destination)
+        s.start()
+        return { b, g }
+      }
+      const [r, w] = [make('highpass', 2600, 0.4), make('bandpass', 420, 1.1)]
+      this.winds = { rain: r.g, wind: w.g, tone: w.b }
+    }
+    const [at, on] = [c.currentTime, this.muted ? 0 : 1]
+    this.winds.rain.gain.setTargetAtTime(on * rain * 0.03, at, 0.4)
+    this.winds.wind.gain.setTargetAtTime(on * wind * wind * 0.075, at, 0.5)
+    this.winds.tone.frequency.setTargetAtTime(260 + wind * 380, at, 0.6)
+  }
   stop() {
+    this.winds = null
     void this.ctx?.close()
     this.ctx = null
   }

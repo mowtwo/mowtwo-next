@@ -55,9 +55,11 @@ const isle: AreaRules = {
     { x: 8.3, z: -1.1, r: 1.05 },
     { x: 2.2, z: -4.3, r: 0.35 },
     { x: -4.9, z: 2.6, r: 0.35 },
+    { x: -1.9, z: 5.3, r: 0.22 },
   ],
   spots: [
     { id: 'home', x: 0, z: 8.6, r: 0.9, h: 2.2, name: { en: 'Back to the ship', zh: '回飞船' }, act: { go: 'ship' } },
+    { id: 'vane', x: -1.9, z: 6, r: 0.5, h: 2.6, name: { en: 'Turn the weather vane', zh: '转一下风向标' }, act: { weather: true }, at: { x: -1.9, z: 5.3, w: 0.4, d: 0.4, h: 2.3 } },
     say('castle', 0, -5.7, 0.6, 2.4, { en: 'Castle gate', zh: '城堡大门' }, { en: 'Magic class starts at eight. Brooms go in the rack, owls stay outside.', zh: '魔法课八点开始。扫帚放架子上，猫头鹰不许进教室。' }),
     say('elf', 2.2, -3.6, 0.7, 2.3, { en: 'Pointy ears', zh: '尖耳朵人' }, { en: 'I learned one spell this term. It makes homework longer.', zh: '我这学期只学会一个咒语，效果是让作业变多。' }),
     say('mole', -4.9, 3.3, 0.7, 2.1, { en: 'Mole', zh: '地鼠人' }, { en: 'My house, my field, my rules: everybody waters everybody else’s flowers.', zh: '我的房子我的地，规矩只有一条：路过要帮别人浇花。' }, { en: 'The big tree was here before all of us.', zh: '那棵大树，比我们谁都来得早。' }),

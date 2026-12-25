@@ -1,11 +1,12 @@
 import { Environment, Lightformer } from '@react-three/drei'
 import type { AreaId } from '../game'
+import { AREAS } from './rules'
 import { Sun } from './shared'
+import { Daylight } from './sky'
 
 /**
  * Every place has its own light. The ship is dim and cool, lit by its own lamps and screens; the
- * island has a warm afternoon sun with long shadows; the quay is the hour before dusk; the card
- * table is moonlit, with a fire at each side; partner land is mid-morning, high in clear air.
+ * card table is moonlit, with a fire at each side; outdoors the sun really goes over (see air.ts).
  */
 export function Light({ area }: { area: AreaId }) {
   if (area === 'ship')
@@ -28,9 +29,7 @@ export function Light({ area }: { area: AreaId }) {
   if (area === 'pets')
     return (
       <>
-        {/* nine in the morning, high up: clear and a little cool */}
-        <hemisphereLight args={['#cdeaff', '#8aa890', 1.25]} />
-        <Sun at={[8, 14, 7]} power={2.5} color="#fffaf0" />
+        <Daylight gain={0.88} />
         <Environment key="pets" resolution={128} frames={1} environmentIntensity={0.45}>
           <Lightformer form="rect" intensity={2.4} color="#ffffff" position={[4, 4, 3]} scale={[4, 3, 1]} target={[0, 0, 0]} />
           <Lightformer form="rect" intensity={1.6} color="#9fdcff" position={[-4, 2, -3]} scale={[8, 4, 1]} target={[0, 0, 0]} />
@@ -57,8 +56,7 @@ export function Light({ area }: { area: AreaId }) {
   const isle = area === 'isle'
   return (
     <>
-      <hemisphereLight args={isle ? ['#bfe0ff', '#7d8a48', 1.05] : ['#c3c6ee', '#80675c', 1.15]} />
-      <Sun at={isle ? [-10, 10.5, 9] : [-11, 6.5, 9]} power={isle ? 3 : 2.7} color={isle ? '#ffdba0' : '#ffbd8a'} />
+      <Daylight at={AREAS[area].origin} gain={isle ? 1 : 0.92} env={isle ? 0.45 : 0.4} />
       <Environment key={area} resolution={128} frames={1} environmentIntensity={isle ? 0.45 : 0.4}>
         <Lightformer form="rect" intensity={3} color={isle ? '#ffe6b8' : '#ffcfa0'} position={[-5, 3, 4]} scale={[4, 3, 1]} target={[0, 0, 0]} />
         <Lightformer form="rect" intensity={1.4} color={isle ? '#a8d8ff' : '#9a8cff'} position={[4, 3, -4]} scale={[8, 4, 1]} target={[0, 0, 0]} />

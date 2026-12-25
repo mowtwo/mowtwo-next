@@ -8,6 +8,7 @@ import { useSkin } from '../../robot/store'
 import { Seaside, StoneHouse } from '../../spring/Village'
 import { ball, box, cone, cyl, Gate, Lit, put, Solid } from './shared'
 import { AREAS } from './rules'
+import { air } from '../air'
 
 /** The quay every festival on the site is filmed on, in the last of the sun: the way out to the site, the blog and the toys. */
 export default function Quay({ time }: { time: Time }) {
@@ -16,8 +17,9 @@ export default function Quay({ time }: { time: Time }) {
   const l = useRef(live)
   useFrame(() => {
     l.current.time.value = time.current
-    l.current.day.value = 0.6
-    l.current.dawn.value = 0.85
+    l.current.day.value = 0.16 + air.day * 0.7
+    l.current.dawn.value = air.dusk * 0.95
+    glow.color.setRGB(0.07 + air.night * 1.5, 0.05 + air.night * 0.95, 0.04 + air.night * 0.4)
   })
   return (
     <>

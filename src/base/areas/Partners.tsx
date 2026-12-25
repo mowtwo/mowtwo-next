@@ -1,10 +1,11 @@
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import type { Game, PetId } from '../game'
 import { Pet } from '../Pet'
 import { block, bone, hull, pair, plate, prism, rock, solid, star } from '../shape'
 import { HOMES } from './rules'
 import { ball, box, cyl, flat, type G, Gate, half, Lit, painted, put, Solid, Spin, torus, type V3 } from './shared'
+import { dim, Flags, Open, Sky } from './sky'
 
 const PI = Math.PI
 /**
@@ -73,6 +74,15 @@ const orb = (c: string, [x, y, z]: V3, r: number): G[] => [
 ]
 const meadow = (): G[] => {
   const out: G[] = [...house(-7, 6.6, 0.75)]
+  // three balls on a table: the first choice you ever made
+  out.push(put(block(1.7, 0.12, 0.7), '#8a5a34', [-2.7, 0.56, 4.9], 1, [0, -0.5, 0]), ...pair((s) => [put(box, '#6d4426', [-2.7 + s * 0.6, 0.27, 4.9 + s * 0.33], [0.12, 0.54, 0.4], [0, -0.5, 0])]))
+  for (const [i, c] of ['#4fae4a', '#f0713a', '#4fa8e8'].entries()) { const d = (i - 1) * 0.5; const q: V3 = [-2.7 + d * 0.88, 0.76, 4.9 + d * 0.48]; out.push(...orb(c, q, 0.17)) }
+  // ledges you can only jump down
+  for (let i = 0; i < 4; i++) out.push(put(block(0.85, 0.3, 0.3), '#a8794a', [-9.3 + i * 0.46, 0.15, 2.9 + i * 0.5 + 0.6], 1, [0, 0.83, 0]), put(block(0.87, 0.1, 0.34), '#4fa544', [-9.3 + i * 0.46, 0.32, 3.5 + i * 0.5], 1, [0, 0.83, 0]))
+  return out
+}
+const tall = (): G[] => {
+  const out: G[] = []
   // knee-high grass you can walk into
   for (let i = 0; i < 74; i++) {
     const [x, z] = [-4.6 + rnd(i) * 3.2, 6.9 + rnd(i + 200) * 3.3]
@@ -80,11 +90,6 @@ const meadow = (): G[] => {
     const c = ['#3f8f3a', '#4fa544', '#357d34'][i % 3]
     out.push(...[-1, 0, 1].map((s) => bone(c, [x + s * 0.05, 0, z], [x + s * 0.2, 0.42 + rnd(i + s) * 0.2, z + (rnd(i + 9) - 0.5) * 0.12], 0.05, 0.004)))
   }
-  // three balls on a table: the first choice you ever made
-  out.push(put(block(1.7, 0.12, 0.7), '#8a5a34', [-2.7, 0.56, 4.9], 1, [0, -0.5, 0]), ...pair((s) => [put(box, '#6d4426', [-2.7 + s * 0.6, 0.27, 4.9 + s * 0.33], [0.12, 0.54, 0.4], [0, -0.5, 0])]))
-  for (const [i, c] of ['#4fae4a', '#f0713a', '#4fa8e8'].entries()) { const d = (i - 1) * 0.5; const q: V3 = [-2.7 + d * 0.88, 0.76, 4.9 + d * 0.48]; out.push(...orb(c, q, 0.17)) }
-  // ledges you can only jump down
-  for (let i = 0; i < 4; i++) out.push(put(block(0.85, 0.3, 0.3), '#a8794a', [-9.3 + i * 0.46, 0.15, 2.9 + i * 0.5 + 0.6], 1, [0, 0.83, 0]), put(block(0.87, 0.1, 0.34), '#4fa544', [-9.3 + i * 0.46, 0.32, 3.5 + i * 0.5], 1, [0, 0.83, 0]))
   return out
 }
 const TRAM: [number, number, number] = [7.4, 5.6, -0.62]
@@ -136,7 +141,7 @@ const temple = (): G[] => {
     // the sword nobody has pulled out yet
     put(rock, D, [-3, 0.25, -6.3], [0.75, 0.5, 0.65]), put(rock, M, [-3.3, 0.5, -6.1], [0.3, 0.12, 0.26]), put(plate([[-0.11, 0], [0.11, 0], [0.13, 1.2], [-0.13, 1.2]], 0.05), '#d5dee8', [-3, 0.5, -6.3], 1, [0, 0.3, 0.1]), put(block(0.7, 0.12, 0.16), '#e0b04a', [-3.12, 1.72, -6.3], 1, [0, 0.3, 0.1]), bone('#7a3a3a', [-3.12, 1.75, -6.3], [-3.17, 2.15, -6.3], 0.05, 0.05), put(rock, '#e0b04a', [-3.18, 2.2, -6.3], 0.09),
     // two banners
-    ...([[-6.8, -4.9, '#c22f3a'], [-2.1, -9.6, '#2f5fb8']] as [number, number, string][]).flatMap(([x, z, c]) => [put(cyl, '#8a7a5a', [x, 1.2, z], [0.05, 2.4, 0.05]), put(plate([[0, 0], [0.6, 0], [0.6, -1.1], [0.3, -0.9], [0, -1.1]], 0.02), c, [x + 0.04, 2.3, z])]),
+    ...([[-6.8, -4.9], [-2.1, -9.6]] as [number, number][]).flatMap(([x, z]) => [put(cyl, '#8a7a5a', [x, 1.2, z], [0.05, 2.4, 0.05])]),
   ]
 }
 const watch = (): G[] => [
@@ -170,30 +175,30 @@ function Tail({ game }: { game: Game }) {
   )
 }
 
+const BANNERS = [{ at: [-6.76, 1.75, -4.9] as V3, w: 0.95, h: 1, color: '#c22f3a' }, { at: [-2.06, 1.75, -9.6] as V3, w: 0.95, h: 1, color: '#2f5fb8' }]
 export default function Partners({ game, pet }: { game: Game; pet: PetId | null }) {
   const map = useMemo(ground, [])
-  const sky = useMemo(() => painted(16, 512, (x) => { const g = x.createLinearGradient(0, 0, 0, 512); g.addColorStop(0, '#3f96dc'); g.addColorStop(0.42, '#9fdcf2'); g.addColorStop(0.52, '#eafaf4'); g.addColorStop(0.62, '#cfeaf6'); g.addColorStop(1, '#8fc4ea'); x.fillStyle = g; x.fillRect(0, 0, 16, 512) }), [])
+  const haze = useRef<THREE.MeshBasicMaterial>(null)
   return (
     <>
-      <mesh>
-        <sphereGeometry args={[60, 24, 24]} />
-        <meshBasicMaterial map={sky} side={THREE.BackSide} depthWrite={false} />
-      </mesh>
+      <Sky r={60} />
       <mesh rotation={flat} position={[0, 0.006, 0]} receiveShadow>
         <circleGeometry args={[12.4, 48]} />
         <meshStandardMaterial map={map} roughness={0.85} />
       </mesh>
       <Solid rough={0.85} build={base} />
       <Solid rough={0.7} build={meadow} />
+      <Open rough={0.8} build={tall} sway={(_, y) => y * 0.22} />
+      <Flags list={BANNERS} />
       <Solid rough={0.7} build={beach} />
       <Solid rough={0.6} metal={0.15} build={planet} />
       <Solid rough={0.7} build={lawn} />
       <Solid rough={0.85} build={temple} />
       <Solid rough={0.6} metal={0.1} build={watch} />
       {/* clouds under and around, small islands far off */}
-      <Spin f={(g, t) => { g.rotation.y = t * 0.006 }}>
+      <Spin f={(g, t) => { g.rotation.y = t * 0.006; dim(haze.current, [0.9, 0.96, 1], 0.12) }}>
         <mesh geometry={useMemo(() => cloud(), [])}>
-          <meshBasicMaterial color="#f4fbff" transparent opacity={0.92} />
+          <meshBasicMaterial ref={haze} color="#f4fbff" transparent opacity={0.92} />
         </mesh>
       </Spin>
       <Lit color={[0.5, 1.7, 2.9]} build={() => CRYSTALS.map(([x, h, z], i) => put(solid([[-0.2, 0, -0.16], [0.2, 0, -0.16], [0, 0, 0.22], [0.16, h * 0.75, 0.06], [-0.16, h * 0.7, 0], [0.02, h, -0.04]]), '#fff', [x, 0, z], 1, [0, i, (i % 3 - 1) * 0.22]))} />

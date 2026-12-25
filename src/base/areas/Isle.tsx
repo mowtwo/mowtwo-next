@@ -1,9 +1,12 @@
-import { useMemo } from 'react'
+import { useFrame } from '@react-three/fiber'
+import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { Hero } from '../Hero'
 import { Pet } from '../Pet'
 import type { PetId } from '../game'
+import { air } from '../air'
 import { ball, box, cone, cyl, flat, type G, Gate, half, Lit, painted, put, Solid, Spin, torus, type V3 } from './shared'
+import { Bow, dim, Falling, Fireflies, Flags, Lamp, Mist, Open, outdoors, Sky } from './sky'
 import { prism, rock } from '../shape'
 
 /** One island for the three kingdoms and manors: castle, farm and burrow, cottage and wishing pond. */
@@ -45,7 +48,7 @@ const ground = () =>
 
 const tower = (x: number, z: number, r: number, h: number, roof = '#ef8a34'): G[] => [
   put(cyl, '#f0dfb6', [x, h / 2, z], [r, h, r]), put(cyl, '#d8c08c', [x, h, z], [r * 1.18, 0.22, r * 1.18]), ...Array.from({ length: 8 }, (_, i) => put(box, '#f0dfb6', [x + Math.cos(i * 0.785) * r * 1.08, h + 0.2, z + Math.sin(i * 0.785) * r * 1.08], [0.18, 0.2, 0.18], [0, -i * 0.785, 0])),
-  put(cone, roof, [x, h + 0.1 + r * 1.35, z], [r * 1.12, r * 2.7, r * 1.12]), put(cyl, '#8a5a35', [x, h + r * 2.85, z], [0.025, 0.7, 0.025]), put(box, '#7a4fd0', [x + 0.24, h + r * 2.85 + 0.2, z], [0.46, 0.26, 0.03]),
+  put(cone, roof, [x, h + 0.1 + r * 1.35, z], [r * 1.12, r * 2.7, r * 1.12]), put(cyl, '#8a5a35', [x, h + r * 2.85, z], [0.025, 0.7, 0.025]),
   put(box, '#5a4a6a', [x, h * 0.7, z + r], [0.2, 0.42, 0.08]), put(half, '#5a4a6a', [x, h * 0.7 + 0.2, z + r], [0.1, 0.12, 0.04]),
 ]
 const tree = (x: number, z: number, s: number, c = '#4f9f3e'): G[] => [put(cyl, '#8a5a35', [x, 0.4 * s, z], [0.12 * s, 0.8 * s, 0.12 * s]), put(rock, c, [x, 1.15 * s, z], [0.62 * s, 0.6 * s, 0.6 * s]), put(rock, '#69b84c', [x - 0.2 * s, 1.5 * s, z + 0.1 * s], [0.4 * s, 0.38 * s, 0.4 * s])]
@@ -57,7 +60,7 @@ const castle = (): G[] => [
   ...tower(-3.3, -7.3, 0.72, 3.4), ...tower(3.3, -7.3, 0.72, 3.4), ...tower(-1.55, -8.5, 0.5, 5), ...tower(1.55, -8.5, 0.5, 5),
   // gate
   put(box, '#c9ad74', [0, 1, -6.86], [2.1, 2, 0.2]), put(cyl, '#c9ad74', [0, 2, -6.86], [1.05, 0.2, 1.05], [PI / 2, 0, 0]), put(box, '#7a4326', [0, 0.95, -6.74], [1.5, 1.9, 0.1]), put(cyl, '#7a4326', [0, 1.9, -6.74], [0.75, 0.1, 0.75], [PI / 2, 0, 0]), put(box, '#4e2a16', [0, 1.3, -6.68], [0.04, 2.6, 0.02]),
-  ...[-1, 1].flatMap((s) => [put(torus(0.1, 0.025), '#f3c65a', [s * 0.24, 1.1, -6.66]), ...[0, 1, 2, 3].map((i) => put(box, i % 2 ? '#d8c08c' : '#e6d3a4', [s * (1.55 + i * 0.36), 0.12 + i * 0.12, -6.4], [0.36, 0.24 + i * 0.24, 0.8])), put(box, '#7a4fd0', [s * 2.05, 1.85, -6.86], [0.5, 1.1, 0.04]), put(cone, '#7a4fd0', [s * 2.05, 1.18, -6.86], [0.25, 0.3, 0.02], [PI, 0, 0]), put(ball, '#f3c65a', [s * 2.05, 1.95, -6.83], [0.13, 0.13, 0.03])]),
+  ...[-1, 1].flatMap((s) => [put(torus(0.1, 0.025), '#f3c65a', [s * 0.24, 1.1, -6.66]), ...[0, 1, 2, 3].map((i) => put(box, i % 2 ? '#d8c08c' : '#e6d3a4', [s * (1.55 + i * 0.36), 0.12 + i * 0.12, -6.4], [0.36, 0.24 + i * 0.24, 0.8])), put(cyl, '#8a5a35', [s * 2.05, 2.42, -6.84], [0.03, 0.62, 0.03], [0, 0, PI / 2])]),
 ]
 /** a disc turned to face `yaw` */
 const facing = (yaw: number): V3 => {
@@ -75,14 +78,15 @@ const farm = (): G[] => {
     // patch
     put(box, '#7a4e2c', [-4.6, 0.06, 5.4], [3, 0.14, 1.8]),
   ]
-  for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) { const [a, b] = [-5.8 + i * 0.6, 4.85 + j * 0.55]; out.push(put(ball, ['#ff8a2a', '#e5383b', '#8a5fd0'][j], [a, 0.2, b], [0.13, 0.13, 0.13]), ...[-0.5, 0.5].map((r) => put(cone, '#4fae4a', [a + r * 0.1, 0.38, b], [0.05, 0.24, 0.05], [0, 0, -r]))) }
+  for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) { const [a, b] = [-5.8 + i * 0.6, 4.85 + j * 0.55]; out.push(put(ball, ['#ff8a2a', '#e5383b', '#8a5fd0'][j], [a, 0.2, b], [0.13, 0.13, 0.13])) }
   for (let i = 0; i <= 6; i++) for (const b of [4.35, 6.45]) if (!(b > 6 && i === 3)) out.push(put(box, '#f3e3c0', [-6.25 + i * 0.55, 0.28, b], [0.1, 0.56, 0.06]))
   return out
 }
+const crops = (): G[] => Array.from({ length: 15 }, (_, k) => [-5.8 + (k % 5) * 0.6, 4.85 + Math.floor(k / 5) * 0.55]).flatMap(([a, b]) => [-0.5, 0, 0.5].map((r) => put(cone, r ? '#4fae4a' : '#63c257', [a + r * 0.1, r ? 0.4 : 0.44, b], [0.05, r ? 0.28 : 0.34, 0.05], [0, 0, -r])))
 const east = (): G[] => [
   // the big tree
   put(prism(0.42, 0.75, 2.4), '#8a5a35', [6.4, 1.2, -4.3]), ...[0, 1.3, 2.6, 3.9, 5.2].map((a) => put(cone, '#7a4e2c', [6.4 + Math.cos(a) * 0.75, 0.14, -4.3 + Math.sin(a) * 0.75], [0.24, 0.9, 0.24], [Math.sin(a) * 1.3, 0, -Math.cos(a) * 1.3])),
-  ...[[0, 3.5, 0, 1.55], [-1.15, 3, 0.3, 1.05], [1.15, 3.05, 0.2, 1.1], [0.1, 3, 1, 1.05], [0.1, 4.4, -0.2, 1.05]].map(([a, b, c, r], i) => put(rock, i % 2 ? '#5cae48' : '#4a9a3c', [6.4 + a, b, -4.3 + c], r)), ...[[-1, 2.4, 1], [0.6, 2.3, 1.7], [1.6, 2.6, 0.9], [-0.3, 3.4, 1.4]].map(([a, b, c]) => put(ball, '#e5383b', [6.4 + a, b, -4.3 + c], 0.13)), put(ball, '#3a2720', [6.4, 1.2, -3.76], [0.2, 0.28, 0.06]),
+  put(ball, '#3a2720', [6.4, 1.2, -3.76], [0.2, 0.28, 0.06]),
   // the cottage with bear ears
   put(cyl, '#fff1d8', [8.3, 0.65, -1.1], [0.92, 1.3, 0.92]), put(half, '#c98a5a', [8.3, 1.25, -1.1], [1.15, 1, 1.15]), ...[-1, 1].flatMap((s) => [put(ball, '#c98a5a', [8.3 + s * 0.72, 2.15, -1.1], [0.36, 0.36, 0.2]), put(ball, '#ffc9a8', [8.3 + s * 0.72, 2.14, -0.96], [0.21, 0.21, 0.1]), put(ball, '#8fd4f0', [8.3 + s * 0.55, 0.85, -0.38], [0.16, 0.18, 0.06])]), put(box, '#8a4f2c', [8.3, 0.5, -0.2], [0.46, 0.95, 0.08]), put(ball, '#fff1d8', [8.3, 1.5, -0.12], [0.3, 0.2, 0.16]), put(ball, '#4a2c1c', [8.3, 1.56, 0.03], [0.09, 0.06, 0.05]), ...[-1, 1].map((s) => put(ball, '#2a1c1a', [8.3 + s * 0.34, 1.76, -0.14], [0.06, 0.08, 0.05])),
   // pond rim
@@ -90,14 +94,21 @@ const east = (): G[] => [
   // three stands for three partners
   ...[[2.4, 5.9], [3.8, 5.6], [5.2, 5.9]].flatMap(([a, b], i) => [put(cyl, '#e6d3a4', [a, 0.1, b], [0.52, 0.2, 0.52]), put(cyl, ['#5cae48', '#ef6a34', '#3f9be0'][i], [a, 0.21, b], [0.42, 0.03, 0.42])]),
 ]
+const crown = (): G[] => [
+  ...[[0, 3.5, 0, 1.55], [-1.15, 3, 0.3, 1.05], [1.15, 3.05, 0.2, 1.1], [0.1, 3, 1, 1.05], [0.1, 4.4, -0.2, 1.05]].map(([a, b, c, r], i) => put(rock, i % 2 ? '#5cae48' : '#4a9a3c', [6.4 + a, b, -4.3 + c], r)), ...[[-1, 2.4, 1], [0.6, 2.3, 1.7], [1.6, 2.6, 0.9], [-0.3, 3.4, 1.4]].map(([a, b, c]) => put(ball, '#e5383b', [6.4 + a, b, -4.3 + c], 0.13)),
+]
 const greens = (): G[] => [
   ...tree(-4.4, -7.4, 1.2), ...tree(4.9, -7.4, 1.1, '#5aa848'), ...pine(-5.6, -6.4, 1.25), ...pine(-9.2, -2.2, 1.1), ...pine(8.4, -3.6, 1), ...tree(-9.1, 3.8, 1), ...tree(9.2, 4.2, 1, '#5aa848'), ...pine(7.4, 6.4, 1), ...tree(-7.6, 6.4, 0.95), ...pine(5.6, 8, 0.9),
   // toadstools
   ...[[-2.6, -4.6, 1], [-3.1, -4.3, 0.7], [4, -2.6, 0.8], [-2.4, 7.4, 1], [2.6, 8, 0.8]].flatMap(([a, b, s]) => [put(cyl, '#fff1d8', [a, 0.14 * s, b], [0.09 * s, 0.28 * s, 0.09 * s]), put(half, '#e5383b', [a, 0.26 * s, b], [0.27 * s, 0.22 * s, 0.27 * s]), put(ball, '#fff', [a, 0.46 * s, b + 0.05 * s], 0.05 * s), put(ball, '#fff', [a + 0.14 * s, 0.38 * s, b + 0.12 * s], 0.04 * s)]),
   // flowers
   ...Array.from({ length: 60 }, (_, i) => { const a = i * 2.4 + 0.6; const r = 4 + ((i * 37) % 60) / 10; return put(ball, ['#ffffff', '#ffd23d', '#ff9ac0', '#b48aff'][i % 4], [Math.cos(a) * r, 0.1, Math.sin(a) * r], [0.07, 0.05, 0.07]) }),
+]
+const vane = (): G[] => [
   // signpost by the landing
   put(cyl, '#8a5a35', [1.9, 0.75, 7.6], [0.06, 1.5, 0.06]), ...[0, 1, 2].map((i) => put(box, ['#e6b566', '#d99c4a', '#e6b566'][i], [1.9 + (i % 2 ? -0.18 : 0.18), 1.35 - i * 0.3, 7.64], [0.8, 0.2, 0.06], [0, 0, i % 2 ? 0.06 : -0.06])),
+  // the post of the weather vane
+  put(cyl, '#4b4566', [-1.9, 0.1, 5.3], [0.2, 0.2, 0.2]), put(cyl, '#4b4566', [-1.9, 0.95, 5.3], [0.045, 1.7, 0.045]), ...[0, 1].map((k) => put(box, '#4b4566', [-1.9, 1.5, 5.3], [0.7, 0.035, 0.035], [0, k * PI / 2, 0])),
 ]
 const shore = (): G[] => [
   ...Array.from({ length: 46 }, (_, i) => { const a = i * 0.1366 + 0.05; const r = 11.7 + (i % 3) * 0.22; const s = 0.28 + ((i * 7) % 5) * 0.1; return put(boulder, ['#c9b98e', '#a99c80', '#d8c89c'][i % 3], [Math.cos(a) * r, -0.18, Math.sin(a) * r], [s * 1.3, s, s], [i, i * 2, 0]) }),
@@ -124,6 +135,10 @@ const trim = (): G[] => {
   for (const [x, z] of LAMPS) out.push(put(cyl, '#4b4566', [x, 0.12, z], [0.18, 0.24, 0.18]), put(cyl, '#4b4566', [x, 0.8, z], [0.05, 1.3, 0.05]), put(box, '#4b4566', [x, 1.5, z], [0.3, 0.06, 0.3]), put(cone, '#4b4566', [x, 1.98, z], [0.25, 0.24, 0.25]))
   return out
 }
+const FLAGS = [
+  ...[[-3.3, -7.3, 0.72, 3.4], [3.3, -7.3, 0.72, 3.4], [-1.55, -8.5, 0.5, 5], [1.55, -8.5, 0.5, 5]].map(([x, z, r, h]) => ({ at: [x + 0.02, h + r * 2.85 + 0.2, z] as V3, w: 0.85, h: 0.34, color: '#7a4fd0' })),
+  ...[-1, 1].map((q) => ({ at: [q * 2.05, 2.4, -6.78] as V3, w: 0.52, h: 1.35, color: '#7a4fd0', hang: true })),
+]
 const LAMPS = [[-2.6, 3.1], [2.6, 3.1], [-2.6, -2.7], [2.6, -2.7]]
 /** what stands out at sea: snow, fire and cloud forest */
 const horizon = (): G[] => [
@@ -132,6 +147,7 @@ const horizon = (): G[] => [
 ]
 
 function Water() {
+  const sea = useRef<THREE.MeshBasicMaterial>(null)
   const map = useMemo(() => {
     const t = painted(256, 256, (x) => {
       x.fillStyle = '#3fb4dc'
@@ -145,25 +161,35 @@ function Water() {
     return t
   }, [])
   return (
-    <Spin f={(g, t) => { g.position.y = -0.32 + Math.sin(t * 0.8) * 0.04; map.offset.set(t * 0.012, Math.sin(t * 0.3) * 0.04) }}>
+    <Spin f={(g, t) => { g.position.y = -0.32 + Math.sin(t * (0.8 + air.wind * 0.6)) * (0.03 + air.wind * 0.04); map.offset.set(air.blown * 0.02, Math.sin(t * 0.3) * 0.04); dim(sea.current, [0.74, 0.91, 1]) }}>
       <mesh rotation={flat}>
         <circleGeometry args={[70, 48]} />
-        <meshBasicMaterial map={map} color="#dff4ff" />
+        <meshBasicMaterial ref={sea} map={map} color="#dff4ff" />
       </mesh>
     </Spin>
   )
 }
 const PETS: [PetId, V3][] = [['leaf', [2.4, 0.22, 5.9]], ['ember', [3.8, 0.22, 5.6]], ['drop', [5.2, 0.22, 5.9]]]
 
+const BOW: V3 = [6, -4, -44]
+const FLIES: V3[] = [[-8.2, 0, 4.4], [6.8, 0.3, 2.6], [5, 0, -5.8], [-4, 0, -5.4], [3, 0, 7.6]]
+function Glow({ at, power, reach }: { at: V3; power: number; reach: number }) {
+  const l = useRef<THREE.PointLight>(null)
+  useFrame(() => void (l.current && (l.current.intensity = power * air.night)))
+  return <pointLight ref={l} position={at} color="#ffb45c" distance={reach} intensity={0} />
+}
+
 export default function Isle({ pet }: { pet: PetId | null }) {
-  const map = useMemo(() => ground(), [])
-  const sky = useMemo(() => painted(4, 256, (x) => { const g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, '#2a78cf'); g.addColorStop(0.4, '#8fcdf2'); g.addColorStop(0.5, '#ffeccb'); g.addColorStop(1, '#7ccbe8'); x.fillStyle = g; x.fillRect(0, 0, 4, 256) }), [])
+  const floor = useMemo(() => outdoors(new THREE.MeshStandardMaterial({ map: ground(), roughness: 1, transparent: true }), false, 0.86) as THREE.MeshStandardMaterial, [])
+  // rain makes it shine
+  useFrame(() => void (floor.roughness = 1 - air.wet * 0.62))
   return (
     <>
-      <mesh>
-        <sphereGeometry args={[68, 24, 24]} />
-        <meshBasicMaterial map={sky} side={THREE.BackSide} depthWrite={false} />
-      </mesh>
+      <Sky />
+      <Mist />
+      <Falling />
+      <Bow at={BOW} r={24} />
+      <Fireflies at={FLIES} />
       <Water />
       <mesh position={[0, -0.26, 0]}>
         <cylinderGeometry args={[11.6, 12.4, 0.5, 20]} />
@@ -171,17 +197,29 @@ export default function Isle({ pet }: { pet: PetId | null }) {
       </mesh>
       <mesh rotation={flat} receiveShadow position={[0, 0.002, 0]}>
         <circleGeometry args={[11.6, 20]} />
-        <meshStandardMaterial map={map} roughness={1} transparent />
+        <primitive object={floor} attach="material" />
       </mesh>
-      <Solid rough={0.8} build={castle} />
-      <Solid rough={0.8} build={farm} />
-      <Solid rough={0.8} build={east} />
-      <Solid rough={0.9} build={greens} />
-      <Solid rough={0.9} build={shore} />
-      <Solid rough={0.7} build={trim} />
-      <Lit color={[2.2, 1.6, 0.7]} build={() => LAMPS.map(([x, z]) => put(box, '#fff', [x, 1.68, z], [0.2, 0.28, 0.2]))} />
-      <Solid rough={1} build={horizon} />
-      <Spin f={(g, t) => { g.position.set(-7, 2.6, -2.48); g.rotation.z = t * 0.5 }}>
+      <Open rough={0.8} build={castle} />
+      <Open rough={0.8} build={farm} />
+      <Open rough={0.8} build={east} />
+      <Open rough={0.9} build={greens} sway={(_, y) => Math.max(0, y - 0.12) ** 1.4 * 0.055} />
+      <Open rough={0.9} build={crown} sway={(_, y) => 0.03 + Math.max(0, y - 1.8) * 0.045} />
+      <Open rough={0.8} build={crops} sway={(_, y) => Math.max(0, y - 0.26) * 0.28} />
+      <Open rough={0.8} build={vane} />
+      <Flags list={FLAGS} />
+      {/* the arrow points where the wind goes */}
+      <Spin f={(g) => { g.position.set(-1.9, 1.86, 5.3); g.rotation.y = Math.sin(air.t * 0.31) * 0.35 + Math.sin(air.t * 1.7) * 0.1 * (0.3 + air.wind) }}>
+        <Solid rough={0.4} metal={0.4} build={() => [put(box, '#e0b04a', [0, 0, 0], [0.9, 0.04, 0.04]), put(cone, '#e0b04a', [0.52, 0, 0], [0.09, 0.2, 0.04], [0, 0, -PI / 2]), put(box, '#e0b04a', [-0.4, 0, 0], [0.24, 0.2, 0.025]), put(cone, '#d8453c', [0, 0.2, 0], [0.13, 0.26, 0.03]), put(ball, '#d8453c', [0.1, 0.33, 0], [0.09, 0.08, 0.03])]} />
+      </Spin>
+      <Open rough={0.9} build={shore} />
+      <Open rough={0.7} build={trim} />
+      <Lamp day={[1.25, 1.05, 0.7]} night={[3.4, 2.3, 0.9]} build={() => LAMPS.map(([x, z]) => put(box, '#fff', [x, 1.68, z], [0.2, 0.28, 0.2]))} />
+      {/* somebody is home */}
+      <Lamp day={[0.1, 0.09, 0.13]} night={[2.6, 1.7, 0.6]} build={() => [...[[-3.3, -7.3, 0.72, 3.4], [3.3, -7.3, 0.72, 3.4], [-1.55, -8.5, 0.5, 5], [1.55, -8.5, 0.5, 5]].map(([x, z, r, h]) => put(box, '#fff', [x, h * 0.7, z + r + 0.045], [0.13, 0.34, 0.02])), put(box, '#fff', [8.02, 0.85, -0.2], [0.02, 0.02, 0.02]), put(cyl, '#fff', [-6.28, 0.95, 2.62], [0.09, 0.03, 0.09], [PI / 2, 0.72, 0])]} />
+      <Glow at={[0, 2.6, 0.4]} power={26} reach={11} />
+      <Glow at={[0, 2.4, -5.2]} power={12} reach={6} />
+      <Open rough={1} build={horizon} />
+      <Spin f={(g) => { g.position.set(-7, 2.6, -2.48); g.rotation.z = air.blown * 0.8 }}>
         <Solid build={() => [0, 1, 2, 3].flatMap((i) => { const a = (i * PI) / 2; return [put(box, '#8a5a35', [Math.sin(a) * 0.85, Math.cos(a) * 0.85, 0], [0.08, 1.7, 0.06], [0, 0, -a]), put(box, '#fff8ea', [Math.sin(a) * 1.05 + Math.cos(a) * 0.2, Math.cos(a) * 1.05 - Math.sin(a) * 0.2, 0], [0.4, 1.2, 0.03], [0, 0, -a])] })} />
       </Spin>
       <mesh rotation={flat} position={[7, 0.1, 2.6]}>
@@ -196,7 +234,7 @@ export default function Isle({ pet }: { pet: PetId | null }) {
       <Spin f={(g, t) => g.position.set(-9 + Math.sin(t * 0.05) * 4, 8.6 + Math.sin(t * 0.5) * 0.3, -15)}>
         <Solid build={() => [put(ball, '#e5383b', [0, 1.8, 0], [1.5, 1.7, 1.5]), ...[0, 1, 2, 3].map((i) => put(torus(1.52, 0.09), '#ffd23d', [0, 1.8, 0], [1, 1.13, 1], [0, i * 0.785, 0])), put(box, '#a5673c', [0, -0.8, 0], [0.7, 0.5, 0.7]), ...[-1, 1].map((s) => put(cyl, '#8a5a35', [s * 0.36, 0, 0], [0.02, 1.2, 0.02], [0, 0, -s * 0.12]))]} />
       </Spin>
-      <Spin f={(g, t) => (g.position.x = Math.sin(t * 0.03) * 5)}>
+      <Spin f={(g) => { g.position.x = Math.sin(air.blown * 0.05) * 7; g.scale.y = 1 + air.grey * 0.7 }}>
         <Solid rough={1} build={() => [[-14, 12, -32], [4, 14.5, -36], [19, 11.5, -31], [30, 13, -14], [-30, 13, -10], [10, 12, 32], [-12, 13, 34]].flatMap(([a, b, c]) => [put(ball, '#ffffff', [a, b, c], [2.8, 1, 1.2]), put(ball, '#ffffff', [a - 1.7, b - 0.2, c], [1.7, 0.8, 1]), put(ball, '#ffffff', [a + 0.5, b + 0.7, c], [1.5, 1, 1])])} />
       </Spin>
       <Lit color={[2.6, 0.9, 0.2]} build={() => [put(cyl, '#fff', [20, 7.28, -25], [1.45, 0.1, 1.45])]} />

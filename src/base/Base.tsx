@@ -11,6 +11,7 @@ import { Light } from './areas/light'
 import Ship from './areas/Ship'
 import Arcade from './arcade/Arcade'
 import { Machine } from './arcade/machine'
+import { air, blow, clockText, mine, WEATHER_NAME, type Weather, WEATHERS } from './air'
 import { type AreaId, boxOf, type CardId, closeOf, Game, type HeroId, type PetId, type Spot, type View } from './game'
 import { Helper } from './Helper'
 import { Hero } from './Hero'
@@ -458,6 +459,8 @@ const GUIDE: Record<AreaId, L[]> = {
   ],
   isle: [
     { en: 'There are three little ones by the landing. One of them would like to come along.', zh: '传送点右边有三只小家伙，挑一只带走吧。' },
+    { en: 'A whole day goes by here in one real hour: midnight on the hour, noon at half past.', zh: '现实里过一小时，这里就是一整天：整点是半夜，半点是正午。' },
+    { en: 'Turn the weather vane by the landing and the weather turns with it. The clock at the top can be pushed on too.', zh: '传送点左边有个风向标，转一下天气就跟着变。右上角的时钟也能往前拨。' },
     { en: 'The carpet leads to the castle; the burrow and the farm are on the left.', zh: '红毯通向城堡，左边是地洞和菜地，右边有许愿池。' },
   ],
   pets: [
@@ -501,6 +504,16 @@ function Pace({ fps, shadow }: { fps: number; shadow: number }) {
   }, [gl, advance, clock, fps, shadow])
   return null
 }
+const OUTSIDE: AreaId[] = ['isle', 'pets', 'quay']
+const SIGNS: Record<Weather | 'moon', string> = {
+  clear: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600 7 7M17 17l1.400 1.400M5.600 18.400 7 17M17 7l1.400-1.400',
+  moon: 'M18.500 14.500A7.500 7.500 0 0 1 9.500 5.500a7.500 7.500 0 1 0 9 9Z',
+  cloudy: 'M7 17.500a3.500 3.500 0 0 1 0-7 5 5 0 0 1 9.600 1A3 3 0 0 1 17 17.500Z',
+  windy: 'M3 9h11a2.500 2.500 0 1 0-2.400-3.200M3 13h15a2.500 2.500 0 1 1-2.400 3.200M3 17h7',
+  rain: 'M7 14a3.500 3.500 0 0 1 0-7 5 5 0 0 1 9.600 1A3 3 0 0 1 17 14ZM8.500 17l-1 3M12.500 17l-1 3M16.500 17l-1 3',
+  snow: 'M12 4v16M5 8l14 8M19 8 5 16M9.500 5 12 7l2.500-2M9.500 19l2.500-2 2.500 2',
+  fog: 'M4 8h16M6 12h12M4 16h16M8 20h8',
+}
 const coarse = () => window.matchMedia('(pointer: coarse)').matches
 type Talk = { name: L; lines: L[]; i: number; href?: string; then?: AreaId }
 
@@ -513,7 +526,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     g.setView(first.view)
     return g
   })
-  useEffect(() => void (import.meta.env.DEV && Object.assign(window, { m2base: game })), [game])
+  useEffect(() => void (import.meta.env.DEV && Object.assign(window, { m2base: game, m2air: air, m2mine: mine })), [game])
   const [area, setArea] = useState<AreaId>(first.area)
   const [view, setView] = useState<View>(first.view)
   const [{ hero, pet, grown }, setWho] = useState(() => ({ hero: first.hero, pet: first.pet, grown: first.grown }))
@@ -523,6 +536,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const [talk, setTalk] = useState<Talk | null>(null)
   const [warp, setWarp] = useState(false)
   const [playing, setPlaying] = useState(false)
+  const [sky, setSky] = useState({ time: clockText(air.hour), weather: air.weather as Weather, night: false })
   const [machine] = useState(() => new Machine())
   const [sfx] = useState(() => new Sfx())
   const [ready, setReady] = useState(false)
@@ -607,6 +621,10 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     if ('play' in a) {
       machine.start()
       setPlaying(true)
+    } else if ('weather' in a) {
+      const now = mine.weather ?? air.weather
+      mine.weather = WEATHERS[(WEATHERS.indexOf(now) + 1) % WEATHERS.length]
+      setSky({ time: clockText(air.hour), weather: mine.weather, night: air.night > 0.5 })
     } else if ('map' in a) setMap(true)
     else if ('go' in a) go(a.go)
     else if ('hero' in a) setWho((w) => ({ ...w, hero: a.hero }))
@@ -658,7 +676,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     setTalk(null)
     if (talk.then) go(talk.then)
   }, [talk, go])
-  const nameOf = (s: Spot): L => (pet && s.id === pet ? { en: 'Let it stay here', zh: '让它留在这里' } : pet && 'grow' in s.act ? (grown.includes(pet) ? { en: 'Back to small', zh: '变回小时候' } : { en: 'Evolve!', zh: '进化！' }) : 'summon' in s.act && called.includes(s.act.summon) ? { en: 'Back into the card', zh: '收回牌里' } : s.name)
+  const nameOf = (s: Spot): L => ('weather' in s.act ? { en: `Turn the vane (now: ${WEATHER_NAME[sky.weather].en})`, zh: `转风向标（现在${WEATHER_NAME[sky.weather].zh}）` } : pet && s.id === pet ? { en: 'Let it stay here', zh: '让它留在这里' } : pet && 'grow' in s.act ? (grown.includes(pet) ? { en: 'Back to small', zh: '变回小时候' } : { en: 'Evolve!', zh: '进化！' }) : 'summon' in s.act && called.includes(s.act.summon) ? { en: 'Back into the card', zh: '收回牌里' } : s.name)
 
   useEffect(() => {
     if (!hint) return
@@ -743,9 +761,23 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       music.current = null
     }
   }, [area, playing])
-  const onTick = useCallback((now: number) => {
-    if (now > 0.25) setReady(true)
+  const shown = useRef('')
+  const tellSky = useCallback(() => {
+    const [time, night] = [clockText(air.hour), air.night > 0.5]
+    const key = time + air.weather + night
+    if (key === shown.current) return
+    shown.current = key
+    setSky({ time, weather: air.weather, night })
   }, [])
+  const last = useRef(0)
+  const onTick = useCallback((now: number) => {
+    blow(Math.min(0.1, Math.max(0, now - last.current)), game.area.id === 'isle')
+    last.current = now
+    const out = game.area.id === 'isle'
+    sfx.weather(out ? air.rain : 0, out ? air.wind : 0)
+    tellSky()
+    if (now > 0.25) setReady(true)
+  }, [game, sfx, tellSky])
 
   const tips: Record<View, L> = touch
     ? { classic: { en: 'Drag to walk, or tap a place', zh: '按住拖动走路，也可以点一下过去' }, third: { en: 'Left thumb walks, right thumb looks', zh: '左手拖动走路，右手拖动转视角' }, first: { en: 'Left thumb walks, right thumb looks', zh: '左手拖动走路，右手拖动转视角' } }
@@ -788,6 +820,12 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       {playing && <Arcade machine={machine} touch={touch} onQuit={quit} />}
       {!map && !talk && !about && !warp && !playing && (
         <div className="base-bar">
+          {OUTSIDE.includes(area) && (
+            <button className="base-clock" aria-label={t({ en: `Island time ${sky.time}. Three hours on`, zh: `现在 ${sky.time}，拨快三小时` })} data-name={t({ en: 'Three hours on', zh: '拨快三小时' })} onClick={(e) => { e.currentTarget.blur(); mine.skip = (mine.skip + 3) % 24 }}>
+              <Icon d={area === 'isle' && sky.weather !== 'clear' ? SIGNS[sky.weather] : SIGNS[sky.night ? 'moon' : 'clear']} />
+              <span>{sky.time}</span>
+            </button>
+          )}
           <button aria-label={t({ en: 'Change the view', zh: '切换视角' })} data-name={t(VIEWS.find((v) => v.id === view)!.name)} onClick={(e) => { e.currentTarget.blur(); turnView() }}>
             <Icon d={VIEWS.find((v) => v.id === view)!.d} />
           </button>

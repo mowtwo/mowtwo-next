@@ -3,7 +3,8 @@ import type { Machine } from '../arcade/machine'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { Hero } from '../Hero'
-import type { HeroId } from '../game'
+import type { Game, HeroId } from '../game'
+import Gallery from './Gallery'
 import { ball, box, cone, cyl, flat, type G, Gate, Lit, painted, put, Solid, Spin, torus, type V3 } from './shared'
 import { PODS } from './rules'
 
@@ -322,7 +323,7 @@ function Drill() {
   )
 }
 
-export default function Ship({ hero, machine }: { hero: HeroId; machine: Machine }) {
+export default function Ship({ game, hero, machine }: { game: Game; hero: HeroId; machine: Machine }) {
   const lamp = useRef<THREE.PointLight>(null)
   useFrame(({ clock }) => void (lamp.current && (lamp.current.intensity = 16 + Math.sin(clock.elapsedTime * 2) * 3)))
   return (
@@ -335,6 +336,7 @@ export default function Ship({ hero, machine }: { hero: HeroId; machine: Machine
       <Table />
       <GameCorner machine={machine} />
       <Cabinet />
+      <Gallery game={game} />
       <Drill />
       <Solid rough={0.5} build={() => [put(torus(2.5, 0.05), '#ffb040', [0, 0.012, -0.6], [1, 1, 0.2], flat)]} />
     </>

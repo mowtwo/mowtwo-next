@@ -13,7 +13,7 @@ import Arcade from './arcade/Arcade'
 import { linkTo, readLink } from './link'
 import { Machine } from './arcade/machine'
 import { air, blow, clockText, mine, WEATHER_NAME, type Weather, WEATHERS } from './air'
-import { type AreaId, boxOf, type CardId, closeOf, type FormId, Game, type HeroId, MORPH, type PetId, type Spot, type View } from './game'
+import { type AreaId, boxOf, type CardId, type Close, closeOf, type FormId, Game, type HeroId, MORPH, type PetId, type Spot, type View } from './game'
 import { Helper } from './Helper'
 import { Hero, skin } from './Hero'
 import { drop, GRADES, MOOS } from './arena'
@@ -594,7 +594,7 @@ const SIGNS: Record<Weather | 'moon', string> = {
   fog: 'M4 8h16M6 12h12M4 16h16M8 20h8',
 }
 const coarse = () => window.matchMedia('(pointer: coarse)').matches
-type Talk = { name: L; lines: L[]; i: number; href?: string; then?: AreaId }
+type Talk = { name: L; lines: L[]; i: number; /** where to look for each line */ sees?: Close[]; href?: string; then?: AreaId }
 
 export default function Base({ onLeave }: { onLeave: () => void }) {
   const { t, locale } = useLocale()
@@ -636,7 +636,9 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const [morphing, setMorphing] = useState(false)
   /** up in the sky between two people */
   const [between, setBetween] = useState(false)
-  const changing = morphing || between
+  /** watching the five machines */
+  const [watching, setWatching] = useState(false)
+  const changing = morphing || between || watching
   const [station, setStation] = useState<Station | null>(null)
   const snap = useRef<() => string | null>(() => null)
   const [toast, setToast] = useState<{ id: number; say: L; big?: boolean } | null>(null)
@@ -870,6 +872,17 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     } else if ('reel' in a) {
       game.trek.posts = []
       tell({ life: game.life, sound: 'pick', say: { en: 'Nine posts back in the pack', zh: '九根桩都收回背包了' } })
+    } else if ('tour' in a) {
+      game.close = a.sees[0]
+      setTalk({ name: s.name, lines: a.tour, sees: a.sees, i: 0 })
+    } else if ('combine' in a) {
+      game.combine.toggle()
+      sfx.ding(game.combine.on ? 'launch' : 'back')
+      if (!game.combine.on) return
+      // watched from close by
+      game.close = { look: [7.4, 0.95, 5.4], eye: [5.1, 1.45, 6.5] }
+      setWatching(true)
+      window.setTimeout(() => setWatching(false), 5800)
     } else if ('raise' in a) {
       const n = game.city.raise()
       if (n === 'come') tell({ life: game.life, sound: 'moon', say: { en: 'Somebody very tall heard you. Hold it up again', zh: '有个很高的人听见了。再举一次' } })
@@ -936,6 +949,10 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   useEffect(() => {
     game.onArrive = act
     game.onNear = setNear
+    game.onLock = (n) => {
+      if (n === 'lock') sfx.ding('mark')
+      else tell({ life: game.life, sound: 'boom', say: { en: 'Five into one!', zh: '五机合体，完成！' }, big: true })
+    }
     game.onCity = (n) => {
       if (typeof n === 'number') sfx.ding('mark')
       else if (n === 'pose') tell({ life: game.life, sound: 'boom', say: { en: 'All five, assembled!', zh: '五色集合！' }, big: true })
@@ -1004,10 +1021,13 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   }, [game])
   const next = useCallback(() => {
     if (!talk) return
-    if (!talk.href && talk.i < talk.lines.length - 1) return setTalk({ ...talk, i: talk.i + 1 })
+    if (!talk.href && talk.i < talk.lines.length - 1) {
+      if (talk.sees) game.close = talk.sees[talk.i + 1]
+      return setTalk({ ...talk, i: talk.i + 1 })
+    }
     setTalk(null)
     if (talk.then) go(talk.then)
-  }, [talk, go])
+  }, [talk, go, game])
   const nameOf = (s: Spot): L => ('bed' in s.act ? bedName(life, s.act.bed, Date.now())
     : 'fish' in s.act ? (line === 'bite' ? { en: 'Pull!', zh: '快拉！' } : line === 'wait' ? { en: 'Wait for it…', zh: '等浮标沉下去…' } : s.name)
     : 'cap' in s.act && capped ? { en: 'Take the cap off', zh: '摘下帽子' }
@@ -1166,7 +1186,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
           <Label game={game} tag={tip} over />
           <group ref={world}>
           <Suspense fallback={null}>
-            {area === 'ship' && <Ship hero={hero} machine={machine} />}
+            {area === 'ship' && <Ship game={game} hero={hero} machine={machine} />}
             {area === 'isle' && <Isle game={game} pet={pet} decor={life.decor} />}
             {area === 'quay' && <Quay time={time} />}
             {area === 'cards' && <Cards called={called} />}
@@ -1285,7 +1305,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
 
       {talk && (
         <div className="base-talk" onClick={talk.href ? undefined : next}>
-          <b>{t(talk.name)}</b>
+          <b>{t(talk.name)}{talk.sees && <small>{` ${talk.i + 1} / ${talk.lines.length}`}</small>}</b>
           <p key={talk.i}>{t(talk.lines[talk.i])}</p>
           {talk.href ? (
             <div className="base-out">

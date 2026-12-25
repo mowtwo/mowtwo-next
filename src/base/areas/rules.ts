@@ -1,5 +1,6 @@
 import type { Act, AreaId, AreaRules, CardId, PetId, Spot } from '../game.ts'
 import type { L } from '../../i18n/types.ts'
+import { GIANTS, giantSees, MASKS, maskSees } from '../gallery.ts'
 import { CROPS } from '../life.ts'
 import { ORES } from '../planet.ts'
 
@@ -25,6 +26,8 @@ const ship: AreaRules = {
     { x: 6.1, z: 2.4, r: 1.25 },
     { x: 8.7, z: -2.2, w: 1.4, d: 4.6 },
     { x: 5.2, z: -5.9, w: 2.6, d: 1.2 },
+    { x: 9.3, z: 2.7, w: 0.9, d: 4.5 },
+    { x: 7.4, z: 5.4, r: 1.05 },
     { x: -5, z: -5.8, r: 0.75 },
   ],
   spots: [
@@ -34,6 +37,9 @@ const ship: AreaRules = {
     { id: 'cards', x: 6.1, z: 3.95, r: 0.6, h: 1.7, name: { en: 'Card table', zh: '牌桌' }, act: { say: [{ en: 'Two decks on one table. One side guesses who the traitor is; the other side draws the monster it needs, every time.', zh: '一张桌子，两副牌。一边在猜谁是内奸，一边每回合都能抽到想要的怪兽。' }, { en: 'Lean in a little closer. Closer. There.', zh: '凑近一点看。再近一点。好，进来了。' }], then: 'cards' } },
     // the big screen fills the view; the consoles stay in sight below it
     { id: 'play', x: 7.5, z: -2.2, r: 0.7, h: 2.6, name: { en: 'Play a game', zh: '玩一局' }, act: { play: true }, see: { look: [9.55, 2.5, -2.2], fit: { w: 3.35, h: 2.5, from: [-1, 0, 0] } } },
+    { id: 'giants', x: 8.2, z: 1.7, r: 0.5, h: 1.7, name: { en: 'Very tall visitors', zh: '光之巨人' }, act: { tour: GIANTS, sees: giantSees }, at: { x: 9.2, z: 1.7, w: 0.4, d: 1, h: 1.6 } },
+    { id: 'masks', x: 8.2, z: 3.7, r: 0.5, h: 2.7, name: { en: 'Wall of masks', zh: '面具墙' }, act: { tour: MASKS, sees: maskSees }, at: { x: 9.2, z: 3.7, w: 0.4, d: 1, h: 2.8 } },
+    { id: 'five', x: 5.95, z: 5.2, r: 0.5, h: 2.1, name: { en: 'Combine!', zh: '五机合体' }, act: { combine: true }, at: { x: 7.4, z: 5.4, w: 0.8, d: 0.8, h: 1.9 } },
     say('heroes', 5.2, -4.8, 0.7, 2.9, { en: 'Hero cabinet', zh: '英雄柜' }, { en: 'A belt that spins, a light you hold up to the sky, and five insects with one crown.', zh: '一条会转的腰带，一支举向天空的光，还有五只虫子和一顶王冠。' }, { en: 'Everyone has shouted “henshin” at a mirror at least once.', zh: '谁小时候没对着镜子喊过一次「变身」。' }),
     say('drill', -5, -4.55, 0.6, 2.7, { en: 'Spiral core', zh: '螺旋核心' }, { en: 'The ship runs on this. Nobody knows why it works. It works better when you believe in it.', zh: '飞船靠它启动。没人说得清原理，只知道你越相信，它转得越快。' }, { en: 'It has gone through the ceiling twice.', zh: '它已经把天花板钻穿两次了。' }),
     { ...say('books', -2.9, -5.9, 0.6, 3.6, { en: 'Posters', zh: '海报墙' }, { en: 'A village behind leaves, a sword with a moon in it, a clover with one leaf too many, a flame on a glove, a guild that never pays for its tables.', zh: '树叶后面的村子，藏着月亮的刀，多一片叶子的三叶草，手套上的火，还有一个从来不赔桌子的公会。' }), at: { x: -7.8, z: -6.5, w: 1.45, d: 0.1, h: 4.3 }, see: { look: [-7.8, 3.75, -6.6], eye: [-7.3, 3.3, -3.6] } },

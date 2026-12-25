@@ -21,6 +21,7 @@ import { Capped } from './areas/Life'
 import { FORMS } from './forms'
 import { Morph } from './Morph'
 import { Pet } from './Pet'
+import { Phone, type Station } from './Phone'
 import { IDLE_FPS, POWERS, readPower, SPEC, writePower } from './power'
 import { useCloud } from './cloud'
 import { bedName, buy, chore, DECOR, errands, findMoon, land, type News, rainOn, shake, tend } from './life'
@@ -563,6 +564,18 @@ function Pace({ fps, shadow }: { fps: number; shadow: number }) {
   }, [gl, advance, clock, fps, shadow])
   return null
 }
+/** one more frame, kept as a picture */
+function Shutter({ at }: { at: RefObject<() => string | null> }) {
+  const { gl, advance, clock } = useThree()
+  useEffect(() => {
+    at.current = () => {
+      advance(clock.elapsedTime)
+      const url = gl.domElement.toDataURL('image/jpeg', 0.92)
+      return url.length > 2000 ? url : null
+    }
+  }, [at, gl, advance, clock])
+  return null
+}
 const OUTSIDE: AreaId[] = ['isle', 'pets', 'quay']
 const SIGNS: Record<Weather | 'moon', string> = {
   clear: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600 7 7M17 17l1.400 1.400M5.600 18.400 7 17M17 7l1.400-1.400',
@@ -578,7 +591,7 @@ type Talk = { name: L; lines: L[]; i: number; href?: string; then?: AreaId }
 
 export default function Base({ onLeave }: { onLeave: () => void }) {
   const { t, locale } = useLocale()
-  const [about, setAbout] = useState<'menu' | 'how' | 'save' | null>(null)
+  const [about, setAbout] = useState<'menu' | 'how' | 'save' | 'phone' | null>(null)
   const [first] = useState(readSave)
   const [game] = useState(() => {
     const g = new Game(AREAS[first.area])
@@ -606,7 +619,12 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const world = useRef<THREE.Group>(null)
   const gauge = useRef<HTMLElement>(null)
   const [riding, setRiding] = useState(false)
-  const [changing, setChanging] = useState(false)
+  const [morphing, setMorphing] = useState(false)
+  /** up in the sky between two people */
+  const [between, setBetween] = useState(false)
+  const changing = morphing || between
+  const [station, setStation] = useState<Station | null>(null)
+  const snap = useRef<() => string | null>(() => null)
   const [toast, setToast] = useState<{ id: number; say: L; big?: boolean } | null>(null)
   // the cap gets bored after a minute
   useEffect(() => {
@@ -661,15 +679,15 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     if (game.busy && document.pointerLockElement) document.exitPointerLock()
   }, [game, map, warp, about, talk, playing, changing])
   useEffect(() => {
-    if (!changing) return
+    if (!morphing) return
     const id = window.setTimeout(() => {
       game.morph = null
       game.away = false
       if (world.current) world.current.visible = true
-      setChanging(false)
+      setMorphing(false)
     }, MORPH * 1000 + 350)
     return () => window.clearTimeout(id)
-  }, [changing, game])
+  }, [morphing, game])
 
   // the save follows whatever changes; loading one puts it back into the game
   const kept = useRef(first)
@@ -722,6 +740,24 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       window.setTimeout(() => setWarp(false), 450)
     }, 650)
   }, [game])
+  /** up in three jumps, across, and down on somebody else */
+  const swap = useCallback((to: HeroId) => {
+    setAbout(null)
+    setBetween(true)
+    const { x, z } = game
+    const jump = (y: number) => {
+      game.close = { look: [x, 0, z], eye: [x, y, z + y * 0.02], you: true }
+      sfx.ding('pick')
+    }
+    ;[8, 17, 34].forEach((y, i) => window.setTimeout(() => jump(y), 120 + i * 520))
+    window.setTimeout(() => {
+      game.form = null
+      setForm(null)
+      setWho((w) => ({ ...w, hero: to }))
+    }, 1750)
+    ;[17, 8].forEach((y, i) => window.setTimeout(() => jump(y), 2150 + i * 520))
+    window.setTimeout(() => setBetween(false), 3200)
+  }, [game, sfx])
   const act = useCallback((s: Spot | null) => {
     if (!s || game.busy) return
     const a = s.act
@@ -784,7 +820,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       game.morph = { form: a.form, t: 0 }
       game.close = { look: [game.x, 0.85, game.z], eye: [game.x, 1.9, game.z + 3.5], you: true }
       setForm(a.form)
-      setChanging(true)
+      setMorphing(true)
       const { name } = FORMS[a.form]
       tell({ life: game.life, sound: 'morph' })
       window.setTimeout(() => setToast((was) => ({ id: (was?.id ?? 0) + 1, say: name, big: true })), MORPH * 880)
@@ -834,6 +870,44 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     else if ('summon' in a) setCalled((c) => (c.includes(a.summon) ? c.filter((x) => x !== a.summon) : [...c, a.summon]))
     else setTalk({ name: s.name, lines: [{ en: 'This door leads out of the base.', zh: '从这扇门出去，就离开基地了。' }], i: 0, href: a.href })
   }, [game, go, pet, machine, sfx, tell])
+  /** what happens when somebody picks up */
+  const rich = useRef(false)
+  const dial = (n: string): L => {
+    const later = (a: Spot['act']) => {
+      setAbout(null)
+      window.setTimeout(() => {
+        game.busy = false
+        act({ id: 'phone', x: game.x, z: game.z, r: 1, h: 1, name: { en: '', zh: '' }, act: a })
+      }, 350)
+    }
+    const hello: Record<string, () => L | void> = {
+      321: () => later({ form: game.form ?? (Math.random() < 0.5 ? 'flame' : 'light') }),
+      9527: () => later({ cap: true }),
+      8888: () => {
+        if (rich.current) return { en: 'Once is luck. Twice is greed', zh: '一次叫运气，两次就是贪心了' }
+        rich.current = true
+        tell({ life: { ...game.life, shells: game.life.shells + 88 }, sound: 'coin' })
+        return { en: '88 shells have arrived. Do not ask', zh: '到账 88 个贝壳，别问哪来的' }
+      },
+      1024: () => {
+        mine.skip = (mine.skip + 12) % 24
+        return { en: 'Day and night have changed places', zh: '白天和黑夜换过来了，到户外看看' }
+      },
+      5201314: () => {
+        sfx.ding('moon')
+        return { en: 'Got it. Same here', zh: '收到。我也是' }
+      },
+    }
+    const known = hello[n]
+    if (known) return known() ?? { en: 'Hold on…', zh: '稍等…' }
+    sfx.ding('miss')
+    const away: L[] = [
+      { en: 'The person you have called is in a dungeon', zh: '你拨打的用户正在下副本' },
+      { en: 'Nobody. Only the sea', zh: '没人接，听筒里只有海浪声' },
+      { en: 'Wrong number, but they wish you a good evening', zh: '打错了，不过对方祝你今晚愉快' },
+    ]
+    return away[n.length % away.length]
+  }
   useEffect(() => {
     game.onArrive = act
     game.onNear = setNear
@@ -934,6 +1008,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         if (talk) next()
         else if (!map) act(game.near)
       } else if (e.code === 'KeyV') turnView()
+      else if (e.code === 'KeyP' && !about) setAbout('phone')
       else if (e.code === 'KeyM') setMap((m) => !m && !talk && !about)
       else if (e.code === 'KeyH') chat()
       else if (e.code === 'Escape') {
@@ -963,6 +1038,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   }, [game, act, chat, next, turnView, about, talk, map, playing])
 
   // music: a song per place and one for the console, started by the first click or key
+  const song = playing ? 'arcade' : (station ?? area)
   const quiet = useRef(muted)
   useEffect(() => {
     quiet.current = muted
@@ -970,7 +1046,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   }, [muted])
   useEffect(() => {
     const wake = () => {
-      music.current ??= tuneFor(playing ? 'arcade' : area)
+      music.current ??= tuneFor(song)
       music.current.setMuted(quiet.current)
       void music.current.resume()
     }
@@ -988,7 +1064,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       music.current?.stop()
       music.current = null
     }
-  }, [area, playing])
+  }, [song])
   const shown = useRef('')
   const tellSky = useCallback(() => {
     const [time, night] = [clockText(air.hour), air.night > 0.5]
@@ -1045,6 +1121,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
           {ready && !map && !about && <PerformanceMonitor key={area + power} bounds={() => [spec.fps === 30 ? 20 : 40, 1000]} onDecline={() => setDpr((d) => Math.max(0.75, d - 0.3))} />}
           <Clock time={time} onTick={onTick} />
           <Rig game={game} />
+          <Shutter at={snap} />
           <Light area={area} />
           <Label game={game} tag={tag} />
           <Label game={game} tag={tip} over />
@@ -1085,6 +1162,9 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
               <span>{sky.time}</span>
             </button>
           )}
+          <button aria-label={t({ en: 'Phone', zh: '手机' })} data-name={t({ en: 'Phone', zh: '手机' })} onClick={(e) => { e.currentTarget.blur(); setAbout('phone') }}>
+            <Icon d="M8 3.500h8a1.200 1.200 0 0 1 1.200 1.200v14.600a1.200 1.200 0 0 1-1.200 1.200H8a1.200 1.200 0 0 1-1.200-1.200V4.700A1.200 1.200 0 0 1 8 3.500ZM10.800 18h2.400" />
+          </button>
           <button aria-label={t({ en: 'Change the view', zh: '切换视角' })} data-name={t(VIEWS.find((v) => v.id === view)!.name)} onClick={(e) => { e.currentTarget.blur(); turnView() }}>
             <Icon d={VIEWS.find((v) => v.id === view)!.d} />
           </button>
@@ -1092,6 +1172,23 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
             <Icon d="M4 7.5h16M8 12h12M12 16.5h8" />
           </button>
         </div>
+      )}
+      {between && <i className="base-over" aria-hidden />}
+      {about === 'phone' && (
+        <Phone
+          time={sky.time}
+          life={life}
+          grown={grown}
+          hero={hero}
+          station={station}
+          onStation={(s) => { setStation(s); if (s) setMuted(false) }}
+          onMap={() => { setAbout(null); setMap(true) }}
+          onMenu={() => setAbout('menu')}
+          onSwap={swap}
+          onDial={dial}
+          onSnap={() => snap.current()}
+          onClose={() => setAbout(null)}
+        />
       )}
       {about === 'menu' && (
         <div className="base-map" onClick={(e) => e.target === e.currentTarget && setAbout(null)}>

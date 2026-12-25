@@ -19,9 +19,11 @@ const yaw = Number(q.get('yaw') ?? -0.35)
 function Robot({ id }: { id: SkinId }) {
   return <primitive object={useRobot(id).model} />
 }
-const robots = q.has('robots')
+const robots = q.has('robots') || q.has('strip')
+const strip = q.has('strip')
 
-createRoot(document.getElementById('root')!).render(
+if (strip) void import('./strip')
+else createRoot(document.getElementById('root')!).render(
   <Canvas camera={{ position: [0, robots ? 0.3 : 0.6, only ? 4.4 : 9.2], fov: 32 }} dpr={1.5}>
     <color attach="background" args={['#2a1c2c']} />
     <Environment resolution={128} frames={1}>

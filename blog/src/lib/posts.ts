@@ -1,5 +1,6 @@
 import { getImage } from 'astro:assets'
 import sanitize from 'sanitize-html'
+import { lookOf, type Look } from './look'
 import { fetchPosts, type RawPost } from './sanity'
 
 export type Heading = { id: string; text: string }
@@ -16,6 +17,7 @@ export type Post = {
   minutes: number
   published: Date
   updated: Date
+  look: Look
 }
 
 /** RankAI sends no tags; these come from the title. */
@@ -65,7 +67,7 @@ async function replaceAsync(s: string, re: RegExp, fn: (m: RegExpMatchArray) => 
   return s.replace(re, () => parts[i++])
 }
 
-async function render(raw: RawPost): Promise<Post> {
+async function render(raw: RawPost, i: number, all: RawPost[]): Promise<Post> {
   let html = sanitize(raw.htmlContent, {
     allowedTags: [...sanitize.defaults.allowedTags, 'img', 'details', 'summary', 'del', 'ins'],
     allowedAttributes: { a: ['href', 'title', 'rel', 'target'], img: ['src', 'alt'], th: ['colspan', 'rowspan'], td: ['colspan', 'rowspan'], code: ['class'], ol: ['start'] },
@@ -109,6 +111,7 @@ async function render(raw: RawPost): Promise<Post> {
   const faq = [...faqPart.matchAll(/<h3[^>]*>([\s\S]*?)<\/h3>([\s\S]*?)(?=<h3|$)/g)].map((m) => ({ q: text(m[1]), a: text(m[2]) })).filter((x) => x.a)
 
   const plain = text(html)
+  const tags = TOPICS.filter(([, re]) => re.test(raw.title)).map(([t]) => t)
   return {
     title: raw.title,
     slug: raw.slug,
@@ -117,7 +120,8 @@ async function render(raw: RawPost): Promise<Post> {
     toc,
     faq,
     cover,
-    tags: TOPICS.filter(([, re]) => re.test(raw.title)).map(([t]) => t),
+    tags,
+    look: lookOf(raw.slug, tags, all.length - 1 - i), // newest first
     minutes: Math.max(1, Math.round(plain.split(' ').length / 220)),
     published: new Date(raw._createdAt),
     updated: new Date(raw._updatedAt),

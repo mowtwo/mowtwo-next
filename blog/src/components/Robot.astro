@@ -1,0 +1,11 @@
+---
+/**
+ * 16 frames of a robot coming together, rendered from the main site's own model
+ * (src/lab/strip.tsx). CSS picks the frame; without scroll timelines it simply stands assembled.
+ */
+import type { Face } from '../lib/look'
+type Props = { face: Face; size?: 200 | 440; class?: string; eager?: boolean; name?: string }
+const { face, size = 200, class: cls, eager, name } = Astro.props
+---
+
+<img class:list={['robot', cls]} src={`/blog/robots/${face}-${size}.webp`} width={size} height={size} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" style={name ? `view-transition-name: ${name}` : undefined} />

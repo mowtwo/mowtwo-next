@@ -32,8 +32,8 @@ function Face({ id }: { id: SkinId }) {
 }
 
 /** Quiet corner entries: other places to go, plus the festival egg while there is one. */
-export default function Dock({ onEgg }: { onEgg: (egg: Egg) => void }) {
-  const { t } = useLocale()
+export default function Dock({ onEgg, onBase }: { onEgg: (egg: Egg) => void; onBase: () => void }) {
+  const { t, locale } = useLocale()
   const [eggs] = useState(currentEggs)
   const next = nextSkin(useSkin())
   const face = { en: `Turn into ${SKIN_NAMES[next].en}`, zh: `换脸：${SKIN_NAMES[next].zh}` }
@@ -57,6 +57,23 @@ export default function Dock({ onEgg }: { onEgg: (egg: Egg) => void }) {
           <span className="dock-name">{t({ en: 'Notes', zh: '博客' })}</span>
         </a>
       )}
+      <a
+        className="dock-item"
+        href={locale === 'zh' ? '/zh/secret-base' : '/secret-base'}
+        onClick={(e) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey) return
+          e.preventDefault()
+          onBase()
+        }}
+        aria-label={t({ en: 'Secret base: a small 3D game', zh: '秘密基地：3D 小游戏' })}
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M12 2.5c3 2.2 4.200 5.300 4.200 8.500L15 16.500H9L7.800 11c0-3.200 1.200-6.300 4.200-8.500Z" />
+          <path d="M8 12.500 5 15.500v3.500l4-2.500M16 12.500l3 3v3.500l-4-2.500M12 18.500v3" />
+          <circle cx="12" cy="9.200" r="1.700" />
+        </svg>
+        <span className="dock-name">{t({ en: 'Secret base', zh: '秘密基地' })}</span>
+      </a>
       <a className="dock-item" href="https://giggle-lab.mowtwo.com" target="_blank" rel="noreferrer" aria-label={t({ en: 'Giggle Lab', zh: 'Giggle Lab 小玩具' })}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M9 3h6M10 3v6L4.8 18a2 2 0 0 0 1.8 3h10.8a2 2 0 0 0 1.8-3L14 9V3" />

@@ -123,11 +123,13 @@ export default function App() {
     leaveEgg()
     document.title = SEO[locale].title
   }, [leaveEgg, locale])
+  const enterBase = useCallback(() => {
+    window.history.pushState({ knocked: true }, '', BASE[locale])
+    openBase()
+  }, [locale, openBase])
   useEffect(() => {
     const knock = () => {
-      if (stage !== 'film') return
-      window.history.pushState({ knocked: true }, '', BASE[locale])
-      openBase()
+      if (stage === 'film') enterBase()
     }
     const moved = () => {
       const want = isBase(window.location.pathname)
@@ -140,7 +142,7 @@ export default function App() {
       window.removeEventListener('m2:knock', knock)
       window.removeEventListener('popstate', moved)
     }
-  }, [stage, base, locale, openBase, closeBase])
+  }, [stage, base, openBase, closeBase, enterBase])
   const leaveBase = useCallback(() => {
     if ((window.history.state as { knocked?: boolean } | null)?.knocked) return window.history.back() // → popstate
     window.history.replaceState(null, '', HOME[locale])
@@ -254,7 +256,7 @@ export default function App() {
 
       {stage === 'standby' && <Standby onEnter={enter} />}
       {stage === 'loading' && <Preloader ready={worldReady} onDone={loaded} />}
-      {(stage === 'standby' || stage === 'film') && !selected && <Dock onEgg={playEgg} />}
+      {(stage === 'standby' || stage === 'film') && !selected && <Dock onBase={enterBase} onEgg={playEgg} />}
       {base && (
         <Suspense fallback={<div style={{ position: 'fixed', inset: 0, zIndex: 95, background: '#070b1c' }} />}>
           <Base onLeave={leaveBase} />

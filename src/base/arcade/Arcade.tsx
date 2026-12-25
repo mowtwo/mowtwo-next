@@ -21,6 +21,7 @@ export default function Arcade({ machine, touch, onQuit }: { machine: Machine; t
   const line = useRef<HTMLSpanElement>(null)
   const [phase, setPhase] = useState<Phase>(machine.state.phase)
   const [best, setBest] = useState(readBest)
+  const [score, setScore] = useState({ frames: 0, gears: 0 })
   const [side, setSide] = useState<-1 | 0 | 1>(0)
   const [hop, setHop] = useState(false)
 
@@ -33,6 +34,7 @@ export default function Arcade({ machine, touch, onQuit }: { machine: Machine; t
       was = s.phase
       setPhase(was)
       if (was !== 'won') return
+      setScore({ frames: s.frames, gears: s.gears })
       setBest((b) => {
         const now = b && b < s.frames ? b : s.frames
         try {
@@ -87,11 +89,19 @@ export default function Arcade({ machine, touch, onQuit }: { machine: Machine; t
         {arrow('M6 6l12 12M18 6 6 18', true)}
       </button>
       {phase === 'won' ? (
-        <small>{t({ en: `Caught the rocket! Best time ${clock(best)} s. Jump to go again.`, zh: `赶上火箭了！最快 ${clock(best)} 秒。按跳再来一局。` })}</small>
+        <div className="base-won" role="status">
+          <b>{t({ en: 'Level cleared', zh: '通关' })}</b>
+          <span>{t({ en: `You caught the rocket in ${clock(score.frames)} s. Best ${clock(best)} s.`, zh: `赶上火箭了，用时 ${clock(score.frames)} 秒，最快 ${clock(best)} 秒` })}</span>
+          <span>{score.gears === GEARS ? t({ en: `All ${GEARS} gears. Nothing left behind!`, zh: `${GEARS} 个齿轮全部集齐！` }) : t({ en: `${score.gears} of ${GEARS} gears. ${GEARS - score.gears} still out there.`, zh: `齿轮 ${score.gears} / ${GEARS}，还有 ${GEARS - score.gears} 个藏在路上` })}</span>
+          <div>
+            <button onClick={() => machine.start()}>{t({ en: 'Play again', zh: '再来一局' })}</button>
+            <button onClick={onQuit}>{t({ en: 'Back to the ship', zh: '回飞船' })}</button>
+          </div>
+        </div>
       ) : (
-        !touch && <small>{t({ en: 'A D to run · Space to jump, hold for higher · Esc to stop', zh: 'A D 跑 · 空格跳，按久一点跳得更高 · Esc 不玩了' })}</small>
+        !touch && <small>{t({ en: 'Run right and catch the rocket. A D to run · Space to jump, hold for higher · Esc to stop', zh: '一直往右，赶上火箭就通关 · A D 跑 · 空格跳，按久一点跳得更高 · Esc 不玩了' })}</small>
       )}
-      {touch && (
+      {touch && phase !== 'won' && (
         <>
           <div className={`pad ${side ? 'on' : ''}`} onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); steer(e, true) }} onPointerMove={(e) => e.currentTarget.hasPointerCapture(e.pointerId) && steer(e, true)} onPointerUp={(e) => steer(e, false)} onPointerCancel={(e) => steer(e, false)}>
             {arrow('M14.5 6 8.500 12l6 6', side < 0)}

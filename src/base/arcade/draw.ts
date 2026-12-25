@@ -1,4 +1,4 @@
-import { type State, BH, COLS, GEARS, H, MAP, tile, TILE, W } from './run.ts'
+import { type State, BH, COLS, GEARS, H, MAP, tile, TILE, W, WON } from './run.ts'
 
 /** Pixels for the big screen. Everything is drawn from strings, one letter to a pixel. */
 const INK: Record<string, string> = { t: '#3fb4b0', d: '#1f6f78', k: '#141b2c', c: '#8ff6ff', o: '#f0894a', y: '#ffd25e', w: '#fff3dc', r: '#d8485a', p: '#6d4a8f', q: '#3f2a5c', g: '#8d95a8', n: '#7a4a34', m: '#a86a45' }
@@ -56,7 +56,7 @@ export function draw(x: CanvasRenderingContext2D, s: State, beat: number) {
       else if (k === 's') { box('#d8485a', px + 1, py + 7, 14, 3); box('#c9d0de', px + 4, py + 10, 8, 1); box('#c9d0de', px + 3, py + 12, 10, 1); box('#5d6580', px + 1, py + 14, 14, 2) }
       else if (k === 'c') { const on = s.phase !== 'title' && s.lamp[0] >= c; box('#5d6580', px + 7, py - 8, 2, 24); box(on ? '#8ff6ff' : '#3b4260', px + 4, py - 16, 8, 8); if (on) box('#ffffff', px + 6, py - 14, 3, 3) }
       else if (k === 'F') {
-        const up = s.phase === 'won' ? Math.max(0, 50 - s.wait) ** 2 * 0.08 : 0
+        const up = s.phase === 'won' ? Math.max(0, WON - s.wait) ** 2 * 0.08 : 0
         const y = py - 24 - up
         box('#fff3dc', px + 4, y + 8, 14, 26); box('#d8485a', px + 6, y + 2, 10, 6); box('#d8485a', px + 9, y - 3, 4, 5); box('#3fb4b0', px + 8, y + 13, 6, 6); box('#d8485a', px, y + 26, 4, 12); box('#d8485a', px + 18, y + 26, 4, 12)
         if (up) box(beat & 2 ? '#ffd25e' : '#f0894a', px + 6, y + 34, 10, 10 + (beat & 3) * 3)
@@ -71,7 +71,7 @@ export function draw(x: CanvasRenderingContext2D, s: State, beat: number) {
     const im = sprite(BEETLE[(beat >> 3) & 1])
     x.save(); x.translate(px + (b.d > 0 ? 14 : 0), Math.round(b.y)); x.scale(b.d > 0 ? -1 : 1, 1); x.drawImage(im, 0, 0); x.restore()
   }
-  if (s.phase !== 'won') {
+  if (s.phase !== 'won' && !(s.phase === 'run' && s.safe & 4)) {
     const im = sprite(BODY[s.phase === 'down' || !s.ground ? 1 : Math.abs(s.vx) > 0.4 ? 1 + (Math.floor(s.x / 7) % 3) : 0])
     x.save(); x.translate(Math.round(s.x - 1 - cam) + (s.face < 0 ? 12 : 0), Math.round(s.y)); x.scale(s.face, 1)
     if (s.phase === 'down') { x.translate(0, BH); x.scale(1, -1) }

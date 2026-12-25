@@ -718,6 +718,50 @@
   width: 92px;
   border-radius: 50%;
 }
+.base-play > .base-won {
+  left: 50%;
+  top: 50%;
+  bottom: auto;
+  translate: -50% -50%;
+  gap: 10px;
+  width: min(340px, calc(100vw - 48px));
+  height: auto;
+  padding: 26px 22px 22px;
+  background: rgba(var(--deep), 0.86);
+  text-align: center;
+  text-wrap: balance;
+  font-size: 15px;
+  touch-action: auto;
+  animation: base-won 0.5s 0.9s ease both;
+}
+.base-won b {
+  font-size: 30px;
+  font-weight: 300;
+  letter-spacing: 0.24em;
+  margin-right: -0.24em;
+}
+.base-won div {
+  display: flex;
+  gap: 12px;
+  margin-top: 10px;
+}
+.base-won button {
+  min-height: 44px;
+  padding: 0 20px;
+  border: 0.5px solid;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.base-won button:hover {
+  box-shadow: 0 0 14px var(--glow), inset 0 0 14px var(--glow);
+}
+@keyframes base-won {
+  from {
+    opacity: 0;
+  }
+}
 .base-play .pad svg {
   opacity: 0.6;
 }

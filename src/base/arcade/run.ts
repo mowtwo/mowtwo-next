@@ -39,11 +39,15 @@ export type State = {
   frames: number
   wait: number
   falls: number
+  /** frames left in which beetles do nothing to you, after coming back at a lamp */
+  safe: number
   gears: number
   taken: string[]
   lamp: [number, number]
   beetles: Beetle[]
 }
+/** frames the rocket gets before a jump starts the next round */
+export const WON = 110
 export const [BW, BH] = [10, 14]
 const cells = (c: string) => MAP.flatMap((row, r) => [...row].flatMap((x, i) => (x === c ? [[i, r] as [number, number]] : [])))
 /** every gear there is, the ones inside crates too */
@@ -51,7 +55,7 @@ export const GEARS = cells('o').length + cells('?').length
 const [START] = cells('P')
 const [GOAL] = cells('F')
 const beetles = (): Beetle[] => cells('b').map(([c, r]) => ({ x: c * TILE, y: r * TILE + 6, d: -1, dead: 0 }))
-export const fresh = (phase: Phase = 'title'): State => ({ phase, x: START[0] * TILE, y: START[1] * TILE + 2, vx: 0, vy: 0, face: 1, ground: true, late: 0, early: 0, held: false, frames: 0, wait: 0, falls: 0, gears: 0, taken: [], lamp: START, beetles: beetles() })
+export const fresh = (phase: Phase = 'title'): State => ({ phase, x: START[0] * TILE, y: START[1] * TILE + 2, vx: 0, vy: 0, face: 1, ground: true, late: 0, early: 0, held: false, frames: 0, wait: 0, falls: 0, safe: 0, gears: 0, taken: [], lamp: START, beetles: beetles() })
 export const tile = (c: number, r: number) => (r < 0 || c < 0 || c >= COLS ? ' ' : r >= ROWS ? ' ' : MAP[r][c])
 const hard = (c: number, r: number) => c < 0 || c >= COLS || '#=?'.includes(tile(c, r))
 
@@ -67,9 +71,10 @@ export function step(s: State, i: Input, noise: (n: Noise) => void = () => {}) {
   if (s.phase === 'down') {
     s.vy += 0.4
     s.y += s.vy
-    if (--s.wait <= 0) Object.assign(s, { phase: 'run', x: s.lamp[0] * TILE + 3, y: s.lamp[1] * TILE + 2, vx: 0, vy: 0, face: 1, ground: true, beetles: beetles() })
+    if (--s.wait <= 0) Object.assign(s, { phase: 'run', x: s.lamp[0] * TILE + 3, y: s.lamp[1] * TILE + 2, vx: 0, vy: 0, face: 1, ground: true, safe: 90, beetles: beetles() })
     return
   }
+  if (s.safe > 0) s.safe--
   const go = +i.right - +i.left
   if (go) s.face = go > 0 ? 1 : -1
   s.vx += (go * 2.2 - s.vx) * (s.ground ? 0.2 : 0.13)
@@ -161,18 +166,19 @@ export function step(s: State, i: Input, noise: (n: Noise) => void = () => {}) {
     b.x += b.d * 0.5
     const front = Math.floor((b.x + (b.d > 0 ? 14 : 0)) / TILE)
     const row = Math.floor(b.y / TILE)
-    if (hard(front, row) || tile(front, row) === '^' || !hard(front, row + 1)) b.d *= -1
+    // lamps are where people come back to: beetles keep off them
+    if (hard(front, row) || '^cP'.includes(tile(front, row)) || !hard(front, row + 1)) b.d *= -1
     if (s.x + BW > b.x + 1 && s.x < b.x + 13 && s.y + BH > b.y && s.y < b.y + 10) {
       if (s.vy > 0.5 && s.y + BH < b.y + 9) {
         b.dead = 1
         s.vy = i.jump ? -6.4 : -4.5
         noise('stomp')
-      } else return down()
+      } else if (!s.safe) return down()
     }
   }
   if (s.x + BW > GOAL[0] * TILE + 4) {
     s.phase = 'won'
-    s.wait = 50
+    s.wait = WON
     noise('won')
   }
 }

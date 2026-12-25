@@ -14,7 +14,7 @@ export { SKIN_IDS, type SkinId } from './ids'
 export type Finish = 'shell' | 'trim' | 'dark' | 'glow' | 'accent'
 type V3 = [number, number, number]
 export type Extra = { name: string; geo: THREE.BufferGeometry; finish: Finish; at: V3; rot?: V3; out: V3; /** ears twitch about their root */ ear?: 1 | -1 }
-export type Skin = { id: SkinId; shell: string; trim: string; dark: string; accent: string; eye: string; /** painted markings: 0 none, 1 tabby, 2 tiger stripes */ marks: number; hide: string[]; extras: Extra[] }
+export type Skin = { id: string; shell: string; trim: string; dark: string; accent: string; eye: string; /** painted markings: 0 none, 1 tabby, 2 tiger stripes */ marks: number; hide: string[]; extras: Extra[] }
 
 /** where each part flies to in the exploded view (model space, ~units) */
 export const EXPLODE: Record<string, V3> = {
@@ -30,11 +30,11 @@ export const EXPLODE: Record<string, V3> = {
   Eye_R: [0.25, 0, 1.05],
 }
 
-const ANTENNAS = ['Antenna_C', 'Antenna_L', 'Antenna_R']
-type P2 = [number, number]
+export const ANTENNAS = ['Antenna_C', 'Antenna_L', 'Antenna_R']
+export type P2 = [number, number]
 
 /** a bevelled plate cut from an outline, the same hard edges as the Blender parts */
-function plate(points: P2[], depth: number, bevel = 0.03, holes: P2[][] = []) {
+export function plate(points: P2[], depth: number, bevel = 0.03, holes: P2[][] = []) {
   const s = new THREE.Shape(points.map((p) => new THREE.Vector2(...p)))
   for (const h of holes) s.holes.push(new THREE.Path(h.map((p) => new THREE.Vector2(...p))))
   const g = new THREE.ExtrudeGeometry(s, { depth: depth - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 10 })
@@ -96,7 +96,7 @@ const rabbit = (): Extra[] => [
 ]
 
 /* tiger: round heavy ears, stripes, fangs, and the king character as its crest */
-const arc = (r: number, a0: number, a1: number, n = 14): P2[] => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / n; return [Math.cos(a) * r, Math.sin(a) * r] })
+export const arc = (r: number, a0: number, a1: number, n = 14): P2[] => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / n; return [Math.cos(a) * r, Math.sin(a) * r] })
 const bar = (x: number, y: number, w: number, h: number) => plate([[x - w, y - h], [x + w, y - h], [x + w, y + h], [x - w, y + h]], 0.04, 0.008)
 const tiger = (): Extra[] => [
   ...both((s) => {

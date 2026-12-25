@@ -199,7 +199,8 @@ export function Moon({ time, f, size = 3 }: { time: Time; f: (g: THREE.Group, t:
   }, [])
   return (
     <Move time={time} f={f}>
-      <sprite scale={size * 4.6} renderOrder={-1}>
+      {/* well behind the face: it turns to the camera and would cut through */}
+      <sprite position={[0, 0, -size * 0.6]} scale={size * 4.6} renderOrder={-1}>
         <spriteMaterial map={dot} color="#ffdf9a" transparent opacity={0.34} depthWrite={false} blending={THREE.AdditiveBlending} />
       </sprite>
       <mesh>

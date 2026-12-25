@@ -32,6 +32,11 @@ function egg(def: Omit<Egg, 'preload' | 'Player'>, load: () => Promise<{ default
 const yearly = (from: string, to = from): Days => [2027, 2028, 2029, 2030, 2031].map((y) => [`${y}-${from}`, `${y + (Number(to.split('-')[0]) < Number(from.split('-')[0]) ? 1 : 0)}-${to}`])
 /** around a lunar festival, whose date moves (Beijing time) */
 const around = (days: string[], before: number, after: number): Days => days.map((d) => [d, d, -before, after])
+/** the 15th of the fifth lunar month (checked with two calendars); add more before 2039 */
+const LUNAR_BIRTHDAY = ['2027-6-19', '2028-6-7', '2029-6-26', '2030-6-15', '2031-7-4', '2032-6-22', '2033-6-11', '2034-6-30', '2035-6-20', '2036-6-9', '2037-6-28', '2038-6-17']
+/** 9 June. Every 19 years (2036, 2055 …) both are the same day, which gets an egg of its own */
+const SOLAR_BIRTHDAY = LUNAR_BIRTHDAY.map((d) => `${d.split('-')[0]}-6-9`)
+const on = (days: string[]): Days => days.map((d) => [d, d])
 const icon = (body: ReactNode) => (
   <svg viewBox="0 0 30 30" aria-hidden>
     {body}
@@ -111,6 +116,22 @@ export const EGGS: Egg[] = [
   egg(
     { id: 'fools', name: { en: 'April Fools', zh: '愚人节彩蛋' }, days: yearly('4-1'), icon: icon(<><circle cx="15" cy="15" r="11.5" fill="#ffd23d" /><path d="M9 18.5q6-6 12 0" fill="none" stroke="#5a3a00" strokeWidth="1.8" strokeLinecap="round" transform="rotate(180 15 17)" /><circle cx="11" cy="11.5" r="1.6" fill="#5a3a00" /><path d="m17.5 10 3 3m0-3-3 3" stroke="#5a3a00" strokeWidth="1.6" strokeLinecap="round" /></>) },
     () => import('../festivals/fools'),
+  ),
+  egg(
+    { id: 'birthday', name: { en: "M2's birthday", zh: '生日彩蛋' }, days: on(SOLAR_BIRTHDAY.filter((d) => !LUNAR_BIRTHDAY.includes(d))), icon: icon(<><circle cx="15" cy="15" r="7" fill="#ffc93c" /><path d="M15 1.8v3.4M15 24.8v3.4M1.8 15h3.4M24.8 15h3.4M5.7 5.7 8 8M22 22l2.3 2.3M24.3 5.7 22 8M8 22l-2.3 2.3" stroke="#ff9a2e" strokeWidth="2" strokeLinecap="round" /><path d="M12.5 11.8q2.5 1.4 5 0M12.5 18.2q2.5-1.4 5 0M13.7 12.4v5.2M16.3 12.4v5.2" fill="none" stroke="#7a4300" strokeWidth="1.2" strokeLinecap="round" /></>) },
+    () => import('../festivals/birthday').then((m) => ({ default: m.solar })),
+  ),
+  egg(
+    { id: 'birthday-lunar', name: { en: "M2's lunar birthday", zh: '农历生日彩蛋' }, days: on(LUNAR_BIRTHDAY.filter((d) => !SOLAR_BIRTHDAY.includes(d))), icon: icon(<><circle cx="15" cy="15" r="11.5" fill="#5a49c8" /><path d="M20.5 18.5A7.5 7.5 0 1 1 13 7.3a6 6 0 0 0 7.5 11.2Z" fill="#e6ebfa" /><path d="m21 7 .8 1.9 1.9.8-1.9.8L21 12.4l-.8-1.9-1.9-.8 1.9-.8Z" fill="#ffe49a" /></>) },
+    () => import('../festivals/birthday').then((m) => ({ default: m.lunar })),
+  ),
+  egg(
+    { id: 'birthday-both', name: { en: "M2's two birthdays in one", zh: '双生日彩蛋（公历农历同一天）' }, days: on(LUNAR_BIRTHDAY.filter((d) => SOLAR_BIRTHDAY.includes(d))), icon: icon(<><path d="M15 3.5a11.5 11.5 0 0 0 0 23Z" fill="#ffc93c" /><path d="M15 3.5a11.5 11.5 0 0 1 0 23Z" fill="#5a49c8" /><path d="M9.5 9.5q5.5 3 11 0M9.5 20.5q5.5-3 11 0M12.5 10.8v8.4M17.5 10.8v8.4" fill="none" stroke="#ffffff" strokeWidth="1.7" strokeLinecap="round" /></>) },
+    () => import('../festivals/birthday').then((m) => ({ default: m.both })),
+  ),
+  egg(
+    { id: 'national', name: { en: 'National Day', zh: '国庆彩蛋' }, days: yearly('10-1', '10-7'), icon: icon(<><path d="M6 3v25" stroke="#dfe4ea" strokeWidth="1.8" strokeLinecap="round" /><path d="M7 4.5h20v13.3H7Z" fill="#ee1c25" /><path d="m11 6.2.75 2.2h2.3l-1.85 1.4.7 2.2-1.9-1.35-1.9 1.35.7-2.2-1.85-1.4h2.3Z" fill="#ffff00" /><circle cx="15.3" cy="6.3" r=".8" fill="#ffff00" /><circle cx="17" cy="8" r=".8" fill="#ffff00" /><circle cx="17" cy="10.2" r=".8" fill="#ffff00" /><circle cx="15.3" cy="11.9" r=".8" fill="#ffff00" /></>) },
+    () => import('../festivals/national'),
   ),
   egg(
     { id: 'coder', name: { en: "Programmers' Day", zh: '1024 彩蛋' }, days: yearly('10-24'), icon: icon(<><rect x="3" y="3" width="24" height="24" rx="5" fill="#14a578" /><path d="m11 10-5 5 5 5M19 10l5 5-5 5M16.5 8.5l-3 13" fill="none" stroke="#e2fff2" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></>) },

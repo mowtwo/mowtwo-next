@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import * as THREE from 'three'
 import { useGLTF } from '@react-three/drei'
-import { type Finish, newPaint, paintMarks, type SkinId, skins } from './skins'
+import { type Finish, newPaint, paintMarks, type Skin, type SkinId, skins } from './skins'
 
 const MASK_URL = '/models/m2-mask.glb'
 const DRACO_PATH = '/draco/'
@@ -30,11 +30,11 @@ export type RobotModel = {
 }
 
 /** an assembled robot for the festival scenes, in its own materials; the main World keeps the original */
-export function useRobot(id: SkinId, wear: SkinId = id): RobotModel {
+export function useRobot(id: SkinId | Skin, wear: SkinId | Skin = id): RobotModel {
   const { scene } = useGLTF(MASK_URL, DRACO_PATH)
   return useMemo(() => {
-    const skin = skins()[id]
-    const parts = skins()[wear]
+    const skin = typeof id === 'string' ? skins()[id] : id
+    const parts = typeof wear === 'string' ? skins()[wear] : wear
     const shell = new THREE.MeshPhysicalMaterial({ color: skin.shell, metalness: 0.35, roughness: 0.3, clearcoat: 0.7, clearcoatRoughness: 0.22 })
     const helmet = shell.clone()
     paintMarks(helmet, newPaint(skin))

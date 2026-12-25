@@ -597,6 +597,11 @@
   opacity: 1;
 }
 @media (max-width: 640px) {
+  /* under the clock and the buttons, not beside them */
+  .base-place {
+    top: calc(64px + env(safe-area-inset-top));
+    max-width: calc(100vw - 48px);
+  }
   .base-place b {
     font-size: 20px;
     letter-spacing: 0.12em;

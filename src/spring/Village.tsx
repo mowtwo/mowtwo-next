@@ -411,6 +411,128 @@ export function Homes({ time, narrow, banner }: { time: Time; narrow: boolean; b
   )
 }
 
+/* ---------------------------------------------------------- set pieces -- */
+
+/** the same houses without the New Year dressing, for other island scenes; `cap` lays snow on the roof */
+export function StoneHouse({ glow, seed = 8, cap = false }: { glow: THREE.Material; seed?: number; cap?: boolean }) {
+  const g = useMemo(() => ({ walls: walls(SIDE), roof: roofParts(SIDE, seed), snow: cap ? snowCap(SIDE) : null }), [seed, cap])
+  const stone = useMemo(() => granite(seed), [seed])
+  return (
+    <group position={[0, 0, -SIDE.d / 2]}>
+      <mesh geometry={g.walls}>
+        <meshStandardMaterial map={stone} roughness={0.92} />
+      </mesh>
+      <mesh geometry={g.roof}>
+        <meshStandardMaterial vertexColors roughness={0.8} />
+      </mesh>
+      {g.snow && (
+        <mesh geometry={g.snow}>
+          <meshStandardMaterial color="#e8f1ff" roughness={0.95} />
+        </mesh>
+      )}
+      <Windows glow={glow} xs={[-0.95, 0.95]} y={1.3} z={SIDE.d / 2} />
+      <mesh material={glow} position={[0, 0.72, SIDE.d / 2 + 0.012]}>
+        <planeGeometry args={[0.62, 1.4]} />
+      </mesh>
+    </group>
+  )
+}
+function Windows({ glow, xs, y, z }: { glow: THREE.Material; xs: number[]; y: number; z: number }) {
+  return (
+    <>
+      {xs.map((x) => (
+        <group key={x} position={[x, y, z]}>
+          <mesh material={glow} position={[0, 0, 0.012]}>
+            <planeGeometry args={[0.46, 0.56]} />
+          </mesh>
+          <mesh position={[0, 0, 0.03]}>
+            <boxGeometry args={[0.05, 0.56, 0.04]} />
+            <meshStandardMaterial color="#b8ad9c" />
+          </mesh>
+        </group>
+      ))}
+    </>
+  )
+}
+/** patches of snow between the roof stones, thicker toward the eaves */
+function snowCap({ w, h, d, rise }: House) {
+  const g = new THREE.PlaneGeometry(w + 0.04, 1, 44, 12)
+  const p = g.attributes.position
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i)
+    const k = 0.5 - p.getY(i) // 0 ridge, 1 eave
+    const lump = 0.13 + 0.035 * Math.sin(x * 7.3 + k * 5) + 0.03 * Math.sin(x * 3.1 - k * 11)
+    p.setXYZ(i, x, h + rise * (1 - k) + lump, k * (d / 2) + 0.05)
+  }
+  g.computeVertexNormals()
+  return g
+}
+
+/** a small granite village church: gable to the front, lit arched window, plain cross */
+export function Church({ glow }: { glow: THREE.Material }) {
+  const g = useMemo(() => {
+    const s: House = { w: 4.2, h: 2.5, d: 2.8, rise: 1.25 }
+    const arch = (w: number, h: number) => {
+      const a = new THREE.Shape()
+      a.moveTo(-w / 2, 0)
+      a.lineTo(w / 2, 0)
+      a.lineTo(w / 2, h - w / 2)
+      a.absarc(0, h - w / 2, w / 2, 0, Math.PI, false)
+      return new THREE.ShapeGeometry(a, 14)
+    }
+    return {
+      nave: walls(s).rotateY(Math.PI / 2),
+      roof: roofParts(s, 17).rotateY(Math.PI / 2),
+      snow: [snowCap(s).rotateY(Math.PI / 2), snowCap(s).rotateY(-Math.PI / 2)],
+      tower: walls({ w: 1.15, h: 4.3, d: 1.15, rise: 0.001 }),
+      door: arch(0.72, 1.45),
+      rose: arch(0.5, 1.0),
+      belfry: arch(0.44, 0.8),
+      z: s.w / 2,
+    }
+  }, [])
+  const stone = useMemo(() => granite(21), [])
+  const wall = <meshStandardMaterial map={stone} roughness={0.92} />
+  const pale = <meshStandardMaterial color="#c9bfae" roughness={0.85} />
+  const snow = <meshStandardMaterial color="#e8f1ff" roughness={0.95} />
+  return (
+    <group>
+      <mesh geometry={g.nave}>{wall}</mesh>
+      <mesh geometry={g.roof}>
+        <meshStandardMaterial vertexColors roughness={0.8} />
+      </mesh>
+      {g.snow.map((m, i) => (
+        <mesh key={i} geometry={m}>{snow}</mesh>
+      ))}
+      <group position={[0, 0, g.z]}>
+        <mesh geometry={g.tower} position={[0, 0, 0.2]}>{wall}</mesh>
+        <mesh geometry={g.door} material={glow} position={[0, 0, 0.79]} />
+        <mesh geometry={g.rose} material={glow} position={[0, 1.85, 0.79]} />
+        <mesh geometry={g.belfry} material={glow} position={[0, 3.25, 0.79]} />
+        <mesh position={[0, 4.36, 0.2]}>
+          <boxGeometry args={[1.36, 0.14, 1.36]} />
+          {pale}
+        </mesh>
+        <mesh position={[0, 4.88, 0.2]} rotation={[0, Math.PI / 4, 0]}>
+          <coneGeometry args={[0.92, 0.95, 4]} />
+          {snow}
+        </mesh>
+        <mesh position={[0, 5.72, 0.2]}>
+          <boxGeometry args={[0.09, 0.82, 0.09]} />
+          <meshBasicMaterial color={[1.7, 1.25, 0.7]} toneMapped={false} />
+        </mesh>
+        <mesh position={[0, 5.86, 0.2]}>
+          <boxGeometry args={[0.46, 0.09, 0.09]} />
+          <meshBasicMaterial color={[1.7, 1.25, 0.7]} toneMapped={false} />
+        </mesh>
+      </group>
+      {[-0.95, 0.95].map((x) => (
+        <mesh key={x} geometry={g.rose} material={glow} position={[x, 0.95, g.z + 0.012]} scale={0.85} />
+      ))}
+    </group>
+  )
+}
+
 /* ------------------------------------------------------------- boat -- */
 
 /** a small Fujian fishing boat: raised bow, red rail, painted eyes so it can find its way home */

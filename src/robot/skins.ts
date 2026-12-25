@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import type { L } from '../i18n/types'
+import type { SkinId } from './ids'
 
 /**
  * One robot, four faces. "mowtwo" sounds like 猫兔 (cat, rabbit); its maker was born in a
@@ -10,12 +10,11 @@ import type { L } from '../i18n/types'
  * parts built here, and repaints it. Every part has an `out`, so new parts take part in the
  * site's explode / reassemble animation like the original ones.
  */
-export const SKIN_IDS = ['m2', 'cat', 'rabbit', 'tiger'] as const
-export type SkinId = (typeof SKIN_IDS)[number]
+export { SKIN_IDS, type SkinId } from './ids'
 export type Finish = 'shell' | 'trim' | 'dark' | 'glow' | 'accent'
 type V3 = [number, number, number]
 export type Extra = { name: string; geo: THREE.BufferGeometry; finish: Finish; at: V3; rot?: V3; out: V3; /** ears twitch about their root */ ear?: 1 | -1 }
-export type Skin = { id: SkinId; name: L; shell: string; trim: string; dark: string; accent: string; eye: string; /** GLSL: how much of `accent` to paint at mask position p */ marks?: string; hide: string[]; extras: Extra[] }
+export type Skin = { id: SkinId; shell: string; trim: string; dark: string; accent: string; eye: string; /** painted markings: 0 none, 1 tabby, 2 tiger stripes */ marks: number; hide: string[]; extras: Extra[] }
 
 const ANTENNAS = ['Antenna_C', 'Antenna_L', 'Antenna_R']
 type P2 = [number, number]
@@ -127,21 +126,28 @@ const TABBY = /* glsl */ `
 let cache: Record<SkinId, Skin> | undefined
 export const skins = () =>
   (cache ??= {
-    m2: { id: 'm2', name: { en: 'M2', zh: 'M2 原装' }, shell: '#dcebf2', trim: '#8ea5b1', dark: '#0a0f17', accent: '#8ea5b1', eye: '#5fe6ff', hide: [], extras: [] },
-    cat: { id: 'cat', name: { en: 'Mow the cat', zh: '猫' }, shell: '#3a4152', trim: '#c7ccd8', dark: '#0b0d14', accent: '#8b94ab', eye: '#b9ff4a', marks: TABBY, hide: ANTENNAS, extras: cat() },
-    rabbit: { id: 'rabbit', name: { en: 'Two the rabbit', zh: '兔' }, shell: '#fbf4f4', trim: '#d9b9bf', dark: '#1a0f16', accent: '#ff9db0', eye: '#ff5c8a', hide: ANTENNAS, extras: rabbit() },
-    tiger: { id: 'tiger', name: { en: 'Tiger', zh: '虎' }, shell: '#ff8a1e', trim: '#fff1d8', dark: '#17110f', accent: '#17110f', eye: '#ffd23d', marks: STRIPES, hide: ANTENNAS, extras: tiger() },
+    m2: { id: 'm2', shell: '#dcebf2', trim: '#8ea5b1', dark: '#0a0f17', accent: '#8ea5b1', eye: '#5fe6ff', marks: 0, hide: [], extras: [] },
+    cat: { id: 'cat', shell: '#475069', trim: '#c7ccd8', dark: '#0b0d14', accent: '#8b94ab', eye: '#74ff5e', marks: 1, hide: ANTENNAS, extras: cat() },
+    rabbit: { id: 'rabbit', shell: '#fbf4f4', trim: '#d9b9bf', dark: '#1a0f16', accent: '#ff9db0', eye: '#ff5c8a', marks: 0, hide: ANTENNAS, extras: rabbit() },
+    tiger: { id: 'tiger', shell: '#ff8a1e', trim: '#fff1d8', dark: '#17110f', accent: '#17110f', eye: '#ffd23d', marks: 2, hide: ANTENNAS, extras: tiger() },
   })
 
-/** paint a skin's markings by position, on any standard material (the mask has no UVs) */
-export function paintMarks(mat: THREE.Material, marks: string, accent: THREE.Color, amount: { value: number }) {
+export type Paint = { accent: { value: THREE.Color }; kind: { value: number }; amount: { value: number } }
+export const newPaint = (skin?: Skin): Paint => ({ accent: { value: new THREE.Color(skin?.accent ?? '#000') }, kind: { value: skin?.marks ?? 0 }, amount: { value: 1 } })
+
+/**
+ * Paint markings by position (the mask has no UVs). Both patterns live in one shader and a
+ * uniform picks, so changing faces never compiles anything.
+ */
+export function paintMarks(mat: THREE.Material, paint: Paint) {
   mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uAccent = { value: accent }
-    shader.uniforms.uMarks = amount
+    shader.uniforms.uAccent = paint.accent
+    shader.uniforms.uKind = paint.kind
+    shader.uniforms.uMarks = paint.amount
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMask;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMask = position;')
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vMask;\nuniform vec3 uAccent;\nuniform float uMarks;\nfloat marks(vec3 p) {${marks}\n}`)
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, uAccent, marks(vMask) * uMarks);')
+      .replace('#include <common>', `#include <common>\nvarying vec3 vMask;\nuniform vec3 uAccent;\nuniform float uKind;\nuniform float uMarks;\nfloat tabby(vec3 p) {${TABBY}\n}\nfloat stripes(vec3 p) {${STRIPES}\n}`)
+      .replace('#include <color_fragment>', '#include <color_fragment>\nif (uKind > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, uAccent, (uKind > 1.5 ? stripes(vMask) : tabby(vMask)) * uMarks);')
   }
-  mat.customProgramCacheKey = () => marks
+  mat.customProgramCacheKey = () => 'mask-marks'
 }

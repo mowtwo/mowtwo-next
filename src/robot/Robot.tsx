@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import * as THREE from 'three'
 import { useGLTF } from '@react-three/drei'
-import { type Finish, paintMarks, type SkinId, skins } from './skins'
+import { type Finish, newPaint, paintMarks, type SkinId, skins } from './skins'
 
 const MASK_URL = '/models/m2-mask.glb'
 const DRACO_PATH = '/draco/'
@@ -36,7 +36,7 @@ export function useRobot(id: SkinId): RobotModel {
     const skin = skins()[id]
     const shell = new THREE.MeshPhysicalMaterial({ color: skin.shell, metalness: 0.35, roughness: 0.3, clearcoat: 0.7, clearcoatRoughness: 0.22 })
     const helmet = shell.clone()
-    if (skin.marks) paintMarks(helmet, skin.marks, new THREE.Color(skin.accent), { value: 1 })
+    paintMarks(helmet, newPaint(skin))
     const trim = new THREE.MeshPhysicalMaterial({ color: skin.trim, metalness: id === 'm2' ? 0.75 : 0.4, roughness: 0.28 })
     const dark = new THREE.MeshStandardMaterial({ color: skin.dark, metalness: 0.85, roughness: 0.34 })
     const visor = new THREE.MeshPhysicalMaterial({ color: '#020409', metalness: 0.9, roughness: 0.07, clearcoat: 1 })
@@ -44,14 +44,17 @@ export function useRobot(id: SkinId): RobotModel {
     const eyeMat = new THREE.MeshStandardMaterial({ color: skin.eye, emissive: skin.eye, emissiveIntensity: 1.6, toneMapped: false })
     const finish: Record<Finish, THREE.Material> = { shell, trim, dark, accent, glow: eyeMat }
     const model = scene.clone(true) as THREE.Group
+    model.rotation.set(0, 0, 0)
     const eyes: THREE.Object3D[] = []
     const top: THREE.Object3D[] = []
     const gone: THREE.Object3D[] = []
     model.traverse((o) => {
       const m = o as THREE.Mesh
       if (!m.isMesh) return
-      if (skin.hide.includes(o.name)) return void gone.push(o)
+      if (skin.hide.includes(o.name) || o.userData.skin) // userData.skin: parts the main World added to the shared original
+        return void gone.push(o)
       m.material = o.name.startsWith('Eye') ? eyeMat : o.name === 'Visor' ? visor : o.name === 'Skull' ? dark : o.name === 'Helmet' ? helmet : o.name.startsWith('Cheek') ? trim : shell
+      o.visible = true
       // the main World may be animating the shared original: start from the assembled pose
       const home = HOME[o.name]
       if (home) o.position.set(...home)

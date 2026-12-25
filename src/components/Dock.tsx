@@ -1,14 +1,35 @@
 import { useEffect, useState } from 'react'
 import { currentEggs, type Egg } from '../eggs'
 import { useLocale } from '../i18n/context'
+import { SKIN_NAMES, type SkinId } from '../robot/ids'
+import { chooseSkin, nextSkin, useSkin } from '../robot/store'
 
 /** touch screens show the egg's name once per visit, not every time the dock comes back */
 let greeted = false
+
+/** the mask in outline, with the top of whichever face comes next */
+const TOPS: Record<SkinId, string> = {
+  m2: 'M12 6.5V2.5M6.5 7 5 3.5M17.5 7 19 3.5',
+  cat: 'M5.5 9 5 2.8 9.5 6.6M18.5 9 19 2.8 14.5 6.6',
+  rabbit: 'M8 7 7 1.2Q9.6.2 10.5 6.5M13.5 6.5 14 2.5l5-.3 1 2.3-4.3 0.5-.2 2',
+  tiger: 'M5.8 8.5A2.6 2.6 0 1 1 9.3 6.3M18.2 8.5A2.6 2.6 0 1 0 14.7 6.3',
+}
+function Face({ id }: { id: SkinId }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d={TOPS[id]} />
+      <path d="M5.5 9 9.5 6.6 12 9l2.5-2.4L18.5 9v6.5L12 21.5 5.5 15.5Z" />
+      <path d="m8 12.3 2.4 1.2M16 12.3l-2.4 1.2" />
+    </svg>
+  )
+}
 
 /** Quiet corner entries: other places to go, plus the festival egg while there is one. */
 export default function Dock({ onEgg }: { onEgg: (egg: Egg) => void }) {
   const { t } = useLocale()
   const [eggs] = useState(currentEggs)
+  const next = nextSkin(useSkin())
+  const face = { en: `Turn into ${SKIN_NAMES[next].en}`, zh: `换脸：${SKIN_NAMES[next].zh}` }
   const [hello] = useState(() => !greeted)
   useEffect(() => {
     greeted = true
@@ -22,6 +43,10 @@ export default function Dock({ onEgg }: { onEgg: (egg: Egg) => void }) {
         </svg>
         <span className="dock-name">{t({ en: 'Giggle Lab', zh: 'Giggle Lab 小玩具' })}</span>
       </a>
+      <button className="dock-item" onClick={() => chooseSkin(next)} aria-label={t(face)}>
+        <Face id={next} />
+        <span className="dock-name">{t(face)}</span>
+      </button>
       {eggs.map((egg) => (
         <button key={egg.id} className={`dock-item egg ${hello ? 'hello' : ''}`} onClick={() => onEgg(egg)} aria-label={t(egg.name)}>
           {egg.icon}

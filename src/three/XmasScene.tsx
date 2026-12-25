@@ -3,12 +3,15 @@ import { Environment, Lightformer, useGLTF } from '@react-three/drei'
 import { Bloom, EffectComposer, Noise } from '@react-three/postprocessing'
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { DRACO_PATH, rng, softDot, type Time, useMask, useWarmup, WARM_FRAMES } from '../eggs/parts'
+import { DRACO_PATH, rng, softDot, type Time, useWarmup, WARM_FRAMES } from '../eggs/parts'
+import { Actor } from '../robot/Actor'
+import { Church, StoneHouse } from '../spring/Village'
 import { at, BAR, BEAT, clamp01, CUE, outBack, outBounce, smooth, span } from '../xmas/timeline'
 
 /**
  * The Christmas short. Props are modelled in Sculta (sculta/xmas.sculta → xmas.glb),
- * the guest star is the site's own mask. Everything is a pure function of the
+ * the guests are the site's own robots. It plays on Pingtan island, whose first church
+ * goes back to the 1870s; it hardly ever snows there, which is the point of the caption. Everything is a pure function of the
  * scene clock `time.current`, so picture and music share one timeline.
  */
 
@@ -403,58 +406,103 @@ function stripes(shader: THREE.WebGLProgramParametersWithUniforms) {
     )
 }
 
-/** the site's mask drops by, and gets a hat */
-function Guest({ geos, time, narrow }: { geos: Geos; time: Time; narrow: boolean }) {
-  const root = useRef<THREE.Group>(null)
-  const hat = useRef<THREE.Group>(null)
-  const { model, eyes, eyeMat, antenna } = useMask()
-
-  useFrame(() => {
-    const t = time.current
-    const g = root.current
-    const h = hat.current
-    if (!g || !h) return
-    const k = outBack(span(t, CUE.mask, CUE.mask + 1.6))
-    g.visible = t > at(CUE.mask)
-    const home = narrow ? [0, -1.25, 2.5] : [-2.35, -1.02, 1.25]
-    g.position.set(home[0] - (1 - k) * 4, home[1] + (1 - k) * 2.4 + Math.sin(t * 1.6) * 0.05, home[2])
-    g.scale.setScalar(narrow ? 0.4 : 0.58)
-
-    // looks up at the tree, turns to the viewer when the hat lands, nods along
-    const face = smooth(span(t, CUE.hat - 0.6, CUE.hat + 0.6))
-    const landed = t - at(CUE.hat + 0.5)
-    const thump = landed > 0 ? Math.exp(-landed * 5) * Math.cos(landed * 16) : 0
-    const nod = t > at(CUE.hat + 1) ? Math.sin((t / BEAT) * Math.PI) : 0
-    const away = narrow ? 0.25 : 0.75
-    g.rotation.set(-0.12 * (1 - face) + thump * 0.18 + nod * 0.035, THREE.MathUtils.lerp(away, narrow ? 0 : 0.3, face) - (1 - k) * 3, nod * 0.05)
-
-    const drop = span(t, CUE.hat - 0.5, CUE.hat + 0.5)
-    h.visible = drop > 0
-    h.position.set(0.1, 0.72 + (1 - drop * drop) * 3.2, -0.42)
-    h.rotation.set(0.04 + thump * 0.1, (1 - drop) * 5, -0.12 + thump * 0.08)
-    h.scale.set(1.5 + thump * 0.08, 1.45 - thump * 0.2, 1.5 + thump * 0.08)
-    if (antenna) antenna.scale.setScalar(1 - smooth(span(t, CUE.hat - 0.4, CUE.hat + 0.3)) * 0.999)
-
-    const blink = Math.abs(((t + 0.6) % 3.1) - 0.08) < 0.08 ? 0.1 : 1
-    for (const e of eyes) e.scale.y = blink
-    eyeMat.emissiveIntensity = 1.4 + Math.exp(-((t / BEAT) % 1) * 3) * 0.8
-  })
-
+function SantaHat({ geos }: { geos: Geos }) {
   return (
-    <group ref={root} visible={false}>
-      <primitive object={model} />
-      <group ref={hat} visible={false}>
-        <mesh geometry={geos.HatCone}>
-          <meshStandardMaterial color="#c4182a" roughness={0.75} />
-        </mesh>
-        <mesh geometry={geos.HatBrim}>
-          <meshStandardMaterial color="#f4f7fb" roughness={0.95} />
-        </mesh>
-        <mesh geometry={geos.HatPom}>
-          <meshStandardMaterial color="#f4f7fb" roughness={0.95} />
-        </mesh>
-      </group>
-    </group>
+    <>
+      <mesh geometry={geos.HatCone}>
+        <meshStandardMaterial color="#c4182a" roughness={0.75} />
+      </mesh>
+      <mesh geometry={geos.HatBrim}>
+        <meshStandardMaterial color="#f4f7fb" roughness={0.95} />
+      </mesh>
+      <mesh geometry={geos.HatPom}>
+        <meshStandardMaterial color="#f4f7fb" roughness={0.95} />
+      </mesh>
+    </>
+  )
+}
+
+/** the whole family: M2 gets a hat, cat and tiger take the other side, the rabbit peeks round the tree */
+function Cast({ geos, time, narrow }: { geos: Geos; time: Time; narrow: boolean }) {
+  const hat = useRef<THREE.Group>(null)
+  const beat = (t: number) => Math.sin((t / BEAT) * Math.PI)
+  const cheer = (t: number, phase: number) => (t > at(CUE.star) ? Math.abs(Math.sin((t / BEAT / 4 + phase) * Math.PI)) * 0.16 : 0)
+  const up = (t: number) => smooth(span(t, CUE.starFall, CUE.star)) * 0.16
+  return (
+    <>
+      <Actor
+        id="m2"
+        time={time}
+        beat={BEAT}
+        move={(g, t) => {
+          const k = outBack(span(t, CUE.mask, CUE.mask + 1.6))
+          g.visible = t > at(CUE.mask)
+          const home = narrow ? [-0.55, -1.25, 2.5] : [-2.35, -1.02, 1.25]
+          g.position.set(home[0] - (1 - k) * 4, home[1] + (1 - k) * 2.4 + Math.sin(t * 1.6) * 0.05, home[2])
+          g.scale.setScalar(narrow ? 0.38 : 0.58)
+          // looks up at the tree, turns to the viewer when the hat lands, nods along
+          const face = smooth(span(t, CUE.hat - 0.6, CUE.hat + 0.6))
+          const landed = t - at(CUE.hat + 0.5)
+          const thump = landed > 0 ? Math.exp(-landed * 5) * Math.cos(landed * 16) : 0
+          const nod = t > at(CUE.hat + 1) ? beat(t) : 0
+          g.rotation.set(-0.12 * (1 - face) + thump * 0.18 + nod * 0.035, THREE.MathUtils.lerp(narrow ? 0.25 : 0.75, narrow ? 0.12 : 0.3, face) - (1 - k) * 3, nod * 0.05)
+          const h = hat.current
+          if (!h) return
+          const drop = span(t, CUE.hat - 0.5, CUE.hat + 0.5)
+          h.visible = drop > 0
+          h.position.set(0.1, 0.72 + (1 - drop * drop) * 3.2, -0.42)
+          h.rotation.set(0.04 + thump * 0.1, (1 - drop) * 5, -0.12 + thump * 0.08)
+          h.scale.set(1.5 + thump * 0.08, 1.45 - thump * 0.2, 1.5 + thump * 0.08)
+          g.getObjectByName('Antenna_C')?.scale.setScalar(1 - smooth(span(t, CUE.hat - 0.4, CUE.hat + 0.3)) * 0.999)
+        }}
+      >
+        <group ref={hat} visible={false}>
+          <SantaHat geos={geos} />
+        </group>
+      </Actor>
+      <Actor
+        id="tiger"
+        time={time}
+        beat={BEAT}
+        move={(g, t) => {
+          const k = outBack(span(t, 13, 14.4))
+          g.visible = t > at(13)
+          const home = narrow ? [0.72, -1.42, 2.7] : [2.05, -0.72, 0.1]
+          g.position.set(home[0] + (1 - k) * 4, home[1] + (1 - k) * 1.6 + Math.sin(t * 1.5 + 1) * 0.04 + cheer(t, 0.3), home[2])
+          g.scale.setScalar(narrow ? 0.32 : 0.46)
+          g.rotation.set(beat(t) * 0.03 - up(t), -0.38 + (1 - k) * 3, beat(t) * 0.05)
+        }}
+      />
+      <Actor
+        id="cat"
+        time={time}
+        beat={BEAT}
+        move={(g, t) => {
+          // sits on the gold present, then the green one
+          const k = outBounce(span(t, 14.5, 15.7))
+          g.visible = t > at(14.5)
+          const home = narrow ? [-0.98, -0.1, 1.0] : [-1.62, -0.98, -0.35]
+          g.position.set(home[0], home[1] + (1 - k) * 3.4 + cheer(t, 0.6) * 0.6, home[2])
+          g.scale.setScalar(narrow ? 0.3 : 0.33)
+          g.rotation.set(-up(t) * 1.4, 0.32 + Math.sin(t * 0.8) * 0.12, -beat(t) * 0.05)
+        }}
+      />
+      <Actor
+        id="rabbit"
+        time={time}
+        beat={BEAT}
+        move={(g, t) => {
+          // leans out from behind the tree, ducks back, then stays
+          const peek = smooth(span(t, 10, 10.8)) * (1 - smooth(span(t, 11.2, 11.8))) * 0.75
+          const k = Math.max(peek, outBack(span(t, 16, 17)))
+          g.visible = t > at(10)
+          const home = narrow ? [1.0, 0.05, 0.9] : [1.2, 0.35, -0.5]
+          g.position.set(0.1 + (home[0] - 0.1) * k, home[1] + cheer(t, 0.9), home[2] - (1 - k) * 0.6)
+          g.scale.setScalar(narrow ? 0.29 : 0.36)
+          g.rotation.set(-up(t), -0.3, -0.3 * k + beat(t) * 0.04)
+        }}
+      />
+    </>
   )
 }
 
@@ -493,7 +541,7 @@ const LAMP = { pos: [4, 2.5, 5] as const, color: '#ffb678', power: 26 }
 const WARM = { color: '#ffb066', wide: [0.7, GROUND + 1.7, 2.7] as const, narrow: [1.6, GROUND + 3.4, 3.2] as const }
 const STAR_COLOR = '#ffd08a'
 /** light the reflection panels add on top (linear RGB), matched against the live-lit version */
-const FILL = { snow: [0.0585, 0.057, 0.062] as const, forest: [0.008, 0.012, 0.019] as const }
+const FILL = { snow: [0.0585, 0.057, 0.062] as const }
 
 /** live strength of the two animated lights, written by Tree / Star each frame */
 type Glow = { warm: { value: number }; star: { value: number } }
@@ -554,45 +602,70 @@ function snowfield() {
     const x = Math.sign(p.getX(i)) * Math.pow(Math.abs(p.getX(i)), 2) * 30
     const z = Math.sign(p.getZ(i)) * Math.pow(Math.abs(p.getZ(i)), 2) * 20
     const far = clamp01((Math.hypot(x, z) - 3.2) / 8) // flat stage, rolling drifts around it
-    p.setXYZ(i, x, GROUND + (Math.sin(x * 0.55 + z * 0.2) * 0.45 + Math.sin(z * 0.7 - x * 0.25) * 0.35 + 0.35) * far, z)
+    p.setXYZ(i, x, GROUND + (Math.sin(x * 0.55 + z * 0.2) * 0.45 + Math.sin(z * 0.7 - x * 0.25) * 0.35 + 0.35) * far * clamp01((z + 13) / 4) - clamp01((-9.5 - z) / 3) * 0.6, z)
   }
   g.computeVertexNormals()
   return g
 }
 
-/** 26 background trees merged into one mesh with flat per-face normals */
-function forest(geos: Geos) {
-  const TREES = 26
-  const rand = rng(41)
-  const d = new THREE.Object3D()
-  const tiers = ['Tier1', 'Tier2', 'Tier3'].map((k) => {
-    const g = geos[k]
-    return (g.index ? g.toNonIndexed() : g).attributes.position
+/** Pingtan behind the tree: granite houses, the church, and the sea with its "blue tears" */
+function Island({ time, narrow }: { time: Time; narrow: boolean }) {
+  const lit = useMemo(() => [0, 1].map(() => new THREE.MeshBasicMaterial({ toneMapped: false })), [])
+  const sea = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        uniforms: { uTime: { value: 0 } },
+        vertexShader: `varying vec3 vP; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+        fragmentShader: /* glsl */ `
+          varying vec3 vP; uniform float uTime;
+          float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+          float noise(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+            return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+          void main() {
+            vec2 p = vP.xz;
+            float n = noise(vec2(p.x * 0.35 + uTime * 0.1, p.y * 1.5 - uTime * 0.35)) + 0.5 * noise(vec2(p.x * 1.3, p.y * 4.0 + uTime * 0.5));
+            float wave = smoothstep(0.85, 1.3, n);
+            // plankton that glows where the water breaks
+            vec3 c = vec3(0.004, 0.014, 0.04) + vec3(0.0, 0.24, 0.62) * wave * smoothstep(-34.0, -14.0, p.y);
+            c = mix(c, vec3(0.006, 0.014, 0.036), smoothstep(-24.0, -38.0, p.y));
+            gl_FragColor = vec4(c, 1.0);
+            #include <colorspace_fragment>
+          }`,
+      }),
+    [],
+  )
+  const water = useRef(sea)
+  useFrame(() => {
+    const t = time.current
+    water.current.uniforms.uTime.value = t
+    // windows light up with the string of lights; the church when the star comes
+    const home = span(t, CUE.lights, CUE.lights + 2)
+    const church = 0.35 * span(t, 6, 8) + 0.65 * span(t, CUE.starFall, CUE.star)
+    lit[0].color.setRGB(0.03 + home * 1.5, 0.03 + home * 0.72, 0.05 + home * 0.22)
+    lit[1].color.setRGB(0.03 + church * 1.9, 0.03 + church * 1.05, 0.05 + church * 0.4)
   })
-  const total = tiers.reduce((a, t) => a + t.count, 0) * TREES
-  const out = new Float32Array(total * 3)
-  const v = new THREE.Vector3()
-  let o = 0
-  for (let i = 0; i < TREES; i++) {
-    const a = Math.PI * (1.02 + (i / (TREES - 1)) * 0.96)
-    const r = 9 + rand() * 6
-    const s = 0.9 + rand() * 1.3
-    d.rotation.y = rand() * TAU
-    d.scale.setScalar(s)
-    tiers.forEach((t, j) => {
-      d.position.set(Math.cos(a) * r * 1.25, GROUND + (0.15 + j * 0.6) * s, Math.sin(a) * r)
-      d.updateMatrix()
-      for (let k = 0; k < t.count; k++, o += 3) v.fromBufferAttribute(t, k).applyMatrix4(d.matrix).toArray(out, o)
-    })
-  }
-  const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.BufferAttribute(out, 3))
-  g.computeVertexNormals()
-  return g
+  const houses: [number, number, number, number, number][] = narrow
+    ? [[-3.3, -5.6, 0.35, 0.95, 8], [3.9, -8.6, -0.35, 1, 5]]
+    : [[-6.6, -4.6, 0.45, 1.15, 8], [-10.4, -8, 0.5, 1.2, 14]] // the right side stays open sea: the title goes there
+  return (
+    <>
+      <mesh material={sea} position={[0, GROUND + 0.02, -30]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[120, 40]} />
+      </mesh>
+      {houses.map(([x, z, r, s, seed]) => (
+        <group key={seed} position={[x, GROUND - 0.06, z]} rotation={[0, r, 0]} scale={s}>
+          <StoneHouse glow={lit[0]} seed={seed} cap />
+        </group>
+      ))}
+      <group position={narrow ? [1.75, GROUND - 0.06, -8.2] : [-3.7, GROUND - 0.06, -8.6]} rotation={[0, narrow ? -0.18 : 0.22, 0]} scale={narrow ? 0.86 : 1.2}>
+        <Church glow={lit[1]} />
+      </group>
+    </>
+  )
 }
 
-function Landscape({ geos, glow, narrow }: { geos: Geos; glow: Glow; narrow: boolean }) {
-  const baked = useMemo(() => [bake(snowfield(), '#b9cdea', FILL.snow, narrow, true), bake(forest(geos), '#17324a', FILL.forest, narrow, false)], [geos, narrow])
+function Landscape({ glow, narrow }: { glow: Glow; narrow: boolean }) {
+  const baked = useMemo(() => [bake(snowfield(), '#b9cdea', FILL.snow, narrow, true)], [narrow])
   const layered = useMemo(
     () => (shader: THREE.WebGLProgramParametersWithUniforms) => {
       shader.uniforms.uWarm = glow.warm
@@ -685,11 +758,12 @@ export default function XmasScene({ time, onTick }: { time: Time; /** runs once 
         <Lightformer form="ring" intensity={1.4} color="#ffc27a" position={[0, 4, -3]} scale={3} target={[0, 0, 0]} />
       </Environment>
       <CameraMove time={time} narrow={narrow} />
-      <Landscape geos={geos} glow={levels} narrow={narrow} />
+      <Landscape glow={levels} narrow={narrow} />
+      <Island time={time} narrow={narrow} />
       <Snow dot={dot} />
       <Tree geos={geos} time={time} dot={dot} narrow={narrow} levels={levels} />
       <Gifts geos={geos} time={time} narrow={narrow} />
-      <Guest geos={geos} time={time} narrow={narrow} />
+      <Cast geos={geos} time={time} narrow={narrow} />
       <EffectComposer multisampling={narrow ? 2 : 4}>
         <Bloom mipmapBlur luminanceThreshold={0.85} luminanceSmoothing={0.2} intensity={0.8} radius={0.65} />
         <Noise opacity={0.03} premultiply />

@@ -4,8 +4,9 @@ import { Bloom, EffectComposer, Noise } from '@react-three/postprocessing'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { DRACO_PATH, rng, softDot, type Time, useMask, useWarmup, WARM_FRAMES } from '../eggs/parts'
+import { DRACO_PATH, rng, softDot, type Time, useWarmup, WARM_FRAMES } from '../eggs/parts'
 import { clamp01, outBack, outBounce, smooth } from '../eggs/timing'
+import { Actor } from '../robot/Actor'
 import { Feast } from '../spring/Feast'
 import { FRONT, GOLD, GROUND, type Live, QUAY, SEA } from '../spring/set'
 import { at, BAR, BEAT, CUE, SHELLS, span } from '../spring/timeline'
@@ -183,45 +184,88 @@ function Hero({ kind, time, narrow, dot }: { kind: Animal; time: Time; narrow: b
   )
 }
 
-/** the site's mask joins the table, and wants the animal's ears too */
-function Guest({ kind, time, narrow }: { kind: Animal; time: Time; narrow: boolean }) {
-  const root = useRef<THREE.Group>(null)
+/**
+ * All four robots come. Phones are narrow, so the crowd stacks upward instead of sideways:
+ * M2 at the table, cat and rabbit on the roof, and the tiger, whose house it is, opens the
+ * door at midnight.
+ */
+function Cast({ kind, time, narrow }: { kind: Animal; time: Time; narrow: boolean }) {
   const horns = useRef<THREE.Group>(null)
-  const { model, eyes, eyeMat } = useMask()
   const crown = useMemo(() => buildCritter(kind).crown, [kind])
-  const antennas = useMemo(() => ['Antenna_C', 'Antenna_L', 'Antenna_R'].map((n) => model.getObjectByName(n)), [model])
-  useFrame(() => {
-    const t = time.current
-    if (!root.current || !horns.current) return
-    const k = outBack(span(t, CUE.mask, CUE.mask + 1.4))
-    root.current.visible = t > at(CUE.mask)
-    const home = narrow ? [1.0, -1.32, 1.2] : [1.75, -1.12, 1.1]
-    const cheer = t > at(CUE.finale) ? Math.abs(Math.sin((t / BEAT / 2 + 0.5) * Math.PI)) * 0.2 : 0
-    root.current.position.set(home[0] + (1 - k) * 5, home[1] + (1 - k) * 2.6 + Math.sin(t * 1.7) * 0.05 + cheer, home[2])
-    root.current.scale.setScalar(narrow ? 0.4 : 0.55)
-    const face = smooth(span(t, CUE.horns - 0.3, CUE.horns + 0.7))
-    const landed = t - at(CUE.horns + 0.5)
-    const thump = landed > 0 ? Math.exp(-landed * 5) * Math.cos(landed * 16) : 0
-    const nod = Math.sin((t / BEAT) * Math.PI)
-    root.current.rotation.set(thump * 0.16 + nod * 0.03 - smooth(span(t, CUE.finale - 0.5, CUE.finale + 0.5)) * 0.12, THREE.MathUtils.lerp(-0.75, -0.22, face) + (1 - k) * 3, nod * 0.045)
-    const drop = span(t, CUE.horns - 0.5, CUE.horns + 0.5)
-    horns.current.visible = drop > 0
-    horns.current.position.set(0, 0.02 + (1 - outBounce(drop)) * 3, -0.3)
-    horns.current.scale.setScalar(1.7 + thump * 0.1)
-    for (const a of antennas) a?.scale.setScalar(1 - smooth(span(t, CUE.horns - 0.4, CUE.horns + 0.2)) * 0.999)
-    const blink = Math.abs(((t + 0.4) % 3.3) - 0.08) < 0.08 ? 0.1 : 1
-    for (const e of eyes) e.scale.y = blink
-    eyeMat.emissiveIntensity = 1.4 + Math.exp(-((t / BEAT) % 1) * 3) * 0.8
-  })
+  const ridge = GROUND + 3.36
+  const cheer = (t: number, phase: number) => (t > at(CUE.finale) ? Math.abs(Math.sin((t / BEAT / 2 + phase) * Math.PI)) : 0)
+  const nod = (t: number) => Math.sin((t / BEAT) * Math.PI)
+  const lookUp = (t: number) => smooth(span(t, CUE.finale - 0.5, CUE.finale + 0.5)) * 0.12
   return (
-    <group ref={root} visible={false}>
-      <primitive object={model} />
-      <group ref={horns} visible={false}>
-        <mesh geometry={crown}>
-          <meshPhysicalMaterial vertexColors metalness={0.35} roughness={0.32} clearcoat={0.6} side={THREE.DoubleSide} />
-        </mesh>
-      </group>
-    </group>
+    <>
+      <Actor
+        id="m2"
+        time={time}
+        beat={BEAT}
+        move={(g, t) => {
+          const k = outBack(span(t, CUE.mask, CUE.mask + 1.4))
+          g.visible = t > at(CUE.mask)
+          const home = narrow ? [1.0, -1.32, 1.2] : [1.75, -1.12, 1.1]
+          g.position.set(home[0] + (1 - k) * 5, home[1] + (1 - k) * 2.6 + Math.sin(t * 1.7) * 0.05 + cheer(t, 0.5) * 0.2, home[2])
+          g.scale.setScalar(narrow ? 0.4 : 0.55)
+          const face = smooth(span(t, CUE.horns - 0.3, CUE.horns + 0.7))
+          const landed = t - at(CUE.horns + 0.5)
+          const thump = landed > 0 ? Math.exp(-landed * 5) * Math.cos(landed * 16) : 0
+          g.rotation.set(thump * 0.16 + nod(t) * 0.03 - lookUp(t), THREE.MathUtils.lerp(-0.75, -0.22, face) + (1 - k) * 3, nod(t) * 0.045)
+          if (!horns.current) return
+          const drop = span(t, CUE.horns - 0.5, CUE.horns + 0.5)
+          horns.current.visible = drop > 0
+          horns.current.position.set(0, 0.02 + (1 - outBounce(drop)) * 3, -0.3)
+          horns.current.scale.setScalar(1.7 + thump * 0.1)
+          const gone = 1 - smooth(span(t, CUE.horns - 0.4, CUE.horns + 0.2)) * 0.999
+          for (const n of ['Antenna_C', 'Antenna_L', 'Antenna_R']) g.getObjectByName(n)?.scale.setScalar(gone)
+        }}
+      >
+        <group ref={horns} visible={false}>
+          <mesh geometry={crown}>
+            <meshPhysicalMaterial vertexColors metalness={0.35} roughness={0.32} clearcoat={0.6} side={THREE.DoubleSide} />
+          </mesh>
+        </group>
+      </Actor>
+      <Actor
+        id="cat"
+        time={time}
+        beat={BEAT}
+        move={(g, t) => {
+          // walks along the ridge and settles
+          const k = smooth(span(t, 1.5, 3.4))
+          g.visible = t > at(1.5)
+          g.position.set(THREE.MathUtils.lerp(-2.2, narrow ? -0.95 : -1.25, k), ridge + 0.22 + Math.abs(Math.sin(k * 9)) * 0.1 * (1 - k) + cheer(t, 0) * 0.16, FRONT - 1.05)
+          g.scale.setScalar(0.36)
+          g.rotation.set(0.14 - lookUp(t) * 1.5, THREE.MathUtils.lerp(1.1, 0.16, k) + Math.sin(t * 0.7) * 0.12, nod(t) * 0.05)
+        }}
+      />
+      <Actor
+        id="rabbit"
+        time={time}
+        beat={BEAT}
+        move={(g, t) => {
+          // pops up from behind the ridge
+          const k = outBack(span(t, 5, 5.7))
+          g.visible = t > at(5)
+          g.position.set(narrow ? 0.95 : 1.25, ridge - 1.1 + 1.32 * k + cheer(t, 0.5) * 0.26, FRONT - 1.15)
+          g.scale.setScalar(0.34)
+          g.rotation.set(0.14 - lookUp(t) * 1.5, -0.2 + Math.sin(t * 0.8 + 2) * 0.12, -nod(t) * 0.05)
+        }}
+      />
+      <Actor
+        id="tiger"
+        time={time}
+        beat={BEAT}
+        move={(g, t) => {
+          const k = outBack(span(t, CUE.crackers + 0.3, CUE.crackers + 1.3))
+          g.visible = t > at(CUE.crackers + 0.2)
+          g.position.set(0, GROUND + 1.0 + k * 0.62 + cheer(t, 0.25) * 0.1 + Math.sin(t * 1.9) * 0.02, FRONT - 0.5 + k * 0.62)
+          g.scale.setScalar(0.18 + 0.17 * k)
+          g.rotation.set(-lookUp(t), Math.sin(t * 0.9) * 0.16, nod(t) * 0.06)
+        }}
+      />
+    </>
   )
 }
 
@@ -530,7 +574,7 @@ export default function SpringScene({ time, onTick }: { time: Time; onTick: (t: 
       <Feast time={time} narrow={narrow} />
       <Lanterns geos={geos} time={time} live={live} narrow={narrow} dot={dot} />
       <Hero kind={kind} time={time} narrow={narrow} dot={dot} />
-      <Guest kind={kind} time={time} narrow={narrow} />
+      <Cast kind={kind} time={time} narrow={narrow} />
       <Crackers geos={geos} time={time} />
       <Rain geo={geos.Coin} time={time} narrow={narrow} count={26} seed={88} size={0.5}>
         <meshStandardMaterial color="#ffc658" metalness={0.8} roughness={0.28} emissive="#7a4205" emissiveIntensity={0.6} />

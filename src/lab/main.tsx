@@ -15,6 +15,7 @@ const cols = only ? 1 : 6
 const asleep = q.has('sleep')
 const yaw = Number(q.get('yaw') ?? -0.35)
 
+// oxlint-disable-next-line react/only-export-components
 function Robot({ id }: { id: SkinId }) {
   return <primitive object={useRobot(id).model} />
 }

@@ -3,6 +3,8 @@ import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { createEraSample, sampleEra } from '../story/eras'
+import { currentSkin } from '../robot/store'
+import { newPaint, paintMarks, skins, SKIN_IDS, type SkinId } from '../robot/skins'
 import type { Story } from '../story/useStory'
 
 /**
@@ -59,6 +61,8 @@ type Part = {
   out: THREE.Vector3
   seed: number
   isEye: boolean
+  /** which faces show this part */
+  skins: readonly SkinId[]
 }
 
 const smooth = (a: number, b: number, x: number) => THREE.MathUtils.smoothstep(x, a, b)
@@ -75,6 +79,8 @@ export default function ModelSlot({ emissiveRef, storyRef, pulseRef, hoverRef, i
         clearcoat: 0.7,
         clearcoatRoughness: 0.22,
       }),
+      helmet: new THREE.MeshPhysicalMaterial({ metalness: 0.35, roughness: 0.3, clearcoat: 0.7, clearcoatRoughness: 0.22 }),
+      accent: new THREE.MeshPhysicalMaterial({ metalness: 0.2, roughness: 0.4, clearcoat: 0.4 }),
       trim: new THREE.MeshPhysicalMaterial({ color: '#8ea5b1', metalness: 0.75, roughness: 0.28 }),
       back: new THREE.MeshStandardMaterial({ color: '#0a0f17', metalness: 0.85, roughness: 0.34 }),
       visor: new THREE.MeshPhysicalMaterial({
@@ -95,14 +101,34 @@ export default function ModelSlot({ emissiveRef, storyRef, pulseRef, hoverRef, i
     [],
   )
 
+  const paint = useMemo(() => newPaint(), [])
+
   const parts = useMemo(() => {
     const list: Part[] = []
+    paintMarks(mats.helmet, paint)
+    const finish = { shell: mats.shell, trim: mats.trim, dark: mats.back, glow: mats.eye, accent: mats.accent }
+    for (const id of SKIN_IDS)
+      for (const e of skins()[id].extras) {
+        const name = `${id}:${e.name}`
+        if (scene.getObjectByName(name)) continue // kept from an earlier mount
+        const m = new THREE.Mesh(e.geo, finish[e.finish])
+        m.name = name
+        m.userData = { skin: id, finish: e.finish, out: e.out }
+        m.position.set(...e.at)
+        if (e.rot) m.rotation.set(...e.rot)
+        scene.add(m)
+      }
     scene.traverse((o) => {
       const mesh = o as THREE.Mesh
       if (!mesh.isMesh) return
       const name = o.name
+      const extra = o.userData as { skin?: SkinId; finish?: keyof typeof finish; out?: [number, number, number] }
       const isEye = name.startsWith('Eye')
-      mesh.material = isEye
+      mesh.material = extra.finish
+        ? finish[extra.finish]
+        : name === 'Helmet'
+          ? mats.helmet
+          : isEye
         ? mats.eye
         : name === 'Visor'
           ? mats.visor
@@ -111,7 +137,7 @@ export default function ModelSlot({ emissiveRef, storyRef, pulseRef, hoverRef, i
             : name.startsWith('Cheek')
               ? mats.trim
               : mats.shell
-      const out = EXPLODE[name] ?? [0, 0, 0]
+      const out = extra.out ?? EXPLODE[name] ?? [0, 0, 0]
       list.push({
         obj: o,
         base: o.position.clone(),
@@ -119,19 +145,28 @@ export default function ModelSlot({ emissiveRef, storyRef, pulseRef, hoverRef, i
         out: new THREE.Vector3(...out),
         seed: list.length * 1.7 + 0.3,
         isEye,
+        skins: extra.skin ? [extra.skin] : SKIN_IDS.filter((id) => !skins()[id].hide.includes(name)),
       })
     })
     return list
-  }, [scene, mats])
+  }, [scene, mats, paint])
 
+  // changing faces: one full turn, and the new face is on by the time it comes round (a Gemini has two)
+  const root = useRef<THREE.Group>(null)
+  const shown = useRef<SkinId>(currentSkin())
+  const turn = useRef(1)
+  const target = useMemo(() => ({ shell: new THREE.Color(), trim: new THREE.Color(), eye: new THREE.Color(), accent: new THREE.Color() }), [])
+  const tint = useRef(paint)
   const nextBlink = useRef(2.5)
   // mutated every frame, so held in refs rather than read off the memoised object
   const eyeMat = useRef(mats.eye)
   const shellMat = useRef(mats.shell)
   const trimMat = useRef(mats.trim)
+  const helmetMat = useRef(mats.helmet)
+  const accentMat = useRef(mats.accent)
   const sample = useMemo(() => createEraSample(), [])
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock, size: view }, dt) => {
     const t = clock.elapsedTime
     const era = storyRef.current.view
     const sinceClick = (performance.now() - pulseRef.current) / 1000
@@ -142,17 +177,41 @@ export default function ModelSlot({ emissiveRef, storyRef, pulseRef, hoverRef, i
     const intro = 1 - Math.pow(1 - introRef.current, 3)
     const dormant = dormantRef.current
     const breathe = 0.32 + Math.sin(t * 0.9) * 0.06
-    const ex = Math.max(Math.sin(Math.PI * smooth(0.05, 0.95, frac)) * 0.85, (1 - intro) * 2.4, dormant * breathe)
+    if (turn.current >= 1 && currentSkin() !== shown.current) turn.current = 0
+    if (turn.current < 1) {
+      turn.current = Math.min(1, turn.current + dt / 1.1)
+      if (turn.current >= 0.5) shown.current = currentSkin()
+    }
+    const flip = Math.sin(turn.current * Math.PI)
+    if (root.current) {
+      root.current.rotation.y = smooth(0, 1, turn.current) * Math.PI * 2
+      // long ears: sit lower and smaller so they stay clear of the headings
+      const tall = shown.current === 'rabbit' ? 1 : 0
+      const size = THREE.MathUtils.damp(root.current.scale.x, 1 - tall * 0.24, 9, dt)
+      root.current.scale.setScalar(size)
+      root.current.position.y = (size - 1) * (view.width < view.height * 0.8 ? 0.2 : 1.35) // phones have the text below
+    }
+    const ex = Math.max(flip * 0.3, Math.sin(Math.PI * smooth(0.05, 0.95, frac)) * 0.85, (1 - intro) * 2.4, dormant * breathe)
 
     // era look: shell / trim / eyes
     const s = sampleEra(era, sample)
-    shellMat.current.color.copy(s.shell)
+    // the face's own colours come through more as the material gets cleaner: faint in raw iron, full by the end
+    const skin = skins()[shown.current]
+    const k = shown.current === 'm2' ? 0 : THREE.MathUtils.clamp(0.42 + era * 0.13, 0.42, 0.9)
+    shellMat.current.color.copy(s.shell).lerp(target.shell.set(skin.shell), k)
+    helmetMat.current.color.copy(shellMat.current.color)
+    accentMat.current.color.copy(s.trim).lerp(target.accent.set(skin.accent), k)
+    tint.current.accent.value.copy(accentMat.current.color)
+    tint.current.kind.value = skin.marks
     shellMat.current.metalness = s.shellMetal
     shellMat.current.roughness = s.shellRough
     shellMat.current.clearcoat = THREE.MathUtils.clamp(era - 1.5, 0, 1) * 0.7 // iron and brass stay raw
-    trimMat.current.color.copy(s.trim)
-    eyeMat.current.color.copy(s.eye)
-    eyeMat.current.emissive.copy(s.eye)
+    helmetMat.current.metalness = shellMat.current.metalness
+    helmetMat.current.roughness = shellMat.current.roughness
+    helmetMat.current.clearcoat = shellMat.current.clearcoat
+    trimMat.current.color.copy(s.trim).lerp(target.trim.set(skin.trim), k)
+    eyeMat.current.color.copy(s.eye).lerp(target.eye.set(skin.eye), k)
+    eyeMat.current.emissive.copy(eyeMat.current.color)
 
     // blink: a quick squash of both eyes every few seconds
     if (t > nextBlink.current + 0.16) nextBlink.current = t + 2.8 + Math.random() * 3.5
@@ -160,6 +219,8 @@ export default function ModelSlot({ emissiveRef, storyRef, pulseRef, hoverRef, i
     const blink = blinkT > 0 && blinkT < 1 ? 1 - Math.sin(blinkT * Math.PI) * 0.92 : 1
 
     for (const p of parts) {
+      p.obj.visible = p.skins.includes(shown.current)
+      if (!p.obj.visible) continue
       const drift = ex * 0.06
       p.obj.position.set(
         p.base.x + p.out.x * ex + Math.sin(t * 0.7 + p.seed) * drift + (glitch ? (Math.random() - 0.5) * 0.08 * glitch : 0),
@@ -180,7 +241,11 @@ export default function ModelSlot({ emissiveRef, storyRef, pulseRef, hoverRef, i
     eyeMat.current.emissiveIntensity = THREE.MathUtils.lerp(awake, asleep, dormant)
   })
 
-  return <primitive object={scene} />
+  return (
+    <group ref={root}>
+      <primitive object={scene} />
+    </group>
+  )
 }
 
 useGLTF.preload(MODEL_URL, DRACO_PATH)

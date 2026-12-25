@@ -651,3 +651,71 @@
     background: #0c2a55;
   }
 }
+
+/* the name of whatever the mouse is on */
+.base .base-tip {
+  margin-left: 12px;
+  pointer-events: none;
+}
+
+/* the console on the big screen: the picture is in the room, only words and thumbs are here */
+.base-play {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+.base-play > p {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(26px + env(safe-area-inset-top));
+  margin: 0;
+  text-align: center;
+  letter-spacing: 0.14em;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.base-play > small {
+  position: absolute;
+  left: 60px;
+  right: 60px;
+  bottom: calc(30px + env(safe-area-inset-bottom));
+  text-align: center;
+  font-size: 14px;
+  opacity: 0.85;
+  pointer-events: none;
+}
+.base-play > button.base-x {
+  top: calc(18px + env(safe-area-inset-top));
+  right: calc(18px + env(safe-area-inset-right));
+}
+.base-play > div {
+  position: absolute;
+  bottom: calc(56px + env(safe-area-inset-bottom));
+  display: grid;
+  place-items: center;
+  height: 92px;
+  border: 0.5px solid;
+  touch-action: none;
+  box-shadow: 0 0 10px var(--glow), inset 0 0 14px var(--glow);
+}
+.base-play > div.on {
+  box-shadow: 0 0 18px var(--glow), inset 0 0 34px var(--glow);
+}
+.base-play > .pad {
+  left: calc(22px + env(safe-area-inset-left));
+  grid-template-columns: 1fr 1fr;
+  width: 168px;
+  border-radius: 46px;
+}
+.base-play > .jump {
+  right: calc(26px + env(safe-area-inset-right));
+  width: 92px;
+  border-radius: 50%;
+}
+.base-play .pad svg {
+  opacity: 0.6;
+}
+.base-play .pad svg.on {
+  opacity: 1;
+}

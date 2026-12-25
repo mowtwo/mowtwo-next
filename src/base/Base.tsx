@@ -9,7 +9,9 @@ import { BASE_SEO } from '../data/seo'
 import { AREAS, PODS, STARS } from './areas/rules'
 import { Light } from './areas/light'
 import Ship from './areas/Ship'
-import { type AreaId, type CardId, Game, type HeroId, type PetId, type Spot, type View } from './game'
+import Arcade from './arcade/Arcade'
+import { Machine } from './arcade/machine'
+import { type AreaId, boxOf, type CardId, closeOf, Game, type HeroId, type PetId, type Spot, type View } from './game'
 import { Helper } from './Helper'
 import { Hero } from './Hero'
 import { Pet } from './Pet'
@@ -17,6 +19,7 @@ import { IDLE_FPS, POWERS, readPower, SPEC, writePower } from './power'
 import { useCloud } from './cloud'
 import { readSave, sameGame, type Save, writeSave } from './save'
 import SavePanel from './SavePanel'
+import { floorAt, Sfx } from './sfx'
 import { tuneFor } from './tunes'
 import './base.css'
 
@@ -45,6 +48,7 @@ const HEAD = 1.25
 function Rig({ game }: { game: Game }) {
   const v = useMemo(() => ({ at: new THREE.Vector3(), eye: new THREE.Vector3(), want: new THREE.Vector3(), look: new THREE.Vector3(), aim: new THREE.Vector3() }), [])
   const last = useRef<unknown>(null)
+  const was = useRef(false)
   useFrame(({ camera, size }, dt) => {
     const cam = camera as THREE.PerspectiveCamera
     game.step(Math.min(dt, 0.05))
@@ -53,12 +57,31 @@ function Rig({ game }: { game: Game }) {
     v.at.set(ox + game.x, oy + game.height, oz + game.z)
     const slim = size.width / size.height < 0.8
     let fov = 60
-    if (view === 'classic') {
+    const near = game.close
+    const head = Math.hypot(cam.position.x - v.at.x, cam.position.y - v.at.y - HEAD, cam.position.z - v.at.z)
+    // out of the way once the camera has come in, and until it has left again
+    game.hidden = !!near && (!!near.fit || head < 4) ? true : game.hidden && head < 1.5 && view !== 'first'
+    if (near) {
+      v.look.set(ox + near.look[0], oy + near.look[1], oz + near.look[2])
+      if (near.fit) {
+        fov = slim ? 60 : 40
+        const { w, h, from } = near.fit
+        const tan = Math.tan((fov / 2) * (Math.PI / 180))
+        const far = Math.max(h / 2 / tan, w / 2 / (tan * (size.width / size.height)))
+        v.want.copy(v.look).addScaledVector(v.aim.set(...from), far)
+      } else {
+        fov = slim ? 72 : 54
+        const [ex, ey, ez] = near.eye!
+        v.want.set(ox + ex, oy + ey, oz + ez)
+      }
+    } else if (view === 'classic') {
       fov = slim ? 34 : 26
       // follow, but stop at the edges so the place fills the screen
-      const d = area.roof ? 21.5 : slim ? 27 : 28
+      const wide = Math.tan((fov / 2) * (Math.PI / 180)) * (size.width / size.height)
+      // a room that nearly fits is shown whole: a picture that holds still is easier to click
+      const d = area.roof ? THREE.MathUtils.clamp((area.half[0] + 1) / wide, 21.5, slim ? 21.5 : 27) : slim ? 27 : 28
       const lim = (h: number, seen: number) => Math.max(0, h - seen)
-      const halfW = Math.tan((fov / 2) * (Math.PI / 180)) * d * (size.width / size.height)
+      const halfW = wide * d
       const lx = lim(area.half[0] + 0.6, halfW)
       v.look.set(ox + THREE.MathUtils.clamp(game.x, -lx, lx), oy + 0.9, oz + THREE.MathUtils.clamp(game.z, -area.half[1] + 5.4, area.half[1] - (area.roof ? 5.3 : 4.4)) - (area.disc ? 2.6 : 0))
       const tilt = area.disc ? 0.5 : 0.6
@@ -87,7 +110,9 @@ function Rig({ game }: { game: Game }) {
     const jump = last.current !== area
     last.current = area
     // first person must not lag behind the mouse
-    const k = jump || (view === 'first' && cam.position.distanceTo(v.want) < 0.4) ? 1 : 1 - Math.exp(-dt * (view === 'classic' ? 5 : 14))
+    const k = jump || (!near && view === 'first' && cam.position.distanceTo(v.want) < 0.4) ? 1 : 1 - Math.exp(-dt * (near || view === 'classic' || was.current ? 5 : 14))
+    // coming back from a close look is as unhurried as going in
+    was.current = !!near || (was.current && cam.position.distanceTo(v.want) > 0.3)
     cam.position.lerp(v.want, k)
     if (jump) cam.userData.look = v.look.clone()
     const l = (cam.userData.look ??= v.look.clone()) as THREE.Vector3
@@ -110,16 +135,17 @@ function Marks({ game }: { game: Game }) {
     if (!m) return
     const t = clock.elapsedTime
     const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
-    m.count = game.area.spots.length
+    m.count = game.close ? 0 : game.area.spots.length
     game.area.spots.forEach((s, i) => {
       const near = game.near === s
+      const over = !near && game.hover === s
       d.position.set(ox + s.x, oy + s.h + Math.sin(t * 2.4 + i) * 0.07, oz + s.z)
       d.rotation.y = t * 1.6
       // near the eye they would fill the view
-      d.scale.setScalar((near ? (game.labelled ? 0.001 : 1.6) : 1) * THREE.MathUtils.clamp((camera.position.distanceTo(d.position) - 0.6) / 9, 0.001, 1)).multiply(TALL)
+      d.scale.setScalar((near ? (game.labelled ? 0.001 : 1.6) : over ? 1.7 : 1) * THREE.MathUtils.clamp((camera.position.distanceTo(d.position) - 0.6) / 9, 0.001, 1)).multiply(TALL)
       d.updateMatrix()
       m.setMatrixAt(i, d.matrix)
-      m.setColorAt(i, near ? on : off)
+      m.setColorAt(i, near || over ? on : off)
     })
     m.instanceMatrix.needsUpdate = true
     if (m.instanceColor) m.instanceColor.needsUpdate = true
@@ -133,10 +159,10 @@ function Marks({ game }: { game: Game }) {
 const TALL = new THREE.Vector3(1, 1.5, 1)
 
 /** keeps the prompt on the page next to the thing it is about */
-function Label({ game, tag }: { game: Game; tag: RefObject<HTMLButtonElement | null> }) {
+function Label({ game, tag, over }: { game: Game; tag: RefObject<HTMLElement | null>; over?: boolean }) {
   const p = useMemo(() => new THREE.Vector3(), [])
   useFrame(({ camera, size }) => {
-    const [el, s] = [tag.current, game.near]
+    const [el, s] = [tag.current, over ? game.hover : game.near]
     if (!el || !s) return
     const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
     p.set(ox + s.x, oy + s.h, oz + s.z).project(camera)
@@ -181,7 +207,7 @@ function You({ game, hero, pet, grown }: { game: Game; hero: HeroId; pet: PetId 
           const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
           g.position.set(ox + game.x, THREE.MathUtils.lerp(g.position.y, oy + game.height, 0.35), oz + game.z)
           g.rotation.y = game.yaw
-          return { pace: game.pace, show: game.view !== 'first' }
+          return { pace: game.pace, show: game.view !== 'first' && !game.hidden }
         }}
       />
       {pet && (
@@ -200,6 +226,7 @@ function You({ game, hero, pet, grown }: { game: Game; hero: HeroId; pet: PetId 
               p.x += dx * k
               p.z += dz * k
             }
+            g.visible = !game.hidden
             g.rotation.y = Math.atan2(dx, dz)
             const hop = Math.min(1, go * 3)
             g.position.set(ox + p.x, oy + Math.abs(Math.sin(t * 9)) * 0.16 * hop + Math.sin(t * 2) * 0.01 + 0.01, oz + p.z)
@@ -214,19 +241,20 @@ function You({ game, hero, pet, grown }: { game: Game; hero: HeroId; pet: PetId 
  * Mouse and touch on the picture itself. By touch it is two thumbs: one that lands on the left
  * walks, any other looks around, both at once. A tap without moving still means "go there".
  */
-type HandsProps = { game: Game; onUse: () => void; pal: React.RefObject<THREE.Vector3>; onPal: () => void; stick: RefObject<HTMLDivElement | null>; onTouch: () => void }
-function Hands({ game, onUse, pal, onPal, stick, onTouch }: HandsProps) {
+type HandsProps = { game: Game; onUse: () => void; pal: React.RefObject<THREE.Vector3>; onPal: () => void; stick: RefObject<HTMLDivElement | null>; onTouch: () => void; onHover: (s: Spot | null) => void }
+function Hands({ game, onUse, pal, onPal, stick, onTouch, onHover }: HandsProps) {
   const { gl, camera, size } = useThree()
-  const st = useRef({ camera, size, onUse, onPal, onTouch })
+  const st = useRef({ camera, size, onUse, onPal, onTouch, onHover })
   useEffect(() => {
-    st.current = { camera, size, onUse, onPal, onTouch }
+    st.current = { camera, size, onUse, onPal, onTouch, onHover }
   })
   useEffect(() => {
     const el = gl.domElement
     const ray = new THREE.Raycaster()
     const [ndc, hit, tmp] = [new THREE.Vector2(), new THREE.Vector3(), new THREE.Vector3()]
     const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0))
-    type Press = { id: number; x: number; y: number; lx: number; ly: number; moved: boolean }
+    const box = new THREE.Box3()
+    type Press = { id: number; x: number; y: number; lx: number; ly: number; moved: boolean; on?: ReturnType<typeof pick> }
     let press: Press | null = null
     let walk: Press | null = null
     const show = (x: number, y: number) => {
@@ -279,6 +307,24 @@ function Hands({ game, onUse, pal, onPal, stick, onTouch }: HandsProps) {
       const ground = ray.ray.intersectPlane(plane, hit)
       let best: Spot | null = null
       let bd = 40
+      // the thing itself comes first: whatever box the ray meets nearest to the eye
+      let bf = Infinity
+      const flatAt = (spot: Spot) => {
+        tmp.set(ox + spot.x, oy + spot.h, oz + spot.z).project(cam)
+        return Math.hypot((tmp.x * 0.5 + 0.5) * s.width - px, (0.5 - tmp.y * 0.5) * s.height - py)
+      }
+      for (const spot of game.area.spots) {
+        const b = boxOf(game.area, spot)
+        box.min.set(ox + b.x - b.w, oy, oz + b.z - b.d)
+        box.max.set(ox + b.x + b.w, oy + b.h, oz + b.z + b.d)
+        const at = ray.ray.intersectBox(box, tmp)
+        if (!at) continue
+        const f = at.distanceTo(cam.position)
+        // two spots on one thing: the nearer light
+        if (f < bf - 0.01 || (best && Math.abs(f - bf) <= 0.01 && flatAt(spot) < flatAt(best))) [best, bf] = [spot, f]
+      }
+      // the light above it is as good as the thing, and wins if the pointer is right on it
+      if (best) bd = 18
       for (const spot of game.area.spots) {
         for (const h of [spot.h, spot.h * 0.55, 0.2]) {
           tmp.set(ox + spot.x, oy + h, oz + spot.z).project(cam)
@@ -298,19 +344,23 @@ function Hands({ game, onUse, pal, onPal, stick, onTouch }: HandsProps) {
         const r = el.getBoundingClientRect()
         // from above there is nothing to look around at: the whole picture is the stick
         if (game.view === 'classic' || (e.clientX - r.left < r.width * 0.5 && e.clientY - r.top > r.height * 0.25)) {
-          walk = { id: e.pointerId, x: e.clientX, y: e.clientY, lx: 0, ly: 0, moved: false }
+          walk = { id: e.pointerId, x: e.clientX, y: e.clientY, lx: 0, ly: 0, moved: false, on: pick(e.clientX, e.clientY) }
           game.thumb = true
           return
         }
       }
       if (press) return
-      press = { id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, moved: false }
+      press = { id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, moved: false, on: pick(e.clientX, e.clientY) }
     }
     const move = (e: PointerEvent) => {
       if (document.pointerLockElement === el) return void (!game.busy && turn(e.movementX, e.movementY, 0.0024))
       if (walk?.id === e.pointerId) return steer(e)
       if (!press || press.id !== e.pointerId) {
-        if (e.pointerType === 'mouse' && e.target === el) el.style.cursor = !game.busy && pick(e.clientX, e.clientY).spot ? 'pointer' : game.view === 'classic' ? 'default' : 'grab'
+        if (e.pointerType === 'mouse') {
+          const over = !game.busy && e.target === el ? pick(e.clientX, e.clientY).spot : null
+          if (over !== game.hover) st.current.onHover((game.hover = over))
+          if (e.target === el) el.style.cursor = over ? 'pointer' : game.view === 'classic' ? 'default' : 'grab'
+        }
         return
       }
       if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) press.moved = true
@@ -320,6 +370,8 @@ function Hands({ game, onUse, pal, onPal, stick, onTouch }: HandsProps) {
     }
     const up = (e: PointerEvent) => {
       let tap: boolean
+      // what was under the finger when it came down: the picture may have moved since
+      const on = (walk?.id === e.pointerId ? walk : press)?.on
       if (walk?.id === e.pointerId) {
         tap = !walk.moved
         rest()
@@ -328,8 +380,14 @@ function Hands({ game, onUse, pal, onPal, stick, onTouch }: HandsProps) {
         press = null
       } else return
       if (!tap || e.type === 'pointercancel' || game.busy) return
-      if (document.pointerLockElement === el) return st.current.onUse()
-      const { ground, spot, friend } = pick(e.clientX, e.clientY)
+      if (document.pointerLockElement === el) {
+        // what the dot in the middle is on
+        const r = el.getBoundingClientRect()
+        const { spot } = pick(r.left + r.width / 2, r.top + r.height / 2)
+        if (!spot || spot === game.near) return st.current.onUse()
+        return game.walkTo(spot.x, spot.z, spot)
+      }
+      const { ground, spot, friend } = on ?? pick(e.clientX, e.clientY)
       if (friend) return st.current.onPal()
       if (spot && spot === game.near) return st.current.onUse()
       if (spot) return game.walkTo(spot.x, spot.z, spot)
@@ -464,6 +522,9 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const [map, setMap] = useState(false)
   const [talk, setTalk] = useState<Talk | null>(null)
   const [warp, setWarp] = useState(false)
+  const [playing, setPlaying] = useState(false)
+  const [machine] = useState(() => new Machine())
+  const [sfx] = useState(() => new Sfx())
   const [ready, setReady] = useState(false)
   const [muted, setMuted] = useState(first.muted)
   const [hint, setHint] = useState(true)
@@ -478,17 +539,20 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     setDpr(SPEC[p].dpr)
   }
   const tag = useRef<HTMLButtonElement>(null)
+  const tip = useRef<HTMLSpanElement>(null)
+  const [hover, setHover] = useState<Spot | null>(null)
   const stick = useRef<HTMLDivElement>(null)
   const onTouch = useCallback(() => setTouch(true), [])
   useEffect(() => void (game.labelled = !touch), [game, touch])
   const time = useRef(0)
-  const music = useRef<{ tune: ReturnType<typeof tuneFor>; from: number } | null>(null)
+  const music = useRef<ReturnType<typeof tuneFor> | null>(null)
   const pal = useRef(new THREE.Vector3())
 
   useEffect(() => {
-    game.busy = map || warp || !!about || !!talk
+    game.busy = map || warp || !!about || !!talk || playing
+    if (!talk && !playing) game.close = null
     if (game.busy && document.pointerLockElement) document.exitPointerLock()
-  }, [game, map, warp, about, talk])
+  }, [game, map, warp, about, talk, playing])
 
   // the save follows whatever changes; loading one puts it back into the game
   const kept = useRef(first)
@@ -539,7 +603,11 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const act = useCallback((s: Spot | null) => {
     if (!s || game.busy) return
     const a = s.act
-    if ('map' in a) setMap(true)
+    if ('say' in a || 'draw' in a || 'href' in a || 'play' in a || ('grow' in a && !pet)) game.close = closeOf(game.area, s)
+    if ('play' in a) {
+      machine.start()
+      setPlaying(true)
+    } else if ('map' in a) setMap(true)
     else if ('go' in a) go(a.go)
     else if ('hero' in a) setWho((w) => ({ ...w, hero: a.hero }))
     else if ('pet' in a) setWho((w) => ({ ...w, pet: w.pet === a.pet ? null : a.pet }))
@@ -550,11 +618,33 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     else if ('draw' in a) setTalk({ name: s.name, lines: [a.draw[Math.floor(Math.random() * a.draw.length)]], i: 0 })
     else if ('summon' in a) setCalled((c) => (c.includes(a.summon) ? c.filter((x) => x !== a.summon) : [...c, a.summon]))
     else setTalk({ name: s.name, lines: [{ en: 'This door leads out of the base.', zh: '从这扇门出去，就离开基地了。' }], i: 0, href: a.href })
-  }, [game, go, pet])
+  }, [game, go, pet, machine])
   useEffect(() => {
     game.onArrive = act
     game.onNear = setNear
-  }, [game, act])
+    game.onFoot = () => sfx.foot(floorAt(game.area.id, game.x, game.z))
+    machine.onNoise = (n) => sfx.beep(n)
+  }, [game, act, machine, sfx])
+  useEffect(() => {
+    // oxlint-disable-next-line react/immutability
+    sfx.muted = muted
+  }, [sfx, muted])
+  useEffect(() => {
+    const wake = () => sfx.wake()
+    window.addEventListener('pointerdown', wake)
+    window.addEventListener('keydown', wake)
+    window.addEventListener('touchend', wake)
+    return () => {
+      window.removeEventListener('pointerdown', wake)
+      window.removeEventListener('keydown', wake)
+      window.removeEventListener('touchend', wake)
+      sfx.stop()
+    }
+  }, [sfx])
+  const quit = useCallback(() => {
+    machine.stop()
+    setPlaying(false)
+  }, [machine])
   /** the helper says something about the place, a different line each time */
   const said = useRef(0)
   const chat = useCallback(() => {
@@ -614,6 +704,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       held.clear()
       steer()
     }
+    if (playing) return // the console has the keys
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
     window.addEventListener('blur', blur)
@@ -623,22 +714,22 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       window.removeEventListener('blur', blur)
       game.stick = { x: 0, y: 0 }
     }
-  }, [game, act, chat, next, turnView, about, talk, map])
+  }, [game, act, chat, next, turnView, about, talk, map, playing])
 
-  // music: a tune per place, started by the first click or key
+  // music: a song per place and one for the console, started by the first click or key
   const quiet = useRef(muted)
   useEffect(() => {
     quiet.current = muted
-    music.current?.tune.setMuted(muted)
+    music.current?.setMuted(muted)
   }, [muted])
   useEffect(() => {
     const wake = () => {
-      music.current ??= { tune: tuneFor(area), from: time.current }
-      music.current.tune.setMuted(quiet.current)
-      void music.current.tune.resume()
+      music.current ??= tuneFor(playing ? 'arcade' : area)
+      music.current.setMuted(quiet.current)
+      void music.current.resume()
     }
     wake()
-    const seen = () => document.visibilityState === 'visible' && wake()
+    const seen = () => (document.visibilityState === 'visible' ? wake() : music.current?.rest())
     window.addEventListener('pointerdown', wake)
     window.addEventListener('touchend', wake)
     window.addEventListener('keydown', wake)
@@ -648,13 +739,11 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       window.removeEventListener('touchend', wake)
       window.removeEventListener('keydown', wake)
       document.removeEventListener('visibilitychange', seen)
-      music.current?.tune.stop()
+      music.current?.stop()
       music.current = null
     }
-  }, [area])
+  }, [area, playing])
   const onTick = useCallback((now: number) => {
-    const m = music.current
-    if (m) m.tune.sync(now - m.from)
     if (now > 0.25) setReady(true)
   }, [])
 
@@ -672,8 +761,9 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
           <Rig game={game} />
           <Light area={area} />
           <Label game={game} tag={tag} />
+          <Label game={game} tag={tip} over />
           <Suspense fallback={null}>
-            {area === 'ship' && <Ship hero={hero} />}
+            {area === 'ship' && <Ship hero={hero} machine={machine} />}
             {area === 'isle' && <Isle pet={pet} />}
             {area === 'quay' && <Quay time={time} />}
             {area === 'cards' && <Cards called={called} />}
@@ -685,7 +775,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
           </Suspense>
           <Marks game={game} />
           <Target game={game} />
-          <Hands game={game} onUse={() => act(game.near)} pal={pal} onPal={chat} stick={stick} onTouch={onTouch} />
+          <Hands game={game} onUse={() => act(game.near)} pal={pal} onPal={chat} stick={stick} onTouch={onTouch} onHover={setHover} />
           <EffectComposer key={spec.msaa} multisampling={spec.msaa}>
             <Bloom mipmapBlur luminanceThreshold={1} luminanceSmoothing={0.15} intensity={0.7} radius={0.62} />
           </EffectComposer>
@@ -693,9 +783,10 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       </Guard>
       <div className={`base-warp ${warp ? 'on' : ''}`} />
       <i className="base-vig" aria-hidden />
-      {view === 'first' && !map && !talk && !about && <i className="base-dot" aria-hidden />}
+      {view === 'first' && !map && !talk && !about && !playing && <i className="base-dot" aria-hidden />}
 
-      {!map && !talk && !about && !warp && (
+      {playing && <Arcade machine={machine} touch={touch} onQuit={quit} />}
+      {!map && !talk && !about && !warp && !playing && (
         <div className="base-bar">
           <button aria-label={t({ en: 'Change the view', zh: '切换视角' })} data-name={t(VIEWS.find((v) => v.id === view)!.name)} onClick={(e) => { e.currentTarget.blur(); turnView() }}>
             <Icon d={VIEWS.find((v) => v.id === view)!.d} />
@@ -727,21 +818,22 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         </div>
       )}
 
-      {ready && !warp && !about && !map && (
+      {ready && !warp && !about && !map && !playing && (
         <p key={area} className="base-place" aria-hidden>
           <b>{t(STARS.find((s) => s.go === area)!.name)}</b>
           <small>{t(STARS.find((s) => s.go === area)!.note)}</small>
         </p>
       )}
-      {hint && !near && !map && !talk && !about && !warp && <p key={view} className="base-hint">{t(tips[view])}</p>}
-      {!touch && near && !map && !talk && !about && !warp && (
+      {hint && !near && !map && !talk && !about && !warp && !playing && <p key={view} className="base-hint">{t(tips[view])}</p>}
+      {!touch && hover && hover !== near && !map && !talk && !about && !warp && !playing && <span ref={tip} key={'o' + hover.id} className="base-use base-tip" aria-hidden><i /><span>{t(nameOf(hover))}</span></span>}
+      {!touch && near && !map && !talk && !about && !warp && !playing && (
         <button ref={tag} key={near.id} className="base-use" onClick={() => act(near)}>
           <kbd>E</kbd>
           <i />
           <span>{t(nameOf(near))}</span>
         </button>
       )}
-      {touch && !map && !talk && !about && !warp && (
+      {touch && !map && !talk && !about && !warp && !playing && (
         <>
           <Stick at={stick} />
           {near && (

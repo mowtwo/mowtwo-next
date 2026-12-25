@@ -1,14 +1,206 @@
-import { type Piece, Tune } from '../island/tune'
-import type { AreaId } from './game'
+import { Band, type Section, type Song } from './band.ts'
+import type { AreaId } from './game.ts'
 
-/** Our own loops, one per place. Written once and laid end to end for long enough. */
-const LOOPS = 24
-const loop = (p: Omit<Piece, 'from' | 'drumsFrom'>): Piece => ({ ...p, from: 0, drumsFrom: 0, chords: Array(LOOPS).fill(p.chords).join(' '), melody: Array(LOOPS).fill(p.melody).flat() })
-const PIECES: Record<AreaId, Piece> = {
-  ship: loop({ bpm: 96, chords: 'Am F C G Am F G Em', lead: 'pluck', drums: 'd.s.t.s.', melody: ['a4 . e5 . d5 c5 . e5', 'f4 . c5 . a4 . c5 .', 'e5 . g5 . e5 d5 c5 .', 'd5 . b4 . g4 . . .', 'a4 . e5 . a5 g5 . e5', 'f5 . e5 . c5 . a4 .', 'b4 . d5 . g5 . f5 .', 'e5 . . . b4 . . .'] }),
-  isle: loop({ bpm: 112, chords: 'C G Am F C G F C', lead: 'both', drums: 'd.t.d.t.', melody: ['e5 . g5 . e5 . c5 .', 'd5 . b4 . g4 . b4 .', 'c5 . e5 . a5 . g5 .', 'f5 e5 d5 . c5 . . .', 'e5 . g5 . c6 . g5 .', 'b5 . a5 . g5 . d5 .', 'f5 . a5 . g5 e5 d5 .', 'c5 . . . c5 . . .'] }),
-  cards: loop({ bpm: 104, chords: 'Em C D Em Am C D Em', lead: 'pluck', drums: 'd..td.t.', melody: ['e5 . . g5 e5 . d5 .', 'e5 . c5 . g4 . . .', 'a4 . d5 . a5 . g5 .', 'e5 . . . b4 . . .', 'c5 . e5 . a5 . . g5', 'e5 . g5 . c6 . g5 .', 'a5 . f#5 . d5 . a4 .', 'e5 . . . . . . .'] }),
-  pets: loop({ bpm: 124, chords: 'D A Bm G D A G A', lead: 'both', drums: 'd.t.d.tt', melody: ['f#5 . a5 . d6 . a5 .', 'e5 . a5 . c#6 . b5 a5', 'd5 . f#5 . b5 . a5 .', 'g5 . b5 . a5 g5 d5 .', 'f#5 a5 d6 . e6 . d6 .', 'c#6 . a5 . e5 . a5 .', 'b5 . g5 . d5 . g5 b5', 'a5 . . . e5 . . .'] }),
-  quay: loop({ bpm: 84, chords: 'G D Em C G D C G', lead: 'box', drums: 's...s...', melody: ['b4 . d5 . g5 . d5 .', 'a4 . d5 . f#5 . . .', 'g5 . e5 . b4 . e5 .', 'e5 . d5 . c5 . . .', 'b4 . d5 . g5 . b5 .', 'a5 . f#5 . d5 . . .', 'e5 . g5 . e5 d5 b4 .', 'g4 . . . . . . .'] }),
+/**
+ * One song per place. Each borrows the manner of two or three games that belong there: tempo,
+ * instruments, kind of harmony. The melodies are our own.
+ */
+const lines = (s: string) => s.trim().split('\n').map((l) => l.trim())
+const part = (style: Section['style'], voice: Section['voice'], chords: string, lead: string, more: Partial<Section> = {}): Section => ({ style, voice, chords, lead: lines(lead), ...more })
+
+/** brass over running synths: a Saturday-morning space crew, with a robot-show charge in the middle */
+const ship: Song = {
+  bpm: 126,
+  order: 'A Z B Z C A Z',
+  parts: {
+    A: part('space', 'brass', 'Dm Bb F C Dm Bb C A', `
+      d5 - - e5 f5 - a5 -
+      g5 - - f5 d5 - - -
+      c5 - - d5 f5 - c6 -
+      a5 - g5 - - - e5 -
+      d5 - - e5 f5 - a5 -
+      bb5 - - a5 g5 - f5 -
+      g5 - - e5 g5 - c6 -
+      c#6 - - - a5 - - -`),
+    B: part('rock', 'brass', 'Bb C Am Dm Gm C F A7', `
+      d6 - - c6 bb5 - f5 -
+      c6 - - bb5 g5 - - e5
+      a5 - - g5 e5 - c5 -
+      f5 - - e5 d5 - - -
+      bb5 - a5 g5 - - d5 -
+      e5 - g5 c6 - - bb5 -
+      a5 - - - c6 - a5 -
+      a5 - g5 - e5 - c#5 -`, { double: 'square' }),
+    Z: part('space', 'brass', 'Gm C Dm Dm', `
+      bb5 - a5 g5 - - d5 -
+      g5 - e5 - c5 - e5 -
+      d5 - - - - - - -
+      . . . . a4 - c5 -`),
+    C: part('space', 'flute', 'Bb F Gm Dm Bb F Gm A', `
+      f5 - - - d5 - - -
+      a5 - - - f5 - c5 -
+      d5 - - - bb4 - d5 -
+      f5 - e5 - d5 - - -
+      f5 - - - bb5 - - -
+      a5 - - - c6 - a5 -
+      g5 - - f5 d5 - g5 -
+      e5 - - - c#5 - e5 -`, { double: 'bell' }),
+  },
 }
-export const tuneFor = (id: AreaId) => new Tune(PIECES[id])
+/** a lazy island guitar and whistle; in between, the music box of a school for magic */
+const isle: Song = {
+  bpm: 104,
+  swing: 0.28,
+  order: 'A A B A C',
+  parts: {
+    A: part('bossa', 'flute', 'Cmaj7 Am7 Dm7 G7 Em7 A7 Dm7 G7', `
+      e5 - g5 . a5 g5 . e5
+      c5 - - - . . a4 b4
+      c5 - d5 . f5 e5 . d5
+      b4 - - - . . g4 a4
+      b4 - d5 . g5 - e5 -
+      e5 - c#5 - - . a4 -
+      f5 - e5 . d5 c5 . a4
+      b4 - d5 - g4 - - -`),
+    B: part('bossa', 'bell', 'Fmaj7 G Em7 Am F Fm C G7', `
+      a5 - c6 - e6 - c6 -
+      b5 - g5 - d5 - - -
+      g5 - b5 - d6 - b5 -
+      c6 - a5 - e5 - - -
+      a5 - g5 - f5 - c5 -
+      ab5 - g5 - f5 - c5 -
+      e5 - g5 - c6 - - -
+      b5 - a5 - g5 - f5 -`, { double: 'pluck' }),
+    C: part('bossa', 'pluck', 'Fmaj7 Em7 Dm7 Cmaj7 Fmaj7 Em7 Dm7 G7', `
+      a4 - c5 e5 - c5 a4 -
+      g4 - b4 d5 - b4 g4 -
+      f4 - a4 c5 - d5 f5 -
+      e5 - - - g5 - - -
+      a5 - g5 e5 - c5 a4 -
+      g5 - e5 d5 - b4 g4 -
+      a4 - c5 d5 - f5 a5 -
+      g5 - - - . . . .`, { double: 'flute' }),
+  },
+}
+/** war drums and zither for the generals, a jig for the tavern, an organ for the duel */
+const cards: Song = {
+  bpm: 112,
+  order: 'A A B B C',
+  parts: {
+    A: part('war', 'fiddle', 'Em Em C D Em G D Em', `
+      e5 - g5 - a5 - b5 -
+      a5 g5 e5 - d5 - e5 -
+      g5 - - a5 g5 - e5 -
+      d5 - - - a4 - b4 d5
+      e5 - g5 - a5 - b5 -
+      d6 - b5 - a5 g5 a5 -
+      a5 - - g5 e5 - d5 -
+      e5 - - - - - - -`, { double: 'pluck' }),
+    B: part('jig', 'fiddle', 'G D Em C G D C D', `
+      g5 - a5 b5 - d6 b5 - g5 a5 - b5
+      a5 - f#5 d5 - f#5 a5 - b5 a5 - f#5
+      g5 - e5 b4 - e5 g5 - a5 b5 - g5
+      e5 - g5 c6 - b5 a5 - g5 e5 - g5
+      g5 - a5 b5 - d6 b5 - g5 a5 - b5
+      a5 - f#5 d5 - f#5 a5 - d6 a5 - f#5
+      e5 - g5 c6 - e6 d6 - c6 b5 - a5
+      a5 - f#5 d5 - e5 f#5 - - - - -`, { double: 'flute' }),
+    C: part('duel', 'brass', 'Em F Em F Am B7 Em B7', `
+      b5 - - - g5 - e5 -
+      a5 - - - f5 - c5 -
+      b5 - - - e6 - b5 -
+      c6 - - b5 a5 - f5 -
+      c6 - b5 a5 - - e5 -
+      b5 - a5 f#5 - - d#5 -
+      e5 - g5 - b5 - e6 -
+      d#6 - - - b5 - - -`),
+  },
+}
+/** a marching band leaving the first town, and the rock song that starts when somebody evolves */
+const pets: Song = {
+  bpm: 138,
+  order: 'A A B C B',
+  parts: {
+    A: part('march', 'brass', 'D A Bm G D G A A', `
+      d5 - f#5 a5 - f#5 a5 -
+      c#6 - b5 a5 - - e5 -
+      d6 - c#6 b5 - - f#5 -
+      g5 - a5 b5 - a5 g5 -
+      f#5 - a5 d6 - - a5 -
+      b5 - - a5 g5 - e5 -
+      a5 - - b5 c#6 - e6 -
+      a5 - - - - - . .`, { double: 'flute' }),
+    B: part('rock', 'brass', 'Bm G D A Bm G Em A', `
+      f#6 - e6 d6 - - b5 -
+      d6 - - b5 g5 - - -
+      a5 - d6 f#6 - - d6 -
+      e6 - d6 c#6 - - a5 -
+      d6 - - c#6 b5 - f#5 -
+      g5 - b5 d6 - - e6 -
+      e6 - d6 b5 - - g5 -
+      a5 - b5 - c#6 - e6 -`, { double: 'fiddle' }),
+    C: part('march', 'flute', 'G D Em Bm G D A A', `
+      b5 - - g5 d5 - g5 -
+      a5 - - - f#5 - d5 -
+      g5 - - e5 b4 - e5 -
+      f#5 - - - d5 - b4 -
+      b4 - d5 g5 - - b5 -
+      a5 - f#5 d5 - - f#5 -
+      e5 - a5 - c#6 - b5 -
+      a5 - - - - - - -`, { double: 'bell' }),
+  },
+}
+/** the front page's organ and clock, gone home for the evening */
+const quay: Song = {
+  bpm: 76,
+  loud: 1.05,
+  order: 'A A B A',
+  parts: {
+    A: part('harbour', 'bell', 'G D/F# Em C G D C Cadd9', `
+      d5 - - - b4 - - -
+      a4 - - - - - f#4 -
+      g4 - - b4 e5 - - -
+      e5 - d5 c5 g4 - - -
+      b4 - - d5 g5 - - -
+      f#5 - e5 - d5 - a4 -
+      e5 - - - d5 - c5 -
+      g4 - - - - - - -`, { double: 'keys' }),
+    B: part('harbour', 'flute', 'Am Em C G Am Em F D', `
+      c5 - - e5 a5 - - -
+      g5 - - - e5 - b4 -
+      c5 - e5 - g5 - - -
+      d5 - - - b4 - - -
+      a5 - - b5 c6 - - -
+      b5 - g5 - e5 - - -
+      a5 - - g5 f5 - c5 -
+      d5 - - - f#5 - a5 -`, { double: 'bell' }),
+  },
+}
+/** what comes out of the old console */
+const arcade: Song = {
+  bpm: 150,
+  loud: 0.8,
+  order: 'A A B',
+  parts: {
+    A: part('chip', 'square', 'C F G C Am F G G', `
+      c5 . e5 . g5 . e5 g5
+      a5 . f5 . c5 . f5 .
+      g5 . f5 . d5 . b4 d5
+      e5 . c5 . . . g4 .
+      a4 . c5 . e5 . c5 e5
+      f5 . a5 . g5 . f5 .
+      g5 . b5 . d6 . b5 .
+      g5 . . . g5 g5 . .`),
+    B: part('chip', 'square', 'F C F C Dm Am F G', `
+      a5 - f5 - c6 - a5 -
+      g5 - e5 - c5 - - -
+      a5 - f5 - c6 - d6 -
+      c6 - g5 - e5 - - -
+      f5 . a5 . d6 . a5 .
+      e5 . a5 . c6 . a5 .
+      a5 . g5 . f5 . a5 .
+      b5 - - - d6 - . .`),
+  },
+}
+export const SONGS: Record<AreaId | 'arcade', Song> = { ship, isle, cards, pets, quay, arcade }
+export const tuneFor = (id: AreaId | 'arcade') => new Band(SONGS[id])

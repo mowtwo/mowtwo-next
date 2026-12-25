@@ -1,0 +1,106 @@
+import type { Noise } from './arcade/run'
+import type { AreaId } from './game'
+
+/** Small sounds: feet on different floors, and the beeps of the old console. */
+export type Floor = 'metal' | 'grass' | 'wood' | 'cloth' | 'sand' | 'stone'
+/** centre frequency, sharpness, length, loudness, and the ring of what lies under it */
+const FLOORS: Record<Floor, [number, number, number, number, number]> = {
+  metal: [1500, 2.2, 0.055, 0.2, 310],
+  grass: [3300, 0.7, 0.1, 0.13, 0],
+  wood: [650, 1.6, 0.06, 0.32, 135],
+  cloth: [420, 0.8, 0.08, 0.3, 0],
+  sand: [2100, 0.5, 0.13, 0.13, 0],
+  stone: [1050, 1.3, 0.05, 0.25, 190],
+}
+export function floorAt(area: AreaId, x: number, z: number): Floor {
+  if (area === 'ship') return 'metal'
+  if (area === 'quay') return 'wood'
+  if (area === 'cards') return 'cloth'
+  if (area === 'isle') return 'grass'
+  if (Math.hypot(x, z) < 4) return 'stone'
+  // the six slices of partner land, by the angle they lie at (see Partners)
+  const SLICES: Record<number, Floor> = { [-30]: 'grass', 30: 'sand', 90: 'grass', 150: 'stone', [-150]: 'stone', [-90]: 'sand' }
+  const deg = (Math.atan2(x, z) * 180) / Math.PI
+  const to = Math.round((deg - 30) / 60) * 60 + 30
+  return SLICES[to > 180 ? to - 360 : to] ?? 'stone'
+}
+const BEEPS: Record<Noise, [number, number, number, OscillatorType][]> = {
+  jump: [[300, 620, 0.13, 'square']],
+  gear: [[988, 988, 0.05, 'square'], [1319, 1319, 0.14, 'square']],
+  crate: [[220, 160, 0.06, 'square'], [784, 1175, 0.14, 'square']],
+  stomp: [[260, 90, 0.12, 'triangle']],
+  spring: [[200, 900, 0.22, 'triangle']],
+  lamp: [[523, 523, 0.07, 'square'], [784, 784, 0.07, 'square'], [1047, 1047, 0.16, 'square']],
+  down: [[440, 110, 0.4, 'sawtooth']],
+  won: [[523, 523, 0.1, 'square'], [659, 659, 0.1, 'square'], [784, 784, 0.1, 'square'], [1047, 1047, 0.1, 'square'], [1319, 1319, 0.35, 'square']],
+}
+export class Sfx {
+  muted = false
+  private ctx: AudioContext | null = null
+  private hiss: AudioBuffer | null = null
+  private left = false
+  /** call from a click or a key: browsers want one first */
+  wake() {
+    if (!this.ctx) {
+      this.ctx = new AudioContext()
+      this.hiss = this.ctx.createBuffer(1, this.ctx.sampleRate / 2, this.ctx.sampleRate)
+      const d = this.hiss.getChannelData(0)
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
+    }
+    if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => {})
+  }
+  private get live() {
+    return !this.muted && this.ctx?.state === 'running' ? this.ctx : null
+  }
+  foot(floor: Floor) {
+    const c = this.live
+    if (!c || !this.hiss) return
+    const [f, q, len, loud, ring] = FLOORS[floor]
+    const at = c.currentTime
+    this.left = !this.left
+    const pan = c.createStereoPanner()
+    pan.pan.value = this.left ? -0.18 : 0.18
+    pan.connect(c.destination)
+    const [src, band, g] = [c.createBufferSource(), c.createBiquadFilter(), c.createGain()]
+    src.buffer = this.hiss
+    band.type = 'bandpass'
+    band.frequency.value = f * (this.left ? 0.92 : 1.06) * (0.92 + Math.random() * 0.16)
+    band.Q.value = q
+    g.gain.setValueAtTime(0.0001, at)
+    g.gain.exponentialRampToValueAtTime(loud * (0.8 + Math.random() * 0.4), at + 0.006)
+    g.gain.exponentialRampToValueAtTime(0.0005, at + len)
+    src.connect(band).connect(g).connect(pan)
+    src.start(at, Math.random() * 0.3, len + 0.02)
+    if (!ring) return
+    const [o, h] = [c.createOscillator(), c.createGain()]
+    o.type = 'sine'
+    o.frequency.setValueAtTime(ring * (this.left ? 1 : 1.07), at)
+    o.frequency.exponentialRampToValueAtTime(ring * 0.7, at + 0.07)
+    h.gain.setValueAtTime(loud * 0.22, at)
+    h.gain.exponentialRampToValueAtTime(0.0005, at + 0.08)
+    o.connect(h).connect(pan)
+    o.start(at)
+    o.stop(at + 0.1)
+  }
+  beep(n: Noise) {
+    const c = this.live
+    if (!c) return
+    let at = c.currentTime
+    for (const [a, b, len, type] of BEEPS[n]) {
+      const [o, g] = [c.createOscillator(), c.createGain()]
+      o.type = type
+      o.frequency.setValueAtTime(a, at)
+      o.frequency.exponentialRampToValueAtTime(b, at + len)
+      g.gain.setValueAtTime(type === 'triangle' ? 0.12 : 0.045, at)
+      g.gain.exponentialRampToValueAtTime(0.0006, at + len)
+      o.connect(g).connect(c.destination)
+      o.start(at)
+      o.stop(at + len)
+      at += len * 0.9
+    }
+  }
+  stop() {
+    void this.ctx?.close()
+    this.ctx = null
+  }
+}

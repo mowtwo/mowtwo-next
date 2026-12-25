@@ -8,9 +8,14 @@ export const PETS: PetId[] = ['leaf', 'ember', 'drop', 'fox', 'dino', 'volt', 'l
 export type AreaId = 'ship' | 'isle' | 'quay' | 'cards' | 'pets'
 /** the big cards you can turn over */
 export type CardId = 'crescent' | 'plumes' | 'wyrm' | 'mage'
-export type Act = { map: true } | { hero: HeroId } | { say: L[]; then?: AreaId } | { draw: L[] } | { summon: CardId } | { grow: L[] } | { go: AreaId } | { pet: PetId } | { href: string }
+export type Act = { map: true } | { hero: HeroId } | { say: L[]; then?: AreaId } | { draw: L[] } | { summon: CardId } | { grow: L[] } | { go: AreaId } | { pet: PetId } | { href: string } | { play: true }
 /** something to use; `h` is how high its marker floats */
-export type Spot = { id: string; x: number; z: number; r: number; h: number; name: L; act: Act }
+export type Spot = { id: string; x: number; z: number; r: number; h: number; name: L; act: Act; at?: Box; see?: Close }
+/** the thing itself, as a box to click on and to look at: middle, half size, height */
+export type Box = { x: number; z: number; w: number; d: number; h: number }
+/** a close look: from where, at what; or, for something flat, how much of it has to fit */
+export type Close = { look: V3; eye?: V3; fit?: { w: number; h: number; from: V3 } }
+type V3 = [number, number, number]
 export type Block = { x: number; z: number; r: number } | { x: number; z: number; w: number; d: number }
 export type AreaRules = {
   id: AreaId
@@ -28,6 +33,32 @@ export type AreaRules = {
   spawn: [number, number, number]
   blocks: Block[]
   spots: Spot[]
+}
+
+/** what a spot is about: its own place, or the nearest thing standing next to it */
+export function boxOf(area: AreaRules, s: Spot): Box {
+  if (s.at) return s.at
+  const self: Box = { x: s.x, z: s.z, w: Math.min(0.75, s.r), d: Math.min(0.75, s.r), h: s.h - 0.2 }
+  if ('pet' in s.act || 'go' in s.act) return self
+  let [best, bd] = [self, 1.7]
+  for (const b of area.blocks) {
+    const [w, d] = 'r' in b ? [b.r, b.r] : [b.w / 2, b.d / 2]
+    const gap = 'r' in b ? Math.hypot(s.x - b.x, s.z - b.z) - b.r : Math.hypot(Math.max(0, Math.abs(s.x - b.x) - w), Math.max(0, Math.abs(s.z - b.z) - d))
+    if (gap < bd) [best, bd] = [{ x: b.x, z: b.z, w, d, h: s.h - 0.2 }, gap]
+  }
+  return best
+}
+/** where to stand and look when something is being told about it */
+export function closeOf(area: AreaRules, s: Spot): Close | null {
+  if (s.see) return s.see
+  const b = boxOf(area, s)
+  if (b.x === s.x && b.z === s.z) return null
+  // a long thing is looked at where you stand, not at its far middle
+  const [tx, tz] = [Math.max(b.x - b.w * 0.6, Math.min(b.x + b.w * 0.6, s.x)), Math.max(b.z - b.d * 0.6, Math.min(b.z + b.d * 0.6, s.z))]
+  const [dx, dz] = [s.x - tx, s.z - tz]
+  const l = Math.hypot(dx, dz) || 1
+  const far = Math.max(l + 0.35, 1.5 + b.h * 0.35)
+  return { look: [tx, b.h * 0.52, tz], eye: [tx + (dx / l) * far, Math.max(1.25, b.h * 0.72), tz + (dz / l) * far] }
 }
 
 const RADIUS = 0.32
@@ -53,6 +84,13 @@ export class Game {
   goal: Spot | null = null
   near: Spot | null = null
   busy = false
+  /** looking at something from close by; you are out of the picture meanwhile */
+  close: Close | null = null
+  hidden = false
+  /** under the mouse */
+  hover: Spot | null = null
+  private stride = 0
+  onFoot: () => void = () => {}
   /** not moved yet since arriving */
   private fresh = true
   area: AreaRules
@@ -67,7 +105,7 @@ export class Game {
     this.area = area
     const [x, z, yaw] = area.spawn
     // from above you arrive facing the viewer
-    Object.assign(this, { x, z, yaw: this.view === 'classic' ? yaw + Math.PI : yaw, pace: 0, path: [], goal: null, fresh: true })
+    Object.assign(this, { x, z, yaw: this.view === 'classic' ? yaw + Math.PI : yaw, pace: 0, path: [], goal: null, fresh: true, close: null, hidden: false, hover: null })
     this.look.yaw = yaw
     this.setNear(null)
   }
@@ -176,6 +214,10 @@ export class Game {
     }
     const v = Math.hypot(vx, vz)
     this.pace += (v - this.pace) * Math.min(1, dt * 12)
+    // the same beat the legs move to (see Hero)
+    const was = Math.floor(this.stride / Math.PI)
+    this.stride += dt * 10 * this.pace
+    if (v > 0.2 && Math.floor(this.stride / Math.PI) !== was) this.onFoot()
     if (v > 0.01) {
       this.fresh = false
       const nx = this.x + vx * SPEED * dt

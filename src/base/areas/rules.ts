@@ -30,10 +30,11 @@ const ship: AreaRules = {
     { id: 'helm', x: 0, z: -3.9, r: 0.7, h: 1.9, name: { en: 'Star map', zh: '星图' }, act: { map: true } },
     ...PODS.map((p): Spot => ({ id: p.hero, x: -7.1, z: p.z, r: 0.6, h: 2.7, name: { en: `Become: ${p.name.en}`, zh: `变成${p.name.zh}` }, act: { hero: p.hero } })),
     { id: 'cards', x: 6.1, z: 3.95, r: 0.6, h: 1.7, name: { en: 'Card table', zh: '牌桌' }, act: { say: [{ en: 'Two decks on one table. One side guesses who the traitor is; the other side draws the monster it needs, every time.', zh: '一张桌子，两副牌。一边在猜谁是内奸，一边每回合都能抽到想要的怪兽。' }, { en: 'Lean in a little closer. Closer. There.', zh: '凑近一点看。再近一点。好，进来了。' }], then: 'cards' } },
-    say('play', 7.5, -2.2, 0.7, 2.6, { en: 'Game corner', zh: '游戏角' }, { en: 'One folds, one comes apart, one stands up like a building.', zh: '一台能对折，一台能拆开，一台立起来像栋楼。' }, { en: 'Save first, then dinner. That was always the deal.', zh: '等我存个档再吃饭，从小说到大。' }),
+    // the big screen fills the view; the consoles stay in sight below it
+    { id: 'play', x: 7.5, z: -2.2, r: 0.7, h: 2.6, name: { en: 'Play a game', zh: '玩一局' }, act: { play: true }, see: { look: [9.55, 2.5, -2.2], fit: { w: 3.35, h: 2.5, from: [-1, 0, 0] } } },
     say('heroes', 5.2, -4.8, 0.7, 2.9, { en: 'Hero cabinet', zh: '英雄柜' }, { en: 'A belt that spins, a light you hold up to the sky, and five insects with one crown.', zh: '一条会转的腰带，一支举向天空的光，还有五只虫子和一顶王冠。' }, { en: 'Everyone has shouted “henshin” at a mirror at least once.', zh: '谁小时候没对着镜子喊过一次「变身」。' }),
     say('drill', -5, -4.55, 0.6, 2.7, { en: 'Spiral core', zh: '螺旋核心' }, { en: 'The ship runs on this. Nobody knows why it works. It works better when you believe in it.', zh: '飞船靠它启动。没人说得清原理，只知道你越相信，它转得越快。' }, { en: 'It has gone through the ceiling twice.', zh: '它已经把天花板钻穿两次了。' }),
-    say('books', -2.9, -5.9, 0.6, 3.6, { en: 'Posters', zh: '海报墙' }, { en: 'A village behind leaves, a sword with a moon in it, a clover with one leaf too many, a flame on a glove, a guild that never pays for its tables.', zh: '树叶后面的村子，藏着月亮的刀，多一片叶子的三叶草，手套上的火，还有一个从来不赔桌子的公会。' }),
+    { ...say('books', -2.9, -5.9, 0.6, 3.6, { en: 'Posters', zh: '海报墙' }, { en: 'A village behind leaves, a sword with a moon in it, a clover with one leaf too many, a flame on a glove, a guild that never pays for its tables.', zh: '树叶后面的村子，藏着月亮的刀，多一片叶子的三叶草，手套上的火，还有一个从来不赔桌子的公会。' }), at: { x: -7.8, z: -6.5, w: 1.45, d: 0.1, h: 4.3 }, see: { look: [-7.8, 3.75, -6.6], eye: [-7.3, 3.3, -3.6] } },
   ],
 }
 const isle: AreaRules = {
@@ -64,7 +65,7 @@ const isle: AreaRules = {
     say('field', -4.6, 6.8, 0.6, 1.4, { en: 'Vegetable patch', zh: '菜地' }, { en: 'Ripe at 3 a.m., of course. Set an alarm, or your friends will help themselves.', zh: '果然又是凌晨三点熟。不定闹钟，就会被好友偷光。' }),
     say('pond', 4.7, 2.6, 0.6, 1.4, { en: 'Pond', zh: '许愿池' }, { en: 'A bottle floats by. The wish inside: “I want to be online all summer.”', zh: '漂来一个瓶子，里面的愿望是：想要一整个暑假都在线。' }),
     say('mill', -5.2, -3.6, 0.6, 2.4, { en: 'Windmill', zh: '风车' }, { en: 'It grinds nothing. It just looks right from every window.', zh: '它其实什么都没在磨，只是从每扇窗户看出去都刚刚好。' }),
-    say('bear', 7.6, 0.45, 0.5, 2.6, { en: 'Bear-eared cottage', zh: '熊耳朵小屋' }, { en: 'Dress up, do the room, invite everyone round. Nobody ever finishes decorating.', zh: '换身衣服，布置房间，再喊大家来做客。装修这件事从来没人做完过。' }),
+    { ...say('bear', 7.6, 0.45, 0.5, 2.6, { en: 'Bear-eared cottage', zh: '熊耳朵小屋' }, { en: 'Dress up, do the room, invite everyone round. Nobody ever finishes decorating.', zh: '换身衣服，布置房间，再喊大家来做客。装修这件事从来没人做完过。' }), at: { x: 8.3, z: -1.1, w: 1.05, d: 1.05, h: 2.4 } },
     { id: 'leaf', x: 2.4, z: 5.9, r: 0.7, h: 1.25, name: { en: 'Take the sprout', zh: '带走小芽' }, act: { pet: 'leaf' } },
     { id: 'ember', x: 3.8, z: 5.6, r: 0.7, h: 1.25, name: { en: 'Take the ember', zh: '带走小火苗' }, act: { pet: 'ember' } },
     { id: 'drop', x: 5.2, z: 5.9, r: 0.7, h: 1.25, name: { en: 'Take the drop', zh: '带走小水滴' }, act: { pet: 'drop' } },
@@ -120,7 +121,7 @@ const cards: AreaRules = {
   ],
   spots: [
     { id: 'home', x: 0, z: 4.9, r: 0.9, h: 2.2, name: { en: 'Back to the ship', zh: '回飞船' }, act: { go: 'ship' } },
-    ...CARDS.map((c): Spot => ({ id: c.id, x: c.x, z: c.z + 1.65, r: 0.65, h: 0.75, name: c.name, act: { summon: c.id } })),
+    ...CARDS.map((c): Spot => ({ id: c.id, x: c.x, z: c.z + 1.65, r: 0.65, h: 0.75, name: c.name, act: { summon: c.id }, at: { x: c.x, z: c.z, w: 1, d: 1.35, h: 0.7 } })),
     { id: 'swipe', x: 3.5, z: 4.75, r: 0.55, h: 2.9, name: { en: 'Swipe a card', zh: '刷一张卡' }, act: { grow: [{ en: 'The blue card needs somebody to land on. Bring a partner first.', zh: '蓝色卡片要刷在伙伴身上才有用，先带一只来。' }] } },
     say('hearth', -12.8, -4.55, 0.6, 2.4, { en: 'Tavern fireplace', zh: '酒馆壁炉' }, { en: 'Pull up a chair by the fire. The innkeeper has been saying that for years and still means it.', zh: '来炉火边坐坐吧。老板这句话说了很多年，每次都是真心的。' }, { en: 'Ten crystals by the door. Seven lit: exactly one short of the card in your hand.', zh: '门口摆着十颗水晶，亮了七颗，刚好比你手上那张牌少一费。' }),
     say('stone', -12.8, -1.0, 0.5, 2.4, { en: 'The swirling stone', zh: '旋涡石' }, { en: 'Hold it for ten seconds and it takes you home. Nobody has ever sat still that long.', zh: '握住它读条十秒，就能回家。可惜每次都有人在第九秒打断你。' }),
@@ -131,14 +132,14 @@ const cards: AreaRules = {
       { en: 'A golden common. It shines, and it does nothing.', zh: '金色普通卡。很闪，除了闪没有别的用。' },
       { en: 'The coin fell out of the pack. You are going second.', zh: '包里掉出一枚硬币，看来你是后手。' },
     ] } },
-    { id: 'flip', x: 13.7, z: 2.2, r: 0.5, h: 1.6, name: { en: 'Flip the coin', zh: '抛硬币' }, act: { draw: [
+    { id: 'flip', x: 13.7, z: 2.2, see: { look: [14.6, 1, 1.5], eye: [12.7, 1.5, 2.6] }, r: 0.5, h: 1.6, name: { en: 'Flip the coin', zh: '抛硬币' }, act: { draw: [
       { en: 'Heads. Of course: it did not matter this time.', zh: '正面。果然，不需要的时候总是正面。' },
       { en: 'Tails.', zh: '反面。' },
       { en: 'Tails. Again.', zh: '又是反面。' },
       { en: 'Heads, heads, heads! Nobody at the table believes you.', zh: '正面、正面、正面！桌上没有一个人相信。' },
       { en: 'It rolled under the table. Best of three.', zh: '滚到桌子底下去了。三局两胜吧。' },
     ] } },
-    say('prize', 12.35, -2.75, 0.5, 1.2, { en: 'Prize cards', zh: '奖赏卡' }, { en: 'One taken, five to go. The card you need is certainly in there.', zh: '拿了一张，还剩五张。你最需要的那张，肯定就在里面。' }),
+    { ...say('prize', 12.35, -2.75, 0.5, 1.2, { en: 'Prize cards', zh: '奖赏卡' }, { en: 'One taken, five to go. The card you need is certainly in there.', zh: '拿了一张，还剩五张。你最需要的那张，肯定就在里面。' }), see: { look: [11.4, 0.1, -3.2], eye: [12.4, 2, -1.6] } },
     say('foil', 12.8, -4.35, 0.5, 3.2, { en: 'The foil card', zh: '闪卡' }, { en: 'It has been in a sleeve, inside a sleeve, inside a case since the day it was opened.', zh: '从开出来那天起，它就住在卡套里的卡套里的卡砖里。' }),
     { id: 'draw', x: 0, z: -0.85, r: 0.6, h: 1.5, name: { en: 'Draw a card', zh: '抽一张牌' }, act: { draw: [
       { en: 'A peach. Keep it. Somebody always ends up shouting for help.', zh: '抽到一个桃。留着吧，总有人会喊救命。' },
@@ -192,7 +193,7 @@ const pets: AreaRules = {
     { id: 'home', x: 0, z: 9.6, r: 0.9, h: 2.2, name: { en: 'Back to the ship', zh: '回飞船' }, act: { go: 'ship' } },
     { id: 'grow', x: 0, z: 2.35, r: 0.7, h: 1.9, name: { en: 'Evolution altar', zh: '进化台' }, act: { grow: [{ en: 'The altar is waiting for two. Bring a partner and come back.', zh: '进化台要两个人一起来。先去找个伙伴吧。' }] } },
     ...HOMES.map((h): Spot => ({ id: h.id, x: h.x, z: h.z, r: 0.75, h: 1.25, name: h.name, act: { pet: h.id } })),
-    say('grass', -2.4, 7.4, 0.6, 1.3, { en: 'Tall grass', zh: '草丛' }, { en: 'Something is moving in there. Save first.', zh: '草在动。别急，先存个档。' }, { en: 'Every time you walk through here with one health point left, that is when it happens.', zh: '每次只剩一滴血的时候，偏偏就会在草里遇到东西。' }),
+    { ...say('grass', -2.4, 7.4, 0.6, 1.3, { en: 'Tall grass', zh: '草丛' }, { en: 'Something is moving in there. Save first.', zh: '草在动。别急，先存个档。' }, { en: 'Every time you walk through here with one health point left, that is when it happens.', zh: '每次只剩一滴血的时候，偏偏就会在草里遇到东西。' }), see: { look: [-4, 0.5, 7.4], eye: [-1.6, 1.4, 8.1] } },
     say('balls', -3.1, 5.85, 0.45, 1.5, { en: 'Three balls', zh: '三选一' }, { en: 'Grass, fire or water. The most serious decision of the whole summer holiday.', zh: '草、火、水，选一个。整个暑假最严肃的一次决定。' }, { en: 'These three are already living on the island. Fetch one there.', zh: '这三只已经搬去小岛了，想带走就去那边找它们。' }),
     say('phone', 4.4, 8.4, 0.5, 2.5, { en: 'Telephone boxes by the sea', zh: '海边的电话亭' }, { en: 'You pick it up and a voice reads out the weather for a place that does not exist.', zh: '拿起来，里面在播一个不存在的地方的天气预报。' }, { en: 'Seven children once tried every single one.', zh: '以前有七个小孩，把每一台都打了一遍。' }),
     say('egg', 4.2, 5.0, 0.45, 1.5, { en: 'Cradle', zh: '摇篮' }, { en: 'Rock it gently. If you do it right, it hatches and says your name.', zh: '轻轻摇。摇对了，它会孵出来，还会喊你的名字。' }),

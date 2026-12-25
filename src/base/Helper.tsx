@@ -77,7 +77,7 @@ export function Helper({ game, hero, time, at }: { game: Game; hero: HeroId; tim
         s.yaw += Math.atan2(Math.sin(face - s.yaw), Math.cos(face - s.yaw)) * 0.08
         g.rotation.set(Math.sin(t * 1.7) * 0.05 + game.pace * 0.12, s.yaw, Math.sin(t * 1.3) * 0.05)
         g.scale.setScalar(first ? 0.2 : 0.27)
-        g.visible = true
+        g.visible = !game.close && !game.hidden
         at.current.copy(g.position)
       }}
     >

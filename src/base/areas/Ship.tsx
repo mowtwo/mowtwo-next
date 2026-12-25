@@ -1,5 +1,6 @@
 import { useFrame } from '@react-three/fiber'
-import { useMemo, useRef } from 'react'
+import type { Machine } from '../arcade/machine'
+import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { Hero } from '../Hero'
 import type { HeroId } from '../game'
@@ -231,25 +232,26 @@ function Table() {
 }
 
 /** a folding handheld, one that comes apart, and a tall white one, by a big screen */
-function GameCorner() {
-  const shot = useMemo(
-    () => painted(512, 288, (x) => {
-      const g = x.createLinearGradient(0, 0, 0, 288)
-      g.addColorStop(0, '#4aa3f0'); g.addColorStop(1, '#bfe6ff')
-      x.fillStyle = g; x.fillRect(0, 0, 512, 288)
-      x.fillStyle = '#ffffff'; for (const [a, b] of [[80, 60], [300, 40], [430, 90]]) { x.fillRect(a, b, 70, 16); x.fillRect(a + 14, b - 14, 40, 16) }
-      x.fillStyle = '#4f9a3f'; x.fillRect(0, 232, 512, 56); x.fillStyle = '#8a5a35'; x.fillRect(0, 246, 512, 42)
-      x.fillStyle = '#c98a3a'; for (const [a, b] of [[190, 150], [222, 150], [254, 150], [380, 184], [380, 216]]) x.fillRect(a, b, 30, 30)
-      x.fillStyle = '#d63a4a'; x.fillRect(96, 200, 28, 16); x.fillStyle = '#ffe0c4'; x.fillRect(96, 214, 28, 10); x.fillStyle = '#2f62c9'; x.fillRect(96, 222, 28, 12)
-    }),
-    [],
-  )
+function GameCorner({ machine }: { machine: Machine }) {
+  const tex = useMemo(() => {
+    const t = new THREE.CanvasTexture(machine.canvas)
+    t.colorSpace = THREE.SRGBColorSpace
+    t.magFilter = THREE.NearestFilter
+    t.minFilter = THREE.LinearFilter
+    t.generateMipmaps = false
+    return t
+  }, [machine])
+  useEffect(() => () => tex.dispose(), [tex])
+  useFrame((_, dt) => {
+    // oxlint-disable-next-line react/immutability
+    if (machine.tick(Math.min(dt, 0.1))) tex.needsUpdate = true
+  })
   return (
     <>
       <group position={[9.55, 2.55, -2.2]} rotation={[0, -PI / 2, 0]}>
         <mesh>
           <planeGeometry args={[3, 1.69]} />
-          <meshBasicMaterial map={shot} />
+          <meshBasicMaterial map={tex} toneMapped={false} />
         </mesh>
       </group>
       <Solid
@@ -320,7 +322,7 @@ function Drill() {
   )
 }
 
-export default function Ship({ hero }: { hero: HeroId }) {
+export default function Ship({ hero, machine }: { hero: HeroId; machine: Machine }) {
   const lamp = useRef<THREE.PointLight>(null)
   useFrame(({ clock }) => void (lamp.current && (lamp.current.intensity = 16 + Math.sin(clock.elapsedTime * 2) * 3)))
   return (
@@ -331,7 +333,7 @@ export default function Ship({ hero }: { hero: HeroId }) {
       <Gate at={[0, 0, -0.6]} color="#4ad2ff" size={1.5} />
       <Pods wearing={hero} />
       <Table />
-      <GameCorner />
+      <GameCorner machine={machine} />
       <Cabinet />
       <Drill />
       <Solid rough={0.5} build={() => [put(torus(2.5, 0.05), '#ffb040', [0, 0.012, -0.6], [1, 1, 0.2], flat)]} />

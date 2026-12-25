@@ -1,0 +1,14 @@
+# Spring Festival props for mowtwo.com — modelled in Sculta 0.5 (Z-up, metres).
+# Rebuild:  npx -y sculta-3d eval --strict --scene --out public/models/spring.glb sculta/spring.sculta
+# Every top-level name is one node in the GLB; materials are assigned in src/three/SpringScene.tsx.
+
+# --- pleated lantern, hanging from the origin
+def ring(n, r, dip) = [((r if i % 2 == 0 else r * dip) * cos(i * pi / n), (r if i % 2 == 0 else r * dip) * sin(i * pi / n)) for i in range(2 * n)]
+LanternShade = loft([(-0.62, ring(14, 0.17, 0.95)), (-0.56, ring(14, 0.27, 0.93)), (-0.46, ring(14, 0.355, 0.92)), (-0.34, ring(14, 0.38, 0.92)), (-0.22, ring(14, 0.355, 0.92)), (-0.12, ring(14, 0.27, 0.93)), (-0.06, ring(14, 0.17, 0.95))])
+LanternCaps = cyl(0.19, 0.055, segs=20, z0=-0.075) | add(cyl(0.19, 0.055, segs=20, z0=-0.66)) | add(cyl(0.012, 0.1, segs=6, z0=-0.04))
+LanternTassel = revolve([(0, -1.12), (0.05, -1.12), (0.036, -0.80), (0.05, -0.765), (0.035, -0.73), (0.012, -0.70), (0.012, -0.64), (0, -0.64)], segs=10)
+
+# --- coin with a square hole
+Coin = cyl(0.2, 0.04, segs=28, z0=-0.02) | cut(box(0.11, 0.11, 0.2, z0=-0.1))
+# --- one firecracker
+Cracker = cyl(0.035, 0.19, segs=8, z0=-0.095)

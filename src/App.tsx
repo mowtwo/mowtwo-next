@@ -9,26 +9,14 @@ import { ActCircuit, ActClockwork, ActForge, ActNeural, ActOrbit, ActSignal } fr
 import { useAudio } from './audio/useAudio'
 import { useStory } from './story/useStory'
 import { type Project } from './data/content'
-import { rememberSeen, shouldAutoplay } from './xmas/season'
+import { openingEgg, rememberSeen, type Egg } from './eggs'
 
 // three.js and the scene are most of the code: fetched behind the preloader. No WebGL chunk → the text still works.
 type WorldType = ComponentType<ComponentProps<typeof import('./three/World').default>>
 const worldChunk: Promise<{ default: WorldType }> = import('./three/World').catch(() => ({ default: () => null }))
 const World = lazy(() => worldChunk)
 
-// Christmas week only (see xmas/season.ts). If the chunk can't load, step aside.
-const loadEgg = () => import('./xmas/XmasEgg')
-type EggProps = { onLeave: () => void; onGone: () => void }
-const XmasEgg = lazy<ComponentType<EggProps>>(() => loadEgg().catch(() => ({ default: SkipEgg })))
-function SkipEgg({ onLeave, onGone }: EggProps) {
-  useEffect(() => {
-    onLeave()
-    onGone()
-  }, [onLeave, onGone])
-  return null
-}
-
-export type Stage = 'loading' | 'xmas' | 'standby' | 'film'
+export type Stage = 'loading' | 'egg' | 'standby' | 'film'
 
 export default function App() {
   const [stage, setStage] = useState<Stage>('loading')
@@ -37,22 +25,21 @@ export default function App() {
   const { storyRef, act } = useStory()
   const pointerRef = useRef({ x: 0, y: 0 })
 
-  // Christmas egg: plays by itself on the first visit, afterwards only from the dock
-  const [eggFirst] = useState(shouldAutoplay)
-  const [egg, setEgg] = useState(false)
+  // festival eggs: the dock offers them; one may also open by itself after loading (see eggs/index.tsx)
+  const [opening] = useState(openingEgg)
+  const [egg, setEgg] = useState<Egg | null>(null)
   const [worldReady, setWorldReady] = useState(false)
   useEffect(() => {
     void worldChunk.then(() => setWorldReady(true))
   }, [])
-  useEffect(() => {
-    if (eggFirst) void loadEgg().catch(() => {}) // fetch it behind the preloader
-  }, [eggFirst])
+  useEffect(() => opening?.preload(), [opening]) // fetch it behind the preloader
   const loaded = useCallback(() => {
-    if (!eggFirst) return setStage('standby')
+    if (!opening) return setStage('standby')
     rememberSeen()
-    setEgg(true)
-    setStage('xmas')
-  }, [eggFirst])
+    setEgg(opening)
+    setStage('egg')
+  }, [opening])
+
   // Sound is on by default. Browsers only let audio start from a click / key,
   // so a scroll-to-enter "arms" it and the first gesture anywhere starts it.
   const [soundWanted, setSoundWanted] = useState(true)
@@ -61,7 +48,7 @@ export default function App() {
     onRef.current = on
   }, [on])
   useEffect(() => {
-    if (!soundWanted || on || stage === 'loading' || stage === 'xmas') return
+    if (!soundWanted || on || stage === 'loading' || stage === 'egg') return
     const start = () => {
       if (!onRef.current) toggle()
     }
@@ -98,11 +85,11 @@ export default function App() {
 
   // asked for from the dock: pause the film and its music, then come back to the same spot
   const back = useRef({ stage: 'standby' as Stage, y: 0, music: false })
-  const playEgg = useCallback(() => {
+  const playEgg = useCallback((e: Egg) => {
     back.current = { stage, y: window.scrollY, music: onRef.current }
     if (onRef.current) toggle()
-    setEgg(true)
-    setStage('xmas')
+    setEgg(e)
+    setStage('egg')
   }, [stage, toggle])
   const leaveEgg = useCallback(() => {
     const b = back.current
@@ -111,7 +98,7 @@ export default function App() {
     setStage(b.stage)
     if (b.stage === 'film') requestAnimationFrame(() => window.scrollTo(0, b.y))
   }, [toggle])
-  const eggGone = useCallback(() => setEgg(false), [])
+  const eggGone = useCallback(() => setEgg(null), [])
 
   // at the very top, keep pulling up → back to standby
   useEffect(() => {
@@ -177,7 +164,7 @@ export default function App() {
 
   // nothing scrolls until the film starts (standby locks itself)
   useEffect(() => {
-    if (stage !== 'loading' && stage !== 'xmas') return
+    if (stage !== 'loading' && stage !== 'egg') return
     document.body.style.overflow = 'hidden'
     window.scrollTo(0, 0)
     return () => {
@@ -219,7 +206,7 @@ export default function App() {
       {(stage === 'standby' || stage === 'film') && !selected && <Dock onEgg={playEgg} />}
       {egg && (
         <Suspense fallback={null}>
-          <XmasEgg onLeave={leaveEgg} onGone={eggGone} />
+          <egg.Player onLeave={leaveEgg} onGone={eggGone} />
         </Suspense>
       )}
     </>

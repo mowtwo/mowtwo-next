@@ -1,4 +1,5 @@
 import type { L } from '../i18n/types.ts'
+import { cleanBag, cleanHands, type ItemId } from './items.ts'
 
 /**
  * Living on the island: three beds to tend, errands that change every day, fish, a shop, and
@@ -21,6 +22,9 @@ export type Life = {
   ore: number
   kit: number
   cubes: number
+  /** the backpack, and what is out of it and in the hands */
+  bag: ItemId[]
+  hands: ItemId[]
 }
 export const CROPS: { name: L; ms: number; pays: number }[] = [
   { name: { en: 'radishes', zh: '萝卜' }, ms: 2 * 60_000, pays: 3 },
@@ -42,7 +46,7 @@ const CHORES: Record<Chore, { n: number; name: L }> = {
   vane: { n: 1, name: { en: 'turn the weather vane', zh: '转一次风向标' } },
 }
 const REWARD = 8
-export const NEW_LIFE: Life = { beds: [null, null, null], shells: 0, moons: [], decor: 0, day: '', done: {}, fruit: 0, ore: 0, kit: 0, cubes: 0 }
+export const NEW_LIFE: Life = { beds: [null, null, null], shells: 0, moons: [], decor: 0, day: '', done: {}, fruit: 0, ore: 0, kit: 0, cubes: 0, bag: [], hands: [] }
 
 export const dayOf = (ms: number) => {
   const d = new Date(ms)
@@ -58,7 +62,7 @@ export function choresOf(day: string): Chore[] {
   return all.filter((_, i) => i !== skip && i !== other)
 }
 
-export type Sound = 'plant' | 'water' | 'pick' | 'coin' | 'shake' | 'splash' | 'bite' | 'miss' | 'moon' | 'pop' | 'morph' | 'back' | 'loot' | 'gold' | 'moo' | 'horn' | 'win' | 'drill' | 'launch' | 'mark' | 'boom' | 'beam'
+export type Sound = 'plant' | 'water' | 'pick' | 'coin' | 'shake' | 'splash' | 'bite' | 'miss' | 'moon' | 'pop' | 'morph' | 'back' | 'loot' | 'gold' | 'moo' | 'whirr' | 'rift' | 'horn' | 'win' | 'drill' | 'launch' | 'mark' | 'boom' | 'beam'
 export type News = { life: Life; say?: L; sound?: Sound; big?: boolean }
 const plus = (n: number): L => ({ en: `+${n} shells`, zh: `+${n} 贝壳` })
 const join = (...p: L[]): L => ({ en: p.map((x) => x.en).join(' · '), zh: p.map((x) => x.zh).join(' · ') })
@@ -173,6 +177,8 @@ export function cleanLife(x: unknown): Life {
     ore: Math.floor(num(s.ore, 999)),
     kit: Math.floor(num(s.kit, 4)),
     cubes: Math.floor(num(s.cubes, 999)),
+    bag: cleanBag(s.bag),
+    hands: cleanHands(s.hands, cleanBag(s.bag)),
   }
 }
 

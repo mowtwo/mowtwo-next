@@ -6,6 +6,8 @@ import { block, eye, type G, hull, pair, plate, prism, put, solid, star, type V3
 import { FORMS } from './forms'
 import type { FormId, HeroId } from './game'
 import { MORE } from './people3d'
+import { isBig, Thing } from './Held'
+import type { ItemId } from './items'
 
 /**
  * Four people to be, about 1.5 tall, facing +Z. Silhouettes and colours follow the web games
@@ -140,24 +142,28 @@ export function statue(id: HeroId) {
   }
   return s
 }
-export type Pose = { pace: number; /** hidden in first person */ show?: boolean; /** 0 … 4: legs, body, arms, head snap on one after the other */ built?: number }
-export function Hero({ id, pose }: { id: HeroId | FormId; pose: (root: THREE.Group, t: number) => Pose }) {
+export type Pose = { pace: number; /** hidden in first person */ show?: boolean; /** 0 … 4: legs, body, arms, head snap on one after the other */ built?: number; /** arms out: flying, or swimming */ glide?: number }
+const NONE: ItemId[] = []
+export function Hero({ id, held = NONE, whirl = false, pose }: { id: HeroId | FormId; held?: ItemId[]; /** the propeller is on */ whirl?: boolean; pose: (root: THREE.Group, t: number) => Pose }) {
   const root = useRef<THREE.Group>(null)
   const torso = useRef<THREE.Group>(null)
   const chest = useRef<THREE.Mesh>(null)
   const head = useRef<THREE.Group>(null)
   const limbs = useRef<(THREE.Group | null)[]>([])
   const walked = useRef(0)
+  const blades = useRef<THREE.Group>(null)
   const p = useMemo(() => parts(id), [id])
   useFrame(({ clock }, dt) => {
     if (!root.current || !torso.current || !head.current) return
     const t = clock.elapsedTime
-    const { pace, show = true, built = 4 } = pose(root.current, t)
+    const { pace, show = true, built = 4, glide = 0 } = pose(root.current, t)
+    const lift = held.length > 0 && isBig(held[0])
     const on = (i: number) => { const u = Math.max(0, Math.min(1, built - i)); return u < 1 ? Math.max(0.001, u * (1 + Math.sin(u * Math.PI) * 0.5)) : 1 }
     chest.current?.scale.setScalar(on(1))
     head.current.scale.setScalar(on(3))
     limbs.current.forEach((g, i) => g?.scale.setScalar(on(i < 2 ? 2 : 0)))
     root.current.visible = show
+    if (blades.current) blades.current.rotation.y = t * 26
     walked.current += Math.min(dt, 0.1) * 10 * pace
     const w = walked.current
     torso.current.position.y = Math.abs(Math.sin(w)) * 0.05 * pace + Math.sin(t * 2.1) * 0.008
@@ -166,11 +172,16 @@ export function Hero({ id, pose }: { id: HeroId | FormId; pose: (root: THREE.Gro
     limbs.current.forEach((g, i) => {
       if (!g) return
       const s = i % 2 ? -1 : 1
-      g.rotation.x = Math.sin(w) * s * (i < 2 ? 0.65 : -0.75) * pace
-      if (i < 2) g.rotation.z = s * (0.14 + Math.sin(t * 2.1) * 0.02)
+      // the first thing goes in the right hand, the second in the left
+      const full = i < 2 && !!held[i ? 0 : 1]
+      g.rotation.x = Math.sin(w) * s * (i < 2 ? 0.65 : -0.75) * pace * (1 - glide * 0.6) * (full ? 0.4 : 1) - (full ? 0.55 : 0) + (i > 1 ? glide * 0.5 : 0)
+      if (i < 2) g.rotation.z = s * (0.14 + Math.sin(t * 2.1) * 0.02 + glide * 0.9)
+      if (i < 2 && lift) g.rotation.set(-2.95 + Math.sin(w) * 0.05 * pace, 0, s * -0.12)
     })
   })
   const { look } = p
+  // where the head ends, whoever's it is
+  const top = useMemo(() => { p.head.computeBoundingBox(); return p.head.boundingBox!.max.y }, [p])
   return (
     <group ref={root}>
       <group ref={torso}>
@@ -180,12 +191,15 @@ export function Hero({ id, pose }: { id: HeroId | FormId; pose: (root: THREE.Gro
           <mesh geometry={p.glow}>
             <meshBasicMaterial color={look.glowColor} toneMapped={false} />
           </mesh>
+          {whirl && <group ref={blades} position={[0, top - 0.02, 0]} scale={1.3}><Thing id="copter" /></group>}
         </group>
         {p.arms.map((g, i) => (
           <group key={i} ref={(o) => void (limbs.current[i] = o)} position={[look.armAt[0] * (i ? -1 : 1), look.armAt[1], look.armAt[2]]}>
             <mesh geometry={g} material={skin} castShadow />
+            {held[i ? 0 : 1] && !isBig(held[0]) && <group position={[i ? -0.07 : 0.07, -0.33, 0.05]} rotation={[0.45, 0, 0]}><Thing id={held[i ? 0 : 1]} /></group>}
           </group>
         ))}
+        {held[0] && isBig(held[0]) && <group position={[0, look.headY + top + 0.04, 0]}><Thing id={held[0]} /></group>}
       </group>
       {p.legs.map((g, i) => (
         <group key={i} ref={(o) => void (limbs.current[i + 2] = o)} position={[look.legX * (i ? -1 : 1), LEG_Y, 0]}>

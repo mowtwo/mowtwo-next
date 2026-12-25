@@ -16,6 +16,7 @@ export const STANDS: { hero: HeroId; x: number; z: number; turn: number }[] = [
   ...(['goggles', 'catcher', 'duel', 'sage', 'biker', 'scout', 'ninja', 'pirate', 'fighter', 'jumper', 'sword', 'pioneer'] as const).map((hero, i) => ({ hero, x: (i - 5.5) * 1.86, z: -5.7, turn: 0 })),
   ...(['tin', 'mole', 'elf', 'nova'] as const).map((hero, i) => ({ hero, x: -11.6, z: -3.1 + i * 2.35, turn: Math.PI / 2 })),
   ...(['carton', 'sheet', 'frog', 'cube'] as const).map((hero, i) => ({ hero, x: 11.6, z: -3.1 + i * 2.35, turn: -Math.PI / 2 })),
+  ...(['doc', 'boy'] as const).map((hero, i) => ({ hero, x: 5 + i * 1.9, z: 5.75, turn: Math.PI })),
 ]
 const become = (hero: HeroId): Pick<Spot, 'name' | 'act'> => ({ name: { en: `Dress as: ${PEOPLE[hero].name.en}`, zh: `换成${PEOPLE[hero].name.zh}` }, act: { hero } })
 const ship: AreaRules = {
@@ -76,8 +77,10 @@ const turned = (s: Spot, to: (say: L[]) => Act): Spot => ({ ...s, act: to('say' 
 const isle: AreaRules = {
   id: 'isle',
   name: { en: 'The island nobody left', zh: '没人长大的小岛' },
-  half: [12, 12],
+  half: [16.4, 16.4],
   disc: 10.6,
+  sea: 16,
+  nofly: [{ x: 0, z: -7.8, r: 4.6 }],
   spawn: [0, 7.4, Math.PI],
   blocks: [
     // lamp posts round the plaza
@@ -93,6 +96,7 @@ const isle: AreaRules = {
     { x: -4.9, z: 2.6, r: 0.35 },
     { x: -1.9, z: 5.3, r: 0.22 },
     { x: 3.5, z: 8, r: 0.3 },
+    { x: 4.7, z: -1, r: 0.5 },
   ],
   spots: [
     { id: 'home', x: 0, z: 8.6, r: 0.9, h: 2.2, name: { en: 'Back to the ship', zh: '回飞船' }, act: { go: 'ship' } },
@@ -104,6 +108,7 @@ const isle: AreaRules = {
     ...[0, 1, 2].map((i): Spot => ({ id: `bed${i}`, x: -5.6 + i, z: 6.85, r: 0.35, h: 1.25, name: CROPS[i].name, act: { bed: i }, at: { x: -5.6 + i, z: 5.4, w: 0.48, d: 0.9, h: 0.6 } })),
     { id: 'pier', x: -3.4, z: 9.7, r: 0.5, h: 1.7, name: { en: 'Cast a line', zh: '抛竿' }, act: { fish: true }, at: { x: -3.4, z: 10.7, w: 0.75, d: 1, h: 1.1 }, see: { look: [-3.1, 0.5, 11.5], eye: [-7, 3.5, 7.1] } },
     { id: 'cap', x: 3.5, z: 7.3, r: 0.45, h: 1.75, name: { en: 'Pick up the cap', zh: '拿起那顶帽子' }, act: { cap: true }, at: { x: 3.5, z: 8, w: 0.5, d: 0.5, h: 1.3 } },
+    { id: 'tanuki', x: 4.5, z: 0.1, r: 0.55, h: 2, name: { en: 'Pocket pedlar', zh: '口袋货郎' }, act: { gift: [{ en: 'Eleven pockets, and I have looked in all twelve.', zh: '我有十一个口袋，十二个都翻过了。' }, { en: 'Sold out for today. Nice weather for an empty apron.', zh: '今天卖空了，围裙轻了，走路都快了。' }] }, at: { x: 4.7, z: -1, w: 0.5, d: 0.5, h: 1.6 }, see: { look: [4.7, 0.72, -1], eye: [4, 1.35, 1.9] } },
     { id: 'moon-mill', x: -8.4, z: -5.2, r: 0.5, h: 0.8, name: { en: '???', zh: '？？？' }, act: { moon: 'mill' }, quiet: true },
     { id: 'moon-tree', x: 7.6, z: -5.9, r: 0.5, h: 0.8, name: { en: '???', zh: '？？？' }, act: { moon: 'tree' }, quiet: true },
     { id: 'moon-night', x: -6.6, z: 7.9, r: 0.5, h: 0.8, name: { en: '???', zh: '？？？' }, act: { moon: 'night' }, quiet: true },
@@ -366,7 +371,7 @@ export const AREAS: Record<AreaId, AreaRules> = { ship, room, isle, quay, cards,
 /** the star map; without `go` the gate is still being built */
 export const STARS: { id: string; go?: AreaId; /** through a door, not through the gate */ door?: true; x: number; y: number; color: string; name: L; note: L }[] = [
   { id: 'ship', go: 'ship', x: 50, y: 52, color: '#5fe6ff', name: { en: 'The ship', zh: '飞船' }, note: { en: 'You are aboard', zh: '宇宙探险队' } },
-  { id: 'room', go: 'room', door: true, x: 0, y: 0, color: '#ffc98a', name: { en: 'Changing room', zh: '更衣室' }, note: { en: 'Twenty people to be', zh: '二十个人等你换' } },
+  { id: 'room', go: 'room', door: true, x: 0, y: 0, color: '#ffc98a', name: { en: 'Changing room', zh: '更衣室' }, note: { en: 'Twenty-two people to be', zh: '二十二个人等你换' } },
   { id: 'isle', go: 'isle', x: 24, y: 34, color: '#8be08a', name: { en: 'The island nobody left', zh: '没人长大的小岛' }, note: { en: 'Castle, burrows and a big tree', zh: '城堡、地洞和大树' } },
   { id: 'quay', go: 'quay', x: 74, y: 30, color: '#ff9a4a', name: { en: "M2's quay", zh: 'M2 的码头' }, note: { en: 'Main site, blog, toys', zh: '官网、博客、小玩具' } },
   { id: 'pets', go: 'pets', x: 16, y: 70, color: '#ffd23d', name: { en: 'Partner land', zh: '伙伴大陆' }, note: { en: 'Six worlds, six partners', zh: '六块土地，六种伙伴' } },

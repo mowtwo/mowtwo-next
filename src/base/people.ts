@@ -23,5 +23,7 @@ export const PEOPLE: Record<HeroId, Person> = {
   carton: { name: { en: 'Cardboard robot', zh: '纸箱机器人' }, say: { en: 'Afraid of rain. Of nothing else.', zh: '什么都不怕，就怕下雨' }, kit: 'tin', color: '#d8a868' },
   sheet: { name: { en: 'Somebody in a sheet', zh: '披床单的人' }, say: { en: 'Boo. Mind the shoelaces.', zh: '呜——小心鞋带' }, kit: 'elf', color: '#e8eefc' },
   frog: { name: { en: 'Mr Frog', zh: '青蛙先生' }, say: { en: 'Good evening. Has anyone seen a fly?', zh: '晚上好，请问有苍蝇吗' }, kit: 'mole', color: '#5ac04a' },
-  cube: { name: { en: 'Square person', zh: '方块人' }, say: { en: 'Punched a tree this morning. It worked.', zh: '早上用手撸了一棵树' }, kit: 'tin', color: '#3ab0b0' },
+  cube: { name: { en: 'Building-block person', zh: '积木人' }, say: { en: 'Fell over this morning. Was put back in a different order', zh: '早上散架了一次，拼回来好像少了一块' }, kit: 'tin', color: '#e8b04a' },
+  doc: { name: { en: 'Muddled inventor', zh: '迷糊发明家' }, say: { en: 'It works. I only forget what it is for', zh: '做是做出来了，就是忘了要干嘛用' }, kit: 'nova', color: '#d8a03a' },
+  boy: { name: { en: 'Raincoat apprentice', zh: '雨衣小学徒' }, say: { en: 'It is not raining yet. YET', zh: '现在没下雨，不代表等下不会下' }, kit: 'mole', color: '#37a4ab' },
 }

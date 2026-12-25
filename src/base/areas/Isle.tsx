@@ -8,6 +8,7 @@ import IslandLife from './Life'
 import { air } from '../air'
 import { ball, box, cone, cyl, flat, type G, Gate, half, Lit, painted, put, Solid, Spin, torus, type V3 } from './shared'
 import { Bow, dim, Falling, Fireflies, Flags, Lamp, Mist, Open, outdoors, Sky } from './sky'
+import { pedlar } from '../Held'
 import { prism, rock } from '../shape'
 
 /** One island for the three kingdoms and manors: castle, farm and burrow, cottage and wishing pond. */
@@ -231,6 +232,7 @@ export default function Isle({ game, pet, decor }: { game: Game; pet: PetId | nu
         <Solid rough={0.4} metal={0.4} build={() => [put(box, '#e0b04a', [0, 0, 0], [0.9, 0.04, 0.04]), put(cone, '#e0b04a', [0.52, 0, 0], [0.09, 0.2, 0.04], [0, 0, -PI / 2]), put(box, '#e0b04a', [-0.4, 0, 0], [0.24, 0.2, 0.025]), put(cone, '#d8453c', [0, 0.2, 0], [0.13, 0.26, 0.03]), put(ball, '#d8453c', [0.1, 0.33, 0], [0.09, 0.08, 0.03])]} />
       </Spin>
       <Open rough={0.9} build={shore} />
+      <group position={[4.7, 0.02, -1]} rotation={[0, -0.2, 0]} scale={0.95}><Solid rough={0.35} build={pedlar} /></group>
       <Open rough={0.7} build={trim} />
       <Lamp day={[1.25, 1.05, 0.7]} night={[3.4, 2.3, 0.9]} build={() => LAMPS.map(([x, z]) => put(box, '#fff', [x, 1.68, z], [0.2, 0.28, 0.2]))} />
       {/* somebody is home */}

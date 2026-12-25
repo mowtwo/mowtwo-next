@@ -16,7 +16,7 @@ import Arcade from './arcade/Arcade'
 import { linkTo, readLink } from './link'
 import { Machine } from './arcade/machine'
 import { air, blow, clockText, mine, WEATHER_NAME, type Weather, WEATHERS } from './air'
-import { type AreaId, boxOf, type CardId, type Close, closeOf, type FormId, Game, type HeroId, MORPH, type PetId, HEROES, type Spot, type View } from './game'
+import { type AreaId, type Block, boxOf, type CardId, type Close, closeOf, type FormId, Game, type HeroId, MORPH, type PetId, HEROES, type Prop, type Spot, type View } from './game'
 import { Helper } from './Helper'
 import { Hero, skin } from './Hero'
 import { drop, GRADES, MOOS } from './arena'
@@ -33,6 +33,10 @@ import { readSave, sameGame, type Save, writeSave } from './save'
 import SavePanel from './SavePanel'
 import { floorAt, Sfx } from './sfx'
 import Loading from './Loading'
+import { BagPanel, Pocket } from './Bag'
+import { Props } from './Held'
+import { DRAWS, drop as lose, GIFT, hold, type ItemId, ITEMS, take } from './items'
+import './bag.css'
 import { tuneFor } from './tunes'
 import './base.css'
 
@@ -99,8 +103,9 @@ function Rig({ game }: { game: Game }) {
       const d = area.roof ? THREE.MathUtils.clamp((area.half[0] + 1) / wide, 21.5, slim ? 21.5 : 27) : slim ? 27 : 28
       const lim = (h: number, seen: number) => Math.max(0, h - seen)
       const halfW = wide * d
-      const lx = lim(area.half[0] + 0.6, halfW)
-      v.look.set(ox + THREE.MathUtils.clamp(game.x, -lx, lx), oy + 0.9, oz + THREE.MathUtils.clamp(game.z, -area.half[1] + 5.4, area.half[1] - (area.roof ? 5.3 : 4.4)) - (area.disc ? 2.6 : 0))
+      const edge = area.sea && !game.swim && !game.up ? area.disc! + 1.4 : area.half[1]
+      const lx = lim((area.sea && !game.swim && !game.up ? area.disc! + 1.4 : area.half[0]) + 0.6, halfW)
+      v.look.set(ox + THREE.MathUtils.clamp(game.x, -lx, lx), oy + 0.9, oz + THREE.MathUtils.clamp(game.z, -edge + 5.4, edge - (area.roof ? 5.3 : 4.4)) - (area.disc ? 2.6 : 0))
       const tilt = area.disc ? 0.5 : 0.6
       v.want.set(v.look.x, v.look.y + d * tilt, v.look.z + d * Math.sqrt(1 - tilt * tilt))
     } else {
@@ -215,7 +220,8 @@ function Target({ game }: { game: Game }) {
   )
 }
 
-function You({ game, hero, pet, grown, capped, form }: { game: Game; hero: HeroId; pet: PetId | null; grown: boolean; capped: boolean; form: FormId | null }) {
+const glideOf = (game: Game) => (game.up ? Math.min(1, game.alt / 1.5) : game.swim ? 0.7 : 0)
+function You({ game, hero, pet, grown, capped, form, hands }: { hands: ItemId[]; game: Game; hero: HeroId; pet: PetId | null; grown: boolean; capped: boolean; form: FormId | null }) {
   const cap = useRef<THREE.Group>(null)
   const worn = form
   useFrame(({ clock }) => {
@@ -228,11 +234,21 @@ function You({ game, hero, pet, grown, capped, form }: { game: Game; hero: HeroI
     // squashes as it lands
     g.scale.set(1.12 - hop * 0.14, 0.9 + hop * 0.22, 1.12 - hop * 0.14)
   })
-  const pal = useRef({ x: 0, z: 0, area: null as unknown })
+  const pal = useRef({ x: 0, y: 0, z: 0, area: null as unknown })
+  const [up, setUp] = useState(false)
+  const [down, setDown] = useState(false)
+  useFrame(() => {
+    if (game.up !== up) setUp(game.up)
+    const d = game.props.some((p) => p.kind === 'door')
+    if (d !== down) setDown(d)
+  })
+  const inHand = hands.filter((i) => !(i === 'door' && down) && !(i === 'copter' && (up || !!form)))
   return (
     <>
       <Hero
         id={hero}
+        whirl={up && hands.includes('copter')}
+        held={inHand}
         pose={(g) => {
           const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
           g.position.set(ox + game.x, THREE.MathUtils.lerp(g.position.y, oy + game.height, 0.35), oz + game.z)
@@ -240,18 +256,19 @@ function You({ game, hero, pet, grown, capped, form }: { game: Game; hero: HeroI
           // white all over by the middle; then you are the other one
           const u = game.morph ? game.morph.t / MORPH : 0
           skin.emissiveIntensity = game.morph ? 0.9 * THREE.MathUtils.smoothstep(u, 0.12, 0.4) * (1 - THREE.MathUtils.smoothstep(u, 0.5, 0.9)) : 0
-          return { pace: game.pace, show: (!!game.morph || game.view !== 'first') && !game.hidden && !game.shroom && (game.morph ? u < 0.46 : !form) }
+          return { pace: game.pace, glide: glideOf(game), show: (!!game.morph || game.view !== 'first') && !game.hidden && !game.shroom && (game.morph ? u < 0.46 : !form) }
         }}
       />
       {worn && (
         <Hero
           id={worn}
+          held={inHand}
           pose={(g) => {
             const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
             g.position.set(ox + game.x, oy + game.height, oz + game.z)
             g.rotation.y = game.yaw
             const u = game.morph ? game.morph.t / MORPH : 1
-            return { pace: game.pace, built: game.morph ? Math.max(0, (u - 0.46) * 11) : 4, show: (!!game.morph || game.view !== 'first') && !game.hidden && !game.shroom && u >= 0.46 }
+            return { pace: game.pace, glide: glideOf(game), built: game.morph ? Math.max(0, (u - 0.46) * 11) : 4, show: (!!game.morph || game.view !== 'first') && !game.hidden && !game.shroom && u >= 0.46 }
           }}
         />
       )}
@@ -281,7 +298,8 @@ function You({ game, hero, pet, grown, capped, form }: { game: Game; hero: HeroI
             g.visible = !game.hidden && !game.away
             g.rotation.y = Math.atan2(dx, dz)
             const hop = Math.min(1, go * 3)
-            g.position.set(ox + p.x, oy + Math.abs(Math.sin(t * 9)) * 0.16 * hop + Math.sin(t * 2) * 0.01 + 0.01, oz + p.z)
+            p.y += ((game.up ? game.alt - 0.2 : Math.min(0, game.height * 0.55)) - p.y) * Math.min(1, dt * 4)
+            g.position.set(ox + p.x, oy + p.y + Math.abs(Math.sin(t * 9)) * 0.16 * hop + Math.sin(t * 2) * 0.01 + 0.01, oz + p.z)
           }}
         />
       )}
@@ -594,6 +612,22 @@ function Shutter({ at }: { at: RefObject<() => string | null> }) {
   return null
 }
 const OUTSIDE: AreaId[] = ['isle', 'pets', 'quay']
+/** some shapes need no propeller */
+const FLIERS: FormId[] = ['giant', 'horn', 'gold']
+/** which of the things in the way stand higher than you fly */
+function survey(game: Game, world: THREE.Object3D) {
+  const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
+  const ray = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0), 0, 13)
+  const parts: THREE.Object3D[] = []
+  world.traverse((o) => { if ((o as THREE.Mesh).isMesh && !(o as THREE.InstancedMesh).isInstancedMesh) parts.push(o) })
+  return new Set(game.area.blocks.filter((b) => {
+    const at: [number, number][] = 'r' in b ? [[0, 0]] : [[0, 0], [b.w * 0.35, 0], [-b.w * 0.35, 0]]
+    return at.some(([dx, dz]) => {
+      ray.ray.origin.set(ox + b.x + dx, oy + 14, oz + b.z + dz)
+      return ray.intersectObjects(parts, false).some((h) => h.point.y - oy > 2.7)
+    })
+  }))
+}
 const SIGNS: Record<Weather | 'moon', string> = {
   clear: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600 7 7M17 17l1.400 1.400M5.600 18.400 7 17M17 7l1.400-1.400',
   moon: 'M18.500 14.500A7.500 7.500 0 0 1 9.500 5.500a7.500 7.500 0 1 0 9 9Z',
@@ -615,7 +649,7 @@ function Landed({ flag }: { flag: RefObject<boolean> }) {
 }
 export default function Base({ onLeave }: { onLeave: () => void }) {
   const { t, locale } = useLocale()
-  const [about, setAbout] = useState<'menu' | 'how' | 'save' | 'phone' | 'crew' | 'state' | null>(null)
+  const [about, setAbout] = useState<'menu' | 'how' | 'save' | 'phone' | 'crew' | 'state' | 'bag' | null>(null)
   // an address that asks for a place wins over where you left off
   const [link] = useState(() => readLink(window.location.search))
   const asked = useRef(link)
@@ -840,6 +874,97 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     tell({ life: game.life, sound: 'morph' })
     window.setTimeout(() => setToast((was) => ({ id: (was?.id ?? 0) + 1, say: FORMS[to].name, big: true })), MORPH * 880)
   }, [game, tell])
+  const give = useCallback((id: ItemId, wait = 0) => {
+    const got = take(game.life, id)
+    if (got === game.life) return
+    tell({ life: got })
+    window.setTimeout(() => tell({ life: game.life, sound: 'coin', say: { en: `In the backpack: ${ITEMS[id].name.en}`, zh: `背包里多了：${ITEMS[id].name.zh}` } }), wait)
+  }, [game, tell])
+  // some people come with something in their pockets
+  useEffect(() => {
+    const id = GIFT[hero]
+    if (id) give(id, 3200)
+  }, [hero, give])
+  const lastPet = useRef(pet)
+  const [aloft, setAloft] = useState(false)
+  const surveyed = useRef(new Map<AreaId, Set<Block>>())
+  const doing = useRef<((s: Spot) => void) | null>(null)
+  const toggleFly = useCallback(() => {
+    if (game.busy) return
+    if (game.fly) {
+      game.touchDown()
+      setAloft(false)
+      return sfx.ding('back')
+    }
+    if (game.area.roof) return tell({ life: game.life, sound: 'miss', say: { en: 'The ceiling is too low. Try outside', zh: '天花板太矮了，去外面再飞' } })
+    if (game.trek.riding || game.shroom) return
+    if (!surveyed.current.has(game.area.id) && world.current) {
+      // once for each place: what is too tall to pass over
+      surveyed.current.set(game.area.id, survey(game, world.current))
+    }
+    game.tall = surveyed.current.get(game.area.id) ?? new Set()
+    game.takeOff()
+    setAloft(true)
+    sfx.ding('whirr')
+  }, [game, sfx, tell])
+  /** the verb of whatever is in the hand */
+  const wield = useCallback((id: ItemId) => {
+    if (game.busy && !about) return
+    setAbout(null)
+    const say = (say: L, sound: News['sound'] = 'pop') => tell({ life: game.life, sound, say })
+    const [dx, dz] = [Math.sin(game.yaw), Math.cos(game.yaw)]
+    const put = (kind: Prop['kind'], far: number) => {
+      const p: Prop = { kind, x: game.x + dx * far, z: game.z + dz * far, yaw: game.yaw + Math.PI, t: 0 }
+      game.path = []
+      game.props = [...game.props.filter((q) => q.kind === 'block' || q.kind !== kind), p]
+    }
+    if (id === 'copter') toggleFly()
+    else if (id === 'gun') {
+      if (game.props.some((p) => p.kind === 'portal')) return
+      put('portal', 1.3)
+      sfx.ding('rift')
+      const far = STARS.flatMap((s) => (s.go && !s.door && s.go !== game.area.id ? [s.go] : []))
+      window.setTimeout(() => go(far[Math.floor(Math.random() * far.length)]), 1300)
+    } else if (id === 'door') {
+      put('door', 1.5)
+      sfx.ding('pick')
+      window.setTimeout(() => setMap(true), 1250)
+    } else if (id === 'pick') {
+      const near = game.props.find((p) => p.kind === 'block' && Math.hypot(p.x - game.x, p.z - game.z) < 1.7)
+      if (game.up) return say({ en: 'Nothing up here to dig', zh: '天上没东西可挖' }, 'miss')
+      if (near) game.props = game.props.filter((p) => p !== near)
+      if (game.life.bag.includes('block')) return near ? sfx.ding('plant') : say({ en: 'There is a brick in the backpack already', zh: '背包里已经有一块砖了，先放下来' }, 'miss')
+      sfx.ding('drill')
+      give('block')
+    } else if (id === 'block') {
+      if (game.up || game.swim) return say({ en: 'It would only sink', zh: '在这儿放，会掉下去的' }, 'miss')
+      put('block', 1.15)
+      tell({ life: lose(game.life, 'block'), sound: 'plant' })
+    } else if (id === 'ball') {
+      if (pet) lastPet.current = pet
+      const back = pet ?? lastPet.current
+      if (!back) return say({ en: 'Empty. Make a friend in partner land first', zh: '球是空的，先去伙伴大陆交个朋友' }, 'miss')
+      setWho((w) => ({ ...w, pet: w.pet ? null : back }))
+      say(pet ? { en: 'Have a good rest', zh: '辛苦了，回来歇会儿' } : { en: 'Out for some air!', zh: '出来透透气吧！' })
+    } else if (id === 'disc') say(DRAWS[Math.floor(Math.random() * DRAWS.length)], 'pick')
+    else if (id === 'fan') {
+      if (game.area.id !== 'isle') return say({ en: 'No wind here to borrow. Try the island', zh: '这里没有风可借，去小岛上试试' }, 'miss')
+      game.busy = false
+      doing.current?.({ id: 'fan', x: 0, z: 0, r: 1, h: 1, name: { en: '', zh: '' }, act: { weather: true } })
+      say({ en: 'All is ready, and here comes the wind', zh: '万事俱备，东风也来了' }, 'moon')
+    } else {
+      for (const i of [0, 1, 2]) window.setTimeout(() => sfx.ding('plant'), i * 260)
+      say({ en: 'Knock, knock, knock. A bow', zh: '咚，咚，咚。鞠躬。' })
+    }
+  }, [game, about, sfx, tell, go, give, pet, toggleFly])
+  const flies = life.hands.includes('copter') || (!!form && FLIERS.includes(form))
+  // the wings are gone: come down
+  useEffect(() => {
+    if (flies || !game.fly) return
+    game.touchDown()
+    setAloft(false)
+  }, [flies, game])
+  useEffect(() => setAloft(false), [area])
   const act = useCallback((s: Spot | null) => {
     if (!s || game.busy) return
     const a = s.act
@@ -891,6 +1016,12 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       setWho((w) => ({ ...w, hero: a.hero }))
       tell({ life: game.life, sound: 'pop', say: PEOPLE[a.hero].say })
     } else if ('crew' in a) setAbout('crew')
+    else if ('gift' in a) {
+      const next = (['copter', 'door'] as const).find((i) => !game.life.bag.includes(i))
+      game.close = closeOf(game.area, s)
+      setTalk({ name: s.name, lines: next ? [{ en: 'Wait, not this pocket. Not this one either. Ah, here!', zh: '等等，不是这个口袋……也不是这个……啊，找到了！' }, { en: `${ITEMS[next].name.en}. ${ITEMS[next].say.en}`, zh: `${ITEMS[next].name.zh}！${ITEMS[next].say.zh}` }] : a.gift, i: 0 })
+      if (next) give(next)
+    }
     else if ('form' in a) {
       change(game.form === a.form ? null : a.form)
     }
@@ -955,7 +1086,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     else if ('draw' in a) setTalk({ name: s.name, lines: [a.draw[Math.floor(Math.random() * a.draw.length)]], i: 0 })
     else if ('summon' in a) setCalled((c) => (c.includes(a.summon) ? c.filter((x) => x !== a.summon) : [...c, a.summon]))
     else setTalk({ name: s.name, lines: [{ en: 'This door leads out of the base.', zh: '从这扇门出去，就离开基地了。' }], i: 0, href: a.href })
-  }, [game, go, pet, machine, sfx, tell, change])
+  }, [game, go, pet, machine, sfx, tell, change, give])
   /** what happens when somebody picks up */
   const rich = useRef(false)
   const dial = (n: string): L => {
@@ -996,6 +1127,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   }
   useEffect(() => {
     game.onArrive = act
+    doing.current = act
     game.onNear = setNear
     game.onLock = (n) => {
       if (n === 'lock') sfx.ding('mark')
@@ -1123,6 +1255,13 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         else if (ways.length) change(PEOPLE[hero].form ?? ways[ways.length - 1])
         else setAbout('state')
       }
+      else if (e.code === 'KeyG' && flies) toggleFly()
+      else if (e.code === 'KeyB' && (!about || about === 'bag') && !talk && !map) setAbout(about ? null : 'bag')
+      else if ((e.code === 'KeyR' || e.code === 'KeyT') && !game.busy) {
+        const id = life.hands.filter((i) => i !== 'copter')[e.code === 'KeyR' ? 0 : 1]
+        if (id) wield(id)
+        else if (e.code === 'KeyR' && flies) toggleFly()
+      }
       else if (e.code === 'KeyP' && !about) setAbout('phone')
       else if (e.code === 'KeyM') setMap((m) => !m && !talk && !about)
       else if (e.code === 'KeyH') chat()
@@ -1150,7 +1289,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       window.removeEventListener('blur', blur)
       game.stick = { x: 0, y: 0 }
     }
-  }, [game, act, chat, next, turnView, about, talk, map, playing, hero, forms, change])
+  }, [game, act, chat, next, turnView, about, talk, map, playing, hero, forms, change, flies, toggleFly, wield, life.hands])
 
   // music: a song per place and one for the console, started by the first click or key
   const song = playing ? 'arcade' : (station ?? area)
@@ -1229,7 +1368,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     : { classic: { en: 'Click to walk · V changes the view', zh: '点地面走过去 · 按 V 换视角' }, third: { en: 'WASD to walk · drag to look · E to use', zh: 'WASD 走路 · 拖动转视角 · E 互动' }, first: { en: 'Click to look with the mouse · WASD · E · Esc frees the mouse', zh: '点一下画面用鼠标看 · WASD 走路 · E 互动 · Esc 放开鼠标' } }
 
   return (
-    <div className={`base at-${area} ${ready ? 'ready' : ''}`} role="dialog" aria-label={t({ en: 'Secret base', zh: '秘密基地' })} data-no-drag>
+    <div className={`base at-${area} ${ready ? 'ready' : ''} ${touch ? 'by-touch' : ''}`} role="dialog" aria-label={t({ en: 'Secret base', zh: '秘密基地' })} data-no-drag>
       <Guard onFail={onLeave}>
         <Canvas frameloop="never" shadows camera={{ position: [0, 15, 20], fov: 26, near: 0.1, far: 120 }} dpr={dpr} gl={{ antialias: false }}>
           <Pace fps={map || about ? IDLE_FPS : spec.fps} shadow={spec.shadow} />
@@ -1252,6 +1391,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
             {area === 'arena' && <ArenaGround game={game} />}
             {area === 'pets' && <Partners game={game} pet={pet} form={form} />}
             <Landed key={'at' + area} flag={landed} />
+            <Props game={game} />
           </Suspense>
           <Suspense fallback={null}>
             <Helper game={game} hero={hero} time={time} at={pal} />
@@ -1259,7 +1399,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
           <Marks game={game} />
           <Target game={game} />
           </group>
-          <You game={game} hero={hero} pet={pet} grown={!!pet && grown.includes(pet)} capped={capped} form={form} />
+          <You game={game} hero={hero} pet={pet} grown={!!pet && grown.includes(pet)} capped={capped} form={form} hands={life.hands} />
           <Morph game={game} world={world} />
           <Hands game={game} onUse={() => act(game.near)} pal={pal} onPal={chat} stick={stick} onTouch={onTouch} onHover={setHover} />
           <EffectComposer key={spec.msaa} multisampling={spec.msaa}>
@@ -1359,6 +1499,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       )}
 
       {ready && !map && !talk && !about && !warp && !playing && !changing && <Status hero={hero} form={form} touch={touch} onOpen={() => setAbout('state')} />}
+      {ready && !map && !talk && !about && !warp && !playing && !changing && <Pocket life={life} touch={touch} flies={flies} up={aloft} onUse={wield} onFly={toggleFly} onOpen={() => setAbout('bag')} />}
+      {about === 'bag' && <BagPanel life={life} onHold={(i) => { const h = hold(game.life, i); tell({ life: h }); sfx.ding(h.hands.includes(i) ? 'pick' : 'back') }} onUse={wield} onClose={() => setAbout(null)} />}
       {area === 'planet' && <i ref={gauge} className="base-air" aria-hidden><b>{t({ en: 'Air', zh: '氧气' })}</b></i>}
       {toast && !talk && !map && !about && <p key={toast.id} className={`base-toast ${toast.big ? 'big' : ''}`} role="status">{t(toast.say)}</p>}
 

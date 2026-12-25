@@ -1,0 +1,175 @@
+import { useFrame } from '@react-three/fiber'
+import { useMemo, useRef } from 'react'
+import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { painted } from './areas/shared'
+import type { Game } from './game'
+import { type ItemId, ITEMS } from './items'
+import { block, bone, type G, half, hull, pair, plate, prism, put, star, torus, type V3 } from './shape'
+
+/** The things you carry, in the hand or over the head, and what they leave standing about. */
+const PI = Math.PI
+const doorframe = (): G[] => [
+  ...pair((s) => [put(block(0.12, 2.1, 0.16), '#2f8f86', [s * 0.56, 1.05, 0])]), put(prism(0.66, 0.66, 0.17, 12), '#c89a4a', [0, 2.06, -0.02], [1, 1, 0.42], [PI / 2, 0, 0]), put(block(1.24, 0.06, 0.2), '#c89a4a', [0, 0.03, 0]),
+]
+const leaf = (): G[] => [put(block(1, 2, 0.08), '#3fb0a4', [0.5, 1.06, 0]), ...[0.6, 1.5].map((y) => put(block(0.68, 0.66, 0.1, 0.03), '#2f8f86', [0.5, y, 0])), put(prism(0.05, 0.05, 0.2, 8), '#ffd23d', [0.88, 1.05, 0], 1, [PI / 2, 0, 0])]
+/** a brick of baked clay in four coloured layers, with a hole through the middle for carrying */
+const earth = (): G[] => [...['#7a4a86', '#d8573f', '#e8b04a', '#3f7f78'].map((c, i) => put(block(0.9 - (i % 2) * 0.05, 0.225, 0.9 - (i % 2) * 0.05, 0.03), c, [0, 0.1125 + i * 0.225, 0])), ...[0, PI / 2].map((a) => put(prism(0.16, 0.16, 0.93, 8), '#2f2433', [0, 0.46, 0], 1, [PI / 2, 0, a]))]
+/** each is held at 0,0,0; +Z is forward, +Y is up the arm */
+const MODELS: Record<ItemId, () => { solid: G[]; glow?: G[]; color?: V3 }> = {
+  copter: () => ({ solid: [put(prism(0.09, 0.15, 0.08, 8), '#c8743a', [0, 0.02, 0]), put(prism(0.018, 0.018, 0.16, 6), '#8a5a32', [0, 0.14, 0]), put(block(0.62, 0.018, 0.07, 0.006), '#3fb0a4', [0, 0.23, 0]), put(prism(0.035, 0.035, 0.04, 8), '#8a5a32', [0, 0.235, 0])] }),
+  gun: () => ({
+    solid: [put(prism(0.07, 0.07, 0.3, 8), '#c89a4a', [0, 0.05, 0.12], 1, [PI / 2, 0, 0]), put(torus(0.12, 0.025), '#8a5a32', [0, 0.05, 0.3]), bone('#5a3520', [0, 0.02, 0.04], [0, -0.16, 0], 0.035, 0.04), put(prism(0.09, 0.09, 0.04, 8), '#8a5a32', [0, 0.05, -0.04], 1, [PI / 2, 0, 0])],
+    glow: [put(prism(0.085, 0.085, 0.02, 10), '#fff', [0, 0.05, 0.3], 1, [PI / 2, 0, 0])], color: [2.2, 0.8, 2.6],
+  }),
+  pick: () => ({ solid: [bone('#7a4a86', [0, 0, -0.1], [0, 0.12, 0.42], 0.028, 0.024), put(prism(0.05, 0.05, 0.12, 6), '#e8b04a', [0, 0.12, 0.42], 1, [0, 0, PI / 2]), put(plate([[-0.03, -0.02], [0.03, -0.02], [0.11, 0.24], [0, 0.3], [-0.11, 0.24]], 0.03), '#d8dee8', [0, 0.13, 0.44], 1, [0.9, 0, 0]), put(block(0.12, 0.1, 0.1, 0.01), '#d8573f', [0, 0.06, 0.46])] }),
+  ball: () => ({ solid: [put(half, '#ff9a2a', [0, 0.01, 0.06], 0.1), put(half, '#f4f8fc', [0, 0.01, 0.06], 0.1, [PI, 0, 0]), put(prism(0.103, 0.103, 0.02, 9), '#0b0f18', [0, 0.01, 0.06])], glow: [put(prism(0.03, 0.03, 0.02, 8), '#fff', [0, 0.01, 0.16], 1, [PI / 2, 0, 0])], color: [1.8, 1.6, 0.8] }),
+  disc: () => ({ solid: [put(prism(0.12, 0.12, 0.05, 8), '#d8dee8', [0.07, 0.16, 0], 1, [0, 0, PI / 2]), put(plate([[0, 0.09], [0.5, 0.13], [0.6, 0], [0.5, -0.13], [0, -0.09]], 0.035), '#d8dee8', [0.08, 0.16, 0.05], 1, [0, -PI / 2, 0.15]), ...[0, 1, 2, 3].map((i) => put(block(0.012, 0.12, 0.075), i % 2 ? '#a5673c' : '#24357a', [0.105, 0.175 + i * 0.012, 0.17 + i * 0.1], 1, [-0.15, 0, 0]))], glow: [put(prism(0.06, 0.06, 0.07, 6), '#fff', [0.08, 0.16, 0], 1, [0, 0, PI / 2])], color: [0.5, 1.7, 2.6] }),
+  fan: () => ({ solid: [bone('#a5673c', [0, -0.08, 0.02], [0, 0.14, 0.12], 0.018, 0.018), ...[-3, -2, -1, 0, 1, 2, 3].map((k) => put(plate([[-0.032, 0], [0.032, 0], [0.05, 0.22], [0, 0.34 - Math.abs(k) * 0.015], [-0.05, 0.22]], 0.012, 0.004), k % 2 ? '#d8e2ea' : '#ffffff', [0, 0.14, 0.12 + k * 0.002], 1, [0.35, 0, k * 0.27])), put(plate(star(0.045, 0.03, 4), 0.03, 0.004), '#2f7a80', [0, 0.18, 0.145], 1, [0.35, 0, 0])] }),
+  cane: () => ({ solid: [bone('#1b1d2b', [0, 0.06, 0.02], [0, -0.38, 0.08], 0.018, 0.014), put(prism(0.035, 0.035, 0.05, 6), '#ffd23d', [0, 0.08, 0.02])] }),
+  door: () => ({ solid: [...doorframe(), ...leaf().map((g) => g.translate(-0.5, 0, 0))].map((g) => g.scale(0.6, 0.6, 0.6).rotateX(-PI / 2).translate(0, 0.1, 0.62)) }),
+  block: () => ({ solid: earth().map((g) => g.scale(0.72, 0.72, 0.72)) }),
+}
+const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.15 })
+const made = new Map<ItemId, { solid: G; glow?: G; color: V3 }>()
+function model(id: ItemId) {
+  let m = made.get(id)
+  if (!m) {
+    const { solid, glow, color = [1, 1, 1] } = MODELS[id]()
+    made.set(id, (m = { solid: mergeGeometries(solid), glow: glow && mergeGeometries(glow), color }))
+  }
+  return m
+}
+export function Thing({ id }: { id: ItemId }) {
+  const m = model(id)
+  return (
+    <>
+      <mesh geometry={m.solid} material={paint} castShadow />
+      {m.glow && <mesh geometry={m.glow}><meshBasicMaterial color={m.color} toneMapped={false} /></mesh>}
+    </>
+  )
+}
+export const isBig = (id: ItemId) => !!ITEMS[id].big
+
+/** a violet whirl with a bright rim */
+const whirl = () =>
+  painted(256, 256, (x) => {
+    x.clearRect(0, 0, 256, 256)
+    const g = x.createRadialGradient(128, 128, 0, 128, 128, 126)
+    for (const [k, c] of [[0, '#fff4e0'], [0.25, '#ffb87a'], [0.6, '#c84ad0'], [0.88, '#5a2ab0'], [0.93, '#ffd8a0'], [1, 'rgba(160,80,240,0)']] as const) g.addColorStop(k, c)
+    x.fillStyle = g
+    x.fillRect(0, 0, 256, 256)
+    x.lineCap = 'round'
+    for (let i = 0; i < 7; i++) {
+      x.strokeStyle = i % 2 ? 'rgba(60,20,120,0.7)' : 'rgba(255,230,200,0.75)'
+      x.lineWidth = 7 - (i % 3) * 2
+      x.beginPath()
+      for (let k = 0; k < 40; k++) { const [a, r] = [i * 0.9 + k * 0.16, 10 + k * 2.5]; x.lineTo(128 + Math.cos(a) * r, 128 + Math.sin(a) * r) }
+      x.stroke()
+    }
+  })
+const cells = () =>
+  painted(256, 256, (x) => {
+    x.clearRect(0, 0, 256, 256)
+    x.strokeStyle = '#ffffff'
+    x.lineWidth = 3
+    for (let r = 0; r < 8; r++) for (let q = 0; q < 8; q++) {
+      const [a, b] = [q * 38 + (r % 2 ? 19 : 0), r * 33]
+      const far = Math.hypot(a - 128, b - 128) / 128
+      if (far > 1) continue
+      x.globalAlpha = (1 - far) ** 1.2
+      x.beginPath()
+      for (let k = 0; k < 7; k++) x.lineTo(a + Math.sin((k * PI) / 3) * 20, b + Math.cos((k * PI) / 3) * 20)
+      x.stroke()
+    }
+    x.globalAlpha = 1
+  })
+const SLOTS = 14
+/** portals, doors and blocks; and the wall in the air, which shows only where you touch it */
+export function Props({ game }: { game: Game }) {
+  const { map, hex, geo } = useMemo(() => ({ map: whirl(), hex: cells(), geo: { frame: mergeGeometries(doorframe()), leaf: mergeGeometries(leaf()), earth: mergeGeometries(earth()) } }), [])
+  const holes = useRef<THREE.Mesh>(null)
+  const door = useRef<THREE.Group>(null)
+  const wing = useRef<THREE.Mesh>(null)
+  const dirt = useRef<THREE.InstancedMesh>(null)
+  const wall = useRef<THREE.Mesh>(null)
+  const ripple = useRef<THREE.Mesh>(null)
+  const d = useMemo(() => new THREE.Object3D(), [])
+  useFrame(({ clock }) => {
+    const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
+    const grow = (t: number, end: number) => Math.max(0.001, Math.min(1, t * 3.2, (end - t) * 3.2))
+    const hole = game.props.find((p) => p.kind === 'portal')
+    if (holes.current) {
+      holes.current.visible = !!hole
+      if (hole) {
+        const k = grow(hole.t, 3)
+        holes.current.position.set(ox + hole.x, oy + 1.15 + game.alt, oz + hole.z)
+        holes.current.rotation.set(0, hole.yaw, 0)
+        holes.current.rotateZ(-clock.elapsedTime * 2.2)
+        holes.current.scale.setScalar(k * (1 + Math.sin(clock.elapsedTime * 9) * 0.02))
+      }
+    }
+    const gate = game.props.find((p) => p.kind === 'door')
+    if (door.current && wing.current) {
+      door.current.visible = !!gate
+      if (gate) {
+        door.current.position.set(ox + gate.x, oy + game.alt, oz + gate.z)
+        door.current.rotation.y = gate.yaw
+        door.current.scale.setScalar(grow(gate.t, 9))
+        wing.current.rotation.y = -Math.min(1.9, Math.max(0, gate.t - 0.45) * 3.4)
+      }
+    }
+    if (dirt.current) {
+      let n = 0
+      for (const p of game.props) {
+        if (p.kind !== 'block' || n >= SLOTS) continue
+        d.position.set(ox + p.x, oy + Math.max(0, 0.7 - p.t * 4), oz + p.z)
+        d.updateMatrix()
+        dirt.current.setMatrixAt(n++, d.matrix)
+      }
+      dirt.current.count = n
+      dirt.current.instanceMatrix.needsUpdate = true
+    }
+    if (wall.current) {
+      const w = game.wall
+      wall.current.visible = w.t < 0.9
+      wall.current.position.set(ox + w.x, oy + game.alt + 0.8, oz + w.z)
+      wall.current.rotation.y = w.yaw
+      ;(wall.current.material as THREE.MeshBasicMaterial).opacity = 0.85 * (1 - w.t / 0.9)
+    }
+    if (ripple.current) {
+      const t = clock.elapsedTime
+      ripple.current.visible = game.swim
+      ripple.current.position.set(ox + game.x, oy - 0.25, oz + game.z)
+      ripple.current.scale.setScalar(0.62 + ((t * 0.8) % 1) * 0.5)
+      ;(ripple.current.material as THREE.MeshBasicMaterial).opacity = 0.75 * (1 - ((t * 0.8) % 1))
+    }
+  })
+  return (
+    <>
+      <mesh ref={holes} visible={false}><circleGeometry args={[1.15, 40]} /><meshBasicMaterial map={map} transparent side={THREE.DoubleSide} depthWrite={false} color={[1.4, 1.2, 1.4]} toneMapped={false} /></mesh>
+      <group ref={door} visible={false}>
+        <mesh geometry={geo.frame} material={paint} castShadow />
+        <mesh ref={wing} geometry={geo.leaf} material={paint} position={[-0.5, 0, 0]} castShadow />
+        <mesh position={[0, 1.06, -0.03]}><planeGeometry args={[1, 2]} /><meshBasicMaterial color={[1.6, 1.45, 1.1]} toneMapped={false} side={THREE.DoubleSide} /></mesh>
+      </group>
+      <instancedMesh ref={dirt} args={[geo.earth, paint, SLOTS]} frustumCulled={false} castShadow />
+      <mesh ref={wall} visible={false}><planeGeometry args={[4.2, 4.2]} /><meshBasicMaterial map={hex} transparent depthWrite={false} side={THREE.DoubleSide} color={[0.6, 1.8, 2.4]} toneMapped={false} /></mesh>
+      <mesh ref={ripple} visible={false} rotation={[-PI / 2, 0, 0]}><ringGeometry args={[0.72, 0.8, 24]} /><meshBasicMaterial transparent depthWrite={false} color="#ffffff" /></mesh>
+    </>
+  )
+}
+/** the pocket pedlar: a moss-green raccoon, goggles pushed up, an apron that is nothing but pockets */
+export const pedlar = (): G[] => [
+  put(prism(0.27, 0.4, 0.66, 8), '#6f8a5a', [0, 0.52, 0]), put(hull([[0.27, 0.8, 0.24], [-0.27, 0.8, 0.24], [0.4, 0.24, 0.34], [-0.4, 0.24, 0.34], [0.3, 0.8, 0.29], [-0.3, 0.8, 0.29], [0.4, 0.22, 0.42], [-0.4, 0.22, 0.42]]), '#c8743a'),
+  ...[[-0.2, 0.36, 0.42], [0.2, 0.36, 0.42], [-0.13, 0.62, 0.35], [0.13, 0.62, 0.35]].flatMap(([x, y, z], k) => [put(block(0.19, 0.16, 0.05, 0.01), k % 3 ? '#e0a050' : '#a85a2c', [x, y, z]), put(block(0.2, 0.04, 0.07, 0.008), '#7a3f22', [x, y + 0.08, z])]),
+  put(block(0.04, 0.24, 0.04), '#d8dee8', [0.22, 0.5, 0.43], 1, [0, 0, 0.25]), put(block(0.13, 0.05, 0.04), '#d8dee8', [0.19, 0.62, 0.43], 1, [0, 0, 0.25]),
+  put(hull([[0.44, 1.12, 0], [-0.44, 1.12, 0], [0.3, 1.42, 0.06], [-0.3, 1.42, 0.06], [0.3, 0.9, 0.1], [-0.3, 0.9, 0.1], [0.1, 1.02, 0.46], [-0.1, 1.02, 0.46], [0.2, 1.36, 0.26], [-0.2, 1.36, 0.26], [0.28, 1.3, -0.26], [-0.28, 1.3, -0.26], [0, 0.94, -0.26]]), '#7f9c68'),
+  put(prism(0.055, 0.04, 0.06, 6), '#23252c', [0, 1.07, 0.47], 1, [PI / 2, 0, 0]),
+  ...pair((s) => [
+    put(plate([[0.03, 0.05], [0.26, 0.11], [0.33, -0.03], [0.2, -0.11], [0.05, -0.05]].map(([a, b]) => [a * s, b] as [number, number]), 0.03), '#33422e', [0, 1.19, 0.34], 1, [-0.45, s * 0.42, 0]), put(block(0.09, 0.03, 0.03, 0.004), '#ffd98a', [s * 0.15, 1.2, 0.375], 1, [0, s * 0.42, s * 0.15]),
+    put(hull([[0.13, 0, 0.04], [-0.13, 0, 0.04], [0.11, 0, -0.06], [-0.11, 0, -0.06], [0.03, 0.26, 0]]).translate(s * 0.29, 1.36, 0), '#5a7248'), put(prism(0.1, 0.11, 0.06, 8), '#c8743a', [s * 0.12, 1.42, 0.2], 1, [1.1, 0, 0]), put(prism(0.075, 0.075, 0.07, 8), '#f0c060', [s * 0.12, 1.43, 0.215], 1, [1.1, 0, 0]),
+    bone('#6f8a5a', [s * 0.3, 0.76, 0.02], [s * 0.5, 0.46, 0.18], 0.09, 0.075), put(prism(0.08, 0.07, 0.1, 6), '#33422e', [s * 0.51, 0.42, 0.2]), put(block(0.22, 0.14, 0.32), '#33422e', [s * 0.19, 0.08, 0.06]),
+  ]),
+  ...[0, 1, 2, 3, 4].map((i) => put(prism(0.16 - Math.abs(i - 2) * 0.025, 0.17 - Math.abs(i - 2) * 0.025, 0.17, 8), i % 2 ? '#33422e' : '#a8bf8a', [0.1, 0.34 + i * 0.12, -0.46 - Math.sin(i * 0.7) * 0.18], 1, [-0.75 + i * 0.25, 0, 0])),
+]

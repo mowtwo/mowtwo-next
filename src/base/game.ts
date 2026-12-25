@@ -7,7 +7,7 @@ import { type Life, NEW_LIFE, Rod } from './life.ts'
 
 /** The secret base's rules, free of rendering: where you can walk, what you can use, how you get there. */
 export type View = 'classic' | 'third' | 'first'
-export const HEROES = ['tin', 'mole', 'elf', 'nova', 'goggles', 'catcher', 'duel', 'sage', 'biker', 'scout', 'ninja', 'pirate', 'fighter', 'jumper', 'sword', 'pioneer', 'carton', 'sheet', 'frog', 'cube'] as const
+export const HEROES = ['tin', 'mole', 'elf', 'nova', 'goggles', 'catcher', 'duel', 'sage', 'biker', 'scout', 'ninja', 'pirate', 'fighter', 'jumper', 'sword', 'pioneer', 'carton', 'sheet', 'frog', 'cube', 'doc', 'boy'] as const
 export type HeroId = (typeof HEROES)[number]
 /** the four who wait by the door until you say otherwise */
 export const CREW: HeroId[] = ['tin', 'mole', 'elf', 'nova']
@@ -21,7 +21,7 @@ export const PETS: PetId[] = ['leaf', 'ember', 'drop', 'fox', 'dino', 'volt', 'l
 export type AreaId = 'ship' | 'room' | 'isle' | 'quay' | 'cards' | 'pets' | 'arena' | 'planet' | 'city'
 /** the big cards you can turn over */
 export type CardId = 'crescent' | 'plumes' | 'wyrm' | 'mage'
-export type Act = { map: true } | { hero: HeroId } | { say: L[]; then?: AreaId } | { draw: L[] } | { summon: CardId } | { grow: L[] } | { go: AreaId } | { pet: PetId } | { href: string } | { play: true } | { weather: true } | { bed: number } | { errands: L[] } | { fish: true } | { shake: L[] } | { shop: L[] } | { moon: string } | { cap: true } | { form: FormId } | { loot: true } | { moo: true } | { ore: number } | { kit: L[] } | { ride: true } | { launch: true } | { reel: true } | { build: L[] } | { raise: true } | { tour: L[]; sees: Close[] } | { combine: true } | { crew: true }
+export type Act = { map: true } | { hero: HeroId } | { say: L[]; then?: AreaId } | { draw: L[] } | { summon: CardId } | { grow: L[] } | { go: AreaId } | { pet: PetId } | { href: string } | { play: true } | { weather: true } | { bed: number } | { errands: L[] } | { fish: true } | { shake: L[] } | { shop: L[] } | { moon: string } | { cap: true } | { form: FormId } | { loot: true } | { moo: true } | { ore: number } | { kit: L[] } | { ride: true } | { launch: true } | { reel: true } | { build: L[] } | { raise: true } | { tour: L[]; sees: Close[] } | { combine: true } | { crew: true } | { gift: L[] }
 /** something to use; `h` is how high its marker floats */
 export type Spot = { id: string; x: number; z: number; r: number; h: number; name: L; act: Act; at?: Box; see?: Close; /** no marker: you have to come across it */ quiet?: boolean }
 /** the thing itself, as a box to click on and to look at: middle, half size, height */
@@ -37,6 +37,10 @@ export type AreaRules = {
   half: [number, number]
   /** a round island: walkable radius */
   disc?: number
+  /** a round island you can swim round: how far out */
+  sea?: number
+  /** nobody flies over these */
+  nofly?: { x: number; z: number; r: number }[]
   /** where the area's (0, 0, 0) sits in the world */
   origin?: [number, number, number]
   /** round platforms you step up onto */
@@ -77,6 +81,10 @@ export function closeOf(area: AreaRules, s: Spot): Close | null {
 const RADIUS = 0.32
 const CELL = 0.3
 const SPEED = 3.7
+/** how high you fly, and where the beach ends */
+const ALOFT = 2.6
+const BEACH = 1.3
+export type Prop = { kind: 'portal' | 'door' | 'block'; x: number; z: number; yaw: number; t: number }
 
 export class Game {
   x = 0
@@ -131,6 +139,17 @@ export class Game {
   morph: { form: FormId; t: number } | null = null
   /** when the big tree was last shaken, on the sky's clock */
   shaken = -99
+  /** in the air on purpose; `alt` follows */
+  fly = false
+  alt = 0
+  /** where you will come down, when there is no room right below */
+  private glide: [number, number] | null = null
+  /** what is too tall to fly over; worked out at the first take-off in a place */
+  tall = new Set<Block>()
+  /** the last invisible wall you ran into */
+  wall = { x: 0, z: 0, yaw: 0, t: 9 }
+  /** portals, doors and blocks you have put down here */
+  props: Prop[] = []
   private stride = 0
   onFoot: () => void = () => {}
   /** not moved yet since arriving */
@@ -147,7 +166,7 @@ export class Game {
     this.area = area
     const [x, z, yaw] = area.spawn
     // from above you arrive facing the viewer
-    Object.assign(this, { x, z, yaw: this.view === 'classic' ? yaw + Math.PI : yaw, pace: 0, path: [], goal: null, fresh: true, close: null, hidden: false, hover: null, shroom: false, extra: [] })
+    Object.assign(this, { x, z, yaw: this.view === 'classic' ? yaw + Math.PI : yaw, pace: 0, path: [], goal: null, fresh: true, close: null, hidden: false, hover: null, shroom: false, extra: [], fly: false, alt: 0, glide: null, props: [] })
     this.rod.phase = 'idle'
     this.look.yaw = yaw
     this.setNear(null)
@@ -174,15 +193,44 @@ export class Game {
     this.path = []
   }
 
-  free(x: number, z: number, pad = RADIUS) {
+  get up() {
+    return this.fly || !!this.glide || this.alt > 0.5
+  }
+  get swim() {
+    return !!this.area.sea && !this.up && Math.hypot(this.x, this.z) > this.area.disc! + BEACH + 0.6
+  }
+  takeOff() {
+    this.fly = true
+    this.path = []
+  }
+  /** down again: here if there is room, or at the nearest place where there is */
+  touchDown() {
+    this.fly = false
+    this.path = []
+    for (let i = 0; i < 400; i++) {
+      const [a, r] = [i * 2.4, Math.sqrt(i) * 0.32]
+      const [x, z] = [this.x + Math.cos(a) * r, this.z + Math.sin(a) * r]
+      if (!this.free(x, z, RADIUS, false)) continue
+      this.glide = i ? [x, z] : null
+      return
+    }
+  }
+  free(x: number, z: number, pad = RADIUS, up = this.up) {
     const [hx, hz] = this.area.half
     if (Math.abs(x) > hx - pad || Math.abs(z) > hz - pad) return false
-    if (this.area.disc && Math.hypot(x, z) > this.area.disc - pad) return false
+    if (this.area.disc && Math.hypot(x, z) > (this.area.sea ?? this.area.disc) - pad) return false
+    if (up) return !this.area.nofly?.some((n) => Math.hypot(x - n.x, z - n.z) < n.r) && [...this.tall].every((b) => ('r' in b ? Math.hypot(x - b.x, z - b.z) > b.r + pad : Math.abs(x - b.x) > b.w / 2 + pad || Math.abs(z - b.z) > b.d / 2 + pad))
+    if (this.props.some((p) => p.kind === 'block' && Math.abs(x - p.x) < 0.45 + pad && Math.abs(z - p.z) < 0.45 + pad)) return false
     const clear = (b: Block) => ('r' in b ? Math.hypot(x - b.x, z - b.z) > b.r + pad : Math.abs(x - b.x) > b.w / 2 + pad || Math.abs(z - b.z) > b.d / 2 + pad)
     return this.area.blocks.every(clear) && this.extra.every(clear)
   }
   get height() {
-    return Math.max(0, ...(this.area.steps ?? []).map((s) => (Math.hypot(this.x - s.x, this.z - s.z) < s.r ? s.h : 0))) + (this.trek.riding ? 0.3 : 0)
+    if (this.area.sea && this.alt < 0.5) {
+      // the beach runs down into the water
+      const k = Math.max(0, Math.min(1, (Math.hypot(this.x, this.z) - this.area.disc! - BEACH) / 1.1))
+      if (k > 0) return this.alt - k * (0.96 + Math.sin(performance.now() / 520) * 0.04)
+    }
+    return this.alt + Math.max(0, ...(this.area.steps ?? []).map((s) => (Math.hypot(this.x - s.x, this.z - s.z) < s.r ? s.h : 0))) + (this.trek.riding ? 0.3 : 0)
   }
   private clear(a: [number, number], b: [number, number]) {
     const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.12)
@@ -248,7 +296,23 @@ export class Game {
   step(dt: number) {
     let [vx, vz] = [0, 0]
     const { x: sx, y: sy } = this.stick
-    if (!this.busy && (sx || sy)) {
+    this.wall.t += dt
+    for (const p of this.props) p.t += dt
+    this.props = this.props.filter((p) => p.kind === 'block' || p.t < (p.kind === 'door' ? 9 : 3))
+    this.alt += ((this.fly || this.glide ? ALOFT + Math.sin(performance.now() / 700) * 0.09 : 0) - this.alt) * Math.min(1, dt * 3.2)
+    if (!this.fly && !this.glide && this.alt < 0.02) this.alt = 0
+    if (this.glide) {
+      const [gx, gz] = this.glide
+      const d = Math.hypot(gx - this.x, gz - this.z)
+      const k = Math.min(1, (dt * 5) / Math.max(d, 0.001))
+      this.x += (gx - this.x) * k
+      this.z += (gz - this.z) * k
+      if (d < 0.05) this.glide = null
+    }
+    // coming down, you cannot steer
+    const falling = !this.fly && this.alt > 0.08
+    if (falling) this.path = []
+    if (!this.busy && !falling && (sx || sy)) {
       // walking with a thumb, the view comes round by itself: one hand is enough
       if (this.thumb && this.view !== 'classic') this.look.yaw -= sx * dt * (this.view === 'third' ? 1.3 : 1)
       this.path = []
@@ -273,16 +337,17 @@ export class Game {
     // the same beat the legs move to (see Hero)
     const was = Math.floor(this.stride / Math.PI)
     this.stride += dt * 10 * this.pace
-    if (v > 0.2 && Math.floor(this.stride / Math.PI) !== was && !this.trek.riding) this.onFoot()
+    if (v > 0.2 && Math.floor(this.stride / Math.PI) !== was && !this.trek.riding && !this.up) this.onFoot()
     if (v > 0.01) {
       this.fresh = false
-      const speed = SPEED * (this.trek.riding ? 2 : this.form ? 1.35 : 1)
+      const speed = SPEED * (this.trek.riding ? 2 : this.form ? 1.35 : 1) * (this.up ? 1.5 : this.swim ? 0.62 : 1)
       const nx = this.x + vx * speed * dt
       const nz = this.z + vz * speed * dt
       // slide along whatever is in the way
       if (this.free(nx, nz)) [this.x, this.z] = [nx, nz]
       else if (this.free(nx, this.z)) this.x = nx
       else if (this.free(this.x, nz)) this.z = nz
+      if (this.fly && !this.free(nx, nz)) this.wall = { x: nx + vx * 0.5, z: nz + vz * 0.5, yaw: Math.atan2(vx, vz), t: 0 }
       const want = Math.atan2(vx, vz)
       const turn = Math.atan2(Math.sin(want - this.yaw), Math.cos(want - this.yaw))
       this.yaw += turn * Math.min(1, dt * 12)
@@ -290,7 +355,7 @@ export class Game {
     let near: Spot | null = null
     let nd = Infinity
     for (const s of this.area.spots) {
-      if (this.gone.has(s.id)) continue
+      if (this.gone.has(s.id) || this.up) continue
       const d = Math.hypot(this.x - s.x, this.z - s.z) - s.r
       if (d < 0.25 && d < nd) [near, nd] = [s, d]
     }

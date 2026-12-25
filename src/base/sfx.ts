@@ -3,7 +3,7 @@ import type { AreaId, FormId, HeroId } from './game'
 import type { Sound } from './life'
 
 /** Small sounds: feet on different floors, and the beeps of the old console. */
-export type Floor = 'metal' | 'grass' | 'wood' | 'cloth' | 'sand' | 'stone'
+export type Floor = 'metal' | 'grass' | 'wood' | 'cloth' | 'sand' | 'stone' | 'water'
 /** centre frequency, sharpness, length, loudness, and the ring of what lies under it */
 const FLOORS: Record<Floor, [number, number, number, number, number]> = {
   metal: [1500, 2.2, 0.055, 0.2, 310],
@@ -12,6 +12,7 @@ const FLOORS: Record<Floor, [number, number, number, number, number]> = {
   cloth: [420, 0.8, 0.08, 0.3, 0],
   sand: [2100, 0.5, 0.13, 0.13, 0],
   stone: [1050, 1.3, 0.05, 0.25, 190],
+  water: [620, 0.6, 0.22, 0.2, 0],
 }
 /** what is on the feet: pitch, length, loudness, and a ring of its own (0: none) */
 type Shoe = [number, number, number, number]
@@ -31,7 +32,7 @@ export function floorAt(area: AreaId, x: number, z: number): Floor {
   if (area === 'ship') return 'metal'
   if (area === 'quay' || area === 'room') return 'wood'
   if (area === 'cards') return 'cloth'
-  if (area === 'isle') return 'grass'
+  if (area === 'isle') return Math.hypot(x, z) > 11.9 ? 'water' : Math.hypot(x, z) > 9.9 ? 'sand' : 'grass'
   if (area === 'city') return x > 4.6 && z < 1.2 ? 'sand' : 'stone'
   if (area === 'planet') return Math.abs(x + 9.6) < 4 && Math.abs(z - 6.6) < 4 ? 'grass' : 'sand'
   if (area === 'arena') {
@@ -73,6 +74,8 @@ const DINGS: Record<Sound, [number, number, number, OscillatorType][]> = {
   mark: [[660, 660, 0.06, 'triangle'], [990, 990, 0.16, 'triangle']],
   boom: [[160, 38, 0.7, 'sawtooth'], [523, 523, 0.12, 'triangle'], [784, 784, 0.12, 'triangle'], [1047, 1047, 0.5, 'triangle']],
   beam: [[300, 1500, 0.5, 'triangle'], [1500, 1200, 1.3, 'sawtooth'], [140, 40, 0.8, 'sawtooth']],
+  whirr: [[150, 420, 0.22, 'triangle'], [300, 640, 0.3, 'triangle']],
+  rift: [[900, 140, 0.18, 'sawtooth'], [180, 720, 0.35, 'triangle'], [720, 660, 0.4, 'triangle']],
   moo: [[150, 196, 0.18, 'sawtooth'], [196, 130, 0.55, 'sawtooth']],
   horn: [[196, 196, 0.22, 'sawtooth'], [294, 294, 0.4, 'sawtooth']],
   win: [[392, 392, 0.13, 'triangle'], [523, 523, 0.13, 'triangle'], [659, 659, 0.13, 'triangle'], [784, 784, 0.26, 'triangle'], [659, 659, 0.13, 'triangle'], [1047, 1047, 0.6, 'triangle']],

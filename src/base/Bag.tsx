@@ -1,0 +1,68 @@
+import { useState } from 'react'
+import { useLocale } from '../i18n/context'
+import { BAG, type ItemId, ITEMS } from './items'
+import type { Life } from './life'
+
+/** What is in the hands, always in sight; and the backpack, when it is open. */
+export function Pocket({ life, touch, flies, up, onUse, onFly, onOpen }: { life: Life; touch: boolean; flies: boolean; up: boolean; onUse: (id: ItemId) => void; onFly: () => void; onOpen: () => void }) {
+  const { t } = useLocale()
+  const tap = (f: () => void) => (e: React.MouseEvent<HTMLButtonElement>) => { e.currentTarget.blur(); f() }
+  const key = (k: string) => !touch && <kbd>{k}</kbd>
+  return (
+    <div className="base-pocket">
+      {flies && (
+        <button className={up ? 'on' : ''} aria-label={t(up ? { en: 'Come down', zh: '落地' } : { en: 'Fly', zh: '飞起来' })} data-name={t(up ? { en: 'Come down', zh: '落地' } : { en: 'Fly', zh: '飞起来' })} style={{ '--c': '#8fe0ff' } as React.CSSProperties} onClick={tap(onFly)}>
+          <svg viewBox="0 0 24 24" aria-hidden><path d={up ? 'M12 4v14M6 12l6 6 6-6M5 21h14' : 'M12 20V6M6 12l6-6 6 6M5 3h14'} /></svg>
+          {key('G')}
+        </button>
+      )}
+      {life.hands.filter((i) => i !== 'copter').map((i, k) => (
+        <button key={i} aria-label={t(ITEMS[i].use)} data-name={`${t(ITEMS[i].name)} · ${t(ITEMS[i].use)}`} style={{ '--c': ITEMS[i].color } as React.CSSProperties} onClick={tap(() => onUse(i))}>
+          <svg viewBox="0 0 24 24" aria-hidden><path d={ITEMS[i].d} /></svg>
+          {key(k ? 'T' : 'R')}
+        </button>
+      ))}
+      <button aria-label={t({ en: 'Backpack', zh: '背包' })} data-name={t({ en: 'Backpack', zh: '背包' })} onClick={tap(onOpen)}>
+        <svg viewBox="0 0 24 24" aria-hidden><path d="M7 9a5 5 0 0 1 10 0v11H7zM9.500 5V4a2.500 2.500 0 0 1 5 0v1M7 14h10M10.500 14v2.500h3V14" /></svg>
+        {key('B')}
+      </button>
+    </div>
+  )
+}
+export function BagPanel({ life, onHold, onUse, onClose }: { life: Life; onHold: (id: ItemId) => void; onUse: (id: ItemId) => void; onClose: () => void }) {
+  const { t } = useLocale()
+  const [at, setAt] = useState<ItemId | null>(life.hands[0] ?? life.bag[0] ?? null)
+  const it = at && ITEMS[at]
+  const held = !!at && life.hands.includes(at)
+  return (
+    <div className="base-map" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <article className="base-about base-bag">
+        <button className="base-x" aria-label={t({ en: 'Close', zh: '关闭' })} onClick={onClose}>
+          <svg viewBox="0 0 24 24" aria-hidden><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+        <h2>{t({ en: 'Backpack', zh: '背包' })} <small>{life.bag.length} / {BAG}</small></h2>
+        <div className="bag-grid">
+          {Array.from({ length: BAG }, (_, k) => {
+            const id = life.bag[k]
+            return id ? (
+              <button key={k} className={`${id === at ? 'on' : ''} ${life.hands.includes(id) ? 'held' : ''}`} aria-label={t(ITEMS[id].name)} aria-pressed={id === at} style={{ '--c': ITEMS[id].color } as React.CSSProperties} onClick={() => setAt(id)}>
+                <svg viewBox="0 0 24 24" aria-hidden><path d={ITEMS[id].d} /></svg>
+              </button>
+            ) : <i key={k} aria-hidden />
+          })}
+        </div>
+        {it ? (
+          <div className="bag-one">
+            <b>{t(it.name)}</b>
+            <p>{t(it.say)}</p>
+            <div>
+              <button onClick={() => onHold(at)}>{t(held ? { en: 'Put it away', zh: '放回背包' } : it.big ? { en: 'Lift it up', zh: '举起来' } : { en: 'Hold it', zh: '拿在手上' })}</button>
+              {held && <button onClick={() => onUse(at)}>{t(it.use)}</button>}
+            </div>
+          </div>
+        ) : <p className="bag-none">{t({ en: 'Empty. Some people come with something in their pockets: change clothes and see. And the pedlar on the island has plenty of pockets.', zh: '空的。有些人身上本来就带着东西，去更衣室换身衣服试试。小岛上还有个货郎，浑身都是口袋。' })}</p>}
+        <p className="bag-hands">{t({ en: `Hands: ${life.hands.length} of 2. Big things go over the head and take both.`, zh: `双手 ${life.hands.length} / 2。大件要举过头顶，会占住两只手。` })}</p>
+      </article>
+    </div>
+  )
+}

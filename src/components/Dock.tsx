@@ -7,6 +7,13 @@ import { chooseSkin, nextSkin, useSkin } from '../robot/store'
 /** touch screens show the egg's name once per visit, not every time the dock comes back */
 let greeted = false
 
+/** The blog is its own site and may have nothing in it yet: only link to it once its feed has an article. */
+let feed: Promise<boolean> | undefined
+const hasNotes = () =>
+  (feed ??= fetch('/blog/rss.xml')
+    .then(async (r) => r.ok && (await r.text()).includes('<item>'))
+    .catch(() => false))
+
 /** the mask in outline, with the top of whichever face comes next */
 const TOPS: Record<SkinId, string> = {
   m2: 'M12 6.5V2.5M6.5 7 5 3.5M17.5 7 19 3.5',
@@ -31,11 +38,25 @@ export default function Dock({ onEgg }: { onEgg: (egg: Egg) => void }) {
   const next = nextSkin(useSkin())
   const face = { en: `Turn into ${SKIN_NAMES[next].en}`, zh: `换脸：${SKIN_NAMES[next].zh}` }
   const [hello] = useState(() => !greeted)
+  const [notes, setNotes] = useState(false)
   useEffect(() => {
     greeted = true
+    let gone = false
+    hasNotes().then((yes) => !gone && setNotes(yes))
+    return () => {
+      gone = true
+    }
   }, [])
   return (
     <nav className="dock" aria-label={t({ en: 'More', zh: '更多' })} data-no-drag>
+      {notes && (
+        <a className="dock-item" href="/blog" aria-label={t({ en: 'Notes', zh: '博客' })}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M6 3h8.5L19 7.5V21H6ZM14 3v5h5M9 12h7M9 15h7M9 18h4" />
+          </svg>
+          <span className="dock-name">{t({ en: 'Notes', zh: '博客' })}</span>
+        </a>
+      )}
       <a className="dock-item" href="https://giggle-lab.mowtwo.com" target="_blank" rel="noreferrer" aria-label={t({ en: 'Giggle Lab', zh: 'Giggle Lab 小玩具' })}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M9 3h6M10 3v6L4.8 18a2 2 0 0 0 1.8 3h10.8a2 2 0 0 0 1.8-3L14 9V3" />

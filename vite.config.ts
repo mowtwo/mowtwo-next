@@ -227,6 +227,7 @@ function seo(site: string): Plugin {
         '',
       ]),
       `Sitemap: ${url}/sitemap.xml`,
+      `Sitemap: ${url}/blog/sitemap.xml`,
       '',
     ].join('\n'),
     'sitemap.xml': `<?xml version="1.0" encoding="UTF-8"?>

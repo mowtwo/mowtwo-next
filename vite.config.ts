@@ -151,6 +151,7 @@ function seo(site: string): Plugin {
           )
           .join('')}</ul></section>
         <section><h2>${h('Contact', '联系')}</h2><p><a href="mailto:${esc(profile.links.email)}">${esc(profile.links.email)}</a> · <a href="${esc(profile.links.github)}">GitHub</a> · <a href="${esc(profile.links.site)}">mowtwo.com</a></p><p><a href="${esc(profile.links.playbook)}">${both(profile.playbookLabel)}</a></p></section>
+        <p><a href="/blog">${h('Notes', '博客')}</a>: ${both({ en: 'articles on AI agents, plugin systems, WebGL and SEO engineering', zh: '关于 AI Agent、插件系统、WebGL 和 SEO 工程的文章（英文）' })} (<a href="/blog/rss.xml">RSS</a>)</p>
         <p><a href="${BASE[l]}">${esc(BASE_SEO[l].h1)}</a>: ${esc(BASE_SEO[l].description)}</p>
         <p><a href="${HOME[l === 'zh' ? 'en' : 'zh']}" hreflang="${l === 'zh' ? 'en' : 'zh-CN'}">${l === 'zh' ? 'English' : '中文版'}</a></p>
       </main>
@@ -240,6 +241,7 @@ function seo(site: string): Plugin {
     '## More',
     `- [中文版](${home('zh')}): the same site in Simplified Chinese`,
     `- [${BASE_SEO.en.h1}](${baseUrl('en')}): ${BASE_SEO.en.description}`,
+    `- [Notes](${url}/blog): articles on AI agents, plugin systems, WebGL and SEO engineering ([RSS](${url}/blog/rss.xml))`,
     `- [Full text for LLMs](${url}/llms-full.txt): about, experience, skills and every project in both languages`,
     `- [How this site was built](${profile.links.playbook}): the agent playbook — workflow, MCP tooling, skills and the full prompt set`,
     '',

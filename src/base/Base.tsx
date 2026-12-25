@@ -1,12 +1,13 @@
 import { PerformanceMonitor } from '@react-three/drei'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Bloom, EffectComposer } from '@react-three/postprocessing'
-import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import * as THREE from 'three'
 import { useLocale } from '../i18n/context'
 import type { L } from '../i18n/types'
 import { BASE_SEO } from '../data/seo'
 import { AREAS, PODS, STARS } from './areas/rules'
+import { Light } from './areas/light'
 import Ship from './areas/Ship'
 import { type AreaId, Game, type HeroId, type PetId, type Spot, type View } from './game'
 import { Helper } from './Helper'
@@ -127,6 +128,24 @@ function Marks({ game }: { game: Game }) {
   )
 }
 const TALL = new THREE.Vector3(1, 1.5, 1)
+
+/** keeps the prompt on the page next to the thing it is about */
+function Label({ game, tag }: { game: Game; tag: RefObject<HTMLButtonElement | null> }) {
+  const p = useMemo(() => new THREE.Vector3(), [])
+  useFrame(({ camera, size }) => {
+    const [el, s] = [tag.current, game.near]
+    if (!el || !s) return
+    const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
+    p.set(ox + s.x, oy + s.h, oz + s.z).project(camera)
+    const behind = p.z > 1
+    const w = el.offsetWidth
+    const x = behind ? size.width / 2 : THREE.MathUtils.clamp((p.x * 0.5 + 0.5) * size.width, 30, Math.max(30, size.width - w - 6))
+    const y = behind ? size.height * 0.62 : THREE.MathUtils.clamp((0.5 - p.y * 0.5) * size.height, 90, size.height - 90)
+    el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`
+    el.style.opacity = '1'
+  })
+  return null
+}
 
 /** where you asked to go */
 function Target({ game }: { game: Game }) {
@@ -365,6 +384,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const [hint, setHint] = useState(true)
   const [touch] = useState(coarse)
   const [dpr, setDpr] = useState(() => (touch ? 1.5 : 1.75))
+  const tag = useRef<HTMLButtonElement>(null)
   const time = useRef(0)
   const music = useRef<{ tune: ReturnType<typeof tuneFor>; from: number } | null>(null)
   const pal = useRef(new THREE.Vector3())
@@ -535,12 +555,14 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     : { classic: { en: 'Click to walk · V changes the view', zh: '点地面走过去 · 按 V 换视角' }, third: { en: 'WASD to walk · drag to look · E to use', zh: 'WASD 走路 · 拖动转视角 · E 互动' }, first: { en: 'Click to look with the mouse · WASD · E · Esc frees the mouse', zh: '点一下画面用鼠标看 · WASD 走路 · E 互动 · Esc 放开鼠标' } }
 
   return (
-    <div className={`base ${ready ? 'ready' : ''}`} role="dialog" aria-label={t({ en: 'Secret base', zh: '秘密基地' })} data-no-drag>
+    <div className={`base at-${area} ${ready ? 'ready' : ''}`} role="dialog" aria-label={t({ en: 'Secret base', zh: '秘密基地' })} data-no-drag>
       <Guard onFail={onLeave}>
         <Canvas shadows camera={{ position: [0, 15, 20], fov: 26, near: 0.1, far: 120 }} dpr={dpr} gl={{ antialias: false }}>
           {ready && <PerformanceMonitor key={area} bounds={() => [40, 1000]} onDecline={() => setDpr((d) => Math.max(0.75, d - 0.3))} />}
           <Clock time={time} onTick={onTick} />
           <Rig game={game} />
+          <Light area={area} />
+          <Label game={game} tag={tag} />
           <Suspense fallback={null}>
             {area === 'ship' && <Ship hero={hero} />}
             {area === 'isle' && <Isle pet={pet} />}
@@ -582,11 +604,18 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         </button>
       </div>
 
+      {ready && !warp && !about && !map && (
+        <p key={area} className="base-place" aria-hidden>
+          <b>{t(STARS.find((s) => s.go === area)!.name)}</b>
+          <small>{t(STARS.find((s) => s.go === area)!.note)}</small>
+        </p>
+      )}
       {hint && !near && !map && !talk && !warp && <p key={view} className="base-hint">{t(tips[view])}</p>}
       {near && !map && !talk && !warp && (
-        <button className="base-use" onClick={() => act(near)}>
-          {!touch && <kbd>E</kbd>}
-          {t(pet && near.id === pet ? { en: 'Let it stay here', zh: '让它留在这里' } : near.name)}
+        <button ref={tag} key={near.id} className="base-use" onClick={() => act(near)}>
+          <kbd>{touch ? '' : 'E'}</kbd>
+          <i />
+          <span>{t(pet && near.id === pet ? { en: 'Let it stay here', zh: '让它留在这里' } : near.name)}</span>
         </button>
       )}
       {touch && view !== 'classic' && !map && !talk && <Stick game={game} />}

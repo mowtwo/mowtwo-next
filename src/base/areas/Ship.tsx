@@ -3,7 +3,7 @@ import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { Hero } from '../Hero'
 import type { HeroId } from '../game'
-import { ball, box, cone, cyl, flat, type G, Gate, Lit, painted, put, Solid, Spin, Sun, torus, type V3 } from './shared'
+import { ball, box, cone, cyl, flat, type G, Gate, Lit, painted, put, Solid, Spin, torus, type V3 } from './shared'
 import { PODS } from './rules'
 
 /** The teleport deck. Walls and ceiling only show their inside, so the classic view looks straight in. */
@@ -286,7 +286,7 @@ function Cabinet() {
         build={() => [
           put(box, '#d9d2bf', [cx, 0.35, cz], [2.6, 0.7, 1.1]), put(box, '#2a3348', [cx, 2.55, cz], [2.6, 0.1, 1.1]), ...[-1, 1].map((s) => put(box, '#2a3348', [cx + s * 1.26, 1.6, cz], [0.08, 1.9, 1.1])),
           // the belt
-          put(new THREE.TorusGeometry(0.36, 0.055, 8, 40), '#14181f', [cx - 0.78, 1.0, cz], [1, 1, 1.4], [PI / 2 - 0.25, 0, 0]), put(cyl, '#d8dee8', [cx - 0.78, 1.1, cz + 0.36], [0.19, 0.09, 0.19], [PI / 2 - 0.2, 0, 0]), put(cyl, '#d63a4a', [cx - 0.78, 1.11, cz + 0.41], [0.13, 0.05, 0.13], [PI / 2 - 0.2, 0, 0]),
+          put(torus(0.36, 0.055), '#14181f', [cx - 0.78, 1.0, cz], [1, 1, 1.4], [PI / 2 - 0.25, 0, 0]), put(cyl, '#d8dee8', [cx - 0.78, 1.1, cz + 0.36], [0.19, 0.09, 0.19], [PI / 2 - 0.2, 0, 0]), put(cyl, '#d63a4a', [cx - 0.78, 1.11, cz + 0.41], [0.13, 0.05, 0.13], [PI / 2 - 0.2, 0, 0]),
           // the light held up to the sky
           put(cyl, '#d8dee8', [cx, 0.98, cz + 0.05], [0.07, 0.56, 0.07]), put(cyl, '#d63a4a', [cx, 0.86, cz + 0.05], [0.085, 0.12, 0.085]), put(cone, '#ffb82e', [cx, 1.3, cz + 0.05], [0.13, 0.14, 0.13], [PI, 0, 0]),
           // five beetles under one crown
@@ -326,10 +326,7 @@ export default function Ship({ hero }: { hero: HeroId }) {
   return (
     <>
       <color attach="background" args={['#070b1c']} />
-      <hemisphereLight args={['#f2f7ff', '#8f93a8', 2.5]} />
-      <Sun at={[3, 9, 6]} power={1.7} color="#fff0dc" />
       <pointLight ref={lamp} position={[0, 1.8, -0.6]} color="#5fe6ff" intensity={16} distance={8} />
-      <pointLight position={[6.1, 2.8, 2.4]} color="#ffce8a" intensity={10} distance={6} />
       <Shell />
       <Gate at={[0, 0, -0.6]} color="#4ad2ff" size={1.5} />
       <Pods wearing={hero} />

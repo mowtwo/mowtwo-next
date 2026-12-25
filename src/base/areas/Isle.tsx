@@ -3,12 +3,12 @@ import * as THREE from 'three'
 import { Hero } from '../Hero'
 import { Pet } from '../Pet'
 import type { PetId } from '../game'
-import { ball, box, cone, cyl, flat, type G, Gate, Lit, painted, put, Solid, Spin, Sun, torus, type V3 } from './shared'
+import { ball, box, cone, cyl, flat, type G, Gate, half, Lit, painted, put, Solid, Spin, torus, type V3 } from './shared'
+import { prism, rock } from '../shape'
 
 /** One island for the three kingdoms and manors: castle, farm and burrow, cottage and wishing pond. */
 const PI = Math.PI
-const rock = new THREE.IcosahedronGeometry(1, 1)
-const half = new THREE.SphereGeometry(1, 32, 16, 0, PI * 2, 0, PI / 2)
+const boulder = new THREE.DodecahedronGeometry(1)
 
 const ground = () =>
   painted(1024, 1024, (x) => {
@@ -69,7 +69,7 @@ const farm = (): G[] => {
   const [hx, hz] = [-7.4, 1.4]
   const out: G[] = [
     // mill
-    put(new THREE.CylinderGeometry(0.72, 1.12, 2.9, 28), '#f6ead0', [x, 1.45, z]), put(cyl, '#b9a07a', [x, 0.2, z], [1.2, 0.4, 1.2]), put(cone, '#d8553c', [x, 3.5, z], [0.95, 1.25, 0.95]), put(box, '#7a4326', [x + 0.5, 0.75, z + 0.92], [0.6, 1.1, 0.12], [0, 0.45, 0]), put(cyl, '#6b4327', [x, 2.6, z + 0.95], [0.1, 0.7, 0.1], [PI / 2, 0, 0]),
+    put(prism(0.72, 1.12, 2.9), '#f6ead0', [x, 1.45, z]), put(cyl, '#b9a07a', [x, 0.2, z], [1.2, 0.4, 1.2]), put(cone, '#d8553c', [x, 3.5, z], [0.95, 1.25, 0.95]), put(box, '#7a4326', [x + 0.5, 0.75, z + 0.92], [0.6, 1.1, 0.12], [0, 0.45, 0]), put(cyl, '#6b4327', [x, 2.6, z + 0.95], [0.1, 0.7, 0.1], [PI / 2, 0, 0]),
     // the burrow: a green hill with a round door
     put(half, '#6fb23f', [hx, -0.05, hz], [1.75, 1.45, 1.6]), put(cyl, '#c98a4a', [hx + 0.95, 0.62, hz + 1.05], [0.7, 0.3, 0.7], facing(0.72)), put(cyl, '#d8453c', [hx + 1.04, 0.62, hz + 1.15], [0.55, 0.22, 0.55], facing(0.72)), put(ball, '#ffd23d', [hx + 1.4, 0.6, hz + 1.1], 0.06), put(cyl, '#a86a4a', [hx - 0.4, 1.7, hz - 0.2], [0.17, 0.8, 0.17]), put(cyl, '#8a5236', [hx - 0.4, 2.1, hz - 0.2], [0.22, 0.12, 0.22]),
     // patch
@@ -81,7 +81,7 @@ const farm = (): G[] => {
 }
 const east = (): G[] => [
   // the big tree
-  put(new THREE.CylinderGeometry(0.42, 0.75, 2.4, 18), '#8a5a35', [6.4, 1.2, -4.3]), ...[0, 1.3, 2.6, 3.9, 5.2].map((a) => put(cone, '#7a4e2c', [6.4 + Math.cos(a) * 0.75, 0.14, -4.3 + Math.sin(a) * 0.75], [0.24, 0.9, 0.24], [Math.sin(a) * 1.3, 0, -Math.cos(a) * 1.3])),
+  put(prism(0.42, 0.75, 2.4), '#8a5a35', [6.4, 1.2, -4.3]), ...[0, 1.3, 2.6, 3.9, 5.2].map((a) => put(cone, '#7a4e2c', [6.4 + Math.cos(a) * 0.75, 0.14, -4.3 + Math.sin(a) * 0.75], [0.24, 0.9, 0.24], [Math.sin(a) * 1.3, 0, -Math.cos(a) * 1.3])),
   ...[[0, 3.5, 0, 1.55], [-1.15, 3, 0.3, 1.05], [1.15, 3.05, 0.2, 1.1], [0.1, 3, 1, 1.05], [0.1, 4.4, -0.2, 1.05]].map(([a, b, c, r], i) => put(rock, i % 2 ? '#5cae48' : '#4a9a3c', [6.4 + a, b, -4.3 + c], r)), ...[[-1, 2.4, 1], [0.6, 2.3, 1.7], [1.6, 2.6, 0.9], [-0.3, 3.4, 1.4]].map(([a, b, c]) => put(ball, '#e5383b', [6.4 + a, b, -4.3 + c], 0.13)), put(ball, '#3a2720', [6.4, 1.2, -3.76], [0.2, 0.28, 0.06]),
   // the cottage with bear ears
   put(cyl, '#fff1d8', [8.3, 0.65, -1.1], [0.92, 1.3, 0.92]), put(half, '#c98a5a', [8.3, 1.25, -1.1], [1.15, 1, 1.15]), ...[-1, 1].flatMap((s) => [put(ball, '#c98a5a', [8.3 + s * 0.72, 2.15, -1.1], [0.36, 0.36, 0.2]), put(ball, '#ffc9a8', [8.3 + s * 0.72, 2.14, -0.96], [0.21, 0.21, 0.1]), put(ball, '#8fd4f0', [8.3 + s * 0.55, 0.85, -0.38], [0.16, 0.18, 0.06])]), put(box, '#8a4f2c', [8.3, 0.5, -0.2], [0.46, 0.95, 0.08]), put(ball, '#fff1d8', [8.3, 1.5, -0.12], [0.3, 0.2, 0.16]), put(ball, '#4a2c1c', [8.3, 1.56, 0.03], [0.09, 0.06, 0.05]), ...[-1, 1].map((s) => put(ball, '#2a1c1a', [8.3 + s * 0.34, 1.76, -0.14], [0.06, 0.08, 0.05])),
@@ -99,10 +99,36 @@ const greens = (): G[] => [
   // signpost by the landing
   put(cyl, '#8a5a35', [1.9, 0.75, 7.6], [0.06, 1.5, 0.06]), ...[0, 1, 2].map((i) => put(box, ['#e6b566', '#d99c4a', '#e6b566'][i], [1.9 + (i % 2 ? -0.18 : 0.18), 1.35 - i * 0.3, 7.64], [0.8, 0.2, 0.06], [0, 0, i % 2 ? 0.06 : -0.06])),
 ]
+const shore = (): G[] => [
+  ...Array.from({ length: 46 }, (_, i) => { const a = i * 0.1366 + 0.05; const r = 11.7 + (i % 3) * 0.22; const s = 0.28 + ((i * 7) % 5) * 0.1; return put(boulder, ['#c9b98e', '#a99c80', '#d8c89c'][i % 3], [Math.cos(a) * r, -0.18, Math.sin(a) * r], [s * 1.3, s, s], [i, i * 2, 0]) }),
+]
+const trim = (): G[] => {
+  const out: G[] = []
+  // castle: ashlar blocks standing proud, corner stones, ribs on the roofs, slit frames
+  for (let i = 0; i < 26; i++) { const x = -2.9 + ((i * 1.37) % 5.8); if (Math.abs(x) < 1.35) continue; out.push(put(box, i % 2 ? '#dcc791' : '#f6e9c6', [x, 0.35 + ((i * 0.53) % 2), -6.9], [0.46, 0.2, 0.06])) }
+  for (const s of [-1, 1]) for (let i = 0; i < 5; i++) out.push(put(box, '#fbf0d2', [s * 2.52, 0.3 + i * 0.46, -6.86], [i % 2 ? 0.26 : 0.36, 0.3, 0.12]))
+  for (const [x, z, r, h] of [[-3.3, -7.3, 0.72, 3.4], [3.3, -7.3, 0.72, 3.4], [-1.55, -8.5, 0.5, 5], [1.55, -8.5, 0.5, 5]]) {
+    out.push(put(cyl, '#d8c08c', [x, 0.2, z], [r * 1.15, 0.4, r * 1.15]), put(cyl, '#7a4fd0', [x, h * 0.86, z], [r * 1.05, 0.12, r * 1.05]), put(cyl, '#c9622a', [x, h + 0.16, z], [r * 1.24, 0.1, r * 1.24]))
+    for (let i = 0; i < 8; i++) { const a = ((i + 0.5) * PI) / 4; out.push(put(box, '#ffb060', [x + Math.sin(a) * r * 0.56, h + 0.1 + r * 1.35, z + Math.cos(a) * r * 0.56], [0.05, r * 2.85, 0.05], [Math.cos(a) * -0.392, 0, Math.sin(a) * 0.392])) }
+  }
+  for (let i = 0; i < 4; i++) out.push(put(box, '#b5793c', [-0.56 + i * 0.373, 1.1, -6.67], [0.05, 2, 0.05]))
+  for (const y of [0.5, 1.6]) out.push(put(box, '#4b5560', [0, y, -6.65], [1.5, 0.12, 0.05]))
+  // mill: bands and a stone foot; burrow: timber frame and steps; cottage: posts
+  out.push(put(cyl, '#8a5a35', [-7, 1.15, -3.8], [1.02, 0.1, 1.02]), put(cyl, '#8a5a35', [-7, 2.85, -3.8], [0.8, 0.12, 0.8]))
+  for (let i = 0; i < 9; i++) out.push(put(boulder, i % 2 ? '#a99c80' : '#c9bda0', [-7 + Math.cos(i * 0.7) * 1.2, 0.16, -3.8 + Math.sin(i * 0.7) * 1.2], [0.24, 0.2, 0.24], [i, i, 0]))
+  for (const s of [-1, 1]) out.push(put(box, '#7a4e2c', [-6.36 + s * 0.55, 0.55, 2.52 - s * 0.48], [0.13, 1.1, 0.13], [0, 0.72, 0]))
+  out.push(put(box, '#7a4e2c', [-6.36, 1.36, 2.52], [1.6, 0.14, 0.2], [0, 0.72, 0]), ...[0, 1, 2].map((i) => put(box, '#c9bda0', [-6.1 + i * 0.34, 0.03, 2.75 + i * 0.05], [0.3, 0.08, 0.6], [0, 0.72, 0])))
+  for (let i = 0; i < 8; i++) { const a = ((i + 0.5) * PI) / 4; out.push(put(box, '#a8703f', [8.3 + Math.sin(a) * 0.93, 0.65, -1.1 + Math.cos(a) * 0.93], [0.1, 1.3, 0.1], [0, a, 0])) }
+  // plaza kerb and four lamp posts
+  for (let i = 0; i < 28; i++) { const a = (i * PI * 2) / 28; out.push(put(box, i % 2 ? '#cbb98f' : '#b9a67c', [Math.sin(a) * 3.42, 0.04, 0.2 + Math.cos(a) * 3.42], [0.7, 0.12, 0.2], [0, a, 0])) }
+  for (const [x, z] of LAMPS) out.push(put(cyl, '#4b4566', [x, 0.12, z], [0.18, 0.24, 0.18]), put(cyl, '#4b4566', [x, 0.8, z], [0.05, 1.3, 0.05]), put(box, '#4b4566', [x, 1.5, z], [0.3, 0.06, 0.3]), put(cone, '#4b4566', [x, 1.98, z], [0.25, 0.24, 0.25]))
+  return out
+}
+const LAMPS = [[-2.6, 3.1], [2.6, 3.1], [-2.6, -2.7], [2.6, -2.7]]
 /** what stands out at sea: snow, fire and cloud forest */
 const horizon = (): G[] => [
   put(cone, '#9fc4e0', [-19, 4, -25], [9, 9, 7]), put(cone, '#ffffff', [-19, 6.8, -25], [3.5, 3.5, 2.8]), put(cone, '#8ab4d6', [-27, 2.6, -22], [7, 6.4, 6]), put(cone, '#ffffff', [-27, 4.7, -22], [2.5, 2.3, 2.2]),
-  put(new THREE.CylinderGeometry(1.7, 7, 8, 24), '#b8573a', [20, 3.2, -25]), put(cyl, '#7a2f22', [20, 7.2, -25], [1.7, 0.1, 1.7]), put(rock, '#4a9a5c', [27, 0, -18], [6, 2.4, 4]), put(rock, '#55a868', [-31, 0, -9], [5, 2, 4]),
+  put(prism(1.7, 7, 8), '#b8573a', [20, 3.2, -25]), put(cyl, '#7a2f22', [20, 7.2, -25], [1.7, 0.1, 1.7]), put(rock, '#4a9a5c', [27, 0, -18], [6, 2.4, 4]), put(rock, '#55a868', [-31, 0, -9], [5, 2, 4]),
 ]
 
 function Water() {
@@ -131,34 +157,35 @@ const PETS: [PetId, V3][] = [['leaf', [2.4, 0.22, 5.9]], ['ember', [3.8, 0.22, 5
 
 export default function Isle({ pet }: { pet: PetId | null }) {
   const map = useMemo(() => ground(), [])
-  const sky = useMemo(() => painted(4, 256, (x) => { const g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, '#2f86dc'); g.addColorStop(0.42, '#9bd6f6'); g.addColorStop(0.52, '#eafaff'); g.addColorStop(1, '#7ccbe8'); x.fillStyle = g; x.fillRect(0, 0, 4, 256) }), [])
+  const sky = useMemo(() => painted(4, 256, (x) => { const g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, '#2a78cf'); g.addColorStop(0.4, '#8fcdf2'); g.addColorStop(0.5, '#ffeccb'); g.addColorStop(1, '#7ccbe8'); x.fillStyle = g; x.fillRect(0, 0, 4, 256) }), [])
   return (
     <>
       <mesh>
         <sphereGeometry args={[68, 24, 24]} />
         <meshBasicMaterial map={sky} side={THREE.BackSide} depthWrite={false} />
       </mesh>
-      <hemisphereLight args={['#e8f6ff', '#8a9a5a', 1.5]} />
-      <Sun at={[-7, 14, 9]} power={2.1} color="#fff1d0" />
       <Water />
       <mesh position={[0, -0.26, 0]}>
-        <cylinderGeometry args={[11.6, 12.2, 0.5, 64]} />
-        <meshStandardMaterial color="#e6cf8c" roughness={1} />
+        <cylinderGeometry args={[11.6, 12.4, 0.5, 20]} />
+        <meshStandardMaterial color="#e6cf8c" roughness={1} flatShading />
       </mesh>
       <mesh rotation={flat} receiveShadow position={[0, 0.002, 0]}>
-        <circleGeometry args={[12, 72]} />
+        <circleGeometry args={[11.6, 20]} />
         <meshStandardMaterial map={map} roughness={1} transparent />
       </mesh>
       <Solid rough={0.8} build={castle} />
       <Solid rough={0.8} build={farm} />
       <Solid rough={0.8} build={east} />
       <Solid rough={0.9} build={greens} />
+      <Solid rough={0.9} build={shore} />
+      <Solid rough={0.7} build={trim} />
+      <Lit color={[2.2, 1.6, 0.7]} build={() => LAMPS.map(([x, z]) => put(box, '#fff', [x, 1.68, z], [0.2, 0.28, 0.2]))} />
       <Solid rough={1} build={horizon} />
       <Spin f={(g, t) => { g.position.set(-7, 2.6, -2.48); g.rotation.z = t * 0.5 }}>
         <Solid build={() => [0, 1, 2, 3].flatMap((i) => { const a = (i * PI) / 2; return [put(box, '#8a5a35', [Math.sin(a) * 0.85, Math.cos(a) * 0.85, 0], [0.08, 1.7, 0.06], [0, 0, -a]), put(box, '#fff8ea', [Math.sin(a) * 1.05 + Math.cos(a) * 0.2, Math.cos(a) * 1.05 - Math.sin(a) * 0.2, 0], [0.4, 1.2, 0.03], [0, 0, -a])] })} />
       </Spin>
       <mesh rotation={flat} position={[7, 0.1, 2.6]}>
-        <circleGeometry args={[1.68, 40]} />
+        <circleGeometry args={[1.68, 12]} />
         <meshStandardMaterial color="#58c4e8" roughness={0.12} metalness={0.2} />
       </mesh>
       {/* the bottle */}

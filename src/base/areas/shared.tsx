@@ -4,16 +4,9 @@ import { useMemo, useRef, type ReactNode } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { softDot } from '../../eggs/parts'
-import { put } from '../../zodiac/build'
 
-export type V3 = [number, number, number]
-export type G = THREE.BufferGeometry
-export const box = new THREE.BoxGeometry(1, 1, 1)
-export const ball = new THREE.SphereGeometry(1, 28, 20)
-export const cyl = new THREE.CylinderGeometry(1, 1, 1, 36)
-export const cone = new THREE.ConeGeometry(1, 1, 28)
-export const torus = (r: number, t: number, arc = Math.PI * 2) => new THREE.TorusGeometry(r, t, 10, 48, arc)
-export const flat: V3 = [-Math.PI / 2, 0, 0]
+import { ball, box, cone, cyl, flat, type G, half, put, torus, type V3 } from '../shape'
+export { ball, box, cone, cyl, flat, type G, half, put, torus, type V3 }
 
 /** many painted shapes, one draw call */
 export function Solid({ build, rough = 0.6, metal = 0 }: { build: () => G[]; rough?: number; metal?: number }) {
@@ -22,7 +15,7 @@ export function Solid({ build, rough = 0.6, metal = 0 }: { build: () => G[]; rou
   const g = useMemo(() => mergeGeometries(build()), [])
   return (
     <mesh geometry={g} castShadow receiveShadow>
-      <meshStandardMaterial vertexColors roughness={rough} metalness={metal} side={THREE.DoubleSide} />
+      <meshStandardMaterial vertexColors roughness={rough * 0.8} metalness={0.12 + metal} side={THREE.DoubleSide} />
     </mesh>
   )
 }
@@ -75,13 +68,13 @@ export function Gate({ at, color, size = 1 }: { at: V3; color: string; size?: nu
       {[1.3, 0.92, 0.5].map((r, i) => (
         <Spin key={r} f={(g, t) => { g.rotation.y = t * (i % 2 ? -0.5 : 0.35); g.position.y = 0.135 }}>
           <mesh rotation={flat}>
-            <ringGeometry args={[r - 0.035, r, 48, 1, 0, Math.PI * (i === 1 ? 1.6 : 2)]} />
+            <ringGeometry args={[r - 0.035, r, i === 1 ? 7 : 8, 1, 0, Math.PI * (i === 1 ? 1.6 : 2)]} />
             <meshBasicMaterial color={hot} toneMapped={false} side={THREE.DoubleSide} />
           </mesh>
         </Spin>
       ))}
       <mesh position={[0, 1.4, 0]}>
-        <cylinderGeometry args={[1.12, 0.95, 2.6, 40, 1, true]} />
+        <cylinderGeometry args={[1.12, 0.95, 2.6, 8, 1, true]} />
         <meshBasicMaterial map={column} color={color} transparent opacity={0.42} depthWrite={false} side={THREE.DoubleSide} blending={THREE.AdditiveBlending} />
       </mesh>
       <mesh position={[0, 0.16, 0]} rotation={flat}>
@@ -118,4 +111,3 @@ export function painted(w: number, h: number, draw: (x: CanvasRenderingContext2D
   t.anisotropy = 4
   return t
 }
-export { put }

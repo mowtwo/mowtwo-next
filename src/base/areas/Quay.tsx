@@ -6,23 +6,21 @@ import { newLive } from '../../island/kit'
 import { Actor } from '../../robot/Actor'
 import { useSkin } from '../../robot/store'
 import { Seaside, StoneHouse } from '../../spring/Village'
-import { ball, box, cone, cyl, Gate, Lit, put, Solid, Sun } from './shared'
+import { ball, box, cone, cyl, Gate, Lit, put, Solid } from './shared'
 import { AREAS } from './rules'
 
-/** The quay every festival on the site is filmed on, by daylight: the way out to the site, the blog and the toys. */
+/** The quay every festival on the site is filmed on, in the last of the sun: the way out to the site, the blog and the toys. */
 export default function Quay({ time }: { time: Time }) {
   const skin = useSkin()
   const { live, glow } = useMemo(() => ({ live: newLive(), glow: new THREE.MeshBasicMaterial({ color: '#4a4038' }) }), [])
   const l = useRef(live)
   useFrame(() => {
     l.current.time.value = time.current
-    l.current.day.value = 0.95
-    l.current.dawn.value = 0.12
+    l.current.day.value = 0.6
+    l.current.dawn.value = 0.85
   })
   return (
     <>
-      <hemisphereLight args={['#dff0ff', '#8a7a64', 1.5]} />
-      <Sun at={[6, 12, 9]} power={2} color="#fff0d2" />
       <Seaside live={live} time={time} narrow={false} />
       <group position={AREAS.quay.origin}>
         {/* the slabs are a shader; this only catches shadows */}

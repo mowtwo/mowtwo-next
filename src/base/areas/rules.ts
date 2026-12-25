@@ -43,6 +43,8 @@ const isle: AreaRules = {
   disc: 10.6,
   spawn: [0, 7.4, Math.PI],
   blocks: [
+    // lamp posts round the plaza
+    { x: -2.6, z: 3.1, r: 0.2 }, { x: 2.6, z: 3.1, r: 0.2 }, { x: -2.6, z: -2.7, r: 0.2 }, { x: 2.6, z: -2.7, r: 0.2 },
     { x: 0, z: -7.6, w: 7, d: 2.8 },
     { x: 6.4, z: -4.3, r: 1.1 },
     { x: -7, z: -3.8, r: 1.35 },

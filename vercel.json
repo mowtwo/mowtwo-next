@@ -1,0 +1,7 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    { "source": "/blog", "destination": "https://mowtwo-blog-mowtwos-projects.vercel.app/blog" },
+    { "source": "/blog/:path*", "destination": "https://mowtwo-blog-mowtwos-projects.vercel.app/blog/:path*" }
+  ]
+}

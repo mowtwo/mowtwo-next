@@ -7,6 +7,7 @@ import { CREW, type Game, type HeroId } from '../game'
 import Gallery from './Gallery'
 import Lookout from './Lookout'
 import Drifters from './Drifters'
+import Mural from './Mural'
 import { ball, box, cone, cyl, flat, type G, Gate, Lit, painted, put, Solid, Spin, torus, type V3 } from './shared'
 import { PODS } from './rules'
 
@@ -338,6 +339,7 @@ export default function Ship({ game, hero, crew, machine }: { game: Game; hero: 
       <pointLight ref={lamp} position={[0, 1.8, -0.6]} color="#5fe6ff" intensity={16} distance={8} />
       <Shell />
       <Lookout />
+      <Mural hx={HX} hz={HZ} />
       <Drifters />
       <Gate at={[0, 0, -0.6]} color="#4ad2ff" size={1.5} />
       <Pods wearing={hero} crew={crew} />

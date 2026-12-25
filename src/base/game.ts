@@ -3,11 +3,12 @@ import type { L } from '../i18n/types.ts'
 /** The secret base's rules, free of rendering: where you can walk, what you can use, how you get there. */
 export type View = 'classic' | 'third' | 'first'
 export type HeroId = 'tin' | 'mole' | 'elf' | 'nova'
-export type PetId = 'leaf' | 'ember' | 'drop'
-export type AreaId = 'ship' | 'isle' | 'quay' | 'cards'
+export type PetId = 'leaf' | 'ember' | 'drop' | 'fox' | 'dino' | 'volt' | 'lumi' | 'tiger' | 'orbit'
+export const PETS: PetId[] = ['leaf', 'ember', 'drop', 'fox', 'dino', 'volt', 'lumi', 'tiger', 'orbit']
+export type AreaId = 'ship' | 'isle' | 'quay' | 'cards' | 'pets'
 /** the big cards you can turn over */
 export type CardId = 'crescent' | 'plumes' | 'wyrm' | 'mage'
-export type Act = { map: true } | { hero: HeroId } | { say: L[]; then?: AreaId } | { draw: L[] } | { summon: CardId } | { go: AreaId } | { pet: PetId } | { href: string }
+export type Act = { map: true } | { hero: HeroId } | { say: L[]; then?: AreaId } | { draw: L[] } | { summon: CardId } | { grow: L[] } | { go: AreaId } | { pet: PetId } | { href: string }
 /** something to use; `h` is how high its marker floats */
 export type Spot = { id: string; x: number; z: number; r: number; h: number; name: L; act: Act }
 export type Block = { x: number; z: number; r: number } | { x: number; z: number; w: number; d: number }

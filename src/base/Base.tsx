@@ -13,6 +13,7 @@ import { type AreaId, type CardId, Game, type HeroId, type PetId, type Spot, typ
 import { Helper } from './Helper'
 import { Hero } from './Hero'
 import { Pet } from './Pet'
+import { IDLE_FPS, POWERS, readPower, SPEC, writePower } from './power'
 import { useCloud } from './cloud'
 import { readSave, sameGame, type Save, writeSave } from './save'
 import SavePanel from './SavePanel'
@@ -26,6 +27,7 @@ import './base.css'
 const Isle = lazy(() => import('./areas/Isle'))
 const Quay = lazy(() => import('./areas/Quay'))
 const Cards = lazy(() => import('./areas/Cards'))
+const Partners = lazy(() => import('./areas/Partners'))
 
 const VIEWS: { id: View; name: L; d: string }[] = [
   { id: 'classic', name: { en: 'Classic view', zh: '经典视角' }, d: 'M12 4 21 9 12 14 3 9ZM3 14l9 5 9-5' },
@@ -169,7 +171,7 @@ function Target({ game }: { game: Game }) {
   )
 }
 
-function You({ game, hero, pet }: { game: Game; hero: HeroId; pet: PetId | null }) {
+function You({ game, hero, pet, grown }: { game: Game; hero: HeroId; pet: PetId | null; grown: boolean }) {
   const pal = useRef({ x: 0, z: 0, area: null as unknown })
   return (
     <>
@@ -185,13 +187,14 @@ function You({ game, hero, pet }: { game: Game; hero: HeroId; pet: PetId | null 
       {pet && (
         <Pet
           id={pet}
+          grown={grown}
           pose={(g, t, dt) => {
             const p = pal.current
             const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
             if (p.area !== game.area) Object.assign(p, { x: game.x + 0.7, z: game.z + 0.3, area: game.area })
             const [dx, dz] = [game.x - p.x, game.z - p.z]
             const d = Math.hypot(dx, dz)
-            const go = Math.max(0, d - 1)
+            const go = Math.max(0, d - (grown ? 1.35 : 1))
             if (go > 0.01) {
               const k = Math.min(1, dt * 5) * (go / d)
               p.x += dx * k
@@ -399,7 +402,14 @@ const GUIDE: Record<AreaId, L[]> = {
     { en: 'There are three little ones by the landing. One of them would like to come along.', zh: '传送点右边有三只小家伙，挑一只带走吧。' },
     { en: 'The carpet leads to the castle; the burrow and the farm are on the left.', zh: '红毯通向城堡，左边是地洞和菜地，右边有许愿池。' },
   ],
+  pets: [
+    { en: 'Six slices of land, each from a different world. The pale paths keep them apart.', zh: '这里切成六块，每一块来自一个不同的世界，中间用浅色小路隔开。' },
+    { en: 'One partner lives in each. Take one along, then bring it to the altar in the middle.', zh: '每块地里住着一只伙伴。带上一只，再去中间的进化台试试。' },
+    { en: 'Look at the tall grass from a distance. Then walk up to it.', zh: '远远地看一眼草丛，再走过去试试。' },
+  ],
   cards: [
+    { en: 'The tavern is on the far left, the tournament mat on the far right. Every game has its own end of the table.', zh: '最左边是酒馆，最右边是对战垫，每种牌都有自己的地盘。' },
+    { en: 'Bring a partner to the card reader. A blue card does wonders.', zh: '带着伙伴去刷卡机那边，刷一张蓝色的卡试试。' },
     { en: 'Four big cards are lying face down. Go and turn one over.', zh: '地上扣着四张大牌，走过去翻一张看看。' },
     { en: 'Turn over one from each side and see how they look at each other.', zh: '左右两边各翻一张，看他们怎么互相瞪眼。' },
     { en: 'You can draw from the pile in the middle as often as you like. That is not in the rules anywhere.', zh: '中间那堆牌可以随便抽，哪本规则书里都没有这一条。' },
@@ -408,6 +418,30 @@ const GUIDE: Record<AreaId, L[]> = {
     { en: 'I live here. That big mask on the plinth is me, on my serious days.', zh: '这里是我家。台子上那个大面具也是我，上班时的样子。' },
     { en: 'The letterbox goes to the blog, the flasks go to the Giggle Lab.', zh: '信箱通向博客，那排瓶子通向 Giggle Lab。' },
   ],
+}
+/** sets the pace: no more frames than asked for, and shadows only every few of them */
+function Pace({ fps, shadow }: { fps: number; shadow: number }) {
+  const { gl, advance, clock } = useThree()
+  useEffect(() => {
+    const step = 1000 / fps
+    let [last, prev, n, id] = [0, performance.now(), 0, 0]
+    const map = gl.shadowMap
+    map.autoUpdate = false
+    const beat = (now: number) => {
+      id = requestAnimationFrame(beat)
+      // a little early is on time: screens do not tick exactly
+      if (now - last < step - 2) return
+      last = now - last > step * 2 ? now : last + step
+      if (n++ % shadow === 0) map.needsUpdate = true
+      // a tab that slept wakes up where it left off
+      const t = clock.elapsedTime + Math.min(0.25, Math.max(0, now - prev) / 1000)
+      prev = now
+      advance(t)
+    }
+    id = requestAnimationFrame(beat)
+    return () => cancelAnimationFrame(id)
+  }, [gl, advance, clock, fps, shadow])
+  return null
 }
 const coarse = () => window.matchMedia('(pointer: coarse)').matches
 type Talk = { name: L; lines: L[]; i: number; href?: string; then?: AreaId }
@@ -424,7 +458,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   useEffect(() => void (import.meta.env.DEV && Object.assign(window, { m2base: game })), [game])
   const [area, setArea] = useState<AreaId>(first.area)
   const [view, setView] = useState<View>(first.view)
-  const [{ hero, pet }, setWho] = useState(() => ({ hero: first.hero, pet: first.pet }))
+  const [{ hero, pet, grown }, setWho] = useState(() => ({ hero: first.hero, pet: first.pet, grown: first.grown }))
   const [called, setCalled] = useState<CardId[]>([])
   const [near, setNear] = useState<Spot | null>(null)
   const [map, setMap] = useState(false)
@@ -434,7 +468,15 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const [muted, setMuted] = useState(first.muted)
   const [hint, setHint] = useState(true)
   const [touch, setTouch] = useState(coarse)
-  const [dpr, setDpr] = useState(() => (touch ? 1.5 : 1.75))
+  const [dpr, setDpr] = useState(() => SPEC[readPower()].dpr)
+  const [power, setPower] = useState(readPower)
+  const spec = SPEC[power]
+  const retune = () => {
+    const p = POWERS[(POWERS.indexOf(power) + 1) % POWERS.length]
+    writePower(p)
+    setPower(p)
+    setDpr(SPEC[p].dpr)
+  }
   const tag = useRef<HTMLButtonElement>(null)
   const stick = useRef<HTMLDivElement>(null)
   const onTouch = useCallback(() => setTouch(true), [])
@@ -460,18 +502,18 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     setArea(s.area)
     setView(s.view)
     setMuted(s.muted)
-    setWho({ hero: s.hero, pet: s.pet })
+    setWho({ hero: s.hero, pet: s.pet, grown: s.grown })
   }, [game])
   const cloud = useCloud(kept, apply)
   const { touch: upload, other } = cloud
   useEffect(() => {
-    const now: Save = { ...kept.current, hero, pet, view, area, muted }
+    const now: Save = { ...kept.current, hero, pet, grown, view, area, muted }
     if (sameGame(now, kept.current)) return
     kept.current = { ...now, at: Date.now() }
     writeSave(kept.current)
     setSaved(kept.current)
     upload()
-  }, [hero, pet, view, area, muted, upload])
+  }, [hero, pet, grown, view, area, muted, upload])
   // two different saves: this needs an answer, so show it
   useEffect(() => {
     if (other) setAbout('save')
@@ -501,11 +543,14 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     else if ('go' in a) go(a.go)
     else if ('hero' in a) setWho((w) => ({ ...w, hero: a.hero }))
     else if ('pet' in a) setWho((w) => ({ ...w, pet: w.pet === a.pet ? null : a.pet }))
-    else if ('say' in a) setTalk({ name: s.name, lines: a.say, i: 0, then: a.then })
+    else if ('grow' in a) {
+      if (pet) setWho((w) => ({ ...w, grown: w.grown.includes(pet) ? w.grown.filter((p) => p !== pet) : [...w.grown, pet] }))
+      else setTalk({ name: s.name, lines: a.grow, i: 0 })
+    } else if ('say' in a) setTalk({ name: s.name, lines: a.say, i: 0, then: a.then })
     else if ('draw' in a) setTalk({ name: s.name, lines: [a.draw[Math.floor(Math.random() * a.draw.length)]], i: 0 })
     else if ('summon' in a) setCalled((c) => (c.includes(a.summon) ? c.filter((x) => x !== a.summon) : [...c, a.summon]))
     else setTalk({ name: s.name, lines: [{ en: 'This door leads out of the base.', zh: '从这扇门出去，就离开基地了。' }], i: 0, href: a.href })
-  }, [game, go])
+  }, [game, go, pet])
   useEffect(() => {
     game.onArrive = act
     game.onNear = setNear
@@ -523,7 +568,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     setTalk(null)
     if (talk.then) go(talk.then)
   }, [talk, go])
-  const nameOf = (s: Spot): L => (pet && s.id === pet ? { en: 'Let it stay here', zh: '让它留在这里' } : 'summon' in s.act && called.includes(s.act.summon) ? { en: 'Back into the card', zh: '收回牌里' } : s.name)
+  const nameOf = (s: Spot): L => (pet && s.id === pet ? { en: 'Let it stay here', zh: '让它留在这里' } : pet && 'grow' in s.act ? (grown.includes(pet) ? { en: 'Back to small', zh: '变回小时候' } : { en: 'Evolve!', zh: '进化！' }) : 'summon' in s.act && called.includes(s.act.summon) ? { en: 'Back into the card', zh: '收回牌里' } : s.name)
 
   useEffect(() => {
     if (!hint) return
@@ -620,8 +665,9 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   return (
     <div className={`base at-${area} ${ready ? 'ready' : ''}`} role="dialog" aria-label={t({ en: 'Secret base', zh: '秘密基地' })} data-no-drag>
       <Guard onFail={onLeave}>
-        <Canvas shadows camera={{ position: [0, 15, 20], fov: 26, near: 0.1, far: 120 }} dpr={dpr} gl={{ antialias: false }}>
-          {ready && <PerformanceMonitor key={area} bounds={() => [40, 1000]} onDecline={() => setDpr((d) => Math.max(0.75, d - 0.3))} />}
+        <Canvas frameloop="never" shadows camera={{ position: [0, 15, 20], fov: 26, near: 0.1, far: 120 }} dpr={dpr} gl={{ antialias: false }}>
+          <Pace fps={map || about ? IDLE_FPS : spec.fps} shadow={spec.shadow} />
+          {ready && !map && !about && <PerformanceMonitor key={area + power} bounds={() => [spec.fps === 30 ? 20 : 40, 1000]} onDecline={() => setDpr((d) => Math.max(0.75, d - 0.3))} />}
           <Clock time={time} onTick={onTick} />
           <Rig game={game} />
           <Light area={area} />
@@ -631,15 +677,16 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
             {area === 'isle' && <Isle pet={pet} />}
             {area === 'quay' && <Quay time={time} />}
             {area === 'cards' && <Cards called={called} />}
+            {area === 'pets' && <Partners game={game} pet={pet} />}
           </Suspense>
-          <You game={game} hero={hero} pet={pet} />
+          <You game={game} hero={hero} pet={pet} grown={!!pet && grown.includes(pet)} />
           <Suspense fallback={null}>
             <Helper game={game} hero={hero} time={time} at={pal} />
           </Suspense>
           <Marks game={game} />
           <Target game={game} />
           <Hands game={game} onUse={() => act(game.near)} pal={pal} onPal={chat} stick={stick} onTouch={onTouch} />
-          <EffectComposer multisampling={touch ? 2 : 4}>
+          <EffectComposer key={spec.msaa} multisampling={spec.msaa}>
             <Bloom mipmapBlur luminanceThreshold={1} luminanceSmoothing={0.15} intensity={0.7} radius={0.62} />
           </EffectComposer>
         </Canvas>
@@ -674,6 +721,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
             <button onClick={() => setAbout('save')}>{t({ en: 'Save', zh: '存档' })}</button>
             <button onClick={() => setAbout('how')}>{t({ en: 'How to play', zh: '玩法说明' })}</button>
             <button onClick={() => setMuted((m) => !m)}>{muted ? t({ en: 'Sound: off', zh: '声音 关' }) : t({ en: 'Sound: on', zh: '声音 开' })}</button>
+            <button onClick={retune}>{t({ low: { en: 'Graphics: quiet', zh: '画面 省电' }, mid: { en: 'Graphics: balanced', zh: '画面 均衡' }, high: { en: 'Graphics: best', zh: '画面 最好' } }[power])}</button>
             <button onClick={onLeave}>{t({ en: 'Leave the base', zh: '离开基地' })}</button>
           </div>
         </div>

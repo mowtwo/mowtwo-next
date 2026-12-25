@@ -1,10 +1,12 @@
-import type { AreaId, HeroId, PetId, View } from './game'
+import { type AreaId, type HeroId, type PetId, PETS, type View } from './game.ts'
 
 /** The save: kept in this browser, exportable as a file, and in the cloud for those who sign in. */
 export type Save = {
   v: 1
   hero: HeroId
   pet: PetId | null
+  /** the partners now in their second form */
+  grown: PetId[]
   view: View
   area: AreaId
   muted: boolean
@@ -14,7 +16,7 @@ export type Save = {
   synced: number
 }
 const KEY = 'm2.base'
-export const FRESH: Save = { v: 1, hero: 'tin', pet: null, view: 'classic', area: 'ship', muted: false, at: 0, synced: 0 }
+export const FRESH: Save = { v: 1, hero: 'tin', pet: null, grown: [], view: 'classic', area: 'ship', muted: false, at: 0, synced: 0 }
 
 const one = <T extends string>(all: readonly T[], x: unknown, or: T): T => all.find((a) => a === x) ?? or
 const when = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x > 0 ? x : 0)
@@ -26,9 +28,10 @@ export function clean(x: unknown): Save | null {
   return {
     v: 1,
     hero: one(['tin', 'mole', 'elf', 'nova'] as const, s.hero, FRESH.hero),
-    pet: (['leaf', 'ember', 'drop'] as const).find((p) => p === s.pet) ?? null,
+    pet: PETS.find((p) => p === s.pet) ?? null,
+    grown: PETS.filter((p) => Array.isArray(s.grown) && s.grown.includes(p)),
     view: one(['classic', 'third', 'first'] as const, s.view, FRESH.view),
-    area: one(['ship', 'isle', 'quay', 'cards'] as const, s.area, FRESH.area),
+    area: one(['ship', 'isle', 'quay', 'cards', 'pets'] as const, s.area, FRESH.area),
     muted: s.muted === true,
     at: when(s.at),
     synced: when(s.synced),
@@ -48,7 +51,7 @@ export function writeSave(s: Save) {
     /* private mode: it lasts as long as the page */
   }
 }
-export const sameGame = (a: Save, b: Save) => (['hero', 'pet', 'view', 'area', 'muted'] as const).every((k) => a[k] === b[k])
+export const sameGame = (a: Save, b: Save) => (['hero', 'pet', 'view', 'area', 'muted'] as const).every((k) => a[k] === b[k]) && a.grown.join() === b.grown.join()
 
 /** which copy wins when this browser meets the cloud */
 export function meet(local: Save, cloud: Save | null): 'push' | 'pull' | 'ask' | 'same' {

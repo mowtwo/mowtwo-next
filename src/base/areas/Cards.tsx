@@ -3,6 +3,7 @@ import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { block, plate, prism, rock, solid } from '../shape'
 import { type Figure, FIGURES } from './Figures'
+import { Decks, floors } from './Decks'
 import { CARDS } from './rules'
 import { ball, box, cone, cyl, flat, type G, Gate, Lit, painted, put, Solid, Spin, torus, type V3 } from './shared'
 
@@ -16,7 +17,8 @@ const KAI = '"Kaiti SC", STKaiti, KaiTi, "Noto Serif SC", serif'
 
 /** the playing surface: lacquer on one side, sandstone on the other */
 const felt = () =>
-  painted(1600, 1150, (x) => {
+  painted(2480, 1150, (x) => {
+    x.translate(440, 0)
     // 80 px = 1 m, the middle of the table at 800, 575
     const at = (a: number, b: number): [number, number] => [800 + a * 80, 575 + b * 80]
     x.fillStyle = '#5a1f2a'
@@ -47,6 +49,8 @@ const felt = () =>
     x.fillStyle = '#f0c060'
     x.fillRect(796, 0, 8, 1150)
     // places for the cards
+    floors(x)
+    for (const a of [-4, 1596]) { x.fillStyle = '#f0c060'; x.fillRect(a, 0, 8, 1150) }
     x.lineWidth = 6
     for (const c of CARDS) { const [a, b] = at(c.x, c.z); x.strokeStyle = c.x < 0 ? '#f0b45e' : '#5f3a20'; x.strokeRect(a - 80, b - 108, 160, 216); x.lineWidth = 2; x.strokeRect(a - 92, b - 120, 184, 240); x.lineWidth = 6 }
   })
@@ -160,7 +164,7 @@ const temple = (): G[] => {
 }
 /** the table itself, and the things people leave on one */
 const table = (): G[] => [
-  put(block(21, 0.9, 15.3, 0.2), '#5a3626', [0, -0.52, 0]), ...[-1, 1].flatMap((s) => [put(block(21.4, 0.34, 0.6, 0.1), '#7a4a30', [0, 0.02, s * 7.5]), put(block(0.6, 0.34, 15.4, 0.1), '#7a4a30', [s * 10.4, 0.02, 0])]), ...[-1, 1].flatMap((s) => [-1, 1].map((k) => put(prism(0.44, 0.44, 0.4), '#e3b04a', [s * 10.4, 0.04, k * 7.5]))),
+  put(block(32, 0.9, 15.3, 0.2), '#5a3626', [0, -0.52, 0]), ...[-1, 1].flatMap((s) => [put(block(32.4, 0.34, 0.6, 0.1), '#7a4a30', [0, 0.02, s * 7.5]), put(block(0.6, 0.34, 15.4, 0.1), '#7a4a30', [s * 15.9, 0.02, 0])]), ...[-1, 1].flatMap((s) => [-1, 1].map((k) => put(prism(0.44, 0.44, 0.4), '#e3b04a', [s * 15.9, 0.04, k * 7.5]))),
   // the two piles
   put(prism(0.95, 1.08, 0.5), '#3c2a44', [0, 0.25, -2.3]), put(prism(1, 1, 0.08), '#f0c060', [0, 0.52, -2.3]), ...[-1, 1].flatMap((s) => [0, 1, 2, 3, 4].map((i) => put(box, i % 2 ? '#efe6d2' : s < 0 ? '#7a1f1c' : '#6a4320', [s * 0.42 + (i % 3) * 0.012, 0.6 + i * 0.05, -2.3], [0.56, 0.045, 0.78], [0, (i % 3) * 0.05, 0]))),
   // four jade commas: how much life you have left
@@ -177,7 +181,7 @@ function Sky({ art }: { art: THREE.Texture[] }) {
     const t = clock.elapsedTime
     g.current?.children.forEach((c, i) => {
       const a = i * 0.449 + t * 0.018
-      const r = 22 + (i % 3) * 5
+      const r = 25 + (i % 3) * 5
       c.position.set(Math.cos(a) * r, 2 + (i % 5) * 3.1 + Math.sin(t * 0.4 + i) * 0.6, Math.sin(a) * r)
       c.rotation.set(Math.sin(t * 0.2 + i) * 0.5, t * 0.16 + i * 1.7, Math.sin(i) * 0.4)
     })
@@ -217,7 +221,7 @@ export default function Cards({ called }: { called: string[] }) {
       </mesh>
       <Sky art={art.backs} />
       <mesh rotation={flat} position={[0, 0.004, 0]} receiveShadow>
-        <planeGeometry args={[20, 14.375]} />
+        <planeGeometry args={[31, 14.375]} />
         <meshStandardMaterial map={map} roughness={0.72} metalness={0.05} />
       </mesh>
       <Solid rough={0.6} metal={0.1} build={table} />
@@ -255,6 +259,7 @@ export default function Cards({ called }: { called: string[] }) {
         <Card key={c.id} at={[c.x, 0, c.z]} up={up(c.id)} art={[art.faces[c.id], art.backs[c.x < 0 ? 0 : 1]]} make={FIGURES[c.id]} size={c.id === 'wyrm' ? 1.35 : 1.1} turn={west && east ? (c.x < 0 ? 0.85 : -0.85) : 0} />
       ))}
       {west && east && <Clash />}
+      <Decks />
       <Gate at={[0, 0, 4.9]} color="#b48aff" size={0.8} />
     </>
   )

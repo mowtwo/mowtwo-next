@@ -36,6 +36,11 @@
   --glow: rgba(255, 190, 130, 0.6);
   --deep: 34, 22, 40;
 }
+.base.at-pets {
+  --hud: #f2fffb;
+  --glow: rgba(60, 190, 170, 0.75);
+  --deep: 8, 48, 62;
+}
 .base.at-cards {
   --hud: #f4eaff;
   --glow: rgba(190, 140, 255, 0.6);

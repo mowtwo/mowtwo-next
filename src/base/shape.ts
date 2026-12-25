@@ -67,5 +67,16 @@ export function put(g: G, color: string, p: V3 = [0, 0, 0], s: V3 | number = 1, 
   }
   return place(g, color, p, s, r)
 }
+/** a six-sided limb from one point to another; thin at one end it is a horn or a claw */
+export function bone(color: string, a: V3, b: V3, ra: number, rb: number): G {
+  const [p, q] = [new THREE.Vector3(...a), new THREE.Vector3(...b)]
+  const d = q.clone().sub(p).normalize()
+  const u = new THREE.Vector3(0, 0, 1).cross(d)
+  if (u.lengthSq() < 0.01) u.set(1, 0, 0).cross(d)
+  u.normalize()
+  const v = d.clone().cross(u)
+  const pts = [0, 1, 2, 3, 4, 5].flatMap((i) => { const [c, s] = [Math.cos(i * 1.0472), Math.sin(i * 1.0472)]; return [[p, ra], [q, rb]].map(([o, r]) => (o as THREE.Vector3).clone().addScaledVector(u, c * (r as number)).addScaledVector(v, s * (r as number))) })
+  return place(new ConvexGeometry(pts), color)
+}
 export const pair = (f: (s: 1 | -1) => G[]) => [...f(1), ...f(-1)]
 export const star = (r: number, q: number, n = 5): [number, number][] => Array.from({ length: n * 2 }, (_, i) => { const a = Math.PI / 2 + (i * Math.PI) / n; const k = i % 2 ? q : r; return [Math.cos(a) * k, Math.sin(a) * k] })

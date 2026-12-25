@@ -1,36 +1,48 @@
 import type { L } from '../i18n/types.ts'
 
-/** The hero wall: twelve masks of everyday heroes and six very tall neighbours, all made up here. */
+/** The hero wall: what stands where, and one line about each. No names: you know them or you ask. */
 export const WALL = { x: 9.3, z: 2.7 }
 export const GIANT_Y = 0.78
 const MASK_Y = [2.36, 1.86]
 type V3 = [number, number, number]
 /** place on the wall, seen from the front: along it, and up */
 export const giantAt = (i: number): [number, number] => [(i - 2.5) * 0.68, GIANT_Y]
-export const maskAt = (i: number): [number, number] => [((i % 6) - 2.5) * 0.68, MASK_Y[Math.floor(i / 6)]]
+export const maskAt = (i: number): [number, number] => [((i % 12) - 5.5) * 0.345, MASK_Y[Math.floor(i / 12)]]
 const seen = ([a, y]: [number, number], up: number, far: number): { look: V3; eye: V3 } => ({ look: [WALL.x - 0.15, y + up, WALL.z + a], eye: [WALL.x - 0.15 - far, y + up + 0.06, WALL.z + a] })
 
 export const GIANTS: L[] = [
-  { en: 'Lighthouse Lan. She has not sat down in ninety years, in case somebody is late.', zh: '灯塔阿岚。九十年没坐下过，怕有人晚回来找不到路。' },
-  { en: 'Old Hill. He was asleep when they built the village on him. He is very careful about turning over.', zh: '老山坡。睡着的时候背上被盖了个村子，从此翻身都很小心。' },
-  { en: 'Crane Number Nine. Lifts anything. Puts it down exactly where you did not want it.', zh: '九号吊车。什么都吊得起来，就是放的位置总差一点。' },
-  { en: 'Auntie Banyan. Everybody’s bicycle is parked under her.', zh: '榕树阿嬷。全村的自行车都停在她脚边。' },
-  { en: 'Floe. Came for a visit in winter. We have kept the freezer open ever since.', zh: '小浮冰。冬天来做客，后来我们一直没敢关冷库的门。' },
-  { en: 'Kite. All sail and no weight. Two people hold the string on windy days.', zh: '大风筝。看着高大，其实很轻，刮风天要两个人牵着。' },
+  { en: 'The first. He came in 1966 and could only ever stay three minutes.', zh: '第一位。一九六六年来的，每次只能待三分钟。' },
+  { en: 'The blade on his head takes off by itself, and comes back by itself.', zh: '头上那片刀会自己飞出去，办完事再自己飞回来。' },
+  { en: 'Three colours for three ways to fight. Thirty million years old, and still the one a whole generation drew in class.', zh: '三种颜色，三种打法。三千万年前的光，也是一代人上课时偷偷画的那一位。' },
+  { en: 'His manners need work. His heart does not.', zh: '说话有点没大没小，打起架来比谁都认真。' },
+  { en: 'He borrows the light of two who came before, and always asks nicely.', zh: '借两位前辈的光，合成自己的样子，每次都很有礼貌。' },
+  { en: 'Those eyes look like trouble, and so does his family. He chose to be a hero anyway.', zh: '眼神很凶，家里的事也很复杂，但他自己选了当英雄。' },
 ]
 export const MASKS: L[] = [
-  { en: 'Captain Teapot. Turns up within three minutes, or the tea goes bitter.', zh: '茶壶队长。三分钟内必到，再晚茶就苦了。' },
-  { en: 'The Umbrella. Never once seen on a sunny day.', zh: '伞面客。晴天从来没人见过她。' },
-  { en: 'Street Lamp. Walks you home, then stands outside until your window lights up.', zh: '路灯。送你到楼下，看见你家窗户亮了才走。' },
-  { en: 'Three-Tier Steamer. His power is that nobody can stay angry near him.', zh: '三层蒸笼。超能力是谁站在他旁边都气不起来。' },
-  { en: 'Pillar Box. Knows every secret in town and has never opened one.', zh: '邮筒。全镇的秘密都在他肚子里，他一封也没拆过。' },
-  { en: 'Cactus. Good at hugs, bad at being hugged.', zh: '仙人掌。很会安慰人，就是不能抱。' },
-  { en: 'Little Whale. Took the bus here. Paid for two seats.', zh: '小鲸。坐公交车来的，自觉买了两张票。' },
-  { en: 'Radio. Speaks only in weather forecasts, and is always right.', zh: '收音机。只会说天气预报，但是每次都准。' },
-  { en: 'Open Book. Fell asleep on page nine. So does everyone.', zh: '翻开的书。每次看到第九页就睡着，别人也一样。' },
-  { en: 'Radish. Pulled out of the ground on a Tuesday, saving people by Thursday.', zh: '萝卜。星期二刚从地里拔出来，星期四就开始救人了。' },
-  { en: 'Electric Fan. Shakes his head at everything. He does not mean no.', zh: '电风扇。跟他说什么都摇头，其实不是不同意。' },
-  { en: 'Rain Cloud. Cries easily. The vegetable gardens adore her.', zh: '小雨云。动不动就哭，菜地都特别喜欢她。' },
+  { en: 'He fights so that everyone can keep smiling. His own smile comes with a thumbs-up.', zh: '他战斗只为了让大家都能笑，自己笑的时候会竖起大拇指。' },
+  { en: 'Two horns on ordinary days. Six when it matters.', zh: '平时两根角，认真起来会打开成六根。' },
+  { en: 'There is a world inside the mirror. Thirteen go in; one gets a wish.', zh: '镜子里还有一个世界。十三个人进去，只有一个人能许愿。' },
+  { en: 'Dial the same number three times, then press enter.', zh: '变身要先拨号：同一个数字按三下，再按确认。' },
+  { en: 'He keeps monsters in playing cards, one to a card.', zh: '他把怪物封进扑克牌里，一张一个。' },
+  { en: 'No eyes on this one. Drumsticks, purple, and training every single day.', zh: '这一位没有眼睛。紫色，拿鼓棒，靠的是天天锻炼。' },
+  { en: 'He walks the path of heaven. This morning it led to the tofu shop.', zh: '他说自己走的是天之道，今天早上这条道通往豆腐店。' },
+  { en: 'Unluckiest man alive, four loud lodgers in his head, and a train that runs on time itself.', zh: '全世界最倒霉的人，脑子里住着四个吵架的房客，坐一列在时间里跑的火车。' },
+  { en: 'Violin by day. By night, a bat with a taste for the dramatic.', zh: '白天做小提琴，晚上是一只很讲究出场的蝙蝠。' },
+  { en: 'Just passing through. He can be any of the nine before him.', zh: '他说自己只是路过，却能变成前面的每一位。' },
+  { en: 'Two people, one body, one half each. Between them, one whole detective.', zh: '两个人合成一个，一半绿一半黑，加起来刚好是一位侦探。' },
+  { en: 'Three coins: head, arms, legs. All he owns is a clean pair of pants for tomorrow.', zh: '三枚硬币，头、手、脚各一枚。全部家当是明天要穿的内裤。' },
+  { en: 'A transfer student with a rocket for a head. Goal: be friends with the entire school.', zh: '转学生，脑袋像火箭，目标是和全校每个人做朋友。' },
+  { en: 'Rings on his fingers, a doughnut in his hand. He calls himself the last hope.', zh: '手上戴戒指，嘴里吃甜甜圈，他说自己是最后的希望。' },
+  { en: 'An orange fell out of the sky, onto his head, and opened into armour.', zh: '天上掉下来一个橙子，扣在头上，打开就是铠甲。' },
+  { en: 'The one who came by car.', zh: '别人骑车，他开车来的。' },
+  { en: 'He died once. Then he put on the coat of somebody great and got back to work.', zh: '他死过一次，披上伟人的外套，又回来上班了。' },
+  { en: 'Doctor, gamer, pink hair. No continues left, and no need for any.', zh: '医生，也是打游戏的天才，头发是粉色的，而且不需要续关。' },
+  { en: 'Rabbit and tank. On paper it should not work, and it is the best match of all.', zh: '兔子配坦克。听起来不搭，偏偏是最佳组合。' },
+  { en: 'A clock for a face, stopped at ten past ten. He was always going to be king.', zh: '脸上是一块表，停在十点十分。他从小就说自己要当王。' },
+  { en: 'A grasshopper in a suit. Runs a company, and tells terrible jokes.', zh: '穿西装的蚱蜢，是一位社长，笑话很冷。' },
+  { en: 'A white fox who plays to win, and usually has already.', zh: '一只白狐狸，来参加游戏，而且通常已经赢了。' },
+  { en: 'He collects cards at school and makes gold out of friendship. More or less.', zh: '在学校里收集卡片的炼金术师，练出来的多半是友情。' },
+  { en: 'He changes by eating sweets. Every lunch break was training for this.', zh: '靠吃零食变身。小时候每个课间，原来都是在训练。' },
 ]
 export const giantSees = GIANTS.map((_, i) => seen(giantAt(i), 0.36, 1.25))
 export const maskSees = MASKS.map((_, i) => seen(maskAt(i), 0.2, 0.82))

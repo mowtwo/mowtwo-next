@@ -10,6 +10,7 @@ import { AREAS, PODS, STARS } from './areas/rules'
 import { Light } from './areas/light'
 import Ship from './areas/Ship'
 import Arcade from './arcade/Arcade'
+import { linkTo, readLink } from './link'
 import { Machine } from './arcade/machine'
 import { air, blow, clockText, mine, WEATHER_NAME, type Weather, WEATHERS } from './air'
 import { type AreaId, boxOf, type CardId, closeOf, type FormId, Game, type HeroId, MORPH, type PetId, type Spot, type View } from './game'
@@ -598,10 +599,17 @@ type Talk = { name: L; lines: L[]; i: number; href?: string; then?: AreaId }
 export default function Base({ onLeave }: { onLeave: () => void }) {
   const { t, locale } = useLocale()
   const [about, setAbout] = useState<'menu' | 'how' | 'save' | 'phone' | null>(null)
-  const [first] = useState(readSave)
+  // an address that asks for a place wins over where you left off
+  const [link] = useState(() => readLink(window.location.search))
+  const asked = useRef(link)
+  const [first] = useState(() => {
+    const s = readSave()
+    return link ? { ...s, area: link.area, view: link.view ?? s.view } : s
+  })
   const [game] = useState(() => {
     const g = new Game(AREAS[first.area])
     g.setView(first.view)
+    if (link?.spot) g.standBy(link.spot)
     g.life = first.life
     return g
   })
@@ -698,7 +706,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   // the save follows whatever changes; loading one puts it back into the game
   const kept = useRef(first)
   const [saved, setSaved] = useState(first)
-  const apply = useCallback((s: Save) => {
+  const apply = useCallback((from: Save) => {
+    const s = asked.current ? { ...from, area: asked.current.area } : from
     kept.current = s
     writeSave(s)
     setSaved(s)
@@ -736,6 +745,11 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const go = useCallback((id: AreaId) => {
     setMap(false)
     if (id === game.area.id) return
+    // from here on the address no longer says where you are
+    if (asked.current) {
+      asked.current = null
+      window.history.replaceState(window.history.state, '', window.location.pathname)
+    }
     setWarp(true)
     window.setTimeout(() => {
       game.enter(AREAS[id])
@@ -969,6 +983,14 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       sfx.stop()
     }
   }, [sfx])
+  const opened = useRef(false)
+  useEffect(() => {
+    if (!ready || opened.current || !link?.open) return
+    opened.current = true
+    if (link.open === 'use') act(game.area.spots.find((s) => s.id === link.spot) ?? null)
+    else if (link.open === 'map') setMap(true)
+    else setAbout('phone')
+  }, [ready, link, act, game])
   const quit = useCallback(() => {
     machine.stop()
     setPlaying(false)
@@ -1213,6 +1235,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
           <div className="base-menu">
             <button autoFocus onClick={() => setAbout(null)}>{t({ en: 'Resume', zh: '继续' })}</button>
             <button onClick={() => { setAbout(null); setMap(true) }}>{t({ en: 'Star map', zh: '星图' })}</button>
+            <button onClick={() => void navigator.clipboard?.writeText(linkTo(area, game.near?.id)).then(() => { setAbout(null); setToast((was) => ({ id: (was?.id ?? 0) + 1, say: { en: 'Copied. That address opens right here', zh: '已复制，打开就直接到这里' } })) }, () => {})}>{t({ en: 'Copy a link to here', zh: '复制到这里的地址' })}</button>
             <div className="base-views">
               {VIEWS.map((v) => (
                 <button key={v.id} className={view === v.id ? 'on' : ''} aria-pressed={view === v.id} onClick={() => look(v.id)}>

@@ -1,0 +1,39 @@
+import type { AreaId, View } from './game.ts'
+import { AREAS } from './areas/rules.ts'
+
+/**
+ * Straight to a place: /secret-base?go=game, ?go=city, ?go=city.light (a thing on a map),
+ * with &view=first | third | classic if wanted.
+ */
+export type Link = { area: AreaId; spot?: string; open?: 'use' | 'phone' | 'map'; view?: View }
+const NAMES: Record<string, Omit<Link, 'view'>> = {
+  game: { area: 'ship', spot: 'play', open: 'use' },
+  map: { area: 'ship', open: 'map' },
+  phone: { area: 'ship', open: 'phone' },
+  island: { area: 'isle' },
+  heroes: { area: 'city' },
+  飞船: { area: 'ship' },
+  小岛: { area: 'isle' },
+  牌桌: { area: 'cards' },
+  伙伴: { area: 'pets' },
+  码头: { area: 'quay' },
+  竞技场: { area: 'arena' },
+  拓荒星: { area: 'planet' },
+  英雄: { area: 'city' },
+}
+Object.assign(NAMES, { arcade: NAMES.game, 游戏机: NAMES.game, 手机: NAMES.phone, 星图: NAMES.map })
+
+export function readLink(search: string): Link | null {
+  const q = new URLSearchParams(search)
+  const go = q.get('go')?.trim().toLowerCase()
+  if (!go) return null
+  const v = q.get('view')
+  const view = v === 'first' || v === 'third' || v === 'classic' ? v : undefined
+  if (Object.hasOwn(NAMES, go)) return { ...NAMES[go], view }
+  const [a, spot] = go.split('.')
+  if (!Object.hasOwn(AREAS, a)) return null
+  const area = a as AreaId
+  return { area, spot: AREAS[area].spots.find((s) => s.id.toLowerCase() === spot)?.id, view }
+}
+/** the address of where you are, near something or not */
+export const linkTo = (area: AreaId, spot?: string) => `${location.origin}${location.pathname}?go=${area}${spot ? `.${spot}` : ''}`

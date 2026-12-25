@@ -144,6 +144,18 @@ export class Game {
     this.look.yaw = yaw
     this.setNear(null)
   }
+  /** stand by something, facing it */
+  standBy(id: string) {
+    const s = this.area.spots.find((q) => q.id === id)
+    if (!s) return
+    let [x, z] = [s.x, s.z]
+    for (let i = 0; i < 48 && !this.free(x, z); i++) [x, z] = [s.x + Math.cos(i * 0.785) * 0.15 * (1 + (i >> 3)), s.z + Math.sin(i * 0.785) * 0.15 * (1 + (i >> 3))]
+    if (!this.free(x, z)) return
+    const b = boxOf(this.area, s)
+    const yaw = Math.atan2(b.x - x, b.z - z) || Math.PI
+    Object.assign(this, { x, z, yaw, fresh: false })
+    this.look.yaw = yaw
+  }
   setView(v: View) {
     if (v !== 'classic' && this.view === 'classic') {
       if (!this.fresh) this.look.yaw = this.yaw

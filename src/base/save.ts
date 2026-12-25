@@ -1,4 +1,5 @@
 import { type AreaId, type HeroId, type PetId, PETS, type View } from './game.ts'
+import { cleanLife, type Life, NEW_LIFE } from './life.ts'
 
 /** The save: kept in this browser, exportable as a file, and in the cloud for those who sign in. */
 export type Save = {
@@ -10,13 +11,14 @@ export type Save = {
   view: View
   area: AreaId
   muted: boolean
+  life: Life
   /** when it last changed; 0 = never touched */
   at: number
   /** `at` of the cloud copy this one agrees with; 0 = never synced */
   synced: number
 }
 const KEY = 'm2.base'
-export const FRESH: Save = { v: 1, hero: 'tin', pet: null, grown: [], view: 'classic', area: 'ship', muted: false, at: 0, synced: 0 }
+export const FRESH: Save = { v: 1, hero: 'tin', pet: null, grown: [], view: 'classic', area: 'ship', muted: false, life: NEW_LIFE, at: 0, synced: 0 }
 
 const one = <T extends string>(all: readonly T[], x: unknown, or: T): T => all.find((a) => a === x) ?? or
 const when = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x > 0 ? x : 0)
@@ -33,6 +35,7 @@ export function clean(x: unknown): Save | null {
     view: one(['classic', 'third', 'first'] as const, s.view, FRESH.view),
     area: one(['ship', 'isle', 'quay', 'cards', 'pets'] as const, s.area, FRESH.area),
     muted: s.muted === true,
+    life: cleanLife(s.life),
     at: when(s.at),
     synced: when(s.synced),
   }
@@ -51,7 +54,7 @@ export function writeSave(s: Save) {
     /* private mode: it lasts as long as the page */
   }
 }
-export const sameGame = (a: Save, b: Save) => (['hero', 'pet', 'view', 'area', 'muted'] as const).every((k) => a[k] === b[k]) && a.grown.join() === b.grown.join()
+export const sameGame = (a: Save, b: Save) => (['hero', 'pet', 'view', 'area', 'muted'] as const).every((k) => a[k] === b[k]) && a.grown.join() === b.grown.join() && JSON.stringify(cleanLife(a.life)) === JSON.stringify(cleanLife(b.life))
 
 /** which copy wins when this browser meets the cloud */
 export function meet(local: Save, cloud: Save | null): 'push' | 'pull' | 'ask' | 'same' {

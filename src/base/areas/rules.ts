@@ -1,5 +1,6 @@
-import type { AreaId, AreaRules, CardId, PetId, Spot } from '../game.ts'
+import type { Act, AreaId, AreaRules, CardId, PetId, Spot } from '../game.ts'
 import type { L } from '../../i18n/types.ts'
+import { CROPS } from '../life.ts'
 
 /** Where everything stands. The scenes draw it, the game walks round it. */
 const say = (id: string, x: number, z: number, r: number, h: number, name: L, ...lines: L[]): Spot => ({ id, x, z, r, h, name, act: { say: lines } })
@@ -37,6 +38,8 @@ const ship: AreaRules = {
     { ...say('books', -2.9, -5.9, 0.6, 3.6, { en: 'Posters', zh: '海报墙' }, { en: 'A village behind leaves, a sword with a moon in it, a clover with one leaf too many, a flame on a glove, a guild that never pays for its tables.', zh: '树叶后面的村子，藏着月亮的刀，多一片叶子的三叶草，手套上的火，还有一个从来不赔桌子的公会。' }), at: { x: -7.8, z: -6.5, w: 1.45, d: 0.1, h: 4.3 }, see: { look: [-7.8, 3.75, -6.6], eye: [-7.3, 3.3, -3.6] } },
   ],
 }
+/** somebody who does more than talk; the lines are kept for when there is nothing to do */
+const turned = (s: Spot, to: (say: L[]) => Act): Spot => ({ ...s, act: to('say' in s.act ? s.act.say : []) })
 const isle: AreaRules = {
   id: 'isle',
   name: { en: 'The island nobody left', zh: '没人长大的小岛' },
@@ -56,18 +59,24 @@ const isle: AreaRules = {
     { x: 2.2, z: -4.3, r: 0.35 },
     { x: -4.9, z: 2.6, r: 0.35 },
     { x: -1.9, z: 5.3, r: 0.22 },
+    { x: 3.5, z: 8, r: 0.3 },
   ],
   spots: [
     { id: 'home', x: 0, z: 8.6, r: 0.9, h: 2.2, name: { en: 'Back to the ship', zh: '回飞船' }, act: { go: 'ship' } },
     { id: 'vane', x: -1.9, z: 6, r: 0.5, h: 2.6, name: { en: 'Turn the weather vane', zh: '转一下风向标' }, act: { weather: true }, at: { x: -1.9, z: 5.3, w: 0.4, d: 0.4, h: 2.3 } },
     say('castle', 0, -5.7, 0.6, 2.4, { en: 'Castle gate', zh: '城堡大门' }, { en: 'Magic class starts at eight. Brooms go in the rack, owls stay outside.', zh: '魔法课八点开始。扫帚放架子上，猫头鹰不许进教室。' }),
     say('elf', 2.2, -3.6, 0.7, 2.3, { en: 'Pointy ears', zh: '尖耳朵人' }, { en: 'I learned one spell this term. It makes homework longer.', zh: '我这学期只学会一个咒语，效果是让作业变多。' }),
-    say('mole', -4.9, 3.3, 0.7, 2.1, { en: 'Mole', zh: '地鼠人' }, { en: 'My house, my field, my rules: everybody waters everybody else’s flowers.', zh: '我的房子我的地，规矩只有一条：路过要帮别人浇花。' }, { en: 'The big tree was here before all of us.', zh: '那棵大树，比我们谁都来得早。' }),
-    say('tree', 6.2, -2.7, 0.6, 2.4, { en: 'The big tree', zh: '大树' }, { en: 'Somebody carved “see you after school tomorrow” into the bark. Nobody has crossed it out.', zh: '树皮上刻着一行字：明天放学还来。一直没有人划掉。' }),
-    say('field', -4.6, 6.8, 0.6, 1.4, { en: 'Vegetable patch', zh: '菜地' }, { en: 'Ripe at 3 a.m., of course. Set an alarm, or your friends will help themselves.', zh: '果然又是凌晨三点熟。不定闹钟，就会被好友偷光。' }),
+    turned(say('mole', -4.9, 3.3, 0.7, 2.1, { en: 'Mole', zh: '地鼠人' }, { en: 'My house, my field, my rules: everybody waters everybody else’s flowers.', zh: '我的房子我的地，规矩只有一条：路过要帮别人浇花。' }, { en: 'The big tree was here before all of us.', zh: '那棵大树，比我们谁都来得早。' }), (say) => ({ errands: say })),
+    turned(say('tree', 6.2, -2.7, 0.6, 2.4, { en: 'The big tree', zh: '大树' }, { en: 'Somebody carved “see you after school tomorrow” into the bark. Nobody has crossed it out.', zh: '树皮上刻着一行字：明天放学还来。一直没有人划掉。' }), (say) => ({ shake: say })),
+    ...[0, 1, 2].map((i): Spot => ({ id: `bed${i}`, x: -5.6 + i, z: 6.85, r: 0.35, h: 1.25, name: CROPS[i].name, act: { bed: i }, at: { x: -5.6 + i, z: 5.4, w: 0.48, d: 0.9, h: 0.6 } })),
+    { id: 'pier', x: -3.4, z: 9.7, r: 0.5, h: 1.7, name: { en: 'Cast a line', zh: '抛竿' }, act: { fish: true }, at: { x: -3.4, z: 10.7, w: 0.75, d: 1, h: 1.1 }, see: { look: [-3.1, 0.5, 11.5], eye: [-7, 3.5, 7.1] } },
+    { id: 'cap', x: 3.5, z: 7.3, r: 0.45, h: 1.75, name: { en: 'Pick up the cap', zh: '拿起那顶帽子' }, act: { cap: true }, at: { x: 3.5, z: 8, w: 0.5, d: 0.5, h: 1.3 } },
+    { id: 'moon-mill', x: -8.4, z: -5.2, r: 0.5, h: 0.8, name: { en: '???', zh: '？？？' }, act: { moon: 'mill' }, quiet: true },
+    { id: 'moon-tree', x: 7.6, z: -5.9, r: 0.5, h: 0.8, name: { en: '???', zh: '？？？' }, act: { moon: 'tree' }, quiet: true },
+    { id: 'moon-night', x: -6.6, z: 7.9, r: 0.5, h: 0.8, name: { en: '???', zh: '？？？' }, act: { moon: 'night' }, quiet: true },
     say('pond', 4.7, 2.6, 0.6, 1.4, { en: 'Pond', zh: '许愿池' }, { en: 'A bottle floats by. The wish inside: “I want to be online all summer.”', zh: '漂来一个瓶子，里面的愿望是：想要一整个暑假都在线。' }),
     say('mill', -5.2, -3.6, 0.6, 2.4, { en: 'Windmill', zh: '风车' }, { en: 'It grinds nothing. It just looks right from every window.', zh: '它其实什么都没在磨，只是从每扇窗户看出去都刚刚好。' }),
-    { ...say('bear', 7.6, 0.45, 0.5, 2.6, { en: 'Bear-eared cottage', zh: '熊耳朵小屋' }, { en: 'Dress up, do the room, invite everyone round. Nobody ever finishes decorating.', zh: '换身衣服，布置房间，再喊大家来做客。装修这件事从来没人做完过。' }), at: { x: 8.3, z: -1.1, w: 1.05, d: 1.05, h: 2.4 } },
+    turned({ ...say('bear', 7.6, 0.45, 0.5, 2.6, { en: 'Bear-eared cottage', zh: '熊耳朵小屋' }, { en: 'Dress up, do the room, invite everyone round. Nobody ever finishes decorating.', zh: '换身衣服，布置房间，再喊大家来做客。装修这件事从来没人做完过。' }), at: { x: 8.3, z: -1.1, w: 1.05, d: 1.05, h: 2.4 } }, (say) => ({ shop: say })),
     { id: 'leaf', x: 2.4, z: 5.9, r: 0.7, h: 1.25, name: { en: 'Take the sprout', zh: '带走小芽' }, act: { pet: 'leaf' } },
     { id: 'ember', x: 3.8, z: 5.6, r: 0.7, h: 1.25, name: { en: 'Take the ember', zh: '带走小火苗' }, act: { pet: 'ember' } },
     { id: 'drop', x: 5.2, z: 5.9, r: 0.7, h: 1.25, name: { en: 'Take the drop', zh: '带走小水滴' }, act: { pet: 'drop' } },

@@ -1,5 +1,6 @@
 import type { Noise } from './arcade/run'
 import type { AreaId } from './game'
+import type { Sound } from './life'
 
 /** Small sounds: feet on different floors, and the beeps of the old console. */
 export type Floor = 'metal' | 'grass' | 'wood' | 'cloth' | 'sand' | 'stone'
@@ -33,6 +34,18 @@ const BEEPS: Record<Noise, [number, number, number, OscillatorType][]> = {
   lamp: [[523, 523, 0.07, 'square'], [784, 784, 0.07, 'square'], [1047, 1047, 0.16, 'square']],
   down: [[440, 110, 0.4, 'sawtooth']],
   won: [[523, 523, 0.1, 'square'], [659, 659, 0.1, 'square'], [784, 784, 0.1, 'square'], [1047, 1047, 0.1, 'square'], [1319, 1319, 0.35, 'square']],
+}
+const DINGS: Record<Sound, [number, number, number, OscillatorType][]> = {
+  plant: [[240, 180, 0.07, 'triangle'], [330, 300, 0.1, 'triangle']],
+  water: [[900, 520, 0.07, 'sine'], [1100, 600, 0.07, 'sine'], [820, 480, 0.12, 'sine']],
+  pick: [[520, 780, 0.07, 'triangle'], [780, 1040, 0.12, 'triangle']],
+  coin: [[1047, 1047, 0.07, 'triangle'], [1568, 1568, 0.22, 'triangle']],
+  shake: [[190, 120, 0.09, 'triangle'], [210, 130, 0.09, 'triangle'], [660, 440, 0.12, 'triangle']],
+  splash: [[700, 180, 0.16, 'sine'], [420, 260, 0.1, 'sine']],
+  bite: [[620, 300, 0.07, 'triangle'], [620, 300, 0.07, 'triangle'], [620, 300, 0.09, 'triangle']],
+  miss: [[330, 300, 0.12, 'triangle'], [247, 220, 0.2, 'triangle']],
+  moon: [[523, 523, 0.11, 'triangle'], [659, 659, 0.11, 'triangle'], [880, 880, 0.11, 'triangle'], [784, 784, 0.11, 'triangle'], [1175, 1175, 0.45, 'triangle']],
+  pop: [[180, 900, 0.12, 'triangle'], [600, 1200, 0.1, 'triangle']],
 }
 export class Sfx {
   muted = false
@@ -83,10 +96,17 @@ export class Sfx {
     o.stop(at + 0.1)
   }
   beep(n: Noise) {
+    this.play(BEEPS[n])
+  }
+  /** the island's little noises */
+  ding(n: Sound) {
+    this.play(DINGS[n])
+  }
+  private play(list: [number, number, number, OscillatorType][]) {
     const c = this.live
     if (!c) return
     let at = c.currentTime
-    for (const [a, b, len, type] of BEEPS[n]) {
+    for (const [a, b, len, type] of list) {
       const [o, g] = [c.createOscillator(), c.createGain()]
       o.type = type
       o.frequency.setValueAtTime(a, at)

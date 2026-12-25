@@ -3,7 +3,8 @@ import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { Hero } from '../Hero'
 import { Pet } from '../Pet'
-import type { PetId } from '../game'
+import type { Game, PetId } from '../game'
+import IslandLife from './Life'
 import { air } from '../air'
 import { ball, box, cone, cyl, flat, type G, Gate, half, Lit, painted, put, Solid, Spin, torus, type V3 } from './shared'
 import { Bow, dim, Falling, Fireflies, Flags, Lamp, Mist, Open, outdoors, Sky } from './sky'
@@ -78,11 +79,9 @@ const farm = (): G[] => {
     // patch
     put(box, '#7a4e2c', [-4.6, 0.06, 5.4], [3, 0.14, 1.8]),
   ]
-  for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) { const [a, b] = [-5.8 + i * 0.6, 4.85 + j * 0.55]; out.push(put(ball, ['#ff8a2a', '#e5383b', '#8a5fd0'][j], [a, 0.2, b], [0.13, 0.13, 0.13])) }
   for (let i = 0; i <= 6; i++) for (const b of [4.35, 6.45]) if (!(b > 6 && i === 3)) out.push(put(box, '#f3e3c0', [-6.25 + i * 0.55, 0.28, b], [0.1, 0.56, 0.06]))
   return out
 }
-const crops = (): G[] => Array.from({ length: 15 }, (_, k) => [-5.8 + (k % 5) * 0.6, 4.85 + Math.floor(k / 5) * 0.55]).flatMap(([a, b]) => [-0.5, 0, 0.5].map((r) => put(cone, r ? '#4fae4a' : '#63c257', [a + r * 0.1, r ? 0.4 : 0.44, b], [0.05, r ? 0.28 : 0.34, 0.05], [0, 0, -r])))
 const east = (): G[] => [
   // the big tree
   put(prism(0.42, 0.75, 2.4), '#8a5a35', [6.4, 1.2, -4.3]), ...[0, 1.3, 2.6, 3.9, 5.2].map((a) => put(cone, '#7a4e2c', [6.4 + Math.cos(a) * 0.75, 0.14, -4.3 + Math.sin(a) * 0.75], [0.24, 0.9, 0.24], [Math.sin(a) * 1.3, 0, -Math.cos(a) * 1.3])),
@@ -179,7 +178,24 @@ function Glow({ at, power, reach }: { at: V3; power: number; reach: number }) {
   return <pointLight ref={l} position={at} color="#ffb45c" distance={reach} intensity={0} />
 }
 
-export default function Isle({ pet }: { pet: PetId | null }) {
+/** three red ones, down and away */
+function Fruit({ game }: { game: Game }) {
+  return (
+    <Spin f={(g) => {
+      const u = air.t - game.shaken
+      g.visible = u < 2.4
+      g.children[0].children.forEach((c, i) => {
+        const fall = Math.max(0, 2.5 - (u - i * 0.12) ** 2 * 5)
+        c.position.set(5.5 + i * 0.75, 0.13 + (u < i * 0.12 ? 2.5 : fall) + (fall ? 0 : Math.abs(Math.sin(u * 7 + i)) * 0.18 * Math.max(0, 1.6 - u)), -2.75 + (i % 2) * 0.3)
+        c.scale.setScalar(Math.min(1, Math.max(0.001, (2.4 - u) * 3)))
+      })
+    }}>
+      <group>{[0, 1, 2].map((i) => <group key={i}><Solid rough={0.4} build={() => [put(ball, '#e5383b', [0, 0, 0], 0.13), put(cone, '#4f9f3e', [0.03, 0.15, 0], [0.04, 0.1, 0.02])]} /></group>)}</group>
+    </Spin>
+  )
+}
+
+export default function Isle({ game, pet, decor }: { game: Game; pet: PetId | null; decor: number }) {
   const floor = useMemo(() => outdoors(new THREE.MeshStandardMaterial({ map: ground(), roughness: 1, transparent: true }), false, 0.86) as THREE.MeshStandardMaterial, [])
   // rain makes it shine
   useFrame(() => void (floor.roughness = 1 - air.wet * 0.62))
@@ -203,8 +219,11 @@ export default function Isle({ pet }: { pet: PetId | null }) {
       <Open rough={0.8} build={farm} />
       <Open rough={0.8} build={east} />
       <Open rough={0.9} build={greens} sway={(_, y) => Math.max(0, y - 0.12) ** 1.4 * 0.055} />
-      <Open rough={0.9} build={crown} sway={(_, y) => 0.03 + Math.max(0, y - 1.8) * 0.045} />
-      <Open rough={0.8} build={crops} sway={(_, y) => Math.max(0, y - 0.26) * 0.28} />
+      <Spin f={(g) => { const u = Math.max(0, 1 - (air.t - game.shaken) / 0.9); g.position.x = Math.sin(air.t * 42) * 0.09 * u }}>
+        <Open rough={0.9} build={crown} sway={(_, y) => 0.03 + Math.max(0, y - 1.8) * 0.045} />
+      </Spin>
+      <Fruit game={game} />
+      <IslandLife game={game} decor={decor} />
       <Open rough={0.8} build={vane} />
       <Flags list={FLAGS} />
       {/* the arrow points where the wind goes */}

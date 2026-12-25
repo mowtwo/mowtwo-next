@@ -15,9 +15,11 @@ import { air, blow, clockText, mine, WEATHER_NAME, type Weather, WEATHERS } from
 import { type AreaId, boxOf, type CardId, closeOf, Game, type HeroId, type PetId, type Spot, type View } from './game'
 import { Helper } from './Helper'
 import { Hero } from './Hero'
+import { Capped } from './areas/Life'
 import { Pet } from './Pet'
 import { IDLE_FPS, POWERS, readPower, SPEC, writePower } from './power'
 import { useCloud } from './cloud'
+import { bedName, buy, chore, DECOR, errands, findMoon, land, type News, rainOn, shake, tend } from './life'
 import { readSave, sameGame, type Save, writeSave } from './save'
 import SavePanel from './SavePanel'
 import { floorAt, Sfx } from './sfx'
@@ -143,7 +145,8 @@ function Marks({ game }: { game: Game }) {
       d.position.set(ox + s.x, oy + s.h + Math.sin(t * 2.4 + i) * 0.07, oz + s.z)
       d.rotation.y = t * 1.6
       // near the eye they would fill the view
-      d.scale.setScalar((near ? (game.labelled ? 0.001 : 1.6) : over ? 1.7 : 1) * THREE.MathUtils.clamp((camera.position.distanceTo(d.position) - 0.6) / 9, 0.001, 1)).multiply(TALL)
+      const hid = s.quiet || game.gone.has(s.id)
+      d.scale.setScalar(hid ? 0.0001 : (near ? (game.labelled ? 0.001 : 1.6) : over ? 1.7 : 1) * THREE.MathUtils.clamp((camera.position.distanceTo(d.position) - 0.6) / 9, 0.001, 1)).multiply(TALL)
       d.updateMatrix()
       m.setMatrixAt(i, d.matrix)
       m.setColorAt(i, near || over ? on : off)
@@ -198,7 +201,18 @@ function Target({ game }: { game: Game }) {
   )
 }
 
-function You({ game, hero, pet, grown }: { game: Game; hero: HeroId; pet: PetId | null; grown: boolean }) {
+function You({ game, hero, pet, grown, capped }: { game: Game; hero: HeroId; pet: PetId | null; grown: boolean; capped: boolean }) {
+  const cap = useRef<THREE.Group>(null)
+  useFrame(({ clock }) => {
+    const g = cap.current
+    if (!g) return
+    g.visible = game.shroom && game.view !== 'first' && !game.hidden
+    const hop = Math.abs(Math.sin(clock.elapsedTime * 8.5)) * game.pace
+    g.position.set(game.x, hop * 0.42, game.z)
+    g.rotation.y = game.yaw
+    // squashes as it lands
+    g.scale.set(1.12 - hop * 0.14, 0.9 + hop * 0.22, 1.12 - hop * 0.14)
+  })
   const pal = useRef({ x: 0, z: 0, area: null as unknown })
   return (
     <>
@@ -208,9 +222,16 @@ function You({ game, hero, pet, grown }: { game: Game; hero: HeroId; pet: PetId 
           const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
           g.position.set(ox + game.x, THREE.MathUtils.lerp(g.position.y, oy + game.height, 0.35), oz + game.z)
           g.rotation.y = game.yaw
-          return { pace: game.pace, show: game.view !== 'first' && !game.hidden }
+          return { pace: game.pace, show: game.view !== 'first' && !game.hidden && !game.shroom }
         }}
       />
+      <group
+        ref={(g) => {
+          cap.current = g
+        }}
+      >
+        {capped && <Capped hop />}
+      </group>
       {pet && (
         <Pet
           id={pet}
@@ -315,6 +336,7 @@ function Hands({ game, onUse, pal, onPal, stick, onTouch, onHover }: HandsProps)
         return Math.hypot((tmp.x * 0.5 + 0.5) * s.width - px, (0.5 - tmp.y * 0.5) * s.height - py)
       }
       for (const spot of game.area.spots) {
+        if (game.gone.has(spot.id)) continue
         const b = boxOf(game.area, spot)
         box.min.set(ox + b.x - b.w, oy, oz + b.z - b.d)
         box.max.set(ox + b.x + b.w, oy + b.h, oz + b.z + b.d)
@@ -327,6 +349,7 @@ function Hands({ game, onUse, pal, onPal, stick, onTouch, onHover }: HandsProps)
       // the light above it is as good as the thing, and wins if the pointer is right on it
       if (best) bd = 18
       for (const spot of game.area.spots) {
+        if (game.gone.has(spot.id)) continue
         for (const h of [spot.h, spot.h * 0.55, 0.2]) {
           tmp.set(ox + spot.x, oy + h, oz + spot.z).project(cam)
           if (tmp.z > 1) continue
@@ -461,6 +484,9 @@ const GUIDE: Record<AreaId, L[]> = {
     { en: 'There are three little ones by the landing. One of them would like to come along.', zh: '传送点右边有三只小家伙，挑一只带走吧。' },
     { en: 'A whole day goes by here in one real hour: midnight on the hour, noon at half past.', zh: '现实里过一小时，这里就是一整天：整点是半夜，半点是正午。' },
     { en: 'Turn the weather vane by the landing and the weather turns with it. The clock at the top can be pushed on too.', zh: '传送点左边有个风向标，转一下天气就跟着变。右上角的时钟也能往前拨。' },
+    { en: 'Three beds, three crops. Water them once and they grow twice as fast; they go on growing while you are away.', zh: '菜地有三块，种下去浇一次水，长得快一倍。你下线了它们也会接着长。' },
+    { en: 'The mole has three errands a day, and the bear-eared cottage takes shells.', zh: '地鼠人每天有三件小忙要人帮，攒的贝壳可以去熊耳朵小屋换东西。' },
+    { en: 'They say there are three moons on this island. One of them only comes out at night.', zh: '听说岛上藏着三颗月亮，有一颗只在晚上出来。' },
     { en: 'The carpet leads to the castle; the burrow and the farm are on the left.', zh: '红毯通向城堡，左边是地洞和菜地，右边有许愿池。' },
   ],
   pets: [
@@ -524,6 +550,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const [game] = useState(() => {
     const g = new Game(AREAS[first.area])
     g.setView(first.view)
+    g.life = first.life
     return g
   })
   useEffect(() => void (import.meta.env.DEV && Object.assign(window, { m2base: game, m2air: air, m2mine: mine })), [game])
@@ -539,6 +566,34 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const [sky, setSky] = useState({ time: clockText(air.hour), weather: air.weather as Weather, night: false })
   const [machine] = useState(() => new Machine())
   const [sfx] = useState(() => new Sfx())
+  const [life, setLife] = useState(first.life)
+  const [line, setLine] = useState(game.rod.phase)
+  const [capped, setCapped] = useState(false)
+  const [toast, setToast] = useState<{ id: number; say: L; big?: boolean } | null>(null)
+  // the cap gets bored after a minute
+  useEffect(() => {
+    if (!capped) return
+    const id = window.setTimeout(() => {
+      game.shroom = false
+      setCapped(false)
+      sfx.ding('pop')
+    }, 60_000)
+    return () => window.clearTimeout(id)
+  }, [capped, game, sfx])
+  /** something happened on the island: keep it, say it, sound it */
+  const tell = useCallback((n: News) => {
+    // oxlint-disable-next-line react/immutability
+    game.life = n.life
+    setLife(n.life)
+    if (n.sound) sfx.ding(n.sound)
+    const { say, big } = n
+    if (say) setToast((was) => ({ id: (was?.id ?? 0) + 1, say, big }))
+  }, [game, sfx])
+  useEffect(() => {
+    if (!toast) return
+    const id = window.setTimeout(() => setToast(null), toast.big ? 4200 : 3000)
+    return () => window.clearTimeout(id)
+  }, [toast])
   const [ready, setReady] = useState(false)
   const [muted, setMuted] = useState(first.muted)
   const [hint, setHint] = useState(true)
@@ -580,18 +635,20 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     setArea(s.area)
     setView(s.view)
     setMuted(s.muted)
+    game.life = s.life
+    setLife(s.life)
     setWho({ hero: s.hero, pet: s.pet, grown: s.grown })
   }, [game])
   const cloud = useCloud(kept, apply)
   const { touch: upload, other } = cloud
   useEffect(() => {
-    const now: Save = { ...kept.current, hero, pet, grown, view, area, muted }
+    const now: Save = { ...kept.current, hero, pet, grown, view, area, muted, life }
     if (sameGame(now, kept.current)) return
     kept.current = { ...now, at: Date.now() }
     writeSave(kept.current)
     setSaved(kept.current)
     upload()
-  }, [hero, pet, grown, view, area, muted, upload])
+  }, [hero, pet, grown, view, area, muted, life, upload])
   // two different saves: this needs an answer, so show it
   useEffect(() => {
     if (other) setAbout('save')
@@ -611,6 +668,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     window.setTimeout(() => {
       game.enter(AREAS[id])
       setArea(id)
+      setCapped(false)
+      setLine('idle')
       window.setTimeout(() => setWarp(false), 450)
     }, 650)
   }, [game])
@@ -625,6 +684,38 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       const now = mine.weather ?? air.weather
       mine.weather = WEATHERS[(WEATHERS.indexOf(now) + 1) % WEATHERS.length]
       setSky({ time: clockText(air.hour), weather: mine.weather, night: air.night > 0.5 })
+      tell(chore({ life: game.life }, 'vane', Date.now()))
+    } else if ('bed' in a) tell(tend(game.life, a.bed, Date.now()))
+    else if ('errands' in a) setTalk({ name: s.name, lines: [...errands(game.life, Date.now()), a.errands[Math.floor(Math.random() * a.errands.length)]], i: 0 })
+    else if ('shake' in a) {
+      const n = shake(game.life, Date.now())
+      game.shaken = n ? air.t : -99
+      if (n) tell(n)
+      else {
+        game.close = closeOf(game.area, s)
+        setTalk({ name: s.name, lines: a.shake, i: 0 })
+      }
+    } else if ('shop' in a) {
+      if (game.life.decor < DECOR.length) tell(buy(game.life))
+      else {
+        game.close = closeOf(game.area, s)
+        setTalk({ name: s.name, lines: a.shop, i: 0 })
+      }
+    } else if ('fish' in a) {
+      if (game.rod.phase === 'idle') {
+        game.rod.cast(air.t, Math.random())
+        game.close = closeOf(game.area, s)
+        sfx.ding('splash')
+      } else if (game.rod.pull()) tell(land(game.life, Math.random(), { night: air.night > 0.5, rain: air.rain > 0.4 }, Date.now()))
+      else tell({ life: game.life, sound: 'miss', say: { en: 'Too soon. Wait for the float to go under', zh: '拉早了，等浮标沉下去再拉' } })
+      if (game.rod.phase === 'idle') game.close = null
+      setLine(game.rod.phase)
+    } else if ('moon' in a) tell(findMoon(game.life, a.moon))
+    else if ('cap' in a) {
+      game.shroom = !game.shroom
+      setCapped(game.shroom)
+      sfx.ding('pop')
+      if (game.shroom) tell({ life: game.life, say: { en: 'The cap takes over. You are a toadstool now', zh: '帽子自己戴好了，你变成了一朵蘑菇' } })
     } else if ('map' in a) setMap(true)
     else if ('go' in a) go(a.go)
     else if ('hero' in a) setWho((w) => ({ ...w, hero: a.hero }))
@@ -636,7 +727,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     else if ('draw' in a) setTalk({ name: s.name, lines: [a.draw[Math.floor(Math.random() * a.draw.length)]], i: 0 })
     else if ('summon' in a) setCalled((c) => (c.includes(a.summon) ? c.filter((x) => x !== a.summon) : [...c, a.summon]))
     else setTalk({ name: s.name, lines: [{ en: 'This door leads out of the base.', zh: '从这扇门出去，就离开基地了。' }], i: 0, href: a.href })
-  }, [game, go, pet, machine])
+  }, [game, go, pet, machine, sfx, tell])
   useEffect(() => {
     game.onArrive = act
     game.onNear = setNear
@@ -676,7 +767,12 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     setTalk(null)
     if (talk.then) go(talk.then)
   }, [talk, go])
-  const nameOf = (s: Spot): L => ('weather' in s.act ? { en: `Turn the vane (now: ${WEATHER_NAME[sky.weather].en})`, zh: `转风向标（现在${WEATHER_NAME[sky.weather].zh}）` } : pet && s.id === pet ? { en: 'Let it stay here', zh: '让它留在这里' } : pet && 'grow' in s.act ? (grown.includes(pet) ? { en: 'Back to small', zh: '变回小时候' } : { en: 'Evolve!', zh: '进化！' }) : 'summon' in s.act && called.includes(s.act.summon) ? { en: 'Back into the card', zh: '收回牌里' } : s.name)
+  const nameOf = (s: Spot): L => ('bed' in s.act ? bedName(life, s.act.bed, Date.now())
+    : 'fish' in s.act ? (line === 'bite' ? { en: 'Pull!', zh: '快拉！' } : line === 'wait' ? { en: 'Wait for it…', zh: '等浮标沉下去…' } : s.name)
+    : 'cap' in s.act && capped ? { en: 'Take the cap off', zh: '摘下帽子' }
+    : 'shake' in s.act && s === near ? { en: 'Shake the tree', zh: '摇一摇大树' }
+    : 'shop' in s.act && DECOR[life.decor] ? { en: `Buy: ${DECOR[life.decor].name.en} (${life.shells}/${DECOR[life.decor].price} shells)`, zh: `换${DECOR[life.decor].name.zh}（贝壳 ${life.shells}/${DECOR[life.decor].price}）` }
+    : 'weather' in s.act ? { en: `Turn the vane (now: ${WEATHER_NAME[sky.weather].en})`, zh: `转风向标（现在${WEATHER_NAME[sky.weather].zh}）` } : pet && s.id === pet ? { en: 'Let it stay here', zh: '让它留在这里' } : pet && 'grow' in s.act ? (grown.includes(pet) ? { en: 'Back to small', zh: '变回小时候' } : { en: 'Evolve!', zh: '进化！' }) : 'summon' in s.act && called.includes(s.act.summon) ? { en: 'Back into the card', zh: '收回牌里' } : s.name)
 
   useEffect(() => {
     if (!hint) return
@@ -776,8 +872,34 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     const out = game.area.id === 'isle'
     sfx.weather(out ? air.rain : 0, out ? air.wind : 0)
     tellSky()
+    if (out) {
+      const bite = game.rod.tick(air.t)
+      if (bite) {
+        setLine(game.rod.phase)
+        if (bite === 'bite') sfx.ding('bite')
+        else {
+          game.close = null
+          tell({ life: game.life, sound: 'miss', say: { en: 'It got away', zh: '跑掉了' } })
+        }
+      }
+      // walk off and the line comes in
+      if (game.rod.phase !== 'idle' && !(game.near && 'fish' in game.near.act)) {
+        game.rod.phase = 'idle'
+        game.close = null
+        setLine('idle')
+      }
+      if (air.rain > 0.5) {
+        const wet = rainOn(game.life, Date.now())
+        if (wet !== game.life) tell({ life: wet })
+      }
+      for (const s of game.area.spots)
+        if ('moon' in s.act) {
+          if (game.life.moons.includes(s.act.moon) || (s.act.moon === 'night' && air.night < 0.5)) game.gone.add(s.id)
+          else game.gone.delete(s.id)
+        }
+    }
     if (now > 0.25) setReady(true)
-  }, [game, sfx, tellSky])
+  }, [game, sfx, tellSky, tell])
 
   const tips: Record<View, L> = touch
     ? { classic: { en: 'Drag to walk, or tap a place', zh: '按住拖动走路，也可以点一下过去' }, third: { en: 'Left thumb walks, right thumb looks', zh: '左手拖动走路，右手拖动转视角' }, first: { en: 'Left thumb walks, right thumb looks', zh: '左手拖动走路，右手拖动转视角' } }
@@ -796,12 +918,12 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
           <Label game={game} tag={tip} over />
           <Suspense fallback={null}>
             {area === 'ship' && <Ship hero={hero} machine={machine} />}
-            {area === 'isle' && <Isle pet={pet} />}
+            {area === 'isle' && <Isle game={game} pet={pet} decor={life.decor} />}
             {area === 'quay' && <Quay time={time} />}
             {area === 'cards' && <Cards called={called} />}
             {area === 'pets' && <Partners game={game} pet={pet} />}
           </Suspense>
-          <You game={game} hero={hero} pet={pet} grown={!!pet && grown.includes(pet)} />
+          <You game={game} hero={hero} pet={pet} grown={!!pet && grown.includes(pet)} capped={capped} />
           <Suspense fallback={null}>
             <Helper game={game} hero={hero} time={time} at={pal} />
           </Suspense>
@@ -882,6 +1004,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
           )}
         </>
       )}
+
+      {toast && !talk && !map && !about && <p key={toast.id} className={`base-toast ${toast.big ? 'big' : ''}`} role="status">{t(toast.say)}</p>}
 
       {talk && (
         <div className="base-talk" onClick={talk.href ? undefined : next}>

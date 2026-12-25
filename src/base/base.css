@@ -737,3 +737,33 @@
   width: 19px;
   height: 19px;
 }
+
+/* what just happened, for a moment */
+.base-toast {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(118px + env(safe-area-inset-top));
+  margin: 0;
+  padding: 14px 24px;
+  font-size: 16px;
+  font-weight: 400;
+  /* a breath of dusk behind the words: they have to read over snow and castle walls */
+  background: radial-gradient(ellipse 46% 78% at 50% 50%, rgba(var(--deep), 0.62), rgba(var(--deep), 0.34) 55%, transparent);
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-wrap: balance;
+  pointer-events: none;
+  animation: base-hint 3s ease both;
+}
+.base-toast.big {
+  font-size: 25px;
+  font-weight: 300;
+  letter-spacing: 0.14em;
+  animation-duration: 4.2s;
+}
+@media (max-height: 480px) {
+  .base-toast {
+    top: calc(66px + env(safe-area-inset-top));
+  }
+}

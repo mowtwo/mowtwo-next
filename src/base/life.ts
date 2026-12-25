@@ -1,0 +1,199 @@
+import type { L } from '../i18n/types.ts'
+
+/**
+ * Living on the island: three beds to tend, errands that change every day, fish, a shop, and
+ * three moons nobody mentions. Pure rules; crops grow by the real clock, also while you are away.
+ */
+export type Bed = { due: number; wet: boolean }
+export type Chore = 'water' | 'harvest' | 'fish' | 'shake' | 'vane'
+export type Life = {
+  beds: (Bed | null)[]
+  shells: number
+  moons: string[]
+  /** how many things from the shop are standing outside */
+  decor: number
+  /** the day the errands are from, and how far they are */
+  day: string
+  done: Partial<Record<Chore, number>>
+  /** when the big tree has fruit again */
+  fruit: number
+}
+export const CROPS: { name: L; ms: number; pays: number }[] = [
+  { name: { en: 'radishes', zh: '萝卜' }, ms: 2 * 60_000, pays: 3 },
+  { name: { en: 'strawberries', zh: '草莓' }, ms: 6 * 60_000, pays: 8 },
+  { name: { en: 'pumpkins', zh: '南瓜' }, ms: 15 * 60_000, pays: 18 },
+]
+export const DECOR: { name: L; price: number }[] = [
+  { name: { en: 'rocking horse', zh: '小木马' }, price: 12 },
+  { name: { en: 'string lights', zh: '彩灯串' }, price: 25 },
+  { name: { en: 'tent', zh: '小帐篷' }, price: 40 },
+  { name: { en: 'balloon arch', zh: '气球拱门' }, price: 60 },
+]
+export const MOONS = ['mill', 'tree', 'night']
+const CHORES: Record<Chore, { n: number; name: L }> = {
+  water: { n: 2, name: { en: 'water the beds', zh: '浇水' } },
+  harvest: { n: 2, name: { en: 'bring in a crop', zh: '收菜' } },
+  fish: { n: 2, name: { en: 'catch something', zh: '钓鱼' } },
+  shake: { n: 1, name: { en: 'shake the big tree', zh: '摇一摇大树' } },
+  vane: { n: 1, name: { en: 'turn the weather vane', zh: '转一次风向标' } },
+}
+const REWARD = 8
+export const NEW_LIFE: Life = { beds: [null, null, null], shells: 0, moons: [], decor: 0, day: '', done: {}, fruit: 0 }
+
+export const dayOf = (ms: number) => {
+  const d = new Date(ms)
+  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`
+}
+/** three of the five, the same three for everybody that day */
+export function choresOf(day: string): Chore[] {
+  let h = 7
+  for (const c of day) h = (h * 31 + c.charCodeAt(0)) >>> 0
+  const all = Object.keys(CHORES) as Chore[]
+  const skip = h % 5
+  const other = (skip + 1 + (Math.floor(h / 5) % 4)) % 5
+  return all.filter((_, i) => i !== skip && i !== other)
+}
+
+export type Sound = 'plant' | 'water' | 'pick' | 'coin' | 'shake' | 'splash' | 'bite' | 'miss' | 'moon' | 'pop'
+export type News = { life: Life; say?: L; sound?: Sound; big?: boolean }
+const plus = (n: number): L => ({ en: `+${n} shells`, zh: `+${n} 贝壳` })
+const join = (...p: L[]): L => ({ en: p.map((x) => x.en).join(' · '), zh: p.map((x) => x.zh).join(' · ') })
+
+/** one step further with today's errands, if this is one of them */
+export function chore(news: News, c: Chore, now: number): News {
+  const day = dayOf(now)
+  const old = news.life
+  const life: Life = old.day === day ? { ...old, done: { ...old.done } } : { ...old, day, done: {} }
+  const { n, name } = CHORES[c]
+  const had = life.done[c] ?? 0
+  if (!choresOf(day).includes(c) || had >= n) return { ...news, life }
+  life.done[c] = had + 1
+  if (had + 1 < n) return { ...news, life, say: join(...(news.say ? [news.say] : []), { en: `${name.en} ${had + 1}/${n}`, zh: `${name.zh} ${had + 1}/${n}` }) }
+  life.shells += REWARD
+  return { ...news, life, sound: 'coin', say: join(...(news.say ? [news.say] : []), { en: `errand done: ${name.en}`, zh: `任务完成：${name.zh}` }, plus(REWARD)) }
+}
+const withBed = (l: Life, i: number, b: Bed | null): Life => ({ ...l, beds: l.beds.map((x, j) => (j === i ? b : x)) })
+const wetter = (b: Bed, now: number): Bed => ({ due: now + (b.due - now) / 2, wet: true })
+
+/** whatever the bed needs next: sow, water, wait, bring in */
+export function tend(life: Life, i: number, now: number): News {
+  const [b, crop] = [life.beds[i], CROPS[i]]
+  if (!b) return { life: withBed(life, i, { due: now + crop.ms, wet: false }), sound: 'plant', say: { en: `Sown: ${crop.name.en}`, zh: `种下了${crop.name.zh}` } }
+  if (now >= b.due) return chore({ life: { ...withBed(life, i, null), shells: life.shells + crop.pays }, sound: 'pick', say: join({ en: `Fresh ${crop.name.en}`, zh: `收了一篮${crop.name.zh}` }, plus(crop.pays)) }, 'harvest', now)
+  if (!b.wet) return chore({ life: withBed(life, i, wetter(b, now)), sound: 'water', say: { en: 'Watered. Twice as fast now', zh: '浇好了，长得快一倍' } }, 'water', now)
+  return { life, say: waitFor(b, now) }
+}
+export function waitFor(b: Bed, now: number): L {
+  const s = Math.max(1, Math.ceil((b.due - now) / 1000))
+  return s < 60 ? { en: `Ripe in ${s} s`, zh: `还要 ${s} 秒` } : { en: `Ripe in ${Math.ceil(s / 60)} min`, zh: `还要 ${Math.ceil(s / 60)} 分钟` }
+}
+/** rain does the watering; the same object back if there was nothing to do */
+export function rainOn(life: Life, now: number): Life {
+  if (!life.beds.some((b) => b && !b.wet && b.due > now)) return life
+  return { ...life, beds: life.beds.map((b) => (b && !b.wet && b.due > now ? wetter(b, now) : b)) }
+}
+/** 0 … 1 */
+export const grownBy = (b: Bed, i: number, now: number) => Math.max(0, Math.min(1, 1 - (b.due - now) / (CROPS[i].ms * (b.wet ? 0.5 : 1))))
+export function bedName(life: Life, i: number, now: number): L {
+  const [b, { name }] = [life.beds[i], CROPS[i]]
+  if (!b) return { en: `Sow ${name.en}`, zh: `种${name.zh}` }
+  if (now >= b.due) return { en: `Pick the ${name.en}`, zh: `收${name.zh}` }
+  const w = waitFor(b, now)
+  return b.wet ? { en: `${name.en[0].toUpperCase()}${name.en.slice(1)}: ${w.en.toLowerCase()}`, zh: `${name.zh}，${w.zh}` } : { en: `Water the ${name.en}`, zh: `给${name.zh}浇水` }
+}
+
+/** fruit every five minutes; null while there is none */
+export function shake(life: Life, now: number): News | null {
+  if (now < life.fruit) return null
+  return chore({ life: { ...life, fruit: now + 5 * 60_000, shells: life.shells + 3 }, sound: 'shake', say: join({ en: 'Three red fruits came down', zh: '掉下来三个红果子' }, plus(3)) }, 'shake', now)
+}
+type Fish = { name: L; pays: number; when?: 'night' | 'rain' }
+export const FISH: Fish[] = [
+  { name: { en: 'a little yellow croaker', zh: '一条小黄鱼' }, pays: 4 },
+  { name: { en: 'a pufferfish. It is cross', zh: '一只河豚，它很生气' }, pays: 5 },
+  { name: { en: 'an old boot, left foot', zh: '一只旧靴子，左脚的' }, pays: 1 },
+  { name: { en: 'an octopus with your bait', zh: '一只抱着鱼饵不放的章鱼' }, pays: 6 },
+  { name: { en: 'a game cartridge. It still works', zh: '一张游戏卡带，吹一吹还能用' }, pays: 7 },
+  { name: { en: 'a glowing squid', zh: '一只会发光的鱿鱼' }, pays: 9, when: 'night' },
+  { name: { en: 'a fish that only bites in the rain', zh: '一条只在雨天咬钩的鱼' }, pays: 10, when: 'rain' },
+]
+export function land(life: Life, roll: number, sky: { night: boolean; rain: boolean }, now: number): News {
+  const all = FISH.filter((f) => !f.when || sky[f.when])
+  const f = all[Math.min(all.length - 1, Math.floor(roll * all.length))]
+  return chore({ life: { ...life, shells: life.shells + f.pays }, sound: 'coin', say: join({ en: `You caught ${f.name.en}`, zh: `钓到${f.name.zh}` }, plus(f.pays)) }, 'fish', now)
+}
+export function buy(life: Life): News {
+  const d = DECOR[life.decor]
+  if (!d) return { life }
+  const short = d.price - life.shells
+  if (short > 0) return { life, sound: 'miss', say: { en: `${short} shells short`, zh: `还差 ${short} 个贝壳` } }
+  return { life: { ...life, shells: life.shells - d.price, decor: life.decor + 1 }, sound: 'coin', say: { en: `Out on the island now: ${d.name.en}`, zh: `${d.name.zh}已经摆到岛上了` } }
+}
+export function findMoon(life: Life, id: string): News {
+  if (life.moons.includes(id)) return { life }
+  const moons = [...life.moons, id]
+  return { life: { ...life, moons, shells: life.shells + 15 }, sound: 'moon', big: true, say: { en: `You found a moon! ${moons.length} / ${MOONS.length}`, zh: `你找到了一颗月亮！${moons.length} / ${MOONS.length}` } }
+}
+/** what the mole says when asked */
+export function errands(life: Life, now: number): L[] {
+  const day = dayOf(now)
+  const done = life.day === day ? life.done : {}
+  const list = choresOf(day).map((c) => ({ ...CHORES[c], had: Math.min(CHORES[c].n, done[c] ?? 0) }))
+  const left = list.filter((c) => c.had < c.n)
+  return [
+    left.length
+      ? { en: `Today, if you have a minute: ${left.map((c) => `${c.name.en} (${c.had}/${c.n})`).join(', ')}.`, zh: `今天想请你帮忙：${left.map((c) => `${c.name.zh}（${c.had}/${c.n}）`).join('、')}。` }
+      : { en: 'All done for today! Come back tomorrow, there is always something.', zh: '今天的忙都帮完啦！明天再来，地里总有活干。' },
+    { en: `You have ${life.shells} shells. The bear-eared cottage takes them.`, zh: `你有 ${life.shells} 个贝壳，可以去熊耳朵小屋换东西。` },
+  ]
+}
+
+const num = (x: unknown, max: number) => (typeof x === 'number' && Number.isFinite(x) ? Math.max(0, Math.min(max, x)) : 0)
+/** a save can hold anything */
+export function cleanLife(x: unknown): Life {
+  if (typeof x !== 'object' || x === null) return NEW_LIFE
+  const s = x as Record<string, unknown>
+  const beds = Array.isArray(s.beds) ? s.beds : []
+  const done = (typeof s.done === 'object' && s.done !== null ? s.done : {}) as Record<string, unknown>
+  return {
+    beds: CROPS.map((_, i) => {
+      const b = beds[i] as { due?: unknown; wet?: unknown } | null | undefined
+      return b && typeof b.due === 'number' && Number.isFinite(b.due) ? { due: b.due, wet: b.wet === true } : null
+    }),
+    shells: Math.floor(num(s.shells, 99_999)),
+    moons: MOONS.filter((m) => Array.isArray(s.moons) && s.moons.includes(m)),
+    decor: Math.floor(num(s.decor, DECOR.length)),
+    day: typeof s.day === 'string' && /^\d{4}-\d{1,2}-\d{1,2}$/.test(s.day) ? s.day : '',
+    done: Object.fromEntries((Object.keys(CHORES) as Chore[]).filter((c) => num(done[c], 9) > 0).map((c) => [c, Math.floor(num(done[c], 9))])),
+    fruit: num(s.fruit, 1e14),
+  }
+}
+
+/** the line in the water: cast, wait for the float to go under, pull */
+export class Rod {
+  phase: 'idle' | 'wait' | 'bite' = 'idle'
+  private until = 0
+  /** 1.5 s to pull */
+  static readonly WINDOW = 1.5
+  cast(t: number, roll: number) {
+    this.phase = 'wait'
+    this.until = t + 2 + roll * 4
+  }
+  /** what changed, if anything */
+  tick(t: number): 'bite' | 'lost' | null {
+    if (this.phase === 'idle' || t < this.until) return null
+    if (this.phase === 'wait') {
+      this.phase = 'bite'
+      this.until = t + Rod.WINDOW
+      return 'bite'
+    }
+    this.phase = 'idle'
+    return 'lost'
+  }
+  /** true if there was something on it */
+  pull() {
+    const got = this.phase === 'bite'
+    this.phase = 'idle'
+    return got
+  }
+}

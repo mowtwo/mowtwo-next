@@ -1,4 +1,5 @@
 import type { L } from '../i18n/types.ts'
+import { type Life, NEW_LIFE, Rod } from './life.ts'
 
 /** The secret base's rules, free of rendering: where you can walk, what you can use, how you get there. */
 export type View = 'classic' | 'third' | 'first'
@@ -8,9 +9,9 @@ export const PETS: PetId[] = ['leaf', 'ember', 'drop', 'fox', 'dino', 'volt', 'l
 export type AreaId = 'ship' | 'isle' | 'quay' | 'cards' | 'pets'
 /** the big cards you can turn over */
 export type CardId = 'crescent' | 'plumes' | 'wyrm' | 'mage'
-export type Act = { map: true } | { hero: HeroId } | { say: L[]; then?: AreaId } | { draw: L[] } | { summon: CardId } | { grow: L[] } | { go: AreaId } | { pet: PetId } | { href: string } | { play: true } | { weather: true }
+export type Act = { map: true } | { hero: HeroId } | { say: L[]; then?: AreaId } | { draw: L[] } | { summon: CardId } | { grow: L[] } | { go: AreaId } | { pet: PetId } | { href: string } | { play: true } | { weather: true } | { bed: number } | { errands: L[] } | { fish: true } | { shake: L[] } | { shop: L[] } | { moon: string } | { cap: true }
 /** something to use; `h` is how high its marker floats */
-export type Spot = { id: string; x: number; z: number; r: number; h: number; name: L; act: Act; at?: Box; see?: Close }
+export type Spot = { id: string; x: number; z: number; r: number; h: number; name: L; act: Act; at?: Box; see?: Close; /** no marker: you have to come across it */ quiet?: boolean }
 /** the thing itself, as a box to click on and to look at: middle, half size, height */
 export type Box = { x: number; z: number; w: number; d: number; h: number }
 /** a close look: from where, at what; or, for something flat, how much of it has to fit */
@@ -89,6 +90,17 @@ export class Game {
   hidden = false
   /** under the mouse */
   hover: Spot | null = null
+  /** the island as you left it, for whoever draws it */
+  life: Life = NEW_LIFE
+  rod = new Rod()
+  /** spots that are not there just now */
+  gone = new Set<string>()
+  /** things put up since */
+  extra: Block[] = []
+  /** wearing the cap: for the time being you are a toadstool */
+  shroom = false
+  /** when the big tree was last shaken, on the sky's clock */
+  shaken = -99
   private stride = 0
   onFoot: () => void = () => {}
   /** not moved yet since arriving */
@@ -105,7 +117,8 @@ export class Game {
     this.area = area
     const [x, z, yaw] = area.spawn
     // from above you arrive facing the viewer
-    Object.assign(this, { x, z, yaw: this.view === 'classic' ? yaw + Math.PI : yaw, pace: 0, path: [], goal: null, fresh: true, close: null, hidden: false, hover: null })
+    Object.assign(this, { x, z, yaw: this.view === 'classic' ? yaw + Math.PI : yaw, pace: 0, path: [], goal: null, fresh: true, close: null, hidden: false, hover: null, shroom: false, extra: [] })
+    this.rod.phase = 'idle'
     this.look.yaw = yaw
     this.setNear(null)
   }
@@ -123,7 +136,8 @@ export class Game {
     const [hx, hz] = this.area.half
     if (Math.abs(x) > hx - pad || Math.abs(z) > hz - pad) return false
     if (this.area.disc && Math.hypot(x, z) > this.area.disc - pad) return false
-    return this.area.blocks.every((b) => ('r' in b ? Math.hypot(x - b.x, z - b.z) > b.r + pad : Math.abs(x - b.x) > b.w / 2 + pad || Math.abs(z - b.z) > b.d / 2 + pad))
+    const clear = (b: Block) => ('r' in b ? Math.hypot(x - b.x, z - b.z) > b.r + pad : Math.abs(x - b.x) > b.w / 2 + pad || Math.abs(z - b.z) > b.d / 2 + pad)
+    return this.area.blocks.every(clear) && this.extra.every(clear)
   }
   get height() {
     return Math.max(0, ...(this.area.steps ?? []).map((s) => (Math.hypot(this.x - s.x, this.z - s.z) < s.r ? s.h : 0)))
@@ -233,6 +247,7 @@ export class Game {
     let near: Spot | null = null
     let nd = Infinity
     for (const s of this.area.spots) {
+      if (this.gone.has(s.id)) continue
       const d = Math.hypot(this.x - s.x, this.z - s.z) - s.r
       if (d < 0.25 && d < nd) [near, nd] = [s, d]
     }

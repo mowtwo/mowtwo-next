@@ -8,6 +8,9 @@ import type { L } from '../i18n/types'
 import { BASE_SEO } from '../data/seo'
 import { AREAS, setCrew, STARS } from './areas/rules'
 import { CALLS, CLUES, COMBO_CLUES, known, PAIRS, RUSH, TRICKS } from './numbers'
+import { DISHES, type FishId, hooked, sizeOf } from './fishing'
+import { Kitchen } from './Kitchen'
+import { Reeling } from './Reeling'
 import { PEOPLE } from './people'
 import { CrewPanel } from './CrewPanel'
 import { StatePanel, Status, waysOf } from './Status'
@@ -29,7 +32,7 @@ import { Pet } from './Pet'
 import { Phone, type Answer, type Station } from './Phone'
 import { IDLE_FPS, POWERS, readPower, SPEC, writePower } from './power'
 import { useCloud } from './cloud'
-import { bedName, buy, chore, DECOR, errands, findMoon, land, type News, rainOn, shake, tend } from './life'
+import { bedName, buy, chore, DECOR, errands, findMoon, land, type News, rainOn, shake, stew, tend } from './life'
 import { readSave, sameGame, type Save, writeSave } from './save'
 import SavePanel from './SavePanel'
 import { floorAt, Sfx } from './sfx'
@@ -650,7 +653,7 @@ function Landed({ flag }: { flag: RefObject<boolean> }) {
 }
 export default function Base({ onLeave }: { onLeave: () => void }) {
   const { t, locale } = useLocale()
-  const [about, setAbout] = useState<'menu' | 'how' | 'save' | 'phone' | 'crew' | 'state' | 'bag' | null>(null)
+  const [about, setAbout] = useState<'menu' | 'how' | 'save' | 'phone' | 'crew' | 'state' | 'bag' | 'pot' | null>(null)
   // an address that asks for a place wins over where you left off
   const [link] = useState(() => readLink(window.location.search))
   const asked = useRef(link)
@@ -685,6 +688,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const [sfx] = useState(() => new Sfx())
   const [life, setLife] = useState(first.life)
   const [line, setLine] = useState(game.rod.phase)
+  /** what is on the line right now */
+  const [reel, setReel] = useState<FishId | null>(null)
   const [capped, setCapped] = useState(false)
   const [form, setForm] = useState<FormId | null>(() => (game.form = first.form))
   const [forms, setForms] = useState(first.forms)
@@ -748,7 +753,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const pal = useRef(new THREE.Vector3())
 
   useEffect(() => {
-    game.busy = map || warp || !!about || !!talk || playing || changing
+    game.busy = map || warp || !!about || !!talk || playing || changing || !!reel
     if (!talk && !playing && !changing) game.close = null
     if (game.busy && document.pointerLockElement) document.exitPointerLock()
   }, [game, map, warp, about, talk, playing, changing])
@@ -1008,10 +1013,19 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         game.rod.cast(air.t, Math.random())
         game.close = closeOf(game.area, s)
         sfx.ding('splash')
-      } else if (game.rod.pull()) tell(land(game.life, Math.random(), { night: air.night > 0.5, rain: air.rain > 0.4 }, Date.now()))
+      } else if (game.rod.pull()) {
+        setReel(hooked(s.id === 'cast' ? 'shoal' : 'pier', { night: air.night > 0.5, weather: air.weather }, Math.random()))
+        sfx.ding('splash')
+      }
       else tell({ life: game.life, sound: 'miss', say: { en: 'Too soon. Wait for the float to go under', zh: '拉早了，等浮标沉下去再拉' } })
       if (game.rod.phase === 'idle') game.close = null
       setLine(game.rod.phase)
+    } else if ('pot' in a) {
+      if (game.fire > air.t) setAbout('pot')
+      else {
+        game.fire = air.t + 300
+        tell({ life: game.life, sound: 'plant', say: air.night > 0.5 ? { en: 'The fire is lit. The dark steps back a little', zh: '火生起来了，黑夜往后退了一步' } : { en: 'The fire is lit. The pot is all yours', zh: '火生起来了，锅随你用' } })
+      }
     } else if ('moon' in a) tell(findMoon(game.life, a.moon))
     else if ('cap' in a) {
       game.shroom = !game.shroom
@@ -1252,6 +1266,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     if (talk.then) go(talk.then)
   }, [talk, go, game])
   const nameOf = (s: Spot): L => ('bed' in s.act ? bedName(life, s.act.bed, Date.now())
+    : 'pot' in s.act ? (game.fire > air.t ? { en: 'See what is in the pot', zh: '煮点什么' } : { en: 'Light the fire', zh: '生火' })
     : 'fish' in s.act ? (line === 'bite' ? { en: 'Pull!', zh: '快拉！' } : line === 'wait' ? { en: 'Wait for it…', zh: '等浮标沉下去…' } : s.name)
     : 'cap' in s.act && capped ? { en: 'Take the cap off', zh: '摘下帽子' }
     : 'ride' in s.act && riding ? { en: 'Get out', zh: '下车' }
@@ -1321,7 +1336,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       held.clear()
       steer()
     }
-    if (playing) return // the console has the keys
+    if (playing || reel) return // the console, or the line, has the keys
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
     window.addEventListener('blur', blur)
@@ -1331,7 +1346,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       window.removeEventListener('blur', blur)
       game.stick = { x: 0, y: 0 }
     }
-  }, [game, act, chat, next, turnView, about, talk, map, playing, hero, forms, change, flies, toggleFly, wield, life.hands])
+  }, [game, act, chat, next, turnView, about, talk, map, playing, reel, hero, forms, change, flies, toggleFly, wield, life.hands])
 
   // music: a song per place and one for the console, started by the first click or key
   const song = playing ? 'arcade' : (station ?? area)
@@ -1474,6 +1489,35 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         </div>
       )}
       {between && <i className="base-over" aria-hidden />}
+      {reel && (
+        <Reeling
+          id={reel}
+          met={!!life.fish[reel]}
+          onDone={(won, clean) => {
+            setReel(null)
+            game.rod.phase = 'idle'
+            game.close = null
+            setLine('idle')
+            tell(won ? land(game.life, reel, sizeOf(reel, Math.min(1, Math.random() + (clean ? 0.2 : 0))), clean, Date.now()) : { life: game.life, sound: 'miss', say: { en: 'It got away. It was this big, honest', zh: '跑掉了。真的有这么大，不骗你' } })
+          }}
+        />
+      )}
+      {about === 'pot' && (
+        <Kitchen
+          life={life}
+          onClose={() => setAbout(null)}
+          onCook={(pot) => {
+            const made = stew(game.life, pot)
+            if (!made) return 'mush'
+            const d = DISHES[made.dish]
+            if (d.rush) game.rush = Math.max(game.rush, d.rush)
+            if (d.shroom) { game.shroom = true; setCapped(true) }
+            const got: L[] = [...(d.rush ? [{ en: `fast for ${d.rush} s`, zh: `${d.rush} 秒跑得飞快` }] : []), ...(d.shells ? [{ en: `+${d.shells} shells`, zh: `+${d.shells} 贝壳` }] : []), ...(d.shroom ? [{ en: 'you are a toadstool', zh: '你变成了蘑菇' }] : [])]
+            tell({ life: made.life, sound: 'gold', say: { en: `${d.name.en}: ${got.map((x) => x.en).join(' · ')}`, zh: `${d.name.zh}：${got.map((x) => x.zh).join(' · ')}` } })
+            return made.dish
+          }}
+        />
+      )}
       {about === 'phone' && (
         <Phone
           time={sky.time}

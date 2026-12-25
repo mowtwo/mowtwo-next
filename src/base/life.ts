@@ -1,4 +1,5 @@
 import type { L } from '../i18n/types.ts'
+import { cook, DISH_IDS, DISHES, type DishId, FISH, FISH_IDS, type FishId, type Food, FOOD_IDS, type Larder, POT } from './fishing.ts'
 import { cleanBag, cleanHands, type ItemId } from './items.ts'
 
 /**
@@ -25,11 +26,16 @@ export type Life = {
   /** the backpack, and what is out of it and in the hands */
   bag: ItemId[]
   hands: ItemId[]
+  /** every kind caught: how many, and the biggest in cm */
+  fish: Partial<Record<FishId, { n: number; best: number }>>
+  /** what there is to cook with, and what has come out of the pot */
+  larder: Larder
+  dishes: DishId[]
 }
-export const CROPS: { name: L; ms: number; pays: number }[] = [
-  { name: { en: 'radishes', zh: '萝卜' }, ms: 2 * 60_000, pays: 3 },
-  { name: { en: 'strawberries', zh: '草莓' }, ms: 6 * 60_000, pays: 8 },
-  { name: { en: 'pumpkins', zh: '南瓜' }, ms: 15 * 60_000, pays: 18 },
+export const CROPS: { name: L; ms: number; pays: number; food: Food }[] = [
+  { name: { en: 'radishes', zh: '萝卜' }, ms: 2 * 60_000, pays: 3, food: 'radish' },
+  { name: { en: 'strawberries', zh: '草莓' }, ms: 6 * 60_000, pays: 8, food: 'berry' },
+  { name: { en: 'pumpkins', zh: '南瓜' }, ms: 15 * 60_000, pays: 18, food: 'pumpkin' },
 ]
 export const DECOR: { name: L; price: number }[] = [
   { name: { en: 'rocking horse', zh: '小木马' }, price: 12 },
@@ -46,7 +52,7 @@ const CHORES: Record<Chore, { n: number; name: L }> = {
   vane: { n: 1, name: { en: 'turn the weather vane', zh: '转一次风向标' } },
 }
 const REWARD = 8
-export const NEW_LIFE: Life = { beds: [null, null, null], shells: 0, moons: [], decor: 0, day: '', done: {}, fruit: 0, ore: 0, kit: 0, cubes: 0, bag: [], hands: [] }
+export const NEW_LIFE: Life = { beds: [null, null, null], shells: 0, moons: [], decor: 0, day: '', done: {}, fruit: 0, ore: 0, kit: 0, cubes: 0, bag: [], hands: [], fish: {}, larder: {}, dishes: [] }
 
 export const dayOf = (ms: number) => {
   const d = new Date(ms)
@@ -87,7 +93,7 @@ const wetter = (b: Bed, now: number): Bed => ({ due: now + (b.due - now) / 2, we
 export function tend(life: Life, i: number, now: number): News {
   const [b, crop] = [life.beds[i], CROPS[i]]
   if (!b) return { life: withBed(life, i, { due: now + crop.ms, wet: false }), sound: 'plant', say: { en: `Sown: ${crop.name.en}`, zh: `种下了${crop.name.zh}` } }
-  if (now >= b.due) return chore({ life: { ...withBed(life, i, null), shells: life.shells + crop.pays }, sound: 'pick', say: join({ en: `Fresh ${crop.name.en}`, zh: `收了一篮${crop.name.zh}` }, plus(crop.pays)) }, 'harvest', now)
+  if (now >= b.due) return chore({ life: { ...withBed(life, i, null), shells: life.shells + crop.pays, larder: store(life.larder, crop.food, 2) }, sound: 'pick', say: join({ en: `Fresh ${crop.name.en}`, zh: `收了一篮${crop.name.zh}` }, plus(crop.pays)) }, 'harvest', now)
   if (!b.wet) return chore({ life: withBed(life, i, wetter(b, now)), sound: 'water', say: { en: 'Watered. Twice as fast now', zh: '浇好了，长得快一倍' } }, 'water', now)
   return { life, say: waitFor(b, now) }
 }
@@ -113,22 +119,33 @@ export function bedName(life: Life, i: number, now: number): L {
 /** fruit every five minutes; null while there is none */
 export function shake(life: Life, now: number): News | null {
   if (now < life.fruit) return null
-  return chore({ life: { ...life, fruit: now + 5 * 60_000, shells: life.shells + 3 }, sound: 'shake', say: join({ en: 'Three red fruits came down', zh: '掉下来三个红果子' }, plus(3)) }, 'shake', now)
+  return chore({ life: { ...life, fruit: now + 5 * 60_000, shells: life.shells + 3, larder: store(life.larder, 'fruit', 3) }, sound: 'shake', say: join({ en: 'Three red fruits came down', zh: '掉下来三个红果子' }, plus(3)) }, 'shake', now)
 }
-type Fish = { name: L; pays: number; when?: 'night' | 'rain' }
-export const FISH: Fish[] = [
-  { name: { en: 'a little yellow croaker', zh: '一条小黄鱼' }, pays: 4 },
-  { name: { en: 'a pufferfish. It is cross', zh: '一只河豚，它很生气' }, pays: 5 },
-  { name: { en: 'an old boot, left foot', zh: '一只旧靴子，左脚的' }, pays: 1 },
-  { name: { en: 'an octopus with your bait', zh: '一只抱着鱼饵不放的章鱼' }, pays: 6 },
-  { name: { en: 'a game cartridge. It still works', zh: '一张游戏卡带，吹一吹还能用' }, pays: 7 },
-  { name: { en: 'a glowing squid', zh: '一只会发光的鱿鱼' }, pays: 9, when: 'night' },
-  { name: { en: 'a fish that only bites in the rain', zh: '一条只在雨天咬钩的鱼' }, pays: 10, when: 'rain' },
-]
-export function land(life: Life, roll: number, sky: { night: boolean; rain: boolean }, now: number): News {
-  const all = FISH.filter((f) => !f.when || sky[f.when])
-  const f = all[Math.min(all.length - 1, Math.floor(roll * all.length))]
-  return chore({ life: { ...life, shells: life.shells + f.pays }, sound: 'coin', say: join({ en: `You caught ${f.name.en}`, zh: `钓到${f.name.zh}` }, plus(f.pays)) }, 'fish', now)
+const store = (l: Larder, f: Food | undefined, n = 1): Larder => (f ? { ...l, [f]: Math.min(99, (l[f] ?? 0) + n) } : l)
+/** out of the water: into the album, a share for the pot, shells for the rest */
+export function land(life: Life, id: FishId, cm: number, clean: boolean, now: number): News {
+  const f = FISH[id]
+  const old = life.fish[id]
+  const pays = f.pays + (clean && f.tug > 0 ? Math.ceil(f.pays / 2) : 0)
+  const mark: L[] = !old ? [{ en: 'first one!', zh: '第一次钓到！' }] : cm > old.best ? [{ en: 'your biggest yet', zh: '破了自己的纪录' }] : []
+  return chore({
+    life: { ...life, shells: life.shells + pays, fish: { ...life.fish, [id]: { n: (old?.n ?? 0) + 1, best: Math.max(old?.best ?? 0, cm) } }, larder: store(life.larder, f.food) },
+    sound: id === 'king' ? 'win' : !old ? 'gold' : 'coin',
+    big: id === 'king',
+    say: join({ en: `${f.name.en}, ${cm} cm. ${f.say.en}`, zh: `${f.name.zh}，${cm} 厘米。${f.say.zh}` }, ...mark, ...(clean && f.tug > 0 ? [{ en: 'never slipped once', zh: '一次都没脱手' }] : []), plus(pays)),
+  }, 'fish', now)
+}
+/** four things into the pot; null if they are not all there */
+export function stew(life: Life, pot: Food[]): { life: Life; dish: DishId } | null {
+  const larder = { ...life.larder }
+  for (const f of pot) {
+    if (!larder[f]) return null
+    larder[f] = larder[f] - 1
+  }
+  if (pot.length !== POT) return null
+  const dish = cook(pot)
+  const d = DISHES[dish]
+  return { dish, life: { ...life, larder, shells: life.shells + (d.shells ?? 0), dishes: life.dishes.includes(dish) ? life.dishes : [...life.dishes, dish] } }
 }
 export function buy(life: Life): News {
   const d = DECOR[life.decor]
@@ -163,6 +180,7 @@ export function cleanLife(x: unknown): Life {
   const s = x as Record<string, unknown>
   const beds = Array.isArray(s.beds) ? s.beds : []
   const done = (typeof s.done === 'object' && s.done !== null ? s.done : {}) as Record<string, unknown>
+  const [fish, larder] = [s.fish, s.larder].map((o) => (typeof o === 'object' && o !== null ? o : {}) as Record<string, unknown>)
   return {
     beds: CROPS.map((_, i) => {
       const b = beds[i] as { due?: unknown; wet?: unknown } | null | undefined
@@ -179,12 +197,15 @@ export function cleanLife(x: unknown): Life {
     cubes: Math.floor(num(s.cubes, 999)),
     bag: cleanBag(s.bag),
     hands: cleanHands(s.hands, cleanBag(s.bag)),
+    fish: Object.fromEntries(FISH_IDS.flatMap((id) => { const f = fish[id] as { n?: unknown; best?: unknown } | undefined; const n = Math.floor(num(f?.n, 9999)); return n ? [[id, { n, best: Math.floor(num(f?.best, 999)) }]] : [] })),
+    larder: Object.fromEntries(FOOD_IDS.flatMap((f) => { const n = Math.floor(num(larder[f], 99)); return n ? [[f, n]] : [] })),
+    dishes: DISH_IDS.filter((d) => Array.isArray(s.dishes) && s.dishes.includes(d)),
   }
 }
 
 /** the line in the water: cast, wait for the float to go under, pull */
 export class Rod {
-  phase: 'idle' | 'wait' | 'bite' = 'idle'
+  phase: 'idle' | 'wait' | 'bite' | 'reel' = 'idle'
   private until = 0
   /** 1.5 s to pull */
   static readonly WINDOW = 1.5
@@ -194,7 +215,7 @@ export class Rod {
   }
   /** what changed, if anything */
   tick(t: number): 'bite' | 'lost' | null {
-    if (this.phase === 'idle' || t < this.until) return null
+    if (this.phase === 'idle' || this.phase === 'reel' || t < this.until) return null
     if (this.phase === 'wait') {
       this.phase = 'bite'
       this.until = t + Rod.WINDOW
@@ -203,10 +224,10 @@ export class Rod {
     this.phase = 'idle'
     return 'lost'
   }
-  /** true if there was something on it */
+  /** true if there was something on it; then the pull begins */
   pull() {
     const got = this.phase === 'bite'
-    this.phase = 'idle'
+    this.phase = got ? 'reel' : 'idle'
     return got
   }
 }

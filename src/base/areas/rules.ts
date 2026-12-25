@@ -102,6 +102,7 @@ const isle: AreaRules = {
     { x: 4.7, z: -1, r: 0.5 },
     // over the bridge
     { x: SHOAL.x - 2.6, z: SHOAL.z - 2.4, w: 2, d: 0.9 }, { x: SHOAL.x, z: SHOAL.z - 2.3, r: 1.05 }, { x: SHOAL.x + 2.7, z: SHOAL.z - 1.9, w: 1.7, d: 1 }, { x: SHOAL.x + 2.6, z: SHOAL.z + 2, w: 2, d: 1.3 },
+    { x: SHOAL.x + 0.8, z: SHOAL.z + 0.8, r: 0.45 },
     { x: SHOAL.x - 3.3, z: SHOAL.z + 2.9, r: 0.12 }, { x: SHOAL.x - 0.1, z: SHOAL.z + 2.9, r: 0.12 }, { x: SHOAL.x - 4.2, z: SHOAL.z + 0.2, r: 0.2 }, { x: SHOAL.x + 4.2, z: SHOAL.z - 0.4, r: 0.2 },
   ],
   spots: [
@@ -113,6 +114,8 @@ const isle: AreaRules = {
     turned(say('tree', 6.2, -2.7, 0.6, 2.4, { en: 'The big tree', zh: '大树' }, { en: 'Somebody carved “see you after school tomorrow” into the bark. Nobody has crossed it out.', zh: '树皮上刻着一行字：明天放学还来。一直没有人划掉。' }), (say) => ({ shake: say })),
     ...[0, 1, 2].map((i): Spot => ({ id: `bed${i}`, x: -5.6 + i, z: 6.85, r: 0.35, h: 1.25, name: CROPS[i].name, act: { bed: i }, at: { x: -5.6 + i, z: 5.4, w: 0.48, d: 0.9, h: 0.6 } })),
     { id: 'pier', x: -3.4, z: 9.7, r: 0.5, h: 1.7, name: { en: 'Cast a line', zh: '抛竿' }, act: { fish: true }, at: { x: -3.4, z: 10.7, w: 0.75, d: 1, h: 1.1 }, see: { look: [-3.1, 0.5, 11.5], eye: [-7, 3.5, 7.1] } },
+    { id: 'cast', x: SHOAL.x + 1.1, z: SHOAL.z + 4, r: 0.5, h: 1.6, name: { en: 'Cast from the sandbank', zh: '在沙洲抛竿' }, act: { fish: true }, at: { x: SHOAL.x + 1.1, z: SHOAL.z + 4.6, w: 0.6, d: 0.6, h: 1.2 }, see: { look: [SHOAL.x + 1.2, 0.4, SHOAL.z + 6.2], eye: [SHOAL.x - 2.6, 3.3, SHOAL.z + 1.2] } },
+    { id: 'pot', x: SHOAL.x - 0.1, z: SHOAL.z + 1.1, r: 0.45, h: 1.7, name: { en: 'Camp fire', zh: '营火' }, act: { pot: true }, at: { x: SHOAL.x + 0.8, z: SHOAL.z + 0.8, w: 0.6, d: 0.6, h: 1.4 } },
     { id: 'cap', x: 3.5, z: 7.3, r: 0.45, h: 1.75, name: { en: 'Pick up the cap', zh: '拿起那顶帽子' }, act: { cap: true }, at: { x: 3.5, z: 8, w: 0.5, d: 0.5, h: 1.3 } },
     { id: 'tanuki', x: 4.5, z: 0.1, r: 0.55, h: 2, name: { en: 'Pocket pedlar', zh: '口袋货郎' }, act: { gift: [{ en: 'Eleven pockets, and I have looked in all twelve.', zh: '我有十一个口袋，十二个都翻过了。' }, { en: 'Sold out for today. Nice weather for an empty apron.', zh: '今天卖空了，围裙轻了，走路都快了。' }] }, at: { x: 4.7, z: -1, w: 0.5, d: 0.5, h: 1.6 }, see: { look: [4.7, 0.72, -1], eye: [4, 1.35, 1.9] } },
     { ...say('tub', SHOAL.x, SHOAL.z - 0.8, 0.6, 2.2, { en: 'Uncle Start', zh: '启动叔' }, { en: 'Other people go to the sea to swim. I bring my own bath. It is called having standards.', zh: '别人来海边游泳，我自带浴缸。这叫讲究。' }, { en: 'I say START and the lights come on. The eel says it is the eel. We do not discuss it.', zh: '我喊一声启动，灯就亮了。鳗鱼说是它的功劳，这事我们不聊。' }, { en: 'Tomorrow I will start getting up early. Tomorrow.', zh: '明天开始，我也要启动早起。明天。' }), at: { x: SHOAL.x, z: SHOAL.z - 2.3, w: 1.6, d: 1, h: 1.8 } },

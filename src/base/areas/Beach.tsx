@@ -5,7 +5,7 @@ import { air } from '../air'
 import type { Game } from '../game'
 import { bone, prism, rock } from '../shape'
 import { SHOAL } from './rules'
-import { ball, box, cone, cyl, type G, half, put, Solid, Spin, torus, type V3 } from './shared'
+import { ball, box, cone, cyl, type G, half, Lit, put, Solid, Spin, torus, type V3 } from './shared'
 import { Open } from './sky'
 
 /** The sandbank over the bridge: washing, ice lollies, and a man in a bathtub who is about to start something. */
@@ -84,6 +84,40 @@ const bubble = (text: string) => {
 const BULBS: V3[] = [[[-1.2, 2.55, -3.6], [1.2, 2.55, -3.9]], [[1.2, 2.55, -3.9], [3.7, 2.55, -3]]].flatMap(([a, b]) => [0.12, 0.31, 0.5, 0.69, 0.88].map((k): V3 => [a[0] + (b[0] - a[0]) * k, 2.55 - Math.sin(k * PI) * 0.4, a[2] + (b[2] - a[2]) * k]))
 const HUES = ['#ffb45c', '#7fe0ff', '#ff8ab0', '#b8ff8a', '#ffd23d'].map((c) => new THREE.Color(c))
 
+const camp = (): G[] => [
+  ...Array.from({ length: 9 }, (_, i) => { const a = i * 0.698; return put(rock, i % 2 ? '#8f8a86' : '#a8a29a', [Math.cos(a) * 0.42, 0.07, Math.sin(a) * 0.42], [0.13, 0.1, 0.12], [0, i, 0]) }),
+  ...[0, 1, 2].map((i) => bone('#6a4630', [Math.cos(i * 2.1) * 0.3, 0.05, Math.sin(i * 2.1) * 0.3], [Math.cos(i * 2.1 + 3) * 0.16, 0.17, Math.sin(i * 2.1 + 3) * 0.16], 0.055, 0.05)),
+  // three poles, a chain, the pot
+  ...[0.5, 2.6, 4.7].map((a) => bone('#8a5f3a', [Math.cos(a) * 0.62, 0, Math.sin(a) * 0.62], [Math.cos(a) * -0.05, 1.5, Math.sin(a) * -0.05], 0.035, 0.028)), bone('#5a626c', [0, 1.4, 0], [0, 0.9, 0], 0.012, 0.012),
+  put(rock, '#33383f', [0, 0.62, 0], [0.3, 0.2, 0.3]), put(new THREE.CylinderGeometry(0.32, 0.29, 0.08, 10).toNonIndexed(), '#4a5058', [0, 0.72, 0]), bone('#4a5058', [-0.3, 0.74, 0], [0, 0.94, 0], 0.014, 0.014), bone('#4a5058', [0.3, 0.74, 0], [0, 0.94, 0], 0.014, 0.014), bone('#c8945a', [0.1, 0.7, 0.05], [0.34, 1.06, 0.18], 0.022, 0.026),
+  // a log to sit on; the rod, propped in the sand by the water
+  bone('#8a5f3a', [0.2, 0.13, 1.02], [1.15, 0.13, 0.82], 0.15, 0.14),
+  bone('#8a5a35', [0.3, 0.05, 3.4], [0.3, 1.35, 4.6], 0.026, 0.012), bone('#6a4630', [0.3, 0, 3.72], [0.24, 0.5, 3.8], 0.03, 0.025), put(new THREE.CylinderGeometry(0.16, 0.13, 0.28, 9).toNonIndexed(), '#c8743a', [-0.15, 0.14, 3.6]),
+]
+/** the camp fire: it warms the sand round it, more so at night */
+function Camp({ game }: { game: Game }) {
+  const [fire, glow] = [useRef<THREE.Group>(null), useRef<THREE.PointLight>(null)]
+  const k = useRef(0)
+  useFrame((_, dt) => {
+    k.current += (+(game.fire > air.t) - k.current) * Math.min(1, dt * 2.5)
+    const f = fire.current
+    if (f) {
+      f.visible = k.current > 0.02
+      f.children.forEach((c, i) => { const w = 0.8 + Math.sin(air.t * (7 + i * 1.7) + i * 2) * 0.22; c.scale.set(k.current * (0.9 + w * 0.15), k.current * w, k.current * (0.9 + w * 0.15)); c.rotation.y = air.t * (0.6 + i * 0.3) })
+    }
+    if (glow.current) glow.current.intensity = k.current * (2 + air.night * 13) * (0.92 + Math.sin(air.t * 11) * 0.05 + Math.sin(air.t * 17.3) * 0.04)
+  })
+  return (
+    <group position={[0.8, 0, 0.8]}>
+      <Open rough={0.85} build={camp} />
+      <group ref={fire} position={[0, 0.08, 0]}>
+        <group><Lit color={[2.8, 0.9, 0.15]} build={() => [0, 1, 2, 3].map((i) => bone('#fff', [Math.cos(i * 1.57) * 0.12, 0, Math.sin(i * 1.57) * 0.12], [Math.cos(i * 1.57) * 0.19, 0.42, Math.sin(i * 1.57) * 0.19], 0.1, 0.005))} /></group>
+        <group><Lit color={[3, 2, 0.5]} build={() => [0, 1, 2].map((i) => bone('#fff', [Math.cos(i * 2.1) * 0.06, 0, Math.sin(i * 2.1) * 0.06], [Math.cos(i * 2.1 + 1) * 0.05, 0.36, Math.sin(i * 2.1 + 1) * 0.05], 0.09, 0.005))} /></group>
+      </group>
+      <pointLight ref={glow} position={[0, 0.75, 0.3]} color="#ff9a4a" intensity={0} distance={8} decay={1.6} />
+    </group>
+  )
+}
 export default function Beach({ game }: { game: Game }) {
   const maps = useMemo(() => SHOUTS[document.documentElement.lang.startsWith('zh') ? 'zh' : 'en'].map(bubble), [])
   const words = useRef<THREE.Sprite>(null)
@@ -144,6 +178,7 @@ export default function Beach({ game }: { game: Game }) {
           <group ref={eel}>{Array.from({ length: 9 }, (_, i) => <mesh key={i} scale={0.11 - i * 0.007}><icosahedronGeometry args={[1, 1]} /><meshStandardMaterial color={i ? '#5a6ad0' : '#ffd23d'} emissive={i % 3 ? '#1a2a80' : '#ffd23d'} emissiveIntensity={0.7} flatShading /></mesh>)}</group>
           <mesh position={[0, 0.7, 0]}><boxGeometry args={[1.4, 0.78, 0.7]} /><meshStandardMaterial color="#8fe0ff" transparent opacity={0.28} roughness={0.1} depthWrite={false} /></mesh>
         </group>
+        <Camp game={game} />
         <instancedMesh ref={bulbs} args={[undefined, undefined, BULBS.length]} frustumCulled={false}><icosahedronGeometry args={[0.09, 1]} /><meshBasicMaterial toneMapped={false} /></instancedMesh>
       </group>
     </>

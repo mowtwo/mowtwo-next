@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { SHOAL } from './rules'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { air } from '../air'
 import type { Game } from '../game'
@@ -69,18 +70,23 @@ const pier = (): G[] => [
   // the rod, resting in a fork, and a bucket
   put(cyl, '#8a5a35', [PIER[0] + 0.45, 0.75, 11.35], [0.022, 1.9, 0.022], [0.95, 0, 0]), put(cyl, '#7fa8b8', [PIER[0] - 0.42, 0.28, 10.3], [0.15, 0.28, 0.15]), put(torus(0.15, 0.012), '#dfe8ea', [PIER[0] - 0.42, 0.42, 10.3], 1, [PI / 2, 0, 0]),
 ]
-const TIP: V3 = [PIER[0] + 0.45, 1.3, 12.12]
-const FLOAT: V3 = [PIER[0] + 0.35, -0.22, 13.1]
-function Line({ game }: { game: Game }) {
+/** tip of the rod and where the float lies, for each place to fish from */
+const LINES: Record<string, [V3, V3]> = {
+  pier: [[PIER[0] + 0.45, 1.3, 12.12], [PIER[0] + 0.35, -0.22, 13.1]],
+  cast: [[SHOAL.x + 1.1, 1.35, SHOAL.z + 5.4], [SHOAL.x + 1, -0.22, SHOAL.z + 7]],
+}
+function Line({ game, from }: { game: Game; from: string }) {
+  const [TIP, FLOAT] = LINES[from]
   const float = useRef<THREE.Group>(null)
-  const line = useMemo(() => new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...TIP), new THREE.Vector3(...FLOAT)]), new THREE.LineBasicMaterial({ color: '#e8f2f4', transparent: true, opacity: 0.6 })), [])
+  const line = useMemo(() => new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...TIP), new THREE.Vector3(...FLOAT)]), new THREE.LineBasicMaterial({ color: '#e8f2f4', transparent: true, opacity: 0.6 })), [TIP, FLOAT])
   useFrame(({ clock }) => {
     const f = float.current
     if (!f) return
     const t = clock.elapsedTime
     const p = game.rod.phase
-    f.visible = line.visible = p !== 'idle'
-    f.position.set(FLOAT[0], FLOAT[1] + (p === 'bite' ? -0.17 + Math.sin(t * 26) * 0.05 : Math.sin(t * 2.2) * 0.03), FLOAT[2])
+    f.visible = line.visible = p !== 'idle' && game.near?.id === from
+    const pull = p === 'reel'
+    f.position.set(FLOAT[0] + (pull ? Math.sin(t * 3.1) * 0.5 : 0), FLOAT[1] + (p === 'bite' || pull ? -0.17 + Math.sin(t * 26) * 0.05 : Math.sin(t * 2.2) * 0.03), FLOAT[2])
     const a = line.geometry.getAttribute('position') as THREE.BufferAttribute
     a.setXYZ(1, f.position.x, f.position.y + 0.1, f.position.z)
     a.needsUpdate = true
@@ -195,7 +201,7 @@ export default function IslandLife({ game, decor }: { game: Game; decor: number 
       {BEDS.map((_, i) => <Soil key={i} game={game} i={i} />)}
       {BEDS.map((_, i) => <Crop key={i} game={game} i={i} />)}
       <Open rough={0.8} build={pier} />
-      <Line game={game} />
+      <Line game={game} from="pier" /><Line game={game} from="cast" />
       <Decor n={decor} />
       <Moon game={game} id="mill" />
       <Moon game={game} id="tree" />

@@ -9,7 +9,7 @@ import { BASE_SEO } from '../data/seo'
 import { AREAS, PODS, STARS } from './areas/rules'
 import { Light } from './areas/light'
 import Ship from './areas/Ship'
-import { type AreaId, Game, type HeroId, type PetId, type Spot, type View } from './game'
+import { type AreaId, type CardId, Game, type HeroId, type PetId, type Spot, type View } from './game'
 import { Helper } from './Helper'
 import { Hero } from './Hero'
 import { Pet } from './Pet'
@@ -25,6 +25,7 @@ import './base.css'
  */
 const Isle = lazy(() => import('./areas/Isle'))
 const Quay = lazy(() => import('./areas/Quay'))
+const Cards = lazy(() => import('./areas/Cards'))
 
 const VIEWS: { id: View; name: L; d: string }[] = [
   { id: 'classic', name: { en: 'Classic view', zh: '经典视角' }, d: 'M12 4 21 9 12 14 3 9ZM3 14l9 5 9-5' },
@@ -398,13 +399,18 @@ const GUIDE: Record<AreaId, L[]> = {
     { en: 'There are three little ones by the landing. One of them would like to come along.', zh: '传送点右边有三只小家伙，挑一只带走吧。' },
     { en: 'The carpet leads to the castle; the burrow and the farm are on the left.', zh: '红毯通向城堡，左边是地洞和菜地，右边有许愿池。' },
   ],
+  cards: [
+    { en: 'Four big cards are lying face down. Go and turn one over.', zh: '地上扣着四张大牌，走过去翻一张看看。' },
+    { en: 'Turn over one from each side and see how they look at each other.', zh: '左右两边各翻一张，看他们怎么互相瞪眼。' },
+    { en: 'You can draw from the pile in the middle as often as you like. That is not in the rules anywhere.', zh: '中间那堆牌可以随便抽，哪本规则书里都没有这一条。' },
+  ],
   quay: [
     { en: 'I live here. That big mask on the plinth is me, on my serious days.', zh: '这里是我家。台子上那个大面具也是我，上班时的样子。' },
     { en: 'The letterbox goes to the blog, the flasks go to the Giggle Lab.', zh: '信箱通向博客，那排瓶子通向 Giggle Lab。' },
   ],
 }
 const coarse = () => window.matchMedia('(pointer: coarse)').matches
-type Talk = { name: L; lines: L[]; i: number; href?: string }
+type Talk = { name: L; lines: L[]; i: number; href?: string; then?: AreaId }
 
 export default function Base({ onLeave }: { onLeave: () => void }) {
   const { t, locale } = useLocale()
@@ -419,6 +425,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const [area, setArea] = useState<AreaId>(first.area)
   const [view, setView] = useState<View>(first.view)
   const [{ hero, pet }, setWho] = useState(() => ({ hero: first.hero, pet: first.pet }))
+  const [called, setCalled] = useState<CardId[]>([])
   const [near, setNear] = useState<Spot | null>(null)
   const [map, setMap] = useState(false)
   const [talk, setTalk] = useState<Talk | null>(null)
@@ -494,7 +501,9 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     else if ('go' in a) go(a.go)
     else if ('hero' in a) setWho((w) => ({ ...w, hero: a.hero }))
     else if ('pet' in a) setWho((w) => ({ ...w, pet: w.pet === a.pet ? null : a.pet }))
-    else if ('say' in a) setTalk({ name: s.name, lines: a.say, i: 0 })
+    else if ('say' in a) setTalk({ name: s.name, lines: a.say, i: 0, then: a.then })
+    else if ('draw' in a) setTalk({ name: s.name, lines: [a.draw[Math.floor(Math.random() * a.draw.length)]], i: 0 })
+    else if ('summon' in a) setCalled((c) => (c.includes(a.summon) ? c.filter((x) => x !== a.summon) : [...c, a.summon]))
     else setTalk({ name: s.name, lines: [{ en: 'This door leads out of the base.', zh: '从这扇门出去，就离开基地了。' }], i: 0, href: a.href })
   }, [game, go])
   useEffect(() => {
@@ -508,7 +517,13 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     const lines = GUIDE[game.area.id]
     setTalk({ name: HELPER, lines: [lines[said.current++ % lines.length]], i: 0 })
   }, [game])
-  const next = useCallback(() => setTalk((k) => (k && !k.href && k.i < k.lines.length - 1 ? { ...k, i: k.i + 1 } : null)), [])
+  const next = useCallback(() => {
+    if (!talk) return
+    if (!talk.href && talk.i < talk.lines.length - 1) return setTalk({ ...talk, i: talk.i + 1 })
+    setTalk(null)
+    if (talk.then) go(talk.then)
+  }, [talk, go])
+  const nameOf = (s: Spot): L => (pet && s.id === pet ? { en: 'Let it stay here', zh: '让它留在这里' } : 'summon' in s.act && called.includes(s.act.summon) ? { en: 'Back into the card', zh: '收回牌里' } : s.name)
 
   useEffect(() => {
     if (!hint) return
@@ -615,6 +630,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
             {area === 'ship' && <Ship hero={hero} />}
             {area === 'isle' && <Isle pet={pet} />}
             {area === 'quay' && <Quay time={time} />}
+            {area === 'cards' && <Cards called={called} />}
           </Suspense>
           <You game={game} hero={hero} pet={pet} />
           <Suspense fallback={null}>
@@ -674,7 +690,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         <button ref={tag} key={near.id} className="base-use" onClick={() => act(near)}>
           <kbd>E</kbd>
           <i />
-          <span>{t(pet && near.id === pet ? { en: 'Let it stay here', zh: '让它留在这里' } : near.name)}</span>
+          <span>{t(nameOf(near))}</span>
         </button>
       )}
       {touch && !map && !talk && !about && !warp && (
@@ -683,7 +699,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
           {near && (
             <button className="base-act" onClick={() => act(near)}>
               <Icon d="M9 11.500V5.2a1.6 1.6 0 0 1 3.2 0V10l4.900 1.1a2.2 2.2 0 0 1 1.7 2.5L18 18.5a3 3 0 0 1-3 2.5h-2.6a3 3 0 0 1-2.3-1.1L5.600 14.5a1.5 1.5 0 0 1 2.2-2Z" />
-              <span>{t(pet && near.id === pet ? { en: 'Let it stay here', zh: '让它留在这里' } : near.name)}</span>
+              <span>{t(nameOf(near))}</span>
             </button>
           )}
         </>

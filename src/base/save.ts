@@ -28,7 +28,7 @@ export function clean(x: unknown): Save | null {
     hero: one(['tin', 'mole', 'elf', 'nova'] as const, s.hero, FRESH.hero),
     pet: (['leaf', 'ember', 'drop'] as const).find((p) => p === s.pet) ?? null,
     view: one(['classic', 'third', 'first'] as const, s.view, FRESH.view),
-    area: one(['ship', 'isle', 'quay'] as const, s.area, FRESH.area),
+    area: one(['ship', 'isle', 'quay', 'cards'] as const, s.area, FRESH.area),
     muted: s.muted === true,
     at: when(s.at),
     synced: when(s.synced),

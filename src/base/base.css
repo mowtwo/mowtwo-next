@@ -36,6 +36,11 @@
   --glow: rgba(255, 190, 130, 0.6);
   --deep: 34, 22, 40;
 }
+.base.at-cards {
+  --hud: #f4eaff;
+  --glow: rgba(190, 140, 255, 0.6);
+  --deep: 18, 9, 38;
+}
 .base canvas {
   opacity: 0;
   transition: opacity 0.9s ease;

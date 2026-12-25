@@ -4,7 +4,7 @@ import { Sun } from './shared'
 
 /**
  * Every place has its own light. The ship is dim and cool, lit by its own lamps and screens; the
- * island has a warm afternoon sun with long shadows; the quay is the hour before dusk.
+ * island has a warm afternoon sun with long shadows; the quay is the hour before dusk; the card table is moonlit, with a fire at each side.
  */
 export function Light({ area }: { area: AreaId }) {
   if (area === 'ship')
@@ -21,6 +21,21 @@ export function Light({ area }: { area: AreaId }) {
           <Lightformer form="rect" intensity={3} color="#8fdcff" position={[0, 4, 1]} scale={[8, 0.5, 1]} target={[0, 0, 0]} />
           <Lightformer form="rect" intensity={2} color="#5a78ff" position={[-5, 1, -2]} scale={[1, 5, 1]} target={[0, 0, 0]} />
           <Lightformer form="rect" intensity={1.6} color="#ffb060" position={[5, 1, 2]} scale={[1, 3, 1]} target={[0, 0, 0]} />
+        </Environment>
+      </>
+    )
+  if (area === 'cards')
+    return (
+      <>
+        <hemisphereLight args={['#a08ae0', '#4a2c38', 1.05]} />
+        {/* moonlight, and a fire on either side */}
+        <Sun at={[-6, 11, 8]} power={1.5} color="#cdc4ff" />
+        <pointLight position={[-6.6, 1.9, 1.3]} color="#ff8a3c" intensity={26} distance={8.5} />
+        <pointLight position={[6.7, 1.9, 1.9]} color="#ffb04a" intensity={26} distance={8.5} />
+        <pointLight position={[0, 3.2, -1]} color="#b48aff" intensity={16} distance={8} />
+        <Environment key="cards" resolution={128} frames={1} environmentIntensity={0.42}>
+          <Lightformer form="rect" intensity={2.4} color="#c0aaff" position={[-4, 4, 3]} scale={[4, 2, 1]} target={[0, 0, 0]} />
+          <Lightformer form="rect" intensity={2} color="#ff9a50" position={[5, 1, 3]} scale={[2, 2, 1]} target={[0, 0, 0]} />
         </Environment>
       </>
     )

@@ -24,7 +24,7 @@ export const isBase = (path: string) => /^(\/zh)?\/secret-base\/?$/.test(path)
 export const BASE_SEO: Record<Locale, { title: string; description: string; h1: string; intro: string[]; how: string[] }> = {
   en: {
     title: "M2's Secret Base — free 3D browser game, no download",
-    description: 'A free 3D browser game on phone and computer: board a teleport ship, pick a character and explore an island with a castle, burrows and a wishing pond.',
+    description: 'A free 3D browser game on phone and computer: board a teleport ship, pick a character and explore an island with a castle and a card table where monsters stand up.',
     h1: "M2's Secret Base",
     intro: [
       'A free little 3D game that runs in the browser, on phones and computers, with nothing to install and no sign-up. It is a thank-you to the web games, card games and cartoons its maker grew up with.',
@@ -35,11 +35,12 @@ export const BASE_SEO: Record<Locale, { title: string; description: string; h1: 
       'Computer: click the ground to walk, or use WASD. E uses what is in front of you, M opens the star map, H asks the helper, Esc opens the menu.',
       'Phone: drag with your left thumb to walk, in every view. In third and first person your right thumb looks around. The round button at the right uses what is in front of you, and tapping a place walks you there.',
       'On the island, one of three small partners can come along with you.',
+      'On the card table, turn over the four big cards and generals and monsters stand up out of them.',
     ],
   },
   zh: {
     title: 'M2 的秘密基地 — 免费网页 3D 小游戏，不用下载打开就玩',
-    description: '免费的网页 3D 小游戏，不用下载，手机电脑都能玩。登上传送飞船，选个角色，去有城堡、地洞和许愿池的小岛逛逛，找回童年玩页游的感觉。',
+    description: '免费的网页 3D 小游戏，不用下载，手机电脑都能玩。登上传送飞船，选个角色，去城堡小岛逛逛，再到牌桌世界翻开大牌，让武将和怪兽站起来。',
     h1: 'M2 的秘密基地',
     intro: [
       '一个打开网页就能玩的 3D 小游戏，免费，不用下载也不用注册，手机和电脑都能玩。它致敬的是作者小时候玩过的网页游戏、卡牌，还有看过的动画。',
@@ -50,6 +51,7 @@ export const BASE_SEO: Record<Locale, { title: string; description: string; h1: 
       '电脑：点地面走过去，也可以用 WASD。E 互动，M 打开星图，H 问助手，Esc 打开菜单。',
       '手机：左手拇指按住拖动就能走路，三种视角都一样；第三人称和第一人称用右手拖动转视角。走近东西时按右下角的圆钮互动，点一下地面也能走过去。',
       '小岛上有三只小伙伴，可以选一只带走。',
+      '牌桌世界的地上扣着四张大牌，翻开以后，武将和怪兽会从牌里站起来。',
     ],
   },
 }

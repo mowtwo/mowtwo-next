@@ -53,6 +53,19 @@ export function Light({ area }: { area: AreaId }) {
         </Environment>
       </>
     )
+  if (area === 'planet')
+    return (
+      <>
+        {/* a low peach sun and a teal sky underneath: long shadows, all day */}
+        <hemisphereLight args={['#ffd9d0', '#4f8f98', 1.25]} />
+        <Sun at={[-10, 11, 7]} power={2.7} color="#ffdcae" reach={17} />
+        <directionalLight position={[8, 5, -9]} intensity={0.7} color="#8fb8ff" />
+        <Environment key="planet" resolution={128} frames={1} environmentIntensity={0.4}>
+          <Lightformer form="rect" intensity={2.6} color="#ffd0a0" position={[-5, 3, 4]} scale={[4, 3, 1]} target={[0, 0, 0]} />
+          <Lightformer form="rect" intensity={1.4} color="#8fd8e0" position={[4, 2, -4]} scale={[8, 4, 1]} target={[0, 0, 0]} />
+        </Environment>
+      </>
+    )
   if (area === 'cards')
     return (
       <>

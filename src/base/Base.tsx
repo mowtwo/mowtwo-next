@@ -16,6 +16,7 @@ import { type AreaId, boxOf, type CardId, closeOf, type FormId, Game, type HeroI
 import { Helper } from './Helper'
 import { Hero, skin } from './Hero'
 import { drop, GRADES, MOOS } from './arena'
+import { craft, HOUSE, KITS, lay, mined, ORES } from './planet'
 import { Capped } from './areas/Life'
 import { FORMS } from './forms'
 import { Morph } from './Morph'
@@ -36,6 +37,7 @@ import './base.css'
 const Isle = lazy(() => import('./areas/Isle'))
 const Quay = lazy(() => import('./areas/Quay'))
 const Cards = lazy(() => import('./areas/Cards'))
+const Planet = lazy(() => import('./areas/Planet'))
 const ArenaGround = lazy(() => import('./areas/Arena'))
 const Partners = lazy(() => import('./areas/Partners'))
 
@@ -515,6 +517,11 @@ const GUIDE: Record<AreaId, L[]> = {
     { en: 'On the beach stand two warriors’ spirits. Touch one and you are the one who changes.', zh: '海滩那块地上有两座斗士之魂，碰一下，变身的就是你自己。' },
     { en: 'Look at the tall grass from a distance. Then walk up to it.', zh: '远远地看一眼草丛，再走过去试试。' },
   ],
+  planet: [
+    { en: 'Just walk. The line comes with you, and the posts go in by themselves.', zh: '放心往外走，氧气线会跟着你，桩子会自己插好。' },
+    { en: 'Bring ore back to the printer by the camp. There is a rover in it for you.', zh: '挖到的矿拿回营地的打印台，能造出一辆越野车。' },
+    { en: 'The ground goes square over on the left. Somebody started a house there.', zh: '左边那块地是方的，有人在那儿盖房子盖到一半。' },
+  ],
   arena: [
     { en: 'Somebody left a cart on the road down here. Stand beside it.', zh: '南边路上停着一辆车，站到它旁边试试。' },
     { en: 'The chest over there never runs out. The colours matter.', zh: '那边的箱子可以一直开，看颜色就知道运气好不好。' },
@@ -597,6 +604,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const [capped, setCapped] = useState(false)
   const [form, setForm] = useState<FormId | null>(null)
   const world = useRef<THREE.Group>(null)
+  const gauge = useRef<HTMLElement>(null)
+  const [riding, setRiding] = useState(false)
   const [changing, setChanging] = useState(false)
   const [toast, setToast] = useState<{ id: number; say: L; big?: boolean } | null>(null)
   // the cap gets bored after a minute
@@ -708,6 +717,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       game.enter(AREAS[id])
       setArea(id)
       setCapped(false)
+      setRiding(false)
       setLine('idle')
       window.setTimeout(() => setWarp(false), 450)
     }, 650)
@@ -779,7 +789,32 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       tell({ life: game.life, sound: 'morph' })
       window.setTimeout(() => setToast((was) => ({ id: (was?.id ?? 0) + 1, say: name, big: true })), MORPH * 880)
     }
-    else if ('loot' in a) {
+    else if ('ore' in a) {
+      if (game.trek.cut || !game.trek.full(a.ore)) return
+      game.path = []
+      game.yaw = Math.atan2(ORES[a.ore][0] - game.x, ORES[a.ore][1] - game.z)
+      game.trek.cut = { i: a.ore, t: 0 }
+      sfx.ding('drill')
+    } else if ('kit' in a || 'build' in a) {
+      const done = 'kit' in a ? game.life.kit >= KITS.length : game.life.cubes >= HOUSE.length
+      if (!done) tell('kit' in a ? craft(game.life) : lay(game.life))
+      else {
+        game.close = closeOf(game.area, s)
+        setTalk({ name: s.name, lines: 'kit' in a ? a.kit : a.build, i: 0 })
+      }
+    } else if ('ride' in a) {
+      game.trek.riding = !game.trek.riding
+      if (game.trek.riding) Object.assign(game, { x: game.trek.rover.x, z: game.trek.rover.z, yaw: game.trek.rover.yaw, path: [] })
+      setRiding(game.trek.riding)
+      sfx.ding(game.trek.riding ? 'horn' : 'back')
+    } else if ('launch' in a) {
+      if (game.trek.flight >= 0) return
+      game.trek.flight = 0
+      tell({ life: game.life, sound: 'launch', say: { en: 'Three, two, one', zh: '三、二、一' }, big: true })
+    } else if ('reel' in a) {
+      game.trek.posts = []
+      tell({ life: game.life, sound: 'pick', say: { en: 'Nine posts back in the pack', zh: '九根桩都收回背包了' } })
+    } else if ('loot' in a) {
       const last = game.arena.loot
       if (last && last.t < 3) return
       const { grade, find } = drop(Math.random(), Math.random())
@@ -802,6 +837,27 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   useEffect(() => {
     game.onArrive = act
     game.onNear = setNear
+    game.onTrek = (n) => {
+      if (n === 'post') sfx.ding('plant')
+      else if (n === 'last') tell({ life: game.life, sound: 'plant', say: { en: 'That was the last post', zh: '这是最后一根桩了' } })
+      else if (n === 'ore') tell(mined(game.life))
+      else if (n === 'low') tell({ life: game.life, sound: 'miss', say: { en: 'Air is running out. Back to the line', zh: '氧气快没了，快回到缆绳旁边' } })
+      else if (n === 'down') tell({ life: game.life, sound: 'win', say: { en: 'Once round the planet and home again', zh: '绕了一圈，稳稳落回来了' } })
+      else {
+        // out of breath: somebody pulls you in by the line
+        setWarp(true)
+        window.setTimeout(() => {
+          game.enter(AREAS.planet)
+          Object.assign(game, { x: 1.2, z: 8.2 })
+          Object.assign(game.trek, { air: 1, riding: false, cut: null })
+          setRiding(false)
+          window.setTimeout(() => {
+            setWarp(false)
+            tell({ life: game.life, say: { en: 'Somebody pulled you back by the line', zh: '有人顺着缆绳把你拖回来了' } })
+          }, 450)
+        }, 650)
+      }
+    }
     game.onCart = (n) => tell(n === 'won' ? { life: game.life, sound: 'win', say: { en: 'Delivered!', zh: '护送成功！' }, big: true } : { life: game.life, sound: 'horn', say: { en: 'Stay by the cart and it moves', zh: '待在车旁边，它就会往前走' } })
     game.onFoot = () => sfx.foot(floorAt(game.area.id, game.x, game.z))
     machine.onNoise = (n) => sfx.beep(n)
@@ -842,6 +898,9 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const nameOf = (s: Spot): L => ('bed' in s.act ? bedName(life, s.act.bed, Date.now())
     : 'fish' in s.act ? (line === 'bite' ? { en: 'Pull!', zh: '快拉！' } : line === 'wait' ? { en: 'Wait for it…', zh: '等浮标沉下去…' } : s.name)
     : 'cap' in s.act && capped ? { en: 'Take the cap off', zh: '摘下帽子' }
+    : 'ride' in s.act && riding ? { en: 'Get out', zh: '下车' }
+    : 'kit' in s.act && KITS[life.kit] ? { en: `Make: ${KITS[life.kit].name.en} (${life.ore}/${KITS[life.kit].price} ore)`, zh: `造${KITS[life.kit].name.zh}（矿石 ${life.ore}/${KITS[life.kit].price}）` }
+    : 'build' in s.act && life.cubes >= HOUSE.length ? { en: 'Your house', zh: '你的房子' }
     : 'form' in s.act && form === s.act.form ? { en: 'Change back', zh: '解除变身' }
     : 'shake' in s.act && s === near ? { en: 'Shake the tree', zh: '摇一摇大树' }
     : 'shop' in s.act && DECOR[life.decor] ? { en: `Buy: ${DECOR[life.decor].name.en} (${life.shells}/${DECOR[life.decor].price} shells)`, zh: `换${DECOR[life.decor].name.zh}（贝壳 ${life.shells}/${DECOR[life.decor].price}）` }
@@ -995,6 +1054,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
             {area === 'isle' && <Isle game={game} pet={pet} decor={life.decor} />}
             {area === 'quay' && <Quay time={time} />}
             {area === 'cards' && <Cards called={called} />}
+            {area === 'planet' && <Planet game={game} kit={life.kit} cubes={life.cubes} gauge={gauge} />}
             {area === 'arena' && <ArenaGround game={game} />}
             {area === 'pets' && <Partners game={game} pet={pet} form={form} />}
           </Suspense>
@@ -1082,6 +1142,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         </>
       )}
 
+      {area === 'planet' && <i ref={gauge} className="base-air" aria-hidden><b>{t({ en: 'Air', zh: '氧气' })}</b></i>}
       {toast && !talk && !map && !about && <p key={toast.id} className={`base-toast ${toast.big ? 'big' : ''}`} role="status">{t(toast.say)}</p>}
 
       {talk && (

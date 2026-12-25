@@ -33,7 +33,7 @@ export function clean(x: unknown): Save | null {
     pet: PETS.find((p) => p === s.pet) ?? null,
     grown: PETS.filter((p) => Array.isArray(s.grown) && s.grown.includes(p)),
     view: one(['classic', 'third', 'first'] as const, s.view, FRESH.view),
-    area: one(['ship', 'isle', 'quay', 'cards', 'pets', 'arena'] as const, s.area, FRESH.area),
+    area: one(['ship', 'isle', 'quay', 'cards', 'pets', 'arena', 'planet'] as const, s.area, FRESH.area),
     muted: s.muted === true,
     life: cleanLife(s.life),
     at: when(s.at),

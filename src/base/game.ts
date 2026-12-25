@@ -1,5 +1,6 @@
 import type { L } from '../i18n/types.ts'
 import { Arena } from './arena.ts'
+import { Trek } from './planet.ts'
 import { type Life, NEW_LIFE, Rod } from './life.ts'
 
 /** The secret base's rules, free of rendering: where you can walk, what you can use, how you get there. */
@@ -11,10 +12,10 @@ export type FormId = 'flame' | 'light'
 export const MORPH = 3.4
 export type PetId = 'leaf' | 'ember' | 'drop' | 'fox' | 'dino' | 'volt' | 'lumi' | 'tiger' | 'orbit'
 export const PETS: PetId[] = ['leaf', 'ember', 'drop', 'fox', 'dino', 'volt', 'lumi', 'tiger', 'orbit']
-export type AreaId = 'ship' | 'isle' | 'quay' | 'cards' | 'pets' | 'arena'
+export type AreaId = 'ship' | 'isle' | 'quay' | 'cards' | 'pets' | 'arena' | 'planet'
 /** the big cards you can turn over */
 export type CardId = 'crescent' | 'plumes' | 'wyrm' | 'mage'
-export type Act = { map: true } | { hero: HeroId } | { say: L[]; then?: AreaId } | { draw: L[] } | { summon: CardId } | { grow: L[] } | { go: AreaId } | { pet: PetId } | { href: string } | { play: true } | { weather: true } | { bed: number } | { errands: L[] } | { fish: true } | { shake: L[] } | { shop: L[] } | { moon: string } | { cap: true } | { form: FormId } | { loot: true } | { moo: true }
+export type Act = { map: true } | { hero: HeroId } | { say: L[]; then?: AreaId } | { draw: L[] } | { summon: CardId } | { grow: L[] } | { go: AreaId } | { pet: PetId } | { href: string } | { play: true } | { weather: true } | { bed: number } | { errands: L[] } | { fish: true } | { shake: L[] } | { shop: L[] } | { moon: string } | { cap: true } | { form: FormId } | { loot: true } | { moo: true } | { ore: number } | { kit: L[] } | { ride: true } | { launch: true } | { reel: true } | { build: L[] }
 /** something to use; `h` is how high its marker floats */
 export type Spot = { id: string; x: number; z: number; r: number; h: number; name: L; act: Act; at?: Box; see?: Close; /** no marker: you have to come across it */ quiet?: boolean }
 /** the thing itself, as a box to click on and to look at: middle, half size, height */
@@ -100,6 +101,9 @@ export class Game {
   rod = new Rod()
   /** the arena's cart, chest and cow */
   arena = new Arena()
+  /** the little planet: air, posts, rover, rocket */
+  trek = new Trek()
+  onTrek: (news: 'post' | 'last' | 'low' | 'out' | 'ore' | 'down') => void = () => {}
   onCart: (news: 'off' | 'won') => void = () => {}
   /** spots that are not there just now */
   gone = new Set<string>()
@@ -154,7 +158,7 @@ export class Game {
     return this.area.blocks.every(clear) && this.extra.every(clear)
   }
   get height() {
-    return Math.max(0, ...(this.area.steps ?? []).map((s) => (Math.hypot(this.x - s.x, this.z - s.z) < s.r ? s.h : 0)))
+    return Math.max(0, ...(this.area.steps ?? []).map((s) => (Math.hypot(this.x - s.x, this.z - s.z) < s.r ? s.h : 0))) + (this.trek.riding ? 0.3 : 0)
   }
   private clear(a: [number, number], b: [number, number]) {
     const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.12)
@@ -233,7 +237,7 @@ export class Game {
     } else if (!this.busy && this.path.length) {
       const [px, pz] = this.path[0]
       const d = Math.hypot(px - this.x, pz - this.z)
-      if (d < SPEED * dt * 1.7) {
+      if (d < SPEED * dt * 2.3) {
         this.x = px
         this.z = pz
         this.path.shift()
@@ -245,10 +249,10 @@ export class Game {
     // the same beat the legs move to (see Hero)
     const was = Math.floor(this.stride / Math.PI)
     this.stride += dt * 10 * this.pace
-    if (v > 0.2 && Math.floor(this.stride / Math.PI) !== was) this.onFoot()
+    if (v > 0.2 && Math.floor(this.stride / Math.PI) !== was && !this.trek.riding) this.onFoot()
     if (v > 0.01) {
       this.fresh = false
-      const speed = SPEED * (this.form ? 1.35 : 1)
+      const speed = SPEED * (this.trek.riding ? 2 : this.form ? 1.35 : 1)
       const nx = this.x + vx * speed * dt
       const nz = this.z + vz * speed * dt
       // slide along whatever is in the way

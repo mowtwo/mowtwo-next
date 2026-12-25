@@ -739,6 +739,37 @@
 }
 
 /* what just happened, for a moment */
+.base-air {
+  position: absolute;
+  left: 50%;
+  bottom: calc(74px + env(safe-area-inset-bottom));
+  width: 132px;
+  height: 1px;
+  margin-left: -66px;
+  background: linear-gradient(90deg, currentColor calc(var(--air, 1) * 100%), rgba(255, 255, 255, 0.22) 0);
+  color: #bff1ff;
+  box-shadow: 0 0 8px currentColor;
+  font-style: normal;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.5s;
+}
+.base-air.on {
+  opacity: 1;
+}
+.base-air.low {
+  color: #ffb08a;
+}
+.base-air b {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 8px;
+  font-size: 12px;
+  font-weight: 300;
+  letter-spacing: 0.3em;
+  text-align: center;
+}
 .base-toast {
   position: absolute;
   left: 0;

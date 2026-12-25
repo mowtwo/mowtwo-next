@@ -3,7 +3,7 @@ import type { Machine } from '../arcade/machine'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { Hero } from '../Hero'
-import type { Game, HeroId } from '../game'
+import { CREW, type Game, type HeroId } from '../game'
 import Gallery from './Gallery'
 import { ball, box, cone, cyl, flat, type G, Gate, Lit, painted, put, Solid, Spin, torus, type V3 } from './shared'
 import { PODS } from './rules'
@@ -183,11 +183,11 @@ function Shell() {
   )
 }
 
-function Pods({ wearing }: { wearing: HeroId }) {
+function Pods({ wearing, crew }: { wearing: HeroId; crew: HeroId[] }) {
   return (
     <>
-      <Solid rough={0.35} metal={0.35} build={() => PODS.flatMap(({ z }) => [put(cyl, '#d9d2bf', [-8.4, 0.12, z], [0.85, 0.24, 0.85]), put(cyl, '#d9d2bf', [-8.4, 2.5, z], [0.85, 0.26, 0.85]), put(cyl, '#ffb040', [-8.4, 0.25, z], [0.75, 0.03, 0.75])])} />
-      {PODS.map(({ hero, z }) => (
+      <Solid rough={0.35} metal={0.35} build={() => PODS.flatMap((z) => [put(cyl, '#d9d2bf', [-8.4, 0.12, z], [0.85, 0.24, 0.85]), put(cyl, '#d9d2bf', [-8.4, 2.5, z], [0.85, 0.26, 0.85]), put(cyl, '#ffb040', [-8.4, 0.25, z], [0.75, 0.03, 0.75])])} />
+      {PODS.map((z, i) => [z, crew[i] ?? CREW[i]] as const).map(([z, hero]) => (
         <group key={hero}>
           <mesh position={[-8.4, 1.32, z]}>
             <cylinderGeometry args={[0.74, 0.74, 2.12, 36, 1, true]} />
@@ -198,6 +198,17 @@ function Pods({ wearing }: { wearing: HeroId }) {
         </group>
       ))}
     </>
+  )
+}
+
+/** in the west wall, past the last pod: warm light from the room behind */
+function Doorway() {
+  return (
+    <group position={[-HX, 0, 5.65]} rotation={[0, PI / 2, 0]}>
+      <Solid rough={0.4} metal={0.3} build={() => [put(box, '#241a1e', [0, 1.2, 0.03], [1.5, 2.4, 0.04]), ...[-1, 1].map((s) => put(box, '#d9d2bf', [s * 0.86, 1.3, 0.12], [0.22, 2.6, 0.3])), put(box, '#d9d2bf', [0, 2.6, 0.12], [1.94, 0.24, 0.3]), put(box, '#39465e', [0, 0.04, 0.3], [1.5, 0.08, 0.6]), put(torus(0.12, 0.02, PI * 1.4), '#ffd9a0', [0, 2.68, 0.3], 1, [0, 0, -0.6]), put(box, '#ffd9a0', [0, 2.56, 0.3], [0.44, 0.03, 0.03])]} />
+      <Lit color={[2.6, 1.7, 0.8]} build={() => [...[-1, 1].map((s) => put(box, '#fff', [s * 0.72, 1.24, 0.14], [0.03, 2.3, 0.03])), put(box, '#fff', [0, 2.4, 0.14], [1.4, 0.03, 0.03])]} />
+      <mesh position={[0, 1.2, 0.06]}><planeGeometry args={[1.36, 2.3]} /><meshBasicMaterial color="#ffb060" transparent opacity={0.22} /></mesh>
+    </group>
   )
 }
 
@@ -323,7 +334,7 @@ function Drill() {
   )
 }
 
-export default function Ship({ game, hero, machine }: { game: Game; hero: HeroId; machine: Machine }) {
+export default function Ship({ game, hero, crew, machine }: { game: Game; hero: HeroId; crew: HeroId[]; machine: Machine }) {
   const lamp = useRef<THREE.PointLight>(null)
   useFrame(({ clock }) => void (lamp.current && (lamp.current.intensity = 16 + Math.sin(clock.elapsedTime * 2) * 3)))
   return (
@@ -332,7 +343,8 @@ export default function Ship({ game, hero, machine }: { game: Game; hero: HeroId
       <pointLight ref={lamp} position={[0, 1.8, -0.6]} color="#5fe6ff" intensity={16} distance={8} />
       <Shell />
       <Gate at={[0, 0, -0.6]} color="#4ad2ff" size={1.5} />
-      <Pods wearing={hero} />
+      <Pods wearing={hero} crew={crew} />
+      <Doorway />
       <Table />
       <GameCorner machine={machine} />
       <Cabinet />

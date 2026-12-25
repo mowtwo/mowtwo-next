@@ -1,4 +1,5 @@
-import type { Act, AreaId, AreaRules, CardId, PetId, Spot } from '../game.ts'
+import { type Act, type AreaId, type AreaRules, type CardId, CREW, type HeroId, type PetId, type Spot } from '../game.ts'
+import { PEOPLE } from '../people.ts'
 import type { L } from '../../i18n/types.ts'
 import { GIANTS, giantSees, MASKS, maskSees } from '../gallery.ts'
 import { CROPS } from '../life.ts'
@@ -7,12 +8,15 @@ import { ORES } from '../planet.ts'
 /** Where everything stands. The scenes draw it, the game walks round it. */
 const say = (id: string, x: number, z: number, r: number, h: number, name: L, ...lines: L[]): Spot => ({ id, x, z, r, h, name, act: { say: lines } })
 
-export const PODS: { hero: 'tin' | 'mole' | 'elf' | 'nova'; z: number; name: L }[] = [
-  { hero: 'tin', z: -4.6, name: { en: 'Tin robot', zh: '铁皮机器人' } },
-  { hero: 'mole', z: -1.9, name: { en: 'Mole', zh: '地鼠人' } },
-  { hero: 'elf', z: 0.8, name: { en: 'Pointy ears', zh: '尖耳朵人' } },
-  { hero: 'nova', z: 3.5, name: { en: 'Cosmic hero', zh: '宇宙英雄' } },
+/** the four pods on the ship; who is in them is up to you (see setCrew) */
+export const PODS = [-4.6, -1.9, 0.8, 3.5]
+/** where everybody stands in the changing room */
+export const STANDS: { hero: HeroId; x: number; z: number; turn: number }[] = [
+  ...(['goggles', 'catcher', 'duel', 'sage', 'rider', 'ninja', 'pirate', 'fighter', 'jumper', 'sword', 'pioneer'] as const).map((hero, i) => ({ hero, x: (i - 5) * 2.02, z: -5.7, turn: 0 })),
+  ...(['tin', 'mole', 'elf', 'nova'] as const).map((hero, i) => ({ hero, x: -11.6, z: -3.1 + i * 2.35, turn: Math.PI / 2 })),
+  ...(['carton', 'sheet', 'frog', 'cube'] as const).map((hero, i) => ({ hero, x: 11.6, z: -3.1 + i * 2.35, turn: -Math.PI / 2 })),
 ]
+const become = (hero: HeroId): Pick<Spot, 'name' | 'act'> => ({ name: { en: `Become: ${PEOPLE[hero].name.en}`, zh: `变成${PEOPLE[hero].name.zh}` }, act: { hero } })
 const ship: AreaRules = {
   id: 'ship',
   name: { en: 'Teleport deck', zh: '传送舱' },
@@ -22,7 +26,7 @@ const ship: AreaRules = {
   spawn: [0, 3.4, Math.PI],
   blocks: [
     { x: 0, z: -4.9, w: 3.2, d: 0.9 },
-    ...PODS.map((p) => ({ x: -8.4, z: p.z, r: 0.85 })),
+    ...PODS.map((z) => ({ x: -8.4, z, r: 0.85 })),
     { x: 6.1, z: 2.4, r: 1.25 },
     { x: 8.7, z: -2.2, w: 1.4, d: 4.6 },
     { x: 5.2, z: -5.9, w: 2.6, d: 1.2 },
@@ -33,7 +37,8 @@ const ship: AreaRules = {
   spots: [
     { id: 'gate', x: 0, z: -0.6, r: 1.5, h: 2.7, name: { en: 'Teleporter', zh: '传送门' }, act: { map: true } },
     { id: 'helm', x: 0, z: -3.9, r: 0.7, h: 1.9, name: { en: 'Star map', zh: '星图' }, act: { map: true } },
-    ...PODS.map((p): Spot => ({ id: p.hero, x: -7.1, z: p.z, r: 0.6, h: 2.7, name: { en: `Become: ${p.name.en}`, zh: `变成${p.name.zh}` }, act: { hero: p.hero } })),
+    ...PODS.map((z, i): Spot => ({ id: `pod${i + 1}`, x: -7.1, z, r: 0.6, h: 2.7, ...become(CREW[i]) })),
+    { id: 'door', x: -8.5, z: 5.65, r: 0.7, h: 2.5, name: { en: 'Changing room', zh: '更衣室' }, act: { go: 'room' }, at: { x: -9.7, z: 5.65, w: 0.2, d: 0.8, h: 2.3 } },
     { id: 'cards', x: 6.1, z: 3.95, r: 0.6, h: 1.7, name: { en: 'Card table', zh: '牌桌' }, act: { say: [{ en: 'Two decks on one table. One side guesses who the traitor is; the other side draws the monster it needs, every time.', zh: '一张桌子，两副牌。一边在猜谁是内奸，一边每回合都能抽到想要的怪兽。' }, { en: 'Lean in a little closer. Closer. There.', zh: '凑近一点看。再近一点。好，进来了。' }], then: 'cards' } },
     // the big screen fills the view; the consoles stay in sight below it
     { id: 'play', x: 7.5, z: -2.2, r: 0.7, h: 2.6, name: { en: 'Play a game', zh: '玩一局' }, act: { play: true }, see: { look: [9.55, 2.5, -2.2], fit: { w: 3.35, h: 2.5, from: [-1, 0, 0] } } },
@@ -44,6 +49,24 @@ const ship: AreaRules = {
     say('drill', -5, -4.55, 0.6, 2.7, { en: 'Spiral core', zh: '螺旋核心' }, { en: 'The ship runs on this. Nobody knows why it works. It works better when you believe in it.', zh: '飞船靠它启动。没人说得清原理，只知道你越相信，它转得越快。' }, { en: 'It has gone through the ceiling twice.', zh: '它已经把天花板钻穿两次了。' }),
     { ...say('books', -2.9, -5.9, 0.6, 3.6, { en: 'Posters', zh: '海报墙' }, { en: 'A village behind leaves, a sword with a moon in it, a clover with one leaf too many, a flame on a glove, a guild that never pays for its tables.', zh: '树叶后面的村子，藏着月亮的刀，多一片叶子的三叶草，手套上的火，还有一个从来不赔桌子的公会。' }), at: { x: -7.8, z: -6.5, w: 1.45, d: 0.1, h: 4.3 }, see: { look: [-7.8, 3.75, -6.6], eye: [-7.3, 3.3, -3.6] } },
   ],
+}
+const room: AreaRules = {
+  id: 'room',
+  name: { en: 'Changing room', zh: '更衣室' },
+  half: [12.6, 6.7],
+  roof: 5.2,
+  steps: [{ x: 0, z: 4.9, r: 1.5, h: 0.12 }],
+  spawn: [0, 3.2, Math.PI],
+  blocks: [...STANDS.map(({ x, z }) => ({ x, z, r: 0.78 })), { x: 0, z: -0.4, r: 1.5 }],
+  spots: [
+    { id: 'home', x: 0, z: 4.9, r: 0.9, h: 2.2, name: { en: 'Back to the ship', zh: '回飞船' }, act: { go: 'ship' } },
+    { id: 'crew', x: 0, z: 1.6, r: 0.7, h: 2, name: { en: 'Choose who waits by the door', zh: '安排门口的四个人' }, act: { crew: true }, at: { x: 0, z: -0.4, w: 1.2, d: 1.2, h: 1.9 } },
+    ...STANDS.map(({ hero, x, z, turn }): Spot => ({ id: hero, x: x + Math.sin(turn) * 1.25, z: z + Math.cos(turn) * 1.25, r: 0.6, h: 2.65, ...become(hero), at: { x, z, w: 0.7, d: 0.7, h: 2.2 } })),
+  ],
+}
+/** somebody else in the pods: the spots in front of them follow */
+export function setCrew(crew: HeroId[]) {
+  crew.forEach((hero, i) => Object.assign(ship.spots.find((s) => s.id === `pod${i + 1}`)!, become(hero)))
 }
 /** somebody who does more than talk; the lines are kept for when there is nothing to do */
 const turned = (s: Spot, to: (say: L[]) => Act): Spot => ({ ...s, act: to('say' in s.act ? s.act.say : []) })
@@ -335,11 +358,12 @@ const city: AreaRules = {
     say('bench', -10.8, 6.4, 0.5, 1.5, { en: 'Bench', zh: '长椅' }, { en: 'Somebody sits here after every episode and looks at the sky. You may too.', zh: '每次打完，都会有人坐在这里看一会儿天。你也可以。' }),
   ],
 }
-export const AREAS: Record<AreaId, AreaRules> = { ship, isle, quay, cards, pets, arena, planet, city }
+export const AREAS: Record<AreaId, AreaRules> = { ship, room, isle, quay, cards, pets, arena, planet, city }
 
 /** the star map; without `go` the gate is still being built */
-export const STARS: { id: string; go?: AreaId; x: number; y: number; color: string; name: L; note: L }[] = [
+export const STARS: { id: string; go?: AreaId; /** through a door, not through the gate */ door?: true; x: number; y: number; color: string; name: L; note: L }[] = [
   { id: 'ship', go: 'ship', x: 50, y: 52, color: '#5fe6ff', name: { en: 'The ship', zh: '飞船' }, note: { en: 'You are aboard', zh: '宇宙探险队' } },
+  { id: 'room', go: 'room', door: true, x: 0, y: 0, color: '#ffc98a', name: { en: 'Changing room', zh: '更衣室' }, note: { en: 'Nineteen people to be', zh: '十九个人等你换' } },
   { id: 'isle', go: 'isle', x: 24, y: 34, color: '#8be08a', name: { en: 'The island nobody left', zh: '没人长大的小岛' }, note: { en: 'Castle, burrows and a big tree', zh: '城堡、地洞和大树' } },
   { id: 'quay', go: 'quay', x: 74, y: 30, color: '#ff9a4a', name: { en: "M2's quay", zh: 'M2 的码头' }, note: { en: 'Main site, blog, toys', zh: '官网、博客、小玩具' } },
   { id: 'pets', go: 'pets', x: 16, y: 70, color: '#ffd23d', name: { en: 'Partner land', zh: '伙伴大陆' }, note: { en: 'Six worlds, six partners', zh: '六块土地，六种伙伴' } },

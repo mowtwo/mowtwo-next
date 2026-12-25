@@ -6,14 +6,16 @@ import * as THREE from 'three'
 import { useLocale } from '../i18n/context'
 import type { L } from '../i18n/types'
 import { BASE_SEO } from '../data/seo'
-import { AREAS, PODS, STARS } from './areas/rules'
+import { AREAS, setCrew, STARS } from './areas/rules'
+import { PEOPLE } from './people'
+import { CrewPanel } from './CrewPanel'
 import { Light } from './areas/light'
 import Ship from './areas/Ship'
 import Arcade from './arcade/Arcade'
 import { linkTo, readLink } from './link'
 import { Machine } from './arcade/machine'
 import { air, blow, clockText, mine, WEATHER_NAME, type Weather, WEATHERS } from './air'
-import { type AreaId, boxOf, type CardId, type Close, closeOf, type FormId, Game, type HeroId, MORPH, type PetId, type Spot, type View } from './game'
+import { type AreaId, boxOf, type CardId, type Close, closeOf, type FormId, Game, type HeroId, MORPH, type PetId, HEROES, type Spot, type View } from './game'
 import { Helper } from './Helper'
 import { Hero, skin } from './Hero'
 import { drop, GRADES, MOOS } from './arena'
@@ -36,6 +38,7 @@ import './base.css'
  * The secret base: a teleport deck and the places it reaches. One set of models, three ways to
  * see it: from above like an old web game, over the shoulder, or through the eyes.
  */
+const Room = lazy(() => import('./areas/Room'))
 const Isle = lazy(() => import('./areas/Isle'))
 const Quay = lazy(() => import('./areas/Quay'))
 const Cards = lazy(() => import('./areas/Cards'))
@@ -502,8 +505,12 @@ const HELPER: L = { en: 'M2, your helper', zh: '助手 M2' }
 const GUIDE: Record<AreaId, L[]> = {
   ship: [
     { en: 'Welcome aboard. Step onto the big ring and I will open the star map.', zh: '欢迎登船！站到中间的大圆台上，我就给你打开星图。' },
-    { en: 'Four suits stand along the wall. Change into one and I change too.', zh: '墙边有四个角色舱，你换谁，我也跟着换一身。' },
+    { en: 'Four people wait in the pods. There are many more through the door past the last one.', zh: '墙边四个角色舱可以直接换人，最后一个旁边有扇门，里面还有一屋子。' },
     { en: 'You can see this place three ways. Tap the icon at the top right to change.', zh: '这里有三种视角可以看，点右上角的图标就能换。' },
+  ],
+  room: [
+    { en: 'Walk up to anyone and become them. The empty stand is yours.', zh: '走到谁面前就能变成谁，空着的那个台子就是你自己。' },
+    { en: 'The round table in the middle decides which four wait by the pods on the ship.', zh: '中间的圆桌可以安排哪四个人站在飞船的角色舱里。' },
   ],
   isle: [
     { en: 'There are three little ones by the landing. One of them would like to come along.', zh: '传送点右边有三只小家伙，挑一只带走吧。' },
@@ -598,7 +605,7 @@ type Talk = { name: L; lines: L[]; i: number; /** where to look for each line */
 
 export default function Base({ onLeave }: { onLeave: () => void }) {
   const { t, locale } = useLocale()
-  const [about, setAbout] = useState<'menu' | 'how' | 'save' | 'phone' | null>(null)
+  const [about, setAbout] = useState<'menu' | 'how' | 'save' | 'phone' | 'crew' | null>(null)
   // an address that asks for a place wins over where you left off
   const [link] = useState(() => readLink(window.location.search))
   const asked = useRef(link)
@@ -617,6 +624,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const [area, setArea] = useState<AreaId>(first.area)
   const [view, setView] = useState<View>(first.view)
   const [{ hero, pet, grown }, setWho] = useState(() => ({ hero: first.hero, pet: first.pet, grown: first.grown }))
+  const [crew, setTeam] = useState(first.crew)
+  useState(() => setCrew(first.crew))
   const [called, setCalled] = useState<CardId[]>([])
   const [near, setNear] = useState<Spot | null>(null)
   const [map, setMap] = useState(false)
@@ -721,17 +730,19 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     game.life = s.life
     setLife(s.life)
     setWho({ hero: s.hero, pet: s.pet, grown: s.grown })
+    setCrew(s.crew)
+    setTeam(s.crew)
   }, [game])
   const cloud = useCloud(kept, apply)
   const { touch: upload, other } = cloud
   useEffect(() => {
-    const now: Save = { ...kept.current, hero, pet, grown, view, area, muted, life }
+    const now: Save = { ...kept.current, hero, crew, pet, grown, view, area, muted, life }
     if (sameGame(now, kept.current)) return
     kept.current = { ...now, at: Date.now() }
     writeSave(kept.current)
     setSaved(kept.current)
     upload()
-  }, [hero, pet, grown, view, area, muted, life, upload])
+  }, [hero, crew, pet, grown, view, area, muted, life, upload])
   // two different saves: this needs an answer, so show it
   useEffect(() => {
     if (other) setAbout('save')
@@ -829,7 +840,9 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       game.form = null
       setForm(null)
       setWho((w) => ({ ...w, hero: a.hero }))
-    } else if ('form' in a) {
+      tell({ life: game.life, sound: 'pop', say: PEOPLE[a.hero].say })
+    } else if ('crew' in a) setAbout('crew')
+    else if ('form' in a) {
       if (game.form === a.form) {
         game.form = null
         setForm(null)
@@ -1186,7 +1199,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
           <Label game={game} tag={tip} over />
           <group ref={world}>
           <Suspense fallback={null}>
-            {area === 'ship' && <Ship game={game} hero={hero} machine={machine} />}
+            {area === 'ship' && <Ship game={game} hero={hero} crew={crew} machine={machine} />}
+            {area === 'room' && <Room hero={hero} crew={crew} />}
             {area === 'isle' && <Isle game={game} pet={pet} decor={life.decor} />}
             {area === 'quay' && <Quay time={time} />}
             {area === 'cards' && <Cards called={called} />}
@@ -1331,7 +1345,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
           <h2>{t({ en: 'Places to go', zh: '可以去的地方' })}</h2>
           <ul>{STARS.filter((s) => s.go).map((s) => <li key={s.id}><b>{t(s.name)}</b> · {t(s.note)}</li>)}</ul>
           <h2>{t({ en: 'Who you can be', zh: '可以扮演的角色' })}</h2>
-          <p>{PODS.map((p) => t(p.name)).join(t({ en: ', ', zh: '、' }))}</p>
+          <p>{HEROES.map((h) => t(PEOPLE[h].name)).join(t({ en: ', ', zh: '、' }))}</p>
         </article>
       </div>
 
@@ -1346,6 +1360,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         </div>
       )}
 
+      {about === 'crew' && <CrewPanel crew={crew} onClose={() => setAbout(null)} onCrew={(c) => { setCrew(c); setTeam(c); sfx.ding('pick') }} />}
+
       {map && (
         <div className="base-map" onClick={(e) => e.target === e.currentTarget && setMap(false)}>
           <div className="base-sky">
@@ -1354,11 +1370,11 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
               <Icon d="M6 6l12 12M18 6 6 18" />
             </button>
             <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
-              {STARS.slice(1).map((s) => (
+              {STARS.slice(1).filter((s) => !s.door).map((s) => (
                 <line key={s.id} x1={STARS[0].x} y1={STARS[0].y} x2={s.x} y2={s.y} className={s.go ? 'open' : ''} vectorEffect="non-scaling-stroke" />
               ))}
             </svg>
-            {STARS.map((s) => (
+            {STARS.filter((s) => !s.door).map((s) => (
               <button key={s.id} className={`base-star ${s.go === area ? 'here' : ''}`} disabled={!s.go} style={{ left: `${s.x}%`, top: `${s.y}%`, '--c': s.color } as React.CSSProperties} onClick={() => s.go && go(s.go)}>
                 <i />
                 <b>{t(s.name)}</b>

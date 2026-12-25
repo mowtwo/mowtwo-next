@@ -1,8 +1,9 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import { about, acts, categories, experience, profile, projects, skills } from './src/data/content.ts'
-import { AREAS, PODS, STARS } from './src/base/areas/rules.ts'
-import type { Spot } from './src/base/game.ts'
+import { AREAS, STARS } from './src/base/areas/rules.ts'
+import { PEOPLE } from './src/base/people.ts'
+import { HEROES, type Spot } from './src/base/game.ts'
 import { BASE, BASE_SEO, HOME, SEO } from './src/data/seo.ts'
 import type { Locale } from './src/i18n/types.ts'
 
@@ -213,7 +214,7 @@ function seo(site: string): Plugin {
         <h2>${zh ? '可以去的地方' : 'Places to go'}</h2>
         <ul>${STARS.flatMap((p) => (p.go ? [`<li><h3>${esc(p.name[l])}</h3><p>${esc(p.note[l])}</p><p>${AREAS[p.go].spots.flatMap((x: Spot) => ('say' in x.act ? [esc(x.name[l])] : [])).join(zh ? '、' : ', ')}</p></li>`] : [])).join('')}</ul>
         <h2>${zh ? '可以扮演的角色' : 'Who you can be'}</h2>
-        <ul>${PODS.map((p) => `<li>${esc(p.name[l])}</li>`).join('')}</ul>
+        <ul>${HEROES.map((h) => `<li>${esc(PEOPLE[h].name[l])}</li>`).join('')}</ul>
         <p>${zh ? '这个小世界需要打开 JavaScript 才能玩。' : 'The world itself needs JavaScript.'}</p>
         <p><a href="${HOME[l]}">${zh ? '回到 M2 的主页' : "M2's home page"}</a> · <a href="${BASE[zh ? 'en' : 'zh']}" hreflang="${zh ? 'en' : 'zh-CN'}">${zh ? 'English' : '中文版'}</a></p>
       </main>

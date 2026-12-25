@@ -6,6 +6,7 @@ import { Actor } from '../robot/Actor'
 import { useSkin } from '../robot/store'
 import { ball, box, cone, cyl, type G, Lit, put, Solid, torus } from './areas/shared'
 import type { Game, HeroId } from './game'
+import { PEOPLE, type Person } from './people'
 
 /**
  * The site's own robot, as the companion every one of those games gave you: it flies at your
@@ -17,7 +18,7 @@ const WHITE = '#dcebf2'
 const STEEL = '#8ea5b1'
 /** under every head: a round body with a lamp in the chest */
 const body = (c: string): G[] => [put(ball, c, [0, -1.28, -0.05], [0.56, 0.5, 0.48]), put(cyl, STEEL, [0, -0.86, -0.05], [0.24, 0.2, 0.24]), put(torus(0.2, 0.045), STEEL, [0, -1.24, 0.41])]
-const KITS: Record<HeroId, { still: () => G[]; glow: () => G[]; wing?: (s: 1 | -1) => G[]; spin?: { at: number; build: () => G[] } }> = {
+const KITS: Record<Person['kit'], { still: () => G[]; glow: () => G[]; wing?: (s: 1 | -1) => G[]; spin?: { at: number; build: () => G[] } }> = {
   // hover ring and stubby hands
   tin: {
     still: () => [...body(WHITE), put(torus(0.62, 0.09), '#e07a3a', [0, -1.42, -0.05], 1, [Math.PI / 2, 0, 0]), ...both((s) => [put(ball, WHITE, [s * 0.78, -1.15, 0.12], [0.2, 0.2, 0.2]), put(cyl, STEEL, [s * 0.62, -1.18, 0.04], [0.06, 0.24, 0.06], [0, 0, 1.3])])],
@@ -44,7 +45,7 @@ const KITS: Record<HeroId, { still: () => G[]; glow: () => G[]; wing?: (s: 1 | -
 
 export function Helper({ game, hero, time, at }: { game: Game; hero: HeroId; time: Time; at: RefObject<THREE.Vector3> }) {
   const skin = useSkin()
-  const kit = KITS[hero]
+  const kit = KITS[PEOPLE[hero].kit]
   const wings = useRef<(THREE.Group | null)[]>([])
   const spin = useRef<THREE.Group>(null)
   const v = useRef({ want: new THREE.Vector3(), area: null as unknown, yaw: 0 })

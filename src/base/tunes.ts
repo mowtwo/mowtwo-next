@@ -304,5 +304,5 @@ const city: Song = {
       f#5 - - - d#5 - - -`, { double: 'bell' }),
   },
 }
-export const SONGS: Record<AreaId | 'arcade', Song> = { ship, isle, cards, pets, quay, arena, planet, city, arcade }
+export const SONGS: Record<AreaId | 'arcade', Song> = { ship, room: ship, isle, cards, pets, quay, arena, planet, city, arcade }
 export const tuneFor = (id: AreaId | 'arcade') => new Band(SONGS[id])

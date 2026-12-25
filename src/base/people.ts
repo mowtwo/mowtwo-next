@@ -1,0 +1,26 @@
+import type { L } from '../i18n/types.ts'
+import type { HeroId } from './game.ts'
+
+/** Everyone you can be: what they are called here, what they say when you put them on, and which little body the helper flies with. */
+export type Person = { name: L; say: L; kit: 'tin' | 'mole' | 'elf' | 'nova'; color: string }
+export const PEOPLE: Record<HeroId, Person> = {
+  tin: { name: { en: 'Tin robot', zh: '铁皮机器人' }, say: { en: 'Two whistles from the valve. All set.', zh: '头顶的阀门响两声，准备好了' }, kit: 'tin', color: '#4fb4c4' },
+  mole: { name: { en: 'Mole', zh: '地鼠人' }, say: { en: 'Best view in town: from below.', zh: '最好的风景在地底下' }, kit: 'mole', color: '#ffc93c' },
+  elf: { name: { en: 'Pointy ears', zh: '尖耳朵人' }, say: { en: 'These ears hear class ending three rooms away.', zh: '这对耳朵，隔三间教室都能听到下课铃' }, kit: 'elf', color: '#8a66e0' },
+  nova: { name: { en: 'Cosmic hero', zh: '宇宙英雄' }, say: { en: 'The scarf moves, wind or no wind.', zh: '有没有风，围巾都会飘' }, kit: 'nova', color: '#2f7fe0' },
+  goggles: { name: { en: 'The kid with goggles', zh: '护目镜少年' }, say: { en: 'That summer camp lasted a very long time.', zh: '那年夏令营，过了好久好久' }, kit: 'mole', color: '#ff9a3a' },
+  catcher: { name: { en: 'The kid in the cap', zh: '戴帽子的训练家' }, say: { en: 'Turn the cap round. Now it is serious.', zh: '帽子一转，就要认真了' }, kit: 'elf', color: '#e8322c' },
+  duel: { name: { en: 'The duelist', zh: '决斗者' }, say: { en: 'Hair like that deserves its own card.', zh: '光这个发型就值一张卡' }, kit: 'nova', color: '#c04ad0' },
+  sage: { name: { en: 'Zhuge Liang', zh: '诸葛亮' }, say: { en: 'He looks at the stars before he draws.', zh: '先观星，再摸牌' }, kit: 'elf', color: '#7fd0c0' },
+  rider: { name: { en: 'Masked rider', zh: '假面骑手' }, say: { en: 'Left arm out, turn, and the belt lights up.', zh: '左手一挥，腰带就亮了' }, kit: 'nova', color: '#2f9a5a' },
+  ninja: { name: { en: 'Orange ninja', zh: '橙衣忍者' }, say: { en: 'Arms back, and run.', zh: '双手往后一甩，跑起来' }, kit: 'elf', color: '#ff8a1e' },
+  pirate: { name: { en: 'Straw hat', zh: '草帽船长' }, say: { en: 'Looking for a treasure, and for lunch.', zh: '找宝藏，顺便找肉吃' }, kit: 'mole', color: '#ffcf4a' },
+  fighter: { name: { en: 'Golden fighter', zh: '金发武道家' }, say: { en: 'Five more episodes of shouting to go.', zh: '还要再喊五集' }, kit: 'nova', color: '#ffd23d' },
+  jumper: { name: { en: 'Jumping plumber', zh: '会跳的水管工' }, say: { en: 'Has not fixed a pipe in years.', zh: '好多年没修过水管了' }, kit: 'mole', color: '#e02a26' },
+  sword: { name: { en: 'Forest swordsman', zh: '林间剑士' }, say: { en: 'Came in to break the pots.', zh: '进屋先把罐子砸了' }, kit: 'elf', color: '#4ab06a' },
+  pioneer: { name: { en: 'Pioneer', zh: '拓荒宇航员' }, say: { en: 'Oxygen full. One more trip.', zh: '氧气满格，再跑一趟' }, kit: 'tin', color: '#ff8a4a' },
+  carton: { name: { en: 'Cardboard robot', zh: '纸箱机器人' }, say: { en: 'Afraid of rain. Of nothing else.', zh: '什么都不怕，就怕下雨' }, kit: 'tin', color: '#d8a868' },
+  sheet: { name: { en: 'Somebody in a sheet', zh: '披床单的人' }, say: { en: 'Boo. Mind the shoelaces.', zh: '呜——小心鞋带' }, kit: 'elf', color: '#e8eefc' },
+  frog: { name: { en: 'Mr Frog', zh: '青蛙先生' }, say: { en: 'Good evening. Has anyone seen a fly?', zh: '晚上好，请问有苍蝇吗' }, kit: 'mole', color: '#5ac04a' },
+  cube: { name: { en: 'Square person', zh: '方块人' }, say: { en: 'Punched a tree this morning. It worked.', zh: '早上用手撸了一棵树' }, kit: 'tin', color: '#3ab0b0' },
+}

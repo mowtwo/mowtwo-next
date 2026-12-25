@@ -392,6 +392,48 @@
   width: 46px;
   height: 46px;
 }
+/* who waits by the door */
+.crew-pods {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.crew-all {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.crew-pods button,
+.crew-all button {
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 300;
+  text-align: left;
+  border-bottom: 1px solid color-mix(in srgb, var(--c) 45%, transparent);
+  background: color-mix(in srgb, var(--c) 7%, transparent);
+  transition: background 0.2s ease;
+}
+.crew-pods button {
+  min-height: 74px;
+}
+.crew-pods small {
+  display: block;
+  margin-bottom: 6px;
+  opacity: 0.6;
+}
+.crew-pods button.on {
+  background: color-mix(in srgb, var(--c) 26%, transparent);
+  border-bottom-color: var(--c);
+}
+.crew-all button.on {
+  border-bottom-color: var(--c);
+}
+.crew-all button:disabled {
+  opacity: 0.4;
+}
+.crew-all button:not(:disabled):hover {
+  background: color-mix(in srgb, var(--c) 20%, transparent);
+}
 /* pause: a column of words */
 .base-menu {
   display: flex;

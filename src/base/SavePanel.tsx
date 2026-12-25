@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { useLocale } from '../i18n/context'
-import { PODS, STARS } from './areas/rules'
+import { STARS } from './areas/rules'
+import { PEOPLE } from './people'
 import type { Cloud } from './cloud'
 import { clean, type Save } from './save'
 
@@ -14,7 +15,7 @@ export default function SavePanel({ save, cloud, onImport }: Props) {
   const [sure, setSure] = useState(false)
 
   const line = (s: Save) =>
-    [t(PODS.find((p) => p.hero === s.hero)!.name), t(STARS.find((a) => a.go === s.area)!.name), s.at ? new Date(s.at).toLocaleString(locale === 'zh' ? 'zh-CN' : 'en', { dateStyle: 'medium', timeStyle: 'short' }) : null].filter(Boolean).join(' · ')
+    [t(PEOPLE[s.hero].name), t(STARS.find((a) => a.go === s.area)!.name), s.at ? new Date(s.at).toLocaleString(locale === 'zh' ? 'zh-CN' : 'en', { dateStyle: 'medium', timeStyle: 'short' }) : null].filter(Boolean).join(' · ')
 
   const download = () => {
     const url = URL.createObjectURL(new Blob([JSON.stringify({ ...save, synced: undefined }, null, 2)], { type: 'application/json' }))

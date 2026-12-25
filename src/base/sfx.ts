@@ -15,7 +15,7 @@ const FLOORS: Record<Floor, [number, number, number, number, number]> = {
 }
 export function floorAt(area: AreaId, x: number, z: number): Floor {
   if (area === 'ship') return 'metal'
-  if (area === 'quay') return 'wood'
+  if (area === 'quay' || area === 'room') return 'wood'
   if (area === 'cards') return 'cloth'
   if (area === 'isle') return 'grass'
   if (area === 'city') return x > 4.6 && z < 1.2 ? 'sand' : 'stone'

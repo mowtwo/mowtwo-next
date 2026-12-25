@@ -26,6 +26,21 @@ export function Light({ area }: { area: AreaId }) {
         </Environment>
       </>
     )
+  if (area === 'room')
+    return (
+      <>
+        {/* a dressing room before the show: warm bulbs, everything else in the dark */}
+        <hemisphereLight args={['#ffe2c4', '#3a2a3c', 1.25]} />
+        <Sun at={[4, 11, 8]} power={1.7} color="#ffe6c8" reach={15} />
+        <pointLight position={[-6, 3, -3]} color="#ffb870" intensity={26} distance={9} />
+        <pointLight position={[6, 3, -3]} color="#ff9ab0" intensity={26} distance={9} />
+        <pointLight position={[0, 2.4, 0.6]} color="#7ad8ff" intensity={14} distance={6} />
+        <Environment key="room" resolution={128} frames={1} environmentIntensity={0.45}>
+          <Lightformer form="rect" intensity={3} color="#ffdcb0" position={[0, 4, 3]} scale={[9, 1, 1]} target={[0, 0, 0]} />
+          <Lightformer form="rect" intensity={1.8} color="#ff9ac0" position={[-5, 1, 2]} scale={[1, 4, 1]} target={[0, 0, 0]} />
+        </Environment>
+      </>
+    )
   if (area === 'pets')
     return (
       <>

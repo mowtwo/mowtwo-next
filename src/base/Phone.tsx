@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useLocale } from '../i18n/context'
 import type { L } from '../i18n/types'
-import { PODS } from './areas/rules'
-import type { AreaId, HeroId, PetId } from './game'
+import { type AreaId, type HeroId, HEROES, type PetId } from './game'
+import { PEOPLE } from './people'
 import { errands, type Life, MOONS } from './life'
 import { HOUSE, KITS } from './planet'
 import './phone.css'
@@ -118,8 +118,8 @@ export function Phone(p: Props) {
               )}
               {app === 'swap' && (
                 <Rows>
-                  {PODS.map((h) => (
-                    <button key={h.hero} className={p.hero === h.hero ? 'on' : ''} disabled={p.hero === h.hero} onClick={() => p.onSwap(h.hero)}><b>{t(h.name)}</b><small>{p.hero === h.hero ? t({ en: 'This is you', zh: '就是你' }) : t({ en: 'Somewhere else, busy', zh: '在别的地方忙着' })}</small></button>
+                  {HEROES.map((h) => (
+                    <button key={h} className={p.hero === h ? 'on' : ''} disabled={p.hero === h} onClick={() => p.onSwap(h)}><b>{t(PEOPLE[h].name)}</b><small>{p.hero === h ? t({ en: 'This is you', zh: '就是你' }) : t({ en: 'Somewhere else, busy', zh: '在别的地方忙着' })}</small></button>
                   ))}
                 </Rows>
               )}

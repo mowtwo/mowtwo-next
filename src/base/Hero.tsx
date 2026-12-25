@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { block, eye, type G, hull, pair, plate, prism, put, solid, star, type V3 } from './shape'
 import { FORMS } from './forms'
 import type { FormId, HeroId } from './game'
+import { MORE } from './people3d'
 
 /**
  * Four people to be, about 1.5 tall, facing +Z. Silhouettes and colours follow the web games
@@ -13,6 +14,7 @@ import type { FormId, HeroId } from './game'
 export type Look = { body: G[]; head: G[]; glow: G[]; glowColor: V3; arm: (s: 1 | -1) => G[]; leg: (s: 1 | -1) => G[]; headY: number; armAt: V3; legX: number }
 const BLACK = '#0b0f18'
 const LOOKS: Record<HeroId, () => Look> = {
+  ...MORE,
   // a tin pot of a robot: the body is the head, a bolted porthole is the face, a valve sits on top
   tin: () => ({
     headY: 0.42, armAt: [0.47, 0.78, 0], legX: 0.18, glowColor: [0.9, 2.3, 2.5],
@@ -122,6 +124,22 @@ function parts(id: HeroId | FormId) {
 }
 export const skin = new THREE.MeshPhysicalMaterial({ emissive: '#ffffff', emissiveIntensity: 0, vertexColors: true, metalness: 0.3, roughness: 0.32, clearcoat: 0.7, clearcoatRoughness: 0.22, side: THREE.DoubleSide })
 
+/** somebody standing still, in two pieces: a room full of them costs little */
+const still = new Map<HeroId, { solid: G; glow: G; color: V3 }>()
+export function statue(id: HeroId) {
+  let s = still.get(id)
+  if (!s) {
+    const { look, body, head, glow, arms, legs } = parts(id)
+    const at = (g: G, x: number, y: number, z: number, tilt = 0) => g.clone().rotateZ(tilt).translate(x, y, z)
+    s = {
+      solid: mergeGeometries([body, at(head, 0, look.headY, 0), ...arms.map((g, i) => at(g, look.armAt[0] * (i ? -1 : 1), look.armAt[1], look.armAt[2], (i ? -1 : 1) * 0.14)), ...legs.map((g, i) => at(g, look.legX * (i ? -1 : 1), LEG_Y, 0))]),
+      glow: at(glow, 0, look.headY, 0),
+      color: look.glowColor,
+    }
+    still.set(id, s)
+  }
+  return s
+}
 export type Pose = { pace: number; /** hidden in first person */ show?: boolean; /** 0 … 4: legs, body, arms, head snap on one after the other */ built?: number }
 export function Hero({ id, pose }: { id: HeroId | FormId; pose: (root: THREE.Group, t: number) => Pose }) {
   const root = useRef<THREE.Group>(null)

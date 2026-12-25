@@ -42,6 +42,8 @@ export class Game {
   look = { yaw: Math.PI, pitch: 0.18, zoom: 4.2 }
   /** held keys or joystick, camera-relative: x right, y forward */
   stick = { x: 0, y: 0 }
+  /** the stick is held by a thumb, not by keys */
+  thumb = false
   path: [number, number][] = []
   goal: Spot | null = null
   near: Spot | null = null
@@ -148,6 +150,8 @@ export class Game {
     let [vx, vz] = [0, 0]
     const { x: sx, y: sy } = this.stick
     if (!this.busy && (sx || sy)) {
+      // walking with a thumb, the view comes round by itself: one hand is enough
+      if (this.thumb && this.view !== 'classic') this.look.yaw -= sx * dt * (this.view === 'third' ? 1.3 : 1)
       this.path = []
       this.goal = null
       // forward is where the camera looks; in the classic view that is always "up"

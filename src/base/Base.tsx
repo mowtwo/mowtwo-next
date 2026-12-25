@@ -206,19 +206,61 @@ function You({ game, hero, pet }: { game: Game; hero: HeroId; pet: PetId | null 
   )
 }
 
-/** mouse and touch on the picture itself */
-function Hands({ game, onUse, pal, onPal }: { game: Game; onUse: () => void; pal: React.RefObject<THREE.Vector3>; onPal: () => void }) {
+/**
+ * Mouse and touch on the picture itself. By touch it is two thumbs: one that lands on the left
+ * walks, any other looks around, both at once. A tap without moving still means "go there".
+ */
+type HandsProps = { game: Game; onUse: () => void; pal: React.RefObject<THREE.Vector3>; onPal: () => void; stick: RefObject<HTMLDivElement | null>; onTouch: () => void }
+function Hands({ game, onUse, pal, onPal, stick, onTouch }: HandsProps) {
   const { gl, camera, size } = useThree()
-  const st = useRef({ camera, size, onUse, onPal })
+  const st = useRef({ camera, size, onUse, onPal, onTouch })
   useEffect(() => {
-    st.current = { camera, size, onUse, onPal }
+    st.current = { camera, size, onUse, onPal, onTouch }
   })
   useEffect(() => {
     const el = gl.domElement
     const ray = new THREE.Raycaster()
     const [ndc, hit, tmp] = [new THREE.Vector2(), new THREE.Vector3(), new THREE.Vector3()]
     const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0))
-    let press: { id: number; x: number; y: number; lx: number; ly: number; moved: boolean } | null = null
+    type Press = { id: number; x: number; y: number; lx: number; ly: number; moved: boolean }
+    let press: Press | null = null
+    let walk: Press | null = null
+    const show = (x: number, y: number) => {
+      const s = stick.current
+      if (!s || !walk) return
+      const r = el.getBoundingClientRect()
+      s.classList.add('on')
+      s.style.left = `${walk.x - r.left}px`
+      s.style.top = `${walk.y - r.top}px`
+      ;(s.firstElementChild as HTMLElement).style.transform = `translate(${x * REACH}px, ${y * REACH}px)`
+    }
+    const steer = (e: PointerEvent) => {
+      if (!walk) return
+      let [dx, dy] = [e.clientX - walk.x, e.clientY - walk.y]
+      const l = Math.hypot(dx, dy)
+      if (!walk.moved && l < 9) return
+      walk.moved = true
+      if (l > REACH) {
+        // the ring comes along, so turning back is felt at once
+        walk.x += dx * (1 - REACH / l)
+        walk.y += dy * (1 - REACH / l)
+        dx *= REACH / l
+        dy *= REACH / l
+      }
+      const [x, y] = [dx / REACH, dy / REACH]
+      show(x, y)
+      game.stick = Math.hypot(x, y) < 0.18 ? { x: 0, y: 0 } : { x, y: -y }
+    }
+    const rest = () => {
+      walk = null
+      game.stick = { x: 0, y: 0 }
+      game.thumb = false
+      const s = stick.current
+      if (!s) return
+      s.classList.remove('on')
+      s.style.left = s.style.top = ''
+      ;(s.firstElementChild as HTMLElement).style.transform = ''
+    }
     const turn = (dx: number, dy: number, k: number) => {
       game.look.yaw -= dx * k
       game.look.pitch = THREE.MathUtils.clamp(game.look.pitch + dy * k, game.view === 'first' ? -1.2 : -0.25, 1.2)
@@ -246,11 +288,23 @@ function Hands({ game, onUse, pal, onPal }: { game: Game; onUse: () => void; pal
       return { friend, ground: ground && ground.distanceTo(cam.position) < 60 ? ([ground.x - ox, ground.z - oz] as const) : null, spot: best }
     }
     const down = (e: PointerEvent) => {
-      if (game.busy || press) return
+      if (e.pointerType === 'touch') st.current.onTouch()
+      if (game.busy) return
+      if (e.pointerType === 'touch' && !walk) {
+        const r = el.getBoundingClientRect()
+        // from above there is nothing to look around at: the whole picture is the stick
+        if (game.view === 'classic' || (e.clientX - r.left < r.width * 0.5 && e.clientY - r.top > r.height * 0.25)) {
+          walk = { id: e.pointerId, x: e.clientX, y: e.clientY, lx: 0, ly: 0, moved: false }
+          game.thumb = true
+          return
+        }
+      }
+      if (press) return
       press = { id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, moved: false }
     }
     const move = (e: PointerEvent) => {
       if (document.pointerLockElement === el) return void (!game.busy && turn(e.movementX, e.movementY, 0.0024))
+      if (walk?.id === e.pointerId) return steer(e)
       if (!press || press.id !== e.pointerId) {
         if (e.pointerType === 'mouse' && e.target === el) el.style.cursor = !game.busy && pick(e.clientX, e.clientY).spot ? 'pointer' : game.view === 'classic' ? 'default' : 'grab'
         return
@@ -261,9 +315,14 @@ function Hands({ game, onUse, pal, onPal }: { game: Game; onUse: () => void; pal
       press.ly = e.clientY
     }
     const up = (e: PointerEvent) => {
-      if (!press || press.id !== e.pointerId) return
-      const tap = !press.moved
-      press = null
+      let tap: boolean
+      if (walk?.id === e.pointerId) {
+        tap = !walk.moved
+        rest()
+      } else if (press?.id === e.pointerId) {
+        tap = !press.moved
+        press = null
+      } else return
       if (!tap || e.type === 'pointercancel' || game.busy) return
       if (document.pointerLockElement === el) return st.current.onUse()
       const { ground, spot, friend } = pick(e.clientX, e.clientY)
@@ -288,9 +347,10 @@ function Hands({ game, onUse, pal, onPal }: { game: Game; onUse: () => void; pal
       window.removeEventListener('pointerup', up)
       window.removeEventListener('pointercancel', up)
       el.removeEventListener('wheel', wheel)
+      rest()
       if (document.pointerLockElement === el) document.exitPointerLock()
     }
-  }, [gl, game, pal])
+  }, [gl, game, pal, stick])
   return null
 }
 
@@ -318,29 +378,13 @@ class Guard extends Component<{ onFail: () => void; children: ReactNode }, { fai
   }
 }
 
-function Stick({ game }: { game: Game }) {
-  const [knob, setKnob] = useState({ x: 0, y: 0 })
-  const move = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
-    const r = e.currentTarget.getBoundingClientRect()
-    let [x, y] = [(e.clientX - r.left - r.width / 2) / (r.width / 2), (e.clientY - r.top - r.height / 2) / (r.height / 2)]
-    const l = Math.max(1, Math.hypot(x, y))
-    x /= l
-    y /= l
-    setKnob({ x, y })
-    game.stick = Math.hypot(x, y) < 0.18 ? { x: 0, y: 0 } : { x, y: -y }
-  }
-  const end = () => {
-    setKnob({ x: 0, y: 0 })
-    game.stick = { x: 0, y: 0 }
-  }
-  useEffect(() => () => void (game.stick = { x: 0, y: 0 }), [game])
-  return (
-    <div className="base-stick" onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); move(e) }} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
-      <i style={{ transform: `translate(${knob.x * 34}px, ${knob.y * 34}px)` }} />
-    </div>
-  )
-}
+/** the walking stick: rests at the bottom left, jumps to wherever the thumb lands. `Hands` moves it. */
+const REACH = 52
+const Stick = ({ at }: { at: RefObject<HTMLDivElement | null> }) => (
+  <div ref={at} className="base-stick" aria-hidden>
+    <i />
+  </div>
+)
 
 const MOVES: Record<string, [number, number]> = { KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] }
 const HELPER: L = { en: 'M2, your helper', zh: '助手 M2' }
@@ -382,9 +426,11 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const [ready, setReady] = useState(false)
   const [muted, setMuted] = useState(first.muted)
   const [hint, setHint] = useState(true)
-  const [touch] = useState(coarse)
+  const [touch, setTouch] = useState(coarse)
   const [dpr, setDpr] = useState(() => (touch ? 1.5 : 1.75))
   const tag = useRef<HTMLButtonElement>(null)
+  const stick = useRef<HTMLDivElement>(null)
+  const onTouch = useCallback(() => setTouch(true), [])
   const time = useRef(0)
   const music = useRef<{ tune: ReturnType<typeof tuneFor>; from: number } | null>(null)
   const pal = useRef(new THREE.Vector3())
@@ -551,7 +597,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   }, [])
 
   const tips: Record<View, L> = touch
-    ? { classic: { en: 'Tap where you want to go', zh: '点哪里，走到哪里' }, third: { en: 'Stick to walk, drag to look', zh: '左边摇杆走路，拖动画面转视角' }, first: { en: 'Stick to walk, drag to look', zh: '左边摇杆走路，拖动画面转视角' } }
+    ? { classic: { en: 'Drag to walk, or tap a place', zh: '按住拖动走路，也可以点一下过去' }, third: { en: 'Left thumb walks, right thumb looks', zh: '左手拖动走路，右手拖动转视角' }, first: { en: 'Left thumb walks, right thumb looks', zh: '左手拖动走路，右手拖动转视角' } }
     : { classic: { en: 'Click to walk · V changes the view', zh: '点地面走过去 · 按 V 换视角' }, third: { en: 'WASD to walk · drag to look · E to use', zh: 'WASD 走路 · 拖动转视角 · E 互动' }, first: { en: 'Click to look with the mouse · WASD · E · Esc frees the mouse', zh: '点一下画面用鼠标看 · WASD 走路 · E 互动 · Esc 放开鼠标' } }
 
   return (
@@ -574,7 +620,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
           </Suspense>
           <Marks game={game} />
           <Target game={game} />
-          <Hands game={game} onUse={() => act(game.near)} pal={pal} onPal={chat} />
+          <Hands game={game} onUse={() => act(game.near)} pal={pal} onPal={chat} stick={stick} onTouch={onTouch} />
           <EffectComposer multisampling={touch ? 2 : 4}>
             <Bloom mipmapBlur luminanceThreshold={1} luminanceSmoothing={0.15} intensity={0.7} radius={0.62} />
           </EffectComposer>
@@ -618,7 +664,16 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
           <span>{t(pet && near.id === pet ? { en: 'Let it stay here', zh: '让它留在这里' } : near.name)}</span>
         </button>
       )}
-      {touch && view !== 'classic' && !map && !talk && <Stick game={game} />}
+      {touch && !map && !talk && !about && !warp && (
+        <>
+          <Stick at={stick} />
+          {near && (
+            <button className="base-act" aria-label={t(near.name)} onClick={() => act(near)}>
+              <Icon d="M9 11.500V5.2a1.6 1.6 0 0 1 3.2 0V10l4.900 1.1a2.2 2.2 0 0 1 1.7 2.5L18 18.5a3 3 0 0 1-3 2.5h-2.6a3 3 0 0 1-2.3-1.1L5.600 14.5a1.5 1.5 0 0 1 2.2-2Z" />
+            </button>
+          )}
+        </>
+      )}
 
       {talk && (
         <div className="base-talk" onClick={talk.href ? undefined : next}>

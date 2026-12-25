@@ -33,7 +33,7 @@ export const BASE_SEO: Record<Locale, { title: string; description: string; h1: 
     how: [
       'Three views of the same world: from above like an old web game, third person, or first person. Switch at the top right, or press V.',
       'Computer: click the ground to walk, or use WASD. E uses what is in front of you, M opens the star map, H asks the helper.',
-      'Phone: tap where you want to go. In third and first person, walk with the stick and drag the picture to look around.',
+      'Phone: drag with your left thumb to walk, in every view. In third and first person your right thumb looks around. The round button at the right uses what is in front of you, and tapping a place walks you there.',
       'On the island, one of three small partners can come along with you.',
     ],
   },
@@ -48,7 +48,7 @@ export const BASE_SEO: Record<Locale, { title: string; description: string; h1: 
     how: [
       '同一个世界有三种视角：像老网页游戏那样俯视、第三人称、第一人称。在右上角切换，或者按 V。',
       '电脑：点地面走过去，也可以用 WASD。E 互动，M 打开星图，H 问助手。',
-      '手机：点哪里就走到哪里。第三人称和第一人称用左边的摇杆走路，拖动画面转视角。',
+      '手机：左手拇指按住拖动就能走路，三种视角都一样；第三人称和第一人称用右手拖动转视角。走近东西时按右下角的圆钮互动，点一下地面也能走过去。',
       '小岛上有三只小伙伴，可以选一只带走。',
     ],
   },

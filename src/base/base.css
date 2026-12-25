@@ -207,18 +207,57 @@
 }
 .base-stick {
   position: absolute;
-  left: calc(26px + env(safe-area-inset-left));
-  bottom: calc(96px + env(safe-area-inset-bottom));
+  left: calc(92px + env(safe-area-inset-left));
+  top: calc(100% - 138px - env(safe-area-inset-bottom));
   display: grid;
   place-items: center;
+  box-sizing: border-box;
   width: 124px;
   height: 124px;
+  margin: -62px;
   border-radius: 50%;
-  touch-action: none;
+  pointer-events: none;
   color: var(--hud);
   border: 1px solid;
-  opacity: 0.7;
+  opacity: 0.5;
   filter: drop-shadow(0 0 2px var(--ink));
+  transition: opacity 0.2s ease;
+}
+.base-stick.on {
+  opacity: 1;
+}
+/* what the right thumb presses; the name of the thing hangs in the scene */
+.base .base-act {
+  position: absolute;
+  right: calc(34px + env(safe-area-inset-right));
+  bottom: calc(100px + env(safe-area-inset-bottom));
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  padding: 0;
+  border: 1px solid;
+  border-radius: 50%;
+  color: var(--hud);
+  background: radial-gradient(circle, var(--ink), transparent 74%);
+  filter: drop-shadow(0 0 2px var(--ink));
+  touch-action: manipulation;
+  animation: fadeIn 0.2s ease both;
+}
+.base .base-act:active {
+  background: color-mix(in srgb, var(--hud), transparent 60%);
+}
+.base-act svg {
+  width: 28px;
+  height: 28px;
+}
+@media (max-height: 480px) {
+  .base-stick {
+    top: calc(100% - 92px - env(safe-area-inset-bottom));
+  }
+  .base .base-act {
+    bottom: calc(48px + env(safe-area-inset-bottom));
+  }
 }
 .base-stick i {
   box-sizing: border-box;

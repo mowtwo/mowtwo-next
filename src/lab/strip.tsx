@@ -1,5 +1,5 @@
 /**
- * Renders the blog's pictures of the robots (scripts/blog-robots.mjs drives this page):
+ * Renders the blog's pictures of the robots. Open /lab.html?strip in a browser and save the canvases:
  *   /lab.html?strip            one robot; window.shot(id, k) poses it, k: 0 in pieces → 1 assembled, eyes lit
  *   /lab.html?strip=family     all four, for the index
  */

@@ -30,7 +30,7 @@ export type FormId = (typeof CHANGES)[number]
 export const MORPH = 3.4
 export type PetId = 'leaf' | 'ember' | 'drop' | 'fox' | 'dino' | 'volt' | 'lumi' | 'tiger' | 'orbit' | 'wyrm' | 'mage'
 export const PETS: PetId[] = ['leaf', 'ember', 'drop', 'fox', 'dino', 'volt', 'lumi', 'tiger', 'orbit', 'wyrm', 'mage']
-export type AreaId = 'stadium' | 'ship' | 'room' | 'isle' | 'quay' | 'cards' | 'pets' | 'arena' | 'planet' | 'city' | 'gold' | 'peak' | 'dorm' | 'dorm4' | 'lesson' | 'canteen' | 'library' | 'b117' | 'castle' | 'hat' | 'tent' | 'cafe' | 'lab' | 'couch' | 'den' | 'dark' | 'street' | 'side' | 'road' | 'deep' | 'toys' | 'fairy'
+export type AreaId = 'foot' | 'stadium' | 'ship' | 'room' | 'isle' | 'quay' | 'cards' | 'pets' | 'arena' | 'planet' | 'city' | 'gold' | 'peak' | 'dorm' | 'dorm4' | 'lesson' | 'canteen' | 'library' | 'b117' | 'castle' | 'hat' | 'tent' | 'cafe' | 'lab' | 'couch' | 'den' | 'dark' | 'street' | 'side' | 'road' | 'deep' | 'toys' | 'fairy'
 /** the big cards you can turn over */
 export type CardId = 'crescent' | 'plumes' | 'wyrm' | 'mage'
 export type Act = { map: true } | { match: import('./play/sports.ts').Sport } | { /** conduct whoever stands there */ sing: true } | { hero: HeroId } | { say: L[]; then?: AreaId } | { draw: L[]; /** one of the cards you can carry, while there are any left */ pack?: true } | { summon: CardId } | { grow: L[] } | { go: AreaId } | { fly: AreaId } | { pet: PetId } | { href: string; /** what it is, before you go */ about?: L } | { play: true } | { weather: true } | { bed: number } | { errands: L[] } | { fish: true } | { pot: true } | { shake: L[] } | { shop: L[] } | { moon: string } | { cap: true } | { form: FormId } | { loot: true } | { moo: true } | { poke: string } | { ore: number } | { kit: L[] } | { ride: true } | { launch: true } | { reel: true } | { suit: true } | { bench: true } | { duel: string } | { swap: true } | { build: L[] } | { raise: true } | { tour: L[]; sees: Close[] } | { combine: true } | { crew: true } | { gift: L[] } | { charm: L[] } | { clash: true } | { meteor: true } | { same: true } | { /** sit down to a game: see play/Table */ table: 'trio' | 'xiangqi' | 'go' }
@@ -275,8 +275,12 @@ export class Game {
     this.enter(area)
   }
   enter(area: AreaRules) {
+    const from = this.area?.id
     this.area = area
-    const [x, z, yaw] = area.spawn
+    let [x, z, yaw] = area.spawn
+    // a big place: come out of the door you went in by
+    const door = area.id === 'peak' || area.id === 'foot' ? area.spots.find((s) => from !== area.id && 'go' in s.act && s.act.go === from && s.id !== 'home') : null
+    if (door) { const a = door.at; [x, z, yaw] = [door.x, door.z, a ? Math.atan2(door.x - a.x, door.z - a.z) : Math.PI] }
     this.side.begin()
     if (area.deep) this.sea = new Deep()
     if (area.drive) this.race = Object.assign(new Race(), { car: this.race.car, beaten: this.race.beaten })

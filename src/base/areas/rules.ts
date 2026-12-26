@@ -19,7 +19,7 @@ import { PIER_BLOCKS, PIER_SPOTS } from '../pier.ts'
 import { canteen } from '../canteen.ts'
 import { lesson } from '../lesson.ts'
 import { library } from '../library.ts'
-import { peak } from '../peak.ts'
+import { foot, peak } from '../peak.ts'
 import { stadium } from '../stadium.ts'
 import { MOOR_BLOCKS } from '../stones.ts'
 import { PEOPLE } from '../people.ts'
@@ -146,7 +146,7 @@ const isle: AreaRules = {
     { id: 'home', x: 0, z: 8.6, r: 0.9, h: 2.2, name: { en: 'Back to the ship', zh: '回飞船' }, act: { go: 'ship' } },
     { id: 'vane', x: -1.9, z: 6, r: 0.5, h: 2.6, name: { en: 'Turn the weather vane', zh: '转一下风向标' }, act: { weather: true }, at: { x: -1.9, z: 5.3, w: 0.4, d: 0.4, h: 2.3 } },
     // the way up: nobody looks behind the castle
-    { id: 'path', x: 2.4, z: -9.75, r: 0.5, h: 1.5, name: { en: 'Steps in the mist', zh: '雾里的石阶' }, quiet: true, see: { look: [4.4, 0.8, -9.7], eye: [0.4, 1.9, -10.3] }, act: { say: [{ en: 'Steps nobody swept, with a carp painted on them. They go up, and keep going up.', zh: '几级没人扫的石阶，上面画着一条锦鲤。它一直往上游，看不到头。' }, { en: 'This is a school of mysteries on a high mountain.', zh: '这是一座在高山上的神秘学府。' }], then: 'peak' } },
+    { id: 'path', x: 2.4, z: -9.75, r: 0.5, h: 1.5, name: { en: 'Steps in the mist', zh: '雾里的石阶' }, quiet: true, see: { look: [4.4, 0.8, -9.7], eye: [0.4, 1.9, -10.3] }, act: { say: [{ en: 'Steps nobody swept, with a carp painted on them. They go up, and keep going up.', zh: '几级没人扫的石阶，上面画着一条锦鲤。它一直往上游，看不到头。' }, { en: 'This is a school of mysteries on a high mountain.', zh: '这是一座在高山上的神秘学府。' }], then: 'foot' } },
     enter(say('castle', 0, -5.7, 0.6, 2.4, { en: 'Castle gate', zh: '城堡大门' }, { en: 'Magic class starts at eight. Brooms go in the rack, owls stay outside.', zh: '魔法课八点开始。扫帚放架子上，猫头鹰不许进教室。' }), 'castle'),
     say('elf', 2.2, -3.6, 0.7, 2.3, { en: 'Pointy ears', zh: '尖耳朵人' }, { en: 'I learned one spell this term. It makes homework longer.', zh: '我这学期只学会一个咒语，效果是让作业变多。' }),
     enter(say('envoy', -2.7, -3.8, 0.55, 2.2, { en: 'Somebody in a pink hood', zh: '披粉斗篷的人' }, { en: 'Shh. I come from the mysterious Castle Slack.', zh: '嘘——我来自神秘的摸仙堡。' }, { en: 'No alarm clocks there and no morning meetings. We are looking for somebody who will dance in public.', zh: '那里没有闹钟，也没有晨会。女王在找一个敢当众跳舞的人。' }, { en: 'You looked round. That makes it you.', zh: '你刚才回头了，那就是你了。跟我走。' }), 'fairy'),
@@ -446,7 +446,7 @@ const gold: AreaRules = {
     enter(say('home6', VILLAS[1].x, -0.3, 0.55, 2.8, { en: 'The house next door', zh: '隔壁那家' }, { en: 'Also five people and a sofa. They say it is a coincidence. There is a chicken in the hall.', zh: '也是一家人加一张沙发，他们说纯属巧合。玄关里站着一只公鸡。' }), 'den'),
   ],
 }
-export const AREAS: Record<AreaId, AreaRules> = withTables({ stadium, ship, room, isle, quay, cards, pets, arena, planet, city, gold, peak, dorm, dorm4, lesson, canteen, library, b117, dark, street, side, road, deep, toys, fairy: fairyRules, ...ROOMS })
+export const AREAS: Record<AreaId, AreaRules> = withTables({ stadium, ship, room, isle, quay, cards, pets, arena, planet, city, gold, peak, foot, dorm, dorm4, lesson, canteen, library, b117, dark, street, side, road, deep, toys, fairy: fairyRules, ...ROOMS })
 
 /** the star map; without `go` the gate is still being built */
 export const STARS: { id: string; go?: AreaId; /** through a door, not through the gate */ door?: true; /** never mentioned: you find it yourself */ secret?: true; x: number; y: number; color: string; name: L; note: L }[] = [
@@ -462,6 +462,7 @@ export const STARS: { id: string; go?: AreaId; /** through a door, not through t
   { id: 'heroes', go: 'city', x: 66, y: 78, color: '#ff5a6a', name: { en: 'City of heroes', zh: '英雄之城' }, note: { en: 'A belt, a light, five marks', zh: '腰带、光和五个圈' } },
   { id: 'gold', go: 'gold', x: 30, y: 56, color: '#ffd84a', name: { en: 'Yellow Town', zh: '黄澄澄小镇' }, note: { en: 'Everybody here is yellow', zh: '全镇都是黄的' } },
   { id: 'peak', go: 'peak', door: true, secret: true, x: 0, y: 0, color: '#ffb86a', name: { en: 'The school in the clouds', zh: '高山上的神秘学府' }, note: { en: 'Lessons have started. So has the queue for lunch', zh: '已经开学了，食堂也开了' } },
+  { id: 'foot', go: 'foot', door: true, secret: true, x: 0, y: 0, color: '#9ad0a8', name: { en: 'The foot of the mountain', zh: '神秘学府的山脚下' }, note: { en: '256 steps up. You can see it all from here', zh: '抬头能看见整座学校，还有 256 级台阶' } },
   { id: 'dorm', go: 'dorm', door: true, secret: true, x: 0, y: 0, color: '#ffb86a', name: { en: 'East dormitory', zh: '东区宿舍' }, note: { en: 'Fifth floor. 501, 502 and 505 are open', zh: '五楼，501、502、505 开着门' } },
   { id: 'dorm4', go: 'dorm4', door: true, secret: true, x: 0, y: 0, color: '#7ab8d0', name: { en: 'East dormitory', zh: '东区宿舍' }, note: { en: 'Fourth floor. Mind the water', zh: '四楼，小心地滑' } },
   { id: 'lesson', go: 'lesson', door: true, secret: true, x: 0, y: 0, color: '#9ad0a8', name: { en: 'First teaching building', zh: '第一教学楼' }, note: { en: 'Room 101 is still going', zh: '101 还在拖堂' } },

@@ -77,7 +77,7 @@ import { MATES } from './dorm'
 import { DINERS } from './canteen'
 import { PUPILS } from './lesson'
 import { READERS } from './library'
-import { CAMPUS } from './peak'
+import { CAMPUS, LOWS } from './peak'
 import { COURTS, FANS } from './stadium'
 import { Run } from './play/run'
 import { Door, type DoorKind, doorOf } from './Door'
@@ -111,6 +111,7 @@ const Gold = lazy(() => import('./areas/Gold'))
 const Fairy = lazy(() => import('./areas/Fairy'))
 const Toys = lazy(() => import('./areas/Toys'))
 const Peak = lazy(() => import('./areas/Peak'))
+const Foot = lazy(() => import('./areas/Foot'))
 const Lesson = lazy(() => import('./areas/Lesson'))
 const Canteen = lazy(() => import('./areas/Canteen'))
 const Library = lazy(() => import('./areas/Library'))
@@ -811,8 +812,12 @@ const GUIDE: Record<AreaId, L[]> = {
   library: [{ en: 'Keep your voice down. One of the books is on a chain.', zh: '小声一点。左边角落锁着一本会动的书。' }],
   lesson: [{ en: 'Room 101 on the left, computers on the right. Mind the back window.', zh: '左边是 101 教室，右边是机房。小心后门那块玻璃。' }],
   dorm4: [{ en: 'Nothing to see here but water. Back up you go.', zh: '四楼除了水什么都没有，回楼上吧。' }],
+  foot: [
+    { en: 'You found it. It is not on the star map. The steps go all the way up.', zh: '居然被你找到了，它不在星图上。沿着台阶一直往上爬就是学校。' },
+    { en: 'Stand in the road and look up: that is the whole school.', zh: '站在路中间抬头看，整座学校都在山上。' },
+  ],
   peak: [
-    { en: 'You found it. It is not on the star map. The teaching building is straight ahead, the dormitory on the right.', zh: '居然被你找到了，它不在星图上。正前方是教学楼，右边是东区宿舍。' },
+    { en: 'Gate, pond, library: one straight line. Teaching on the left, the field on the right, the east dormitory at the far side.', zh: '校门、水池、图书馆在一条直线上。左边是教学楼，右边是操场，最东边是东区宿舍。' },
     { en: 'Look down the stairs. Then think of doing that with a suitcase.', zh: '去台阶口往下看一眼，再想想拖着行李箱走上来。' },
   ],
   planet: [
@@ -907,7 +912,7 @@ function Shutter({ at }: { at: RefObject<() => string | null> }) {
   }, [at, gl, advance, clock])
   return null
 }
-const OUTSIDE: AreaId[] = ['isle', 'pets', 'quay', 'gold', 'peak', 'toys']
+const OUTSIDE: AreaId[] = ['isle', 'pets', 'quay', 'gold', 'peak', 'foot', 'toys']
 /** some shapes need no propeller */
 /** which of the things in the way stand higher than you fly */
 function survey(game: Game, world: THREE.Object3D) {
@@ -947,6 +952,7 @@ installSeeThrough()
 const CASTS: Partial<Record<AreaId, { who: Folk[]; all: L }>> = {
   gold: { who: FOLK, all: { en: 'You know the whole town now. You look a little yellow yourself', zh: '全镇的人你都认识了。你看着也有点黄了' } },
   peak: { who: CAMPUS, all: { en: 'You know everybody in the yard. The guard still wants to know who you are', zh: '校园里的人你都认识了，但保安大爷还是要问你是谁' } },
+  foot: { who: LOWS, all: { en: 'You know everybody at the bottom. Now the steps', zh: '山脚下的人你都认识了，剩下的就是爬台阶' } },
   stadium: { who: FANS, all: { en: 'You know everybody at the stadium. Lifelong free entry, which it was anyway', zh: '体育场的人你都认识了，送你终身免费入场（本来就免费）' } },
   canteen: { who: DINERS, all: { en: 'You know everybody at lunch. The aunt gives you one more piece', zh: '食堂的人你都认识了，阿姨又给你加了一块肉' } },
   library: { who: READERS, all: { en: 'You have met every reader. Shh', zh: '图书馆的人你都认识了。嘘——' } },
@@ -1103,6 +1109,14 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     else if (sec) hushing.current = window.setTimeout(back, sec * 1000)
   }, [])
 
+  // the first thing you do at the foot of a mountain is look up
+  useEffect(() => {
+    if (area !== 'foot' || !ready) return
+    const up = closeOf(game.area, game.area.spots.find((s) => s.id === 'up')!)
+    game.close = up
+    const t = setTimeout(() => { if (game.close === up) game.close = null }, 4200)
+    return () => clearTimeout(t)
+  }, [area, ready, game])
   useEffect(() => {
     game.busy = map || warp || !!about || !!talk || playing || changing || !!reel || !!duel || singing
     if (!talk && !playing && !changing && !reel && !duel && !singing) game.close = null
@@ -2365,6 +2379,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
             {area === 'planet' && <Planet game={game} kit={life.kit} cubes={life.cubes} gauge={gauge} />}
             {area === 'gold' && <Gold game={game} />}
             {area === 'peak' && <Peak game={game} />}
+            {area === 'foot' && <Foot game={game} />}
             {area === 'dorm' && <Dorm game={game} />}
             {area === 'dorm4' && <Dorm game={game} floor={4} />}
             {area === 'lesson' && <Lesson game={game} />}

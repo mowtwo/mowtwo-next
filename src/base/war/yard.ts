@@ -19,7 +19,7 @@ export const TUB: [number, number] = [-4.2, 32]
 /** the valley under glass, the little kitchen, and a chest freezer that goes down a long way */
 export const VALE: [number, number] = [-9.4, 31.4]
 export const COOK: [number, number] = [9.4, 31.4]
-export const CHILL: [number, number] = [13.2, 33.6]
+export const CHILL: [number, number] = [0, 35.1]
 export const hallBlocks: Block[] = [
   { x: VALE[0], z: VALE[1], w: 2.4, d: 1.4 }, { x: COOK[0], z: COOK[1], w: 2.4, d: 1.4 }, { x: CHILL[0], z: CHILL[1], w: 1.7, d: 1.1 },
   ...GATES.flatMap(([, x, z]) => [{ x: x - 1.75, z: z - 0.7, w: 0.6, d: 0.6 }, { x: x + 1.75, z: z - 0.7, w: 0.6, d: 0.6 }]),
@@ -33,6 +33,6 @@ export const hallSpots: Spot[] = [
   { id: 'auto', x: TUB[0], z: TUB[1] + 0.95, r: 2.3, h: 2, name: { zh: '鱼池桌：开一局《摸鱼之弈》（自走棋）', en: 'The pond table: Pond Tactics' }, at: { x: TUB[0], z: TUB[1], w: 0.9, d: 0.9, h: 1.3 }, act: { table: 'auto' } },
   { id: 'rift', x: VALE[0], z: VALE[1] - 1.1, r: 2.1, h: 2, name: { zh: '沙盘：开一局《峡谷摸鱼》（推塔）', en: 'The model valley: Slacking in the Valley (towers)' }, at: { x: VALE[0], z: VALE[1], w: 1.2, d: 0.8, h: 1.3 }, act: { table: 'rift' } },
   { id: 'kitchen', x: COOK[0], z: COOK[1] - 1.1, r: 2.1, h: 2, name: { zh: '备菜台：开一局《后厨战争》（即时战略）', en: 'The prep table: Kitchen Wars (strategy)' }, at: { x: COOK[0], z: COOK[1], w: 1.2, d: 0.8, h: 1.3 }, act: { table: 'kitchen' } },
-  { id: 'cellar', x: CHILL[0] - 0.3, z: CHILL[1] - 1, r: 1.5, h: 2, name: { zh: '开着的冰柜：下《冰柜地窖》（刷装备）', en: 'The open freezer: Under the Freezer (loot)' }, at: { x: CHILL[0], z: CHILL[1], w: 0.9, d: 0.6, h: 1.4 }, act: { table: 'cellar' } },
+  { id: 'cellar', x: CHILL[0], z: CHILL[1] - 1, r: 1.5, h: 2, name: { zh: '开着的冰柜：下《冰柜地窖》（刷装备）', en: 'The open freezer: Under the Freezer (loot)' }, at: { x: CHILL[0], z: CHILL[1], w: 0.9, d: 0.6, h: 1.4 }, act: { table: 'cellar' } },
   { id: 'emblem', x: POT[0], z: POT[1] + 0.95, r: 2.3, h: 2, name: { zh: '火锅桌：开一局《火锅纹章》', en: 'The hotpot table: The Hotpot Crest' }, at: { x: POT[0], z: POT[1], w: 0.9, d: 0.9, h: 1.3 }, act: { table: 'emblem' } },
 ]

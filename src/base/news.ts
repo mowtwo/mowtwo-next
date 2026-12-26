@@ -1,6 +1,7 @@
 import type { L } from '../i18n/types.ts'
 import { type Farm, lostTo, ripeAt, spent, span, woesOf } from './farm.ts'
 import { FISH_IDS } from './fishing.ts'
+import { FIND_IDS } from './finds.ts'
 import type { AreaId } from './game.ts'
 import { type Life } from './life.ts'
 
@@ -40,6 +41,7 @@ export type Trip = { id: string; name: L; note: (life: Life, now: number) => L; 
 export const TRIPS: Trip[] = [
   { id: 'farm', name: l('种菜', 'The farm'), note: (v, now) => fieldLine(fieldsOf(v.farm, now)), mark: (v, now) => wants(fieldsOf(v.farm, now)), d: 'M12 21v-9M12 12C12 7 8 5 4 5c0 4 3 7 8 7ZM12 14c0-4 3-6 8-6 0 4-3 6-8 6Z', color: '#a8e05a', to: ['farm'] },
   { id: 'fish', name: l('钓鱼', 'Fishing'), note: (v) => { const n = FISH_IDS.filter((f) => v.fish[f]).length; return l(`码头抛竿 · 图鉴 ${n}/${FISH_IDS.length}`, `Off the pier · ${n} of ${FISH_IDS.length} kinds`) }, d: 'M3.500 12C7 7 13 7 17 12c-4 5-10 5-13.500 0ZM17 12l4-3.500v7ZM7.500 11.500v.1', color: '#6ad0ff', to: ['isle', 'pier'] },
+  { id: 'finds', name: l('捉虫挖宝', 'Net and spade'), note: (v) => { const n = Object.keys(v.finds).length; return l(`走过去别跑 · 图鉴 ${n}/${FIND_IDS.length}`, `Walk, do not run · ${n} of ${FIND_IDS.length} kinds`) }, d: 'M12 8c-2-4-8-5-9-2s3 6 8 5c-3 2-4 6-1 7s4-3 2-7c2 4 1 8 4 7s1-5-2-7c5 1 9-2 8-5s-8-2-10 2Z', color: '#b8e86a', to: ['toys'] },
   { id: 'fight', name: l('格斗', 'The fight'), note: () => l('直接站上擂台', 'Straight into the ring'), d: 'M7 11V8a1.500 1.500 0 0 1 3 0V7a1.500 1.500 0 0 1 3 0v1a1.500 1.500 0 0 1 3 0v1.500a1.500 1.500 0 0 1 2.500 1V14c0 3-2 5-5.500 5S7 17 6 14.500L5 12a1.300 1.300 0 0 1 2-1Z', color: '#ff7a5a', to: ['side', 'bout'] },
   { id: 'front', name: l('枪战', 'The paint yard'), note: () => l('四种玩法，再加玩梗武器打小怪', 'Four ways to play, and silly weapons'), d: 'M3 9h15l3-1.500V12h-8l-1.500 3H9l-1 4H4.500l1.500-7H3Z', color: '#ffb04a', to: ['arena'] },
   { id: 'road', name: l('飙车', 'The open road'), note: () => l('对上眼就开赛', 'Mind who you look at'), d: 'M4 14l1.500-5h13L20 14v4h-3v-2H7v2H4ZM7 13.500h.1M17 13.500h.1', color: '#ff6a5a', to: ['road'] },

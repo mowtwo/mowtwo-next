@@ -557,6 +557,12 @@
   font-size: 14px;
   line-height: 1.25;
 }
+/* two halves: one to live in, one to play in */
+.base-sky h3 { position: absolute; display: flex; align-items: baseline; justify-content: center; gap: 12px; margin: 0; color: #a8f0c8; font-size: 16px; font-weight: 400; letter-spacing: 0.2em; }
+.base-sky h3.play { color: #ffc08a; }
+.base-sky h3 small { font-size: 13px; letter-spacing: 0.04em; opacity: 0.75; }
+.base-sky.brief h3 { font-size: 13px; }
+.base-sky.brief h2 { top: 0; font-size: 18px; }
 /* the star map floats over the place you are in */
 .base-sky {
   position: relative;

@@ -38,7 +38,7 @@ export function PalsPanel({ pals, pet, grown, fox, riding, onCall, onRide, onLea
           <div className="bag-one">
             <b>{t(palName(it, grown, fox))}</b>
             <p>{t(PALS[it].say)}{PALS[it].ride && !grown.includes(it) && t({ en: ' Once it has evolved, you can ride it.', zh: '进化以后可以骑。' })}{it === 'fox' && !grown.includes(it) && t({ en: ' What it becomes depends on the hour, the place, and who you are just then.', zh: '变成什么样，要看时间、地点，还有你当时是谁。' })}</p>
-            <div>
+            <div className="go">
               <button onClick={() => onCall(it === pet ? null : it)}>{t(it === pet ? { en: 'Come back', zh: '收回来' } : PALS[it].in === 'card' ? { en: 'Summon', zh: '召唤' } : { en: 'Come out', zh: '放出来' })}</button>
               {PALS[it].ride && grown.includes(it) && <button onClick={() => onRide(it)}>{t(riding && it === pet ? { en: 'Get off', zh: '下来' } : { en: 'Ride', zh: '骑上去' })}</button>}
               <button onClick={() => onLeave(it)}>{t({ en: 'Send home', zh: '送它回家' })}</button>

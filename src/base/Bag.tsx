@@ -1,9 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useState } from 'react'
 import { useLocale } from '../i18n/context'
-import { Bench } from './Bench'
-import type { MatId } from './craft'
-import { BAG, type ItemId, ITEMS } from './items'
+import { type ItemId, ITEMS } from './items'
 import type { Life } from './life'
 import type { L } from '../i18n/types'
 
@@ -76,51 +74,6 @@ export function Pocket({ onJump, cash, tools, onMoves, life, touch, flies, up, m
           {key(t({ en: 'Space', zh: '空格' }))}
         </button>
       )}
-    </div>
-  )
-}
-export function BagPanel({ onBasket, cash = 0, life, open = false, onMake, onHold, onUse, onClose }: { /** what came off the farm */ onBasket: () => void; /** money, for as long as it lasts */ cash?: number; life: Life; /** straight to the workbench */ open?: boolean; onMake: (laid: MatId[]) => void; onHold: (id: ItemId) => void; onUse: (id: ItemId) => void; onClose: () => void }) {
-  const { t } = useLocale()
-  const [at, setAt] = useState<ItemId | null>(life.hands[0] ?? life.bag[0] ?? null)
-  const it = at && ITEMS[at]
-  const [bench, setBench] = useState(open)
-  const held = !!at && life.hands.includes(at)
-  return (
-    <div className="base-map" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <article className="base-about base-bag">
-        <button className="base-x" aria-label={t({ en: 'Close', zh: '关闭' })} onClick={onClose}>
-          <svg viewBox="0 0 24 24" aria-hidden><path d="M6 6l12 12M18 6 6 18" /></svg>
-        </button>
-        <h2>{t({ en: 'Backpack', zh: '背包' })} <small>{life.bag.length} / {life.sack ? '∞' : BAG}</small></h2>
-        <div className="bag-tabs" role="tablist">
-          {[{ en: 'Things', zh: '东西' }, { en: 'Workbench', zh: '合成台' }].map((n, k) => <button key={k} role="tab" aria-selected={bench === !!k} onClick={() => setBench(!!k)}>{t(n)}</button>)}
-          <button role="tab" aria-selected={false} onClick={onBasket}>{t({ en: 'Basket', zh: '果篮' })}</button>
-        </div>
-        {cash > 0 && <p className="bag-cash"><i aria-hidden>$</i>{t({ en: `Dollars: ${cash.toLocaleString('en')}`, zh: `美元 ${cash.toLocaleString('en')}` })}</p>}
-        {bench ? <Bench life={life} onBuild={onMake} /> : <>
-        <div className="bag-grid">
-          {Array.from({ length: life.sack ? Math.max(BAG, life.bag.length + 5) : BAG }, (_, k) => {
-            const id = life.bag[k]
-            return id ? (
-              <button key={k} className={`${id === at ? 'on' : ''} ${life.hands.includes(id) ? 'held' : ''}`} aria-label={t(ITEMS[id].name)} aria-pressed={id === at} style={{ '--c': ITEMS[id].color } as React.CSSProperties} onClick={() => setAt(id)}>
-                <svg viewBox="0 0 24 24" aria-hidden><path d={ITEMS[id].d} /></svg>
-              </button>
-            ) : <i key={k} aria-hidden />
-          })}
-        </div>
-        {it ? (
-          <div className="bag-one">
-            <b>{t(it.name)}</b>
-            <p>{t(it.say)}</p>
-            <div>
-              <button onClick={() => onHold(at)}>{t(held ? { en: 'Put it away', zh: '放回背包' } : it.big ? { en: 'Lift it up', zh: '举起来' } : { en: 'Hold it', zh: '拿在手上' })}</button>
-              {held && <button onClick={() => onUse(at)}>{t(it.use)}</button>}
-            </div>
-          </div>
-        ) : <p className="bag-none">{t({ en: 'Empty. Some people come with something in their pockets: change clothes and see. And the pedlar on the island has plenty of pockets.', zh: '空的。有些人身上本来就带着东西，去更衣室换身衣服试试。小岛上还有个货郎，浑身都是口袋。' })}</p>}
-        </>}
-        <p className="bag-hands" hidden={bench}>{t({ en: `Hands: ${life.hands.length} of 2. Big things go over the head and take both.`, zh: `双手 ${life.hands.length} / 2。大件要举过头顶，会占住两只手。` })}</p>
-      </article>
     </div>
   )
 }

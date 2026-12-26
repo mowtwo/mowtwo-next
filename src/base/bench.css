@@ -12,6 +12,9 @@
 .base .bench .bench-out svg { width: 42px; height: 42px; }
 .base .bench-out:disabled { opacity: 0.45; }
 .bench > p { min-height: 1.6em; margin: 0 0 12px; text-align: center; line-height: 1.6; }
+.base .bench .pic { width: 88%; height: 88%; pointer-events: none; }
+.base .bench-mats .pic { width: 40px; height: 40px; }
+.base .bench-out .pic { width: 64px; height: 64px; }
 .bench-mats { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
 .base .bench-mats button { position: relative; min-width: 0; height: 72px; align-content: center; gap: 4px; font-size: 13px; cursor: grab; }
 .base .bench-mats button:disabled { opacity: 0.35; cursor: default; }

@@ -36,7 +36,7 @@ export function Anywhere({ area, onGo, onClose }: { area: AreaId; onGo: (id: Are
         <button className="base-x" aria-label={t({ en: 'Close', zh: '关闭' })} onClick={onClose}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="0.9" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6 6 18" /></svg></button>
         <h2>{t({ en: 'Anywhere at all', zh: '想去哪儿' })}</h2>
         <div className="crew-all">
-          {STARS.map((s) => s.go && <button key={s.id} disabled={s.go === area} style={{ '--c': s.color } as React.CSSProperties} onClick={() => onGo(s.go!)}>{t(s.name)}{s.id === 'dorm4' && t({ en: ', fourth floor', zh: '四楼' })}</button>)}
+          {[{ name: { en: 'Quiet worlds', zh: '和平世界' }, has: STARS.filter((s) => !s.door && !s.play) }, { name: { en: 'Worlds to play in', zh: '玩法世界' }, has: STARS.filter((s) => s.play) }, { name: { en: 'Behind a door somewhere', zh: '门后面的地方' }, has: STARS.filter((s) => s.door) }].map((g) => <section key={g.name.en}><h3>{t(g.name)}</h3><div>{g.has.map((s) => s.go && <button key={s.id} disabled={s.go === area} style={{ '--c': s.color } as React.CSSProperties} onClick={() => onGo(s.go!)}>{t(s.name)}{s.id === 'dorm4' && t({ en: ', fourth floor', zh: '四楼' })}</button>)}</div></section>)}
         </div>
       </article>
     </div>

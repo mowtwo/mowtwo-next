@@ -39,6 +39,9 @@ export function hooked(at: Water, sky: Sky, roll: number): FishId {
   let left = roll * all.reduce((n, id) => n + share(id), 0)
   return all.find((id) => (left -= share(id)) < 0) ?? all[0]
 }
+/** what it weighs, by its length and by how round it is */
+const ROUND: Partial<Record<FishId, number>> = { moon: 22, puffer: 26, octopus: 9, squid: 7, eel: 2, rain: 5, king: 14, crab: 60, weed: 1, boot: 18, cartridge: 60, fog: 0.4 }
+export const kilos = (id: FishId, cm: number) => { const kg = (cm / 100) ** 3 * (ROUND[id] ?? 11); return kg < 1 ? `${Math.max(1, Math.round(kg * 1000))} g` : `${kg < 10 ? kg.toFixed(2) : kg.toFixed(1)} kg` }
 export const sizeOf = (id: FishId, roll: number) => { const [a, b] = FISH[id].cm; return Math.round(a + (b - a) * roll ** 1.7) }
 
 /** The pull: hold to wind in, let go to give line. Keep the band on the fish until it tires. */

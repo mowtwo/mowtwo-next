@@ -115,36 +115,6 @@
 .pot-have small {
   font-size: 13px;
 }
-.album h3 {
-  margin: 0 0 4px;
-  color: var(--lit);
-  font-size: 13px;
-  font-weight: 400;
-}
-.album ul {
-  margin: 0 0 16px;
-  padding: 0;
-  list-style: none;
-}
-.album li {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 7px 0;
-  border-bottom: 0.5px solid rgba(255, 255, 255, 0.14);
-  font-size: 13px;
-}
-.album b {
-  font-weight: 400;
-}
-.album small {
-  flex: none;
-  font-size: 11.5px;
-  opacity: 0.75;
-}
-.album .no b {
-  opacity: 0.5;
-}
 /* while something pulls, nothing else asks for attention */
 .base:has(.reel) :is(.base-use, .base-act, .base-stick, .base-pocket, .base-status, .base-place, .base-tip) {
   visibility: hidden;

@@ -2,8 +2,9 @@ import { cleanMate, type Mate, NEW_MATE } from './mate.ts'
 import { cleanWins } from './clash.ts'
 import { cleanStuff, type StuffId } from './craft.ts'
 import type { L } from '../i18n/types.ts'
-import { cook, DISH_IDS, DISHES, type DishId, FISH, FISH_IDS, type FishId, type Food, FOOD_IDS, type Larder, POT } from './fishing.ts'
+import { cook, kilos, DISH_IDS, DISHES, type DishId, FISH, FISH_IDS, type FishId, type Food, FOOD_IDS, type Larder, POT } from './fishing.ts'
 import { cleanFarm, type Did, type Farm, levelOf, NEW_FARM, rained, SEED, type SeedId, type Shape } from './farm.ts'
+import { type Album, bigness, cleanFinds, type FindId, type Find, FINDS, KINDS, measure } from './finds.ts'
 import { cleanBag, cleanHands, type ItemId } from './items.ts'
 
 /**
@@ -49,6 +50,10 @@ export type Life = {
   /** how often you have beaten whom in the dish */
   wins: Record<string, number>
   dishes: DishId[]
+  /** insects, ore and treasure: how many, and the biggest */
+  finds: Album
+  /** the sword in the stone wants somebody who turns up: the day of the last visit, and how many in a row */
+  sign: { day: string; n: number }
 }
 export const DECOR: { name: L; price: number }[] = [
   { name: { en: 'rocking horse', zh: '小木马' }, price: 12 },
@@ -65,7 +70,7 @@ const CHORES: Record<Chore, { n: number; name: L }> = {
   vane: { n: 1, name: { en: 'turn the weather vane', zh: '转一次风向标' } },
 }
 const REWARD = 8
-export const NEW_LIFE: Life = { farm: NEW_FARM, red: 0, pyjamas: false, mate: NEW_MATE, waves: 0, shells: 0, dollars: 0, moons: [], decor: 0, day: '', done: {}, fruit: 0, ore: 0, kit: 0, cubes: 0, bag: [], hands: [], fish: {}, larder: {}, stuff: {}, wins: {}, dishes: [] }
+export const NEW_LIFE: Life = { farm: NEW_FARM, red: 0, pyjamas: false, mate: NEW_MATE, waves: 0, shells: 0, dollars: 0, moons: [], decor: 0, day: '', done: {}, fruit: 0, ore: 0, kit: 0, cubes: 0, bag: [], hands: [], fish: {}, larder: {}, stuff: {}, wins: {}, dishes: [], finds: {}, sign: { day: '', n: 0 } }
 
 export const dayOf = (ms: number) => {
   const d = new Date(ms)
@@ -126,13 +131,38 @@ export function land(life: Life, id: FishId, cm: number, clean: boolean, now: nu
   const f = FISH[id]
   const old = life.fish[id]
   const pays = f.pays + (clean && f.tug > 0 ? Math.ceil(f.pays / 2) : 0)
-  const mark: L[] = !old ? [{ en: 'first one!', zh: '第一次钓到！' }] : cm > old.best ? [{ en: 'your biggest yet', zh: '破了自己的纪录' }] : []
+  const mark: L[] = !old ? [{ en: 'first one!', zh: '第一次钓到！' }] : cm > old.best ? [{ en: `heavier than your last best, ${kilos(id, old.best)}`, zh: `重量突破！原纪录 ${kilos(id, old.best)}` }] : []
   return chore({
     life: { ...life, shells: life.shells + pays, fish: { ...life.fish, [id]: { n: (old?.n ?? 0) + 1, best: Math.max(old?.best ?? 0, cm) } }, larder: store(life.larder, f.food) },
     sound: id === 'king' ? 'win' : !old ? 'gold' : 'coin',
     big: id === 'king',
-    say: join({ en: `${f.name.en}, ${cm} cm. ${f.say.en}`, zh: `${f.name.zh}，${cm} 厘米。${f.say.zh}` }, ...mark, ...(clean && f.tug > 0 ? [{ en: 'never slipped once', zh: '一次都没脱手' }] : []), plus(pays)),
+    say: join({ en: `${f.name.en}, ${cm} cm, ${kilos(id, cm)}. ${f.say.en}`, zh: `${f.name.zh}，${cm} 厘米，${kilos(id, cm)}。${f.say.zh}` }, ...mark, ...(clean && f.tug > 0 ? [{ en: 'never slipped once', zh: '一次都没脱手' }] : []), plus(pays)),
   }, 'fish', now)
+}
+/** out of the net, the rock or the ground: into the album, and whatever is of use into the bag */
+export function found(life: Life, id: FindId, roll: number): News {
+  const f: Find = FINDS[id]
+  const old = life.finds[id]
+  const v = bigness(id, roll)
+  const first = !Object.keys(life.finds).some((k) => FINDS[k as FindId].kind === f.kind)
+  const { tool } = KINDS.find((k) => k.kind === f.kind)!
+  const { ore = 0, dollars = 0, ...stuff } = f.gives ?? {}
+  const next = { ...life.stuff }
+  for (const [k, n] of Object.entries(stuff) as [StuffId, number][]) next[k] = Math.min(99, (next[k] ?? 0) + n)
+  return {
+    life: { ...life, shells: Math.min(99_999, life.shells + f.pays), ore: Math.min(999, life.ore + ore), dollars: Math.min(99_999, life.dollars + dollars), stuff: next, finds: { ...life.finds, [id]: { n: (old?.n ?? 0) + 1, best: Math.max(old?.best ?? 0, v) } } },
+    sound: f.often < 0.5 ? 'win' : !old ? 'gold' : 'loot',
+    big: f.often < 0.5 || !old,
+    say: join({ en: `${f.name.en}, ${measure(id, v)}. ${f.say.en}`, zh: `${f.name.zh}，${measure(id, v)}。${f.say.zh}` }, ...(first ? [{ en: `the ${tool.en} is yours to keep`, zh: `${tool.zh}归你了` }] : []), ...(!old ? [{ en: 'new in the album', zh: '图鉴新增' }] : v > old.best ? [{ en: `bigger than your best, ${measure(id, old.best)}`, zh: `破纪录！原来是 ${measure(id, old.best)}` }] : []), plus(f.pays)),
+  }
+}
+/** once a day, and it counts the days */
+export function signIn(life: Life, now: number): { news: News; n: number; again: boolean } {
+  const day = dayOf(now)
+  if (life.sign.day === day) return { news: { life }, n: life.sign.n, again: true }
+  const n = life.sign.day === dayOf(now - 86_400_000) ? life.sign.n + 1 : 1
+  const pays = 5 + 3 * Math.min(7, n)
+  return { n, again: false, news: { life: { ...life, sign: { day, n }, shells: Math.min(99_999, life.shells + pays) }, sound: n % 7 ? 'clang' : 'win', big: n % 7 === 0, say: join({ en: `Signed in: day ${n}`, zh: `签到成功，连续 ${n} 天` }, plus(pays)) } }
 }
 /** four things into the pot; null if they are not all there */
 export function stew(life: Life, pot: Food[]): { life: Life; dish: DishId } | null {
@@ -175,6 +205,7 @@ export function errands(life: Life, now: number): L[] {
 const num = (x: unknown, max: number) => (typeof x === 'number' && Number.isFinite(x) ? Math.max(0, Math.min(max, x)) : 0)
 /** saves from when there were three beds, one crop each: what stood in them stands in the first three plots */
 const moved = (beds: unknown): Farm => ({ ...NEW_FARM, plots: NEW_FARM.plots.map((_, i) => { const b = (Array.isArray(beds) && i < 3 ? beds[i] : null) as { due?: unknown } | null; const id = (['radish', 'berry', 'pumpkin'] as SeedId[])[i]; return b && typeof b.due === 'number' && Number.isFinite(b.due) ? { id, at: Math.floor(b.due - SEED[id].mins * 60_000), round: 1, fixed: 30, fed: 0 } : null }) })
+const cleanSign = (x: unknown): Life['sign'] => { const o = (typeof x === 'object' && x !== null ? x : {}) as { day?: unknown; n?: unknown }; return { day: typeof o.day === 'string' && /^\d{4}-\d{1,2}-\d{1,2}$/.test(o.day) ? o.day : '', n: Math.floor(num(o.n, 9999)) } }
 /** a save can hold anything */
 export function cleanLife(x: unknown): Life {
   if (typeof x !== 'object' || x === null) return NEW_LIFE
@@ -204,6 +235,8 @@ export function cleanLife(x: unknown): Life {
     stuff: cleanStuff(s.stuff),
     wins: cleanWins(s.wins),
     dishes: DISH_IDS.filter((d) => Array.isArray(s.dishes) && s.dishes.includes(d)),
+    finds: cleanFinds(s.finds),
+    sign: cleanSign(s.sign),
   }
 }
 

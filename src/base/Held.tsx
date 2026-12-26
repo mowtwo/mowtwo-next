@@ -78,6 +78,8 @@ export function Thing({ id, near }: { id: ItemId; near?: boolean }) {
     </>
   )
 }
+/** the same, for having its picture taken */
+export const partsOf = (id: ItemId) => model(id)
 export const isBig = (id: ItemId) => !!ITEMS[id].big
 
 /** a violet whirl with a bright rim */

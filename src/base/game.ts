@@ -21,6 +21,7 @@ import type { Pulled } from './dig.ts'
 import { Trek } from './planet.ts'
 import type { Shape } from './shapes.ts'
 import type { ItemId } from './items.ts'
+import { Wild } from './finds.ts'
 import { type Life, NEW_LIFE, Rod } from './life.ts'
 
 /** The secret base's rules, free of rendering: where you can walk, what you can use, how you get there. */
@@ -43,7 +44,7 @@ export const PETS: PetId[] = ['leaf', 'ember', 'drop', 'fox', 'dino', 'volt', 'l
 export type AreaId = 'farm' | 'foot' | 'stadium' | 'ship' | 'room' | 'isle' | 'quay' | 'cards' | 'pets' | 'arena' | 'planet' | 'city' | 'gold' | 'peak' | 'dorm' | 'dorm4' | 'lesson' | 'canteen' | 'library' | 'studio' | 'b117' | 'castle' | 'hat' | 'tent' | 'cafe' | 'lab' | 'couch' | 'den' | 'dark' | 'street' | 'side' | 'road' | 'deep' | 'toys' | 'fairy'
 /** the big cards you can turn over */
 export type CardId = 'crescent' | 'plumes' | 'wyrm' | 'mage'
-export type Act = { map: true } | { /** rehearse a festival: that one, or whichever you choose */ show: string | null } | { /** off the rack in the hall */ toy: import('./war/toys.ts').ToyId | 'box' } | { /** and somebody to use it on */ bell: true } | { /** through this gate, into a match */ war: import('./war/modes.ts').ModeId } | { match: import('./play/sports.ts').Sport } | { /** conduct whoever stands there */ sing: true } | { hero: HeroId } | { say: L[]; then?: AreaId } | { draw: L[]; /** one of the cards you can carry, while there are any left */ pack?: true } | { summon: CardId } | { grow: L[] } | { go: AreaId; /** and right up to this, there */ to?: string } | { fly: AreaId } | { pet: PetId } | { href: string; /** what it is, before you go */ about?: L } | { play: true } | { weather: true } | { plot: number } | { /** the shed: everything about the farm */ barn: 'seeds' | 'bins' | 'mates' } | { errands: L[] } | { fish: true } | { pot: true } | { shake: L[] } | { shop: L[] } | { moon: string } | { cap: true } | { form: FormId } | { loot: true } | { moo: true } | { poke: string } | { ore: number } | { kit: L[] } | { ride: true } | { launch: true } | { reel: true } | { suit: true } | { bench: true } | { duel: string } | { swap: true } | { build: L[] } | { raise: true } | { tour: L[]; sees: Close[] } | { combine: true } | { crew: true } | { gift: L[] } | { charm: L[] } | { clash: true } | { meteor: true } | { same: true } | { /** sit down to a game: see play/Table */ table: 'trio' | 'xiangqi' | 'go' | 'gomoku' | 'typing' | 'emblem' | 'auto' | 'rift' | 'kitchen' | 'cellar' }
+export type Act = { map: true } | { /** rehearse a festival: that one, or whichever you choose */ show: string | null } | { /** off the rack in the hall */ toy: import('./war/toys.ts').ToyId | 'box' } | { /** and somebody to use it on */ bell: true } | { /** through this gate, into a match */ war: import('./war/modes.ts').ModeId } | { match: import('./play/sports.ts').Sport } | { /** conduct whoever stands there */ sing: true } | { hero: HeroId } | { say: L[]; then?: AreaId } | { draw: L[]; /** one of the cards you can carry, while there are any left */ pack?: true } | { summon: CardId } | { grow: L[] } | { go: AreaId; /** and right up to this, there */ to?: string } | { fly: AreaId } | { pet: PetId } | { href: string; /** what it is, before you go */ about?: L } | { play: true } | { weather: true } | { plot: number } | { /** the shed: everything about the farm */ barn: 'seeds' | 'bins' | 'mates' } | { errands: L[] } | { fish: true } | { pot: true } | { shake: L[] } | { shop: L[] } | { moon: string } | { cap: true } | { form: FormId } | { loot: true } | { moo: true } | { poke: string } | { ore: number } | { kit: L[] } | { ride: true } | { launch: true } | { reel: true } | { suit: true } | { bench: true } | { /** see finds.ts */ find: number } | { /** does something of its own: see odd.ts */ odd: import('./odd.ts').OddId; lines: L[] } | { duel: string } | { swap: true } | { build: L[] } | { raise: true } | { tour: L[]; sees: Close[] } | { combine: true } | { crew: true } | { gift: L[] } | { charm: L[] } | { clash: true } | { meteor: true } | { same: true } | { /** sit down to a game: see play/Table */ table: 'trio' | 'xiangqi' | 'go' | 'gomoku' | 'typing' | 'emblem' | 'auto' | 'rift' | 'kitchen' | 'cellar' }
 /** something to use; `h` is how high its marker floats */
 export type Spot = { id: string; x: number; z: number; r: number; h: number; name: L; act: Act; at?: Box; see?: Close; /** no marker: you have to come across it */ quiet?: boolean; /** worth finding: always on the small map, by this name */ mark?: L; /** how high up it is, where you can only go sideways */ y?: number }
 /** the thing itself, as a box to click on and to look at: middle, half size, height */
@@ -435,6 +436,8 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
   city = new City()
   onCity: (news: number | 'pose' | 'tired' | 'won') => void = () => {}
   onCart: (news: 'off' | 'won') => void = () => {}
+  /** what flies, glints and lies buried here: see finds.ts */
+  wild = new Wild()
   /** spots that are not there just now */
   gone = new Set<string>()
   /** things put up since */
@@ -507,6 +510,7 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
     const door = area.id === 'peak' || area.id === 'foot' || (area.id === 'isle' && from === 'farm') ? area.spots.find((s) => from !== area.id && 'go' in s.act && s.act.go === from && s.id !== 'home') : null
     if (door) { const a = door.at; [x, z, yaw] = [door.x, door.z, a ? Math.atan2(door.x - a.x, door.z - a.z) : Math.PI] }
     this.side.begin()
+    this.wild.open()
     if (area.deep) this.sea = new Deep()
     if (area.drive) this.race = Object.assign(new Race(), { car: this.race.car, beaten: this.race.beaten })
     // from above you arrive facing the viewer
@@ -515,6 +519,16 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
     this.look.yaw = yaw
     this.tip = { yaw: 0, up: area.disc ? 0.5 : 0.6, zoom: 1 }
     this.setNear(null)
+  }
+  /** a bit of open ground you can get to, away from everything you can use; null if this throw found none */
+  clearing(roll: () => number = Math.random): [number, number] | null {
+    const [hx, hz] = this.area.half
+    for (let i = 0; i < 14; i++) {
+      const [x, z] = [(roll() * 2 - 1) * (hx - 0.8), (roll() * 2 - 1) * (hz - 0.8)]
+      if (!this.free(x, z, 0.5, false) || (this.area.sea && this.offshore(x, z) > -0.6) || this.area.spots.some((s) => Math.hypot(x - s.x, z - s.z) < s.r + 0.9)) continue
+      return this.leads(x, z) ? [x, z] : null
+    }
+    return null
   }
   /** stand by something, facing it */
   standBy(id: string) {
@@ -999,6 +1013,7 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
       const d = Math.hypot(this.x - s.x, this.z - s.z) - s.r
       if (d < 0.25 && d < nd) [near, nd] = [s, d]
     }
+    if (!near && !this.up && !this.ride && !this.area.deep) for (const s of this.wild.spots) { const d = Math.hypot(this.x - s.x, this.z - s.z) - s.r; if (d < 0.35 && d < nd) [near, nd] = [s, d] }
     this.setNear(near)
   }
 }

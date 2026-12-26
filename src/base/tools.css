@@ -6,3 +6,7 @@
 @keyframes move-in { from { opacity: 0; transform: none; } }
 @media (max-height: 460px) { .moves { --r: 37dvh; } .base .moves button { width: 150px; transform: translate(calc(var(--x) * 38vw), calc(var(--y) * var(--r))); } }
 .base .anywhere .crew-all { max-height: 62dvh; overflow-y: auto; }
+
+.base .anywhere .crew-all { display: block; }
+.anywhere section h3 { margin: 6px 0 8px; font-size: 14px; font-weight: 400; opacity: 0.75; }
+.anywhere section > div { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }

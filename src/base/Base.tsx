@@ -67,6 +67,10 @@ import { Anywhere, Moves } from './Tools'
 import { type DeepNews, FISHES, SURFACE } from './deep'
 import { type CarId, CAR, CARS, type RaceNews } from './race'
 import type { Sound } from './life'
+import { type FindId, FINDS, pickOf } from './finds'
+import { odd, type OddId, REST as TIRED } from './odd'
+import { Wild } from './Wild'
+import { Lens } from './pics'
 import { BOXES, COINS, DEN, type Button, type SideNews } from './sideways'
 import { VILLAINS } from './dark'
 import { craft, HOUSE, KITS, lay, mined, ORES } from './planet'
@@ -77,7 +81,7 @@ import { Pet } from './Pet'
 import { type App, Phone, type Answer, type Station } from './Phone'
 import { fitDpr, IDLE_FPS, paceFor, POWERS, readPower, SPEC, strained, tempo, writePower } from './power'
 import { useCloud } from './cloud'
-import { buy, chore, DECOR, errands, farmed, findMoon, land, type News, rainOn, shake, stew } from './life'
+import { buy, chore, DECOR, errands, farmed, findMoon, found, land, type News, rainOn, shake, stew } from './life'
 import { BOONS, type Did, DOG, feed, levelOf, nextPlot, reclaim, ripeAt, SEED, type SeedId, sell, sow, span, spent, pluck, tend, tendAll, visit, woesOf } from './farm'
 import { FarmPanel, type FarmTab } from './FarmPanel'
 import { Mouthful, Stray } from './Eating'
@@ -132,7 +136,7 @@ import SavePanel from './SavePanel'
 import { floorAt, Sfx } from './sfx'
 import Loading from './Loading'
 import { Aim } from './Aim'
-import { BagPanel, Pocket, type Tool } from './Bag'
+import { Pocket, type Tool } from './Bag'
 import { Props, VOID } from './Held'
 import { DRAWS, roomOf, drop as lose, isArm, GIFT, hold, type ItemId, ITEMS, take, PEACH, STILL, unpack } from './items'
 import './bag.css'
@@ -145,6 +149,7 @@ import './hud.css'
  * The secret base: a teleport deck and the places it reaches. One set of models, three ways to
  * see it: from above like an old web game, over the shoulder, or through the eyes.
  */
+const BagPanel = lazy(() => import('./BagPanel'))
 const Room = lazy(() => import('./areas/Room'))
 const Isle = lazy(() => import('./areas/Isle'))
 const Rehearsal = lazy(() => import('./Rehearsal'))
@@ -2269,7 +2274,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     return () => { window.removeEventListener('pointerdown', hurry); window.removeEventListener('keydown', hurry) }
   }, [dining, game, endFeast])
   /** off the ground and into the backpack; when to eat it is up to them */
-  const found = useCallback(() => {
+  const foundIt = useCallback(() => {
     game.stray = null
     const { farm } = game.life
     const n = (farm.bins.dragon ?? 0) + 1
@@ -2476,6 +2481,48 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     ...(['side', 'road', 'farm'].includes(area) || game.area.deep ? [] : [{ id: 'ult', key: 'Q', name: show ? { en: `${show.en} (Q)`, zh: `座驾绝活：${show.zh}` } : { en: `${big.name!.en} (Q)`, zh: `大招：${big.name!.zh}` }, d: 'M12 2.500 14.300 9 21 9.300 15.700 13.400 17.600 20 12 16.200 6.400 20 8.300 13.400 3 9.300 9.700 9Z', color: '#ffe27a', on: false, use: unleash, aim: show ? undefined : aimer(styleOf(big) === 'beam' ? 'full' : goes(styleOf(big)) ? 'no' : 'yes') }]),
   ], [big, show, unleash, aimer, area, guest, wieldGear, fond, life.pyjamas, life.red, game, tell, tidy, blue, wheel, crawl, lockUp, fish, swapCar, arm, nextArm, toWar, drives, honk, lamps, shine, toy, jabs, range, sfx])
   const blocked = useCallback((x: number, y: number, z: number) => within(game, x, y, z), [game])
+  const rested = useRef<Partial<Record<OddId, number>>>({})
+  const trophy = useRef<{ id: FindId; x: number; z: number; t: number } | null>(null)
+  useEffect(() => {
+    game.wild.on = ({ what, id }) => {
+      const { name, kind } = FINDS[id]
+      if (what === 'got') {
+        trophy.current = { id, x: game.x + Math.sin(game.yaw) * 0.7, z: game.z + Math.cos(game.yaw) * 0.7, t: 0 }
+        tell(found(game.life, id, Math.random()))
+      } else if (what === 'hit') sfx.ding(kind === 'ore' ? 'clang' : 'plant')
+      else if (what === 'miss') tell({ life: game.life, sound: 'miss', say: { en: 'Missed. Closer', zh: '扑空了，再近一点' } })
+      else tell({ life: game.life, sound: 'miss', say: { en: `${name.en}: gone. It heard you running`, zh: `${name.zh}被脚步声吓跑了，走过去，别跑` } })
+    }
+  }, [game, sfx, tell])
+  /** the old signposts, which now do what they say */
+  const oddly = useCallback((s: Spot, a: { odd: OddId; lines: L[] }) => {
+    const talk = () => { game.close = closeOf(game.area, s); setTalk({ name: s.name, lines: a.lines, i: 0 }) }
+    const now = performance.now() / 1000
+    if ((rested.current[a.odd] ?? 0) > now) return talk()
+    rested.current[a.odd] = now + (TIRED[a.odd] ?? 0)
+    const r = odd(game.life, a.odd, Math.random(), Date.now())
+    if (r.news) tell(r.news)
+    if (r.talk) talk()
+    if (r.does === 'fast') { game.boost = Math.max(game.rush > 0 ? game.boost : 0, 1.9); game.rush = Math.max(game.rush, 9) }
+    else if (r.does === 'leap') game.spring = Math.max(game.spring, 14)
+    else if (r.does === 'brew') setAbout('pot')
+    else if (r.does === 'craft') setAbout('bench')
+    else if (r.does === 'dial') setAbout('say')
+    else if (r.does === 'sky') setMap(true)
+    else if (r.does === 'sit') game.act = { id: 'sit', t: 0 }
+    else if (r.does === 'home') wield('stone')
+    else if (r.does === 'grass') {
+      const at = [0, 1, 2, 3, 4, 5].map((i) => [game.x + Math.sin(i * 1.05 + now) * 1.5, game.z + Math.cos(i * 1.05 + now) * 1.5]).find(([x, z]) => game.free(x, z, 0.3, false))
+      if (!at) return talk()
+      const id = pickOf('bug', game.area.id, { night: air.night > 0.5, weather: air.weather }, Math.random())
+      game.wild.drop(id, at[0], at[1])
+      tell({ life: game.life, sound: 'pick', say: { en: `Something jumped out: ${FINDS[id].name.en}!`, zh: `草里蹦出来一只${FINDS[id].name.zh}！` } })
+    } else if (r.does === 'hatch') {
+      const all: PetId[] = ['leaf', 'ember', 'drop', 'fox', 'dino', 'volt', 'lumi', 'tiger', 'orbit']
+      const left = all.filter((p) => !pals.includes(p))
+      if (left.length) adopt(left[Math.floor(Math.random() * left.length)])
+    }
+  }, [game, tell, pals, adopt, wield])
   const act = useCallback((s: Spot | null) => {
     if (game.stuck) return
     if (!s || game.busy) return
@@ -2679,6 +2726,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       game.close = { look: [DISH.x, 0.75, DISH.z], eye: [DISH.x, 2.7, DISH.z + 5.4], fit: { w: 6.6, h: 2.4, from: [0, 0.36, 1] } }
       setDuel(a.duel)
     } else if ('bench' in a) setAbout('bench')
+    else if ('find' in a) { if (game.wild.strike(a.find, game.x, game.z)) { game.path = []; const o = game.wild.all.find((q) => q.key === a.find)!; game.yaw = Math.atan2(o.x - game.x, o.z - game.z); sfx.ding('swing') } }
+    else if ('odd' in a) oddly(s, a)
     else if ('show' in a) { sfx.ding('standby'); setFeast(a.show); setAbout('show') }
     else if ('table' in a) { sfx.ding('standby'); setAbout(a.table) }
     else if ('toy' in a) { const id = range.take(a.toy); setToy(id); setArm(null); tell({ life: game.life, sound: 'loot', say: { zh: `${TOYS[id].name.zh}：${TOYS[id].say.zh}`, en: `${TOYS[id].name.en}. ${TOYS[id].say.en}` } }) }
@@ -2688,7 +2737,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     else if ('summon' in a) setCalled((c) => (c.includes(a.summon) ? c.filter((x) => x !== a.summon) : [...c, a.summon]))
     else if ('fly' in a) fly(a.fly)
     else if ('href' in a) setTalk({ name: s.name, lines: [a.about ?? { en: 'This door leads out of the base.', zh: '从这扇门出去，就离开基地了。' }], i: 0, href: a.href })
-  }, [game, go, fly, pet, pals, called, adopt, give, evolve, release, machine, sfx, tell, change])
+  }, [game, go, fly, pet, pals, called, adopt, give, evolve, release, machine, sfx, tell, change, oddly])
   /** what happens when somebody picks up */
   const rich = useRef(false)
   const lastCall = useRef({ n: '', at: 0 })
@@ -3239,6 +3288,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     : { classic: { en: 'Click to walk · drag to look round · V changes the view', zh: '点地面走过去 · 拖动转角度 · 按 V 换视角' }, third: { en: 'WASD to walk, Shift to run · drag to look · E to use', zh: 'WASD 走路，Shift 快跑 · 拖动转视角 · E 互动' }, first: { en: 'Click to look · WASD, Shift to run · E', zh: '点画面转头 · WASD 走，Shift 跑 · E 互动' } }
 
   return (
+    <Lens.Provider value={lens}>
     <div className={`base at-${area} ${ready ? 'ready' : ''} ${touch ? 'by-touch' : ''}`} role="dialog" aria-label={t({ en: 'Secret base', zh: '秘密基地' })} data-no-drag>
       <Guard onFail={onLeave}>
         <Canvas frameloop="never" shadows camera={{ position: [0, 15, 20], fov: 26, near: 0.1, far: 120 }} dpr={fitDpr(power, dpr, ...room)} gl={{ antialias: false }}>
@@ -3294,7 +3344,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
           <Suspense fallback={null}>
             <Helper game={game} {...chum} time={time} at={pal} />
           </Suspense>
-          <Stray game={game} onFound={found} />
+          <Stray game={game} onFound={foundIt} />
+          <Wild game={game} trophy={trophy} />
           <Trees game={game} grove={grove} area={area} picking={about === 'trees'} onNews={onTree} />
           {legion && <LegionShow game={game} legion={legion} side={area === 'side'} onNews={onLegion} />}
           {guest?.gear.includes('cash') && <Money game={game} onNews={onCash} />}
@@ -3540,7 +3591,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       {about === 'war' && fight && <Suspense fallback={null}><WarPlay key={fightNo.current} match={fight} touch={touch} sfx={sfx} phone={!!over || morphing} onPhone={setOver} onAgain={newFight} onLeave={leaveFight} onCheat={() => { warCheat.current = true }} /></Suspense>}
       {about === 'pack' && <Pack ding={(s) => sfx.ding(s)} onClose={() => setAbout(null)} />}
       {about === 'pals' && <PalsPanel pals={pals} pet={pet} grown={grown} fox={fox} riding={mounted} onClose={() => setAbout(null)} onLeave={release} onCall={(id) => { setAbout(null); callPal(id) }} onRide={(id) => { setAbout(null); mount(id) }} />}
-      {(about === 'bag' || about === 'bench') && <BagPanel cash={cash} onBasket={() => { setField({ tab: 'bins', plot: null }); setAbout('farm') }} key={'bag-' + about} open={about === 'bench'} life={life} onMake={(laid) => { const b = build(game.life, laid); if (b) tell({ life: b.life, sound: b.got ? 'gold' : 'coin', say: b.got ? { en: `Made it: ${ITEMS[b.got].name.en}`, zh: `做好了：${ITEMS[b.got].name.zh}` } : { en: 'Swapped for shells', zh: '换成贝壳了' } }) }} onHold={(i) => { const h = hold(game.life, i); tell({ life: h }); sfx.ding(h.hands.includes(i) ? 'pick' : 'back') }} onUse={wield} onClose={() => setAbout(null)} />}
+      {(about === 'bag' || about === 'bench') && <Suspense fallback={null}><BagPanel area={area} toy={area === 'arena' ? toy : null} onEat={eat} cash={cash} onBasket={() => { setField({ tab: 'bins', plot: null }); setAbout('farm') }} key={'bag-' + about} open={about === 'bench'} life={life} onMake={(laid) => { const b = build(game.life, laid); if (b) tell({ life: b.life, sound: b.got ? 'gold' : 'coin', say: b.got ? { en: `Made it: ${ITEMS[b.got].name.en}`, zh: `做好了：${ITEMS[b.got].name.zh}` } : { en: 'Swapped for shells', zh: '换成贝壳了' } }) }} onHold={(i) => { const h = hold(game.life, i); tell({ life: h }); sfx.ding(h.hands.includes(i) ? 'pick' : 'back') }} onUse={wield} onClose={() => setAbout(null)} /></Suspense>}
       {area === 'deep' && !map && !talk && !about && !warp && !changing && <SeaHud game={game} touch={touch} />}
       {area === 'road' && !map && !talk && !about && !warp && !changing && <RaceHud game={game} touch={touch} near={near ? t(nameOf(near)) : null} owned={1 + Object.keys(life.wins).filter((k) => k.startsWith('car-')).length} onUse={drive} onAnswer={(yes) => game.race.answer(yes)} />}
       {area === 'side' && !map && !talk && !about && !warp && !changing && <SideHud game={game} touch={touch} near={near ? t(nameOf(near)) : null} onLeave={() => { game.concede(); tell({ life: game.life, sound: 'back', say: { en: 'Fight called off. He is still in there', zh: '不打了，先出来。对手还在里面等着' } }) }} onHit={(b) => (b === 'J' && near ? act(near) : fist(b))} />}
@@ -3601,5 +3652,6 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
 
       {map && <StarMap area={area} room={room} onGo={go} onClose={() => setMap(false)} />}
     </div>
+    </Lens.Provider>
   )
 }

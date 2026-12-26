@@ -3,11 +3,13 @@ import { useLocale } from '../i18n/context'
 import { guess, have, LEAST, MAT_IDS, type MatId, MATS } from './craft'
 import { ITEMS, roomOf } from './items'
 import type { Life } from './life'
+import { Pic as Real } from './pics'
 import './bench.css'
 
 /** Nine squares. Drag things in, or tap them; drag them out again, or tap. */
 type Drag = { m: MatId; from: number | null; x: number; y: number; moved: boolean }
 const Pic = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" aria-hidden><path d={d} /></svg>
+const Mat = ({ m }: { m: MatId }) => <Real of={`mat:${m}`} d={MATS[m].d} />
 export function Bench({ life, onBuild }: { life: Life; onBuild: (laid: MatId[]) => void }) {
   const { t } = useLocale()
   const [laid, setLaid] = useState<(MatId | null)[]>(() => Array<MatId | null>(9).fill(null))
@@ -74,13 +76,13 @@ export function Bench({ life, onBuild }: { life: Life; onBuild: (laid: MatId[]) 
         <div className="bench-grid">
           {laid.map((m, i) => (
             <button key={i} data-cell={i} className={`${over === i && drag?.moved ? 'over' : ''} ${drag?.from === i && drag.moved ? 'gone' : ''}`} style={m ? color(MATS[m].color) : undefined} aria-label={m ? t({ en: `${MATS[m].name.en}: take it back`, zh: `${MATS[m].name.zh}：拿回来` }) : t({ en: `Empty square ${i + 1}`, zh: `空格 ${i + 1}` })} onPointerDown={m ? start(m, i) : undefined} onKeyDown={key(() => m && setLaid((w) => w.map((x, k) => (k === i ? null : x))))}>
-              {m && <Pic d={MATS[m].d} />}
+              {m && <Mat m={m} />}
             </button>
           ))}
         </div>
         <svg className="bench-arrow" viewBox="0 0 24 24" aria-hidden><path d="M4 12h15M13 6l6 6-6 6" /></svg>
         <button className={`bench-out ${it ? 'ready' : ''}`} disabled={full || all.length < LEAST} style={it ? color(it.color) : undefined} aria-label={t(it ? { en: `Make: ${it.name.en}`, zh: `合成：${it.name.zh}` } : { en: 'Make', zh: '合成' })} onClick={() => { onBuild(all); setLaid(Array<MatId | null>(9).fill(null)) }}>
-          <Pic d={it ? it.d : all.length < LEAST ? 'M9 9a3 3 0 1 1 4 2.800c-1 .5-1 1.200-1 2.200M12 17v.5' : MATS.shell.d} />
+          {it && g ? <Real of={`item:${g.id}`} d={it.d} /> : <Pic d={all.length < LEAST ? 'M9 9a3 3 0 1 1 4 2.800c-1 .5-1 1.200-1 2.200M12 17v.5' : MATS.shell.d} />}
           <span>{t({ en: 'Make', zh: '合成' })}</span>
         </button>
       </div>
@@ -90,7 +92,7 @@ export function Bench({ life, onBuild }: { life: Life; onBuild: (laid: MatId[]) 
           const n = left(m)
           return (
             <button key={m} disabled={n < 1} style={color(MATS[m].color)} aria-label={t({ en: `${MATS[m].name.en}, ${n} left`, zh: `${MATS[m].name.zh}，还有 ${n}` })} onPointerDown={start(m, null)} onKeyDown={key(() => setLaid((w) => { const k = w.indexOf(null); return k < 0 || n < 1 ? w : w.map((x, i) => (i === k ? m : x)) }))}>
-              <Pic d={MATS[m].d} />
+              <Mat m={m} />
               <span>{t(MATS[m].name)}</span>
               <b>{n}</b>
             </button>
@@ -98,7 +100,7 @@ export function Bench({ life, onBuild }: { life: Life; onBuild: (laid: MatId[]) 
         })}
       </div>
       {MAT_IDS.every((m) => have(life, m) < 1) && <p className="bench-none">{t({ en: 'Nothing to work with. Shells are on the island; the rest is under the soft ground of the little planet.', zh: '还没有材料。贝壳在小岛上攒，其他的去小小拓荒星，过桥到松土地里吸。' })}</p>}
-      {drag?.moved && <i className="bench-drag" style={{ ...color(MATS[drag.m].color), transform: `translate(${drag.x}px, ${drag.y}px)` }} aria-hidden><Pic d={MATS[drag.m].d} /></i>}
+      {drag?.moved && <i className="bench-drag" style={{ ...color(MATS[drag.m].color), transform: `translate(${drag.x}px, ${drag.y}px)` }} aria-hidden><Mat m={drag.m} /></i>}
     </div>
   )
 }

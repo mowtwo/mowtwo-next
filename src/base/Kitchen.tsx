@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useLocale } from '../i18n/context'
-import { DISH_IDS, DISHES, type DishId, FISH, FISH_IDS, type Food, FOOD_IDS, FOODS, POT } from './fishing'
+import { DISHES, type DishId, type Food, FOOD_IDS, FOODS, POT } from './fishing'
 import type { Life } from './life'
 import './kitchen.css'
 
@@ -29,24 +29,6 @@ export function Kitchen({ life, onCook, onClose }: { life: Life; onCook: (pot: F
           </div>
         ) : <p>{t({ en: 'The larder is empty. Fish, bring in a crop, or shake the big tree.', zh: '什么食材都没有。去钓鱼、收菜，或者摇一摇大树。' })}</p>}
       </article>
-    </div>
-  )
-}
-/** fish and dishes met so far, for the phone */
-export function Album({ life }: { life: Life }) {
-  const { t } = useLocale()
-  const when = (id: (typeof FISH_IDS)[number]) => {
-    const f = FISH[id]
-    const sky = f.sky ?? []
-    return t(sky.includes('rain') ? { en: 'in the rain', zh: '下雨天' } : sky.includes('snow') ? { en: 'in snow', zh: '下雪天' } : sky.includes('fog') ? { en: 'in fog', zh: '起雾时' } : sky.length === 1 ? { en: 'in a wind', zh: '大风天' } : f.when ? (f.when === 'night' ? { en: 'at night', zh: '夜里' } : { en: 'by day', zh: '白天' }) : { en: 'any time', zh: '随时' })
-  }
-  const place = (id: (typeof FISH_IDS)[number]) => { const f = FISH[id]; return f.at ? t(f.at === 'pier' ? { en: 'pier', zh: '码头' } : { en: 'sandbank', zh: '沙洲' }) + ' · ' : '' }
-  return (
-    <div className="album">
-      <h3>{t({ en: 'Fish', zh: '鱼' })} {FISH_IDS.filter((f) => life.fish[f]).length} / {FISH_IDS.length}</h3>
-      <ul>{FISH_IDS.map((id) => { const got = life.fish[id]; return <li key={id} className={got ? '' : 'no'}><b>{got ? t(FISH[id].name) : '？？？'}</b><small>{got ? `${got.best} cm · ×${got.n}` : place(id) + when(id)}</small></li> })}</ul>
-      <h3>{t({ en: 'Dishes', zh: '菜' })} {life.dishes.length} / {DISH_IDS.length}</h3>
-      <ul>{DISH_IDS.map((id) => { const got = life.dishes.includes(id); return <li key={id} className={got ? '' : 'no'}><b>{got ? t(DISHES[id].name) : '？？？'}</b></li> })}</ul>
     </div>
   )
 }

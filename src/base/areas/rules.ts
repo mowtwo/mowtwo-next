@@ -119,6 +119,13 @@ export function setCrew(crew: HeroId[]) {
   crew.forEach((hero, i) => Object.assign(ship.spots.find((s) => s.id === `pod${i + 1}`)!, become(hero)))
 }
 /** somebody who does more than talk; the lines are kept for when there is nothing to do */
+const VERBS: Partial<Record<import('../odd.ts').OddId, L>> = {
+  wish: { en: 'Wishing pond: throw in a shell', zh: '许愿池：扔 1 个贝壳' }, can: { en: 'Drinks machine: one shell', zh: '自动售货机：1 个贝壳' }, drum: { en: 'Beat the war drum', zh: '敲战鼓' }, peach: { en: 'Pick peaches', zh: '摘桃子' },
+  grass: { en: 'Part the tall grass', zh: '拨开草丛' }, egg: { en: 'Rock the cradle', zh: '摇一摇摇篮' }, brew: { en: 'Cauldron: cook something', zh: '魔药锅：乱炖' }, sword: { en: 'Sword in the stone: sign in today', zh: '石中剑：今日签到' },
+  dial: { en: 'Telephone box: make a call', zh: '电话亭：打个电话' }, sky: { en: 'Observatory: the star map', zh: '观星台：看星图' }, craft: { en: 'Table and oven: make something', zh: '工作台：合成' }, resin: { en: 'Mine the square tree', zh: '挖方块树' }, home: { en: 'Swirling stone: take me home', zh: '旋涡石：送我回飞船' }, sit: { en: 'Sit on the bench', zh: '坐长椅上歇会儿' },
+}
+/** it used only to talk: now it does something, and says its piece while it gets its breath back */
+const odd = (s: Spot, id: import('../odd.ts').OddId): Spot => ({ ...s, name: VERBS[id] ?? s.name, act: { odd: id, lines: 'say' in s.act ? s.act.say : [] } })
 const turned = (s: Spot, to: (say: L[]) => Act): Spot => ({ ...s, act: to('say' in s.act ? s.act.say : []) })
 const isle: AreaRules = {
   id: 'isle',
@@ -172,7 +179,7 @@ const isle: AreaRules = {
     { id: 'moon-mill', x: -8.4, z: -5.2, r: 0.5, h: 0.8, name: { en: '???', zh: '？？？' }, act: { moon: 'mill' }, quiet: true },
     { id: 'moon-tree', x: 7.6, z: -5.9, r: 0.5, h: 0.8, name: { en: '???', zh: '？？？' }, act: { moon: 'tree' }, quiet: true },
     { id: 'moon-night', x: -6.6, z: 7.9, r: 0.5, h: 0.8, name: { en: '???', zh: '？？？' }, act: { moon: 'night' }, quiet: true },
-    say('pond', 4.7, 2.6, 0.6, 1.4, { en: 'Pond', zh: '许愿池' }, { en: 'A bottle floats by. The wish inside: “I want to be online all summer.”', zh: '漂来一个瓶子，里面的愿望是：想要一整个暑假都在线。' }),
+    odd(say('pond', 4.7, 2.6, 0.6, 1.4, { en: 'Pond', zh: '许愿池' }, { en: 'A bottle floats by. The wish inside: “I want to be online all summer.”', zh: '漂来一个瓶子，里面的愿望是：想要一整个暑假都在线。' }), 'wish'),
     say('mill', -5.2, -3.6, 0.6, 2.4, { en: 'Windmill', zh: '风车' }, { en: 'It grinds nothing. It just looks right from every window.', zh: '它其实什么都没在磨，只是从每扇窗户看出去都刚刚好。' }),
     turned({ ...say('bear', 7.6, 0.45, 0.5, 2.6, { en: 'Bear-eared cottage', zh: '熊耳朵小屋' }, { en: 'Dress up, do the room, invite everyone round. Nobody ever finishes decorating.', zh: '换身衣服，布置房间，再喊大家来做客。装修这件事从来没人做完过。' }), at: { x: 8.3, z: -1.1, w: 1.05, d: 1.05, h: 2.4 } }, (say) => ({ shop: say })),
     { id: 'leaf', x: 2.4, z: 5.9, r: 0.7, h: 1.25, name: { en: 'Take the sprout', zh: '带走小芽' }, act: { pet: 'leaf' } },
@@ -235,7 +242,7 @@ const cards: AreaRules = {
     { id: 'meteor', x: 0, z: 18.7, r: 0.6, h: 1.5, mark: { en: 'Standing stones', zh: '巨石阵' }, name: { en: 'Ten meteors at once', zh: '巨石阵 · 十连抽' }, act: { meteor: true }, at: { x: 0, z: 21, w: 1.4, d: 1.4, h: 0.5 } },
     say('ring', -4.1, 14.4, 0.5, 2.9, { en: 'Standing stones', zh: '石头圈' }, { en: 'A calendar, a temple, a graveyard. Nobody dared to write “telephone” in the paper.', zh: '有人说是历法，有人说是神庙，有人说是墓地。论文里没人敢写：这是电话。' }, { en: 'Nobody knows how they moved the stones. The stones say they walked.', zh: '没人知道石头是怎么搬来的。石头说是自己走来的。' }),
     say('hearth', -12.8, -4.55, 0.6, 2.4, { en: 'Tavern fireplace', zh: '酒馆壁炉' }, { en: 'Pull up a chair by the fire. The innkeeper has been saying that for years and still means it.', zh: '来炉火边坐坐吧。老板这句话说了很多年，每次都是真心的。' }, { en: 'Ten crystals by the door. Seven lit: exactly one short of the card in your hand.', zh: '门口摆着十颗水晶，亮了七颗，刚好比你手上那张牌少一费。' }),
-    say('stone', -12.8, -1.0, 0.5, 2.4, { en: 'The swirling stone', zh: '旋涡石' }, { en: 'Hold it for ten seconds and it takes you home. Nobody has ever sat still that long.', zh: '握住它读条十秒，就能回家。可惜每次都有人在第九秒打断你。' }),
+    odd(say('stone', -12.8, -1.0, 0.5, 2.4, { en: 'The swirling stone', zh: '旋涡石' }, { en: 'Hold it for ten seconds and it takes you home. Nobody has ever sat still that long.', zh: '握住它读条十秒，就能回家。可惜每次都有人在第九秒打断你。' }), 'home'),
     { id: 'pack', x: -11.6, z: 2.95, r: 0.5, h: 1.9, name: { en: 'Open a pack', zh: '开一包' }, act: { same: true } },
     { id: 'flip', x: 13.7, z: 2.2, see: { look: [14.6, 1, 1.5], eye: [12.7, 1.5, 2.6] }, r: 0.5, h: 1.6, name: { en: 'Flip the coin', zh: '抛硬币' }, act: { draw: [
       { en: 'Heads. Of course: it did not matter this time.', zh: '正面。果然，不需要的时候总是正面。' },
@@ -257,8 +264,8 @@ const cards: AreaRules = {
       { en: 'You are the traitor. Say nothing.', zh: '抽到身份牌：内奸。别出声。' },
     ] } },
     enter(say('tent', -5.9, -2.75, 0.55, 2.6, { en: 'Command tent', zh: '中军大帐' }, { en: 'The plan for tonight: wait for the east wind. The plan if there is no wind: say it was a test.', zh: '今晚的计划是等东风。要是没等到，就说这是一次演习。' }), 'tent'),
-    say('drum', -7.3, -0.7, 0.5, 2.1, { en: 'War drum', zh: '战鼓' }, { en: 'One beat: your turn. Two beats: hurry up. Three beats: somebody has gone to the toilet again.', zh: '敲一下，到你了。敲两下，快点。敲三下，又有人上厕所去了。' }),
-    say('peach', -5.6, 3.7, 0.55, 2.9, { en: 'Peach tree', zh: '桃树' }, { en: 'Three people became brothers under a tree like this. They still argued about who paid for the wine.', zh: '有三个人在这样的树下结拜。酒钱谁出，到现在还没吵完。' }),
+    odd(say('drum', -7.3, -0.7, 0.5, 2.1, { en: 'War drum', zh: '战鼓' }, { en: 'One beat: your turn. Two beats: hurry up. Three beats: somebody has gone to the toilet again.', zh: '敲一下，到你了。敲两下，快点。敲三下，又有人上厕所去了。' }), 'drum'),
+    odd(say('peach', -5.6, 3.7, 0.55, 2.9, { en: 'Peach tree', zh: '桃树' }, { en: 'Three people became brothers under a tree like this. They still argued about who paid for the wine.', zh: '有三个人在这样的树下结拜。酒钱谁出，到现在还没吵完。' }), 'peach'),
     say('steps', 6.2, -3.85, 0.6, 2.2, { en: 'Pyramid', zh: '金字塔' }, { en: 'Inside there is a very old game. The rules changed every week, and the hero always knew the new one.', zh: '里面封着一个很古老的游戏。规则每周都在变，而主角总是刚好知道新的那条。' }),
     say('slab', 7.5, -0.6, 0.55, 2.4, { en: 'Stone tablets', zh: '石板' }, { en: 'Before paper, monsters were kept on stone. Shuffling took all day.', zh: '没有纸的时候，怪兽都刻在石板上。洗一次牌要一整天。' }),
     say('pendant', 6.1, 3.6, 0.55, 2.3, { en: 'Gold pendant', zh: '黄金吊坠' }, { en: 'It came in pieces. It took eight years to put together, and then somebody moved in.', zh: '它原本是一盒碎片，拼了八年才拼好，然后里面就住进了一个人。' }),
@@ -304,7 +311,7 @@ const pets: AreaRules = {
     { id: 'home', x: 0, z: 9.6, r: 0.9, h: 2.2, name: { en: 'Back to the ship', zh: '回飞船' }, act: { go: 'ship' } },
     { id: 'grow', x: 0, z: 2.35, r: 0.7, h: 1.9, name: { en: 'Evolution altar', zh: '进化台' }, act: { grow: [{ en: 'The altar is waiting for two. Bring a partner and come back.', zh: '进化台要两个人一起来。先去找个伙伴吧。' }] } },
     ...HOMES.map((h): Spot => ({ id: h.id, x: h.x, z: h.z, r: 0.75, h: 1.25, name: h.name, act: { pet: h.id } })),
-    { ...say('grass', -2.4, 7.4, 0.6, 1.3, { en: 'Tall grass', zh: '草丛' }, { en: 'Something is moving in there. Save first.', zh: '草在动。别急，先存个档。' }, { en: 'Every time you walk through here with one health point left, that is when it happens.', zh: '每次只剩一滴血的时候，偏偏就会在草里遇到东西。' }), see: { look: [-4, 0.5, 7.4], eye: [-1.6, 1.4, 8.1] } },
+    odd({ ...say('grass', -2.4, 7.4, 0.6, 1.3, { en: 'Tall grass', zh: '草丛' }, { en: 'Something is moving in there. Save first.', zh: '草在动。别急，先存个档。' }, { en: 'Every time you walk through here with one health point left, that is when it happens.', zh: '每次只剩一滴血的时候，偏偏就会在草里遇到东西。' }), see: { look: [-4, 0.5, 7.4], eye: [-1.6, 1.4, 8.1] } }, 'grass'),
     say('balls', -3.1, 5.85, 0.45, 1.5, { en: 'Three balls', zh: '三选一' }, { en: 'Grass, fire or water. The most serious decision of the whole summer holiday.', zh: '草、火、水，选一个。整个暑假最严肃的一次决定。' }, { en: 'These three are already living on the island. Fetch one there.', zh: '这三只已经搬去小岛了，想带走就去那边找它们。' }),
     ...SPIRITS.map((p): Spot => ({ id: p.form, x: p.sx, z: p.sz, r: 0.5, h: 2.1, name: p.name, act: { form: p.form }, at: { x: p.x, z: p.z, w: 0.45, d: 0.45, h: 1.9 } })),
     { ...say('tablets', 7, 7.15, 0.5, 1.7, { en: 'Six tablets', zh: '六块石板' },
@@ -314,13 +321,13 @@ const pets: AreaRules = {
       { en: 'Fourth stone: no partner this time. You have to change yourself. Go and see the two spirits.', zh: '第四块：这次没有伙伴，要自己变。去看看旁边那两座斗士之魂。' },
       { en: 'Fifth stone: settle it with your fists, then call each other brother.', zh: '第五块：先用拳头打一架，打完就叫大哥。' },
       { en: 'Sixth stone: anybody can be combined with anybody. The bigger the better.', zh: '第六块：谁都能和谁合体，越合越大。' }), at: { x: 8.45, z: 7.35, w: 1.1, d: 1.1, h: 1.5 }, see: { look: [8.4, 0.7, 7.3], eye: [5.7, 1.75, 5.9] } },
-    say('phone', 4.4, 8.4, 0.5, 2.5, { en: 'Telephone boxes by the sea', zh: '海边的电话亭' }, { en: 'You pick it up and a voice reads out the weather for a place that does not exist.', zh: '拿起来，里面在播一个不存在的地方的天气预报。' }, { en: 'Seven children once tried every single one.', zh: '以前有七个小孩，把每一台都打了一遍。' }),
-    say('egg', 4.2, 5.0, 0.45, 1.5, { en: 'Cradle', zh: '摇篮' }, { en: 'Rock it gently. If you do it right, it hatches and says your name.', zh: '轻轻摇。摇对了，它会孵出来，还会喊你的名字。' }),
+    odd(say('phone', 4.4, 8.4, 0.5, 2.5, { en: 'Telephone boxes by the sea', zh: '海边的电话亭' }, { en: 'You pick it up and a voice reads out the weather for a place that does not exist.', zh: '拿起来，里面在播一个不存在的地方的天气预报。' }, { en: 'Seven children once tried every single one.', zh: '以前有七个小孩，把每一台都打了一遍。' }), 'dial'),
+    odd(say('egg', 4.2, 5.0, 0.45, 1.5, { en: 'Cradle', zh: '摇篮' }, { en: 'Rock it gently. If you do it right, it hatches and says your name.', zh: '轻轻摇。摇对了，它会孵出来，还会喊你的名字。' }), 'egg'),
     say('pod', -8.4, -2.0, 0.5, 2.8, { en: 'Landing pod', zh: '登陆舱' }, { en: 'Ship’s log: we came for energy ore. We stayed for the locals.', zh: '航行日志：我们是来找能源的，结果被这里的精灵留下来了。' }),
     enter(say('hat', 7.9, -1.3, 0.55, 2.7, { en: 'The hat house', zh: '帽子屋' }, { en: 'First lesson: how to befriend a creature without a wand. Most people bring snacks.', zh: '第一课：不用魔杖，怎么和宠物做朋友。大部分同学选择带零食。' }), 'hat'),
-    say('pot', 7.6, 1.75, 0.45, 1.6, { en: 'Cauldron', zh: '魔药锅' }, { en: 'It should be blue by now.', zh: '按照课本，它现在应该是蓝色的。' }),
-    say('sword', -2.1, -5.3, 0.45, 2.5, { en: 'Sword in the stone', zh: '石中剑' }, { en: 'It does not want the strongest. It wants the one who comes back every day to sign in.', zh: '它等的不是最强的人，是每天都来签到的人。' }),
-    say('dome', 3.7, -7.0, 0.5, 2.9, { en: 'Observatory', zh: '观星台' }, { en: 'Point it anywhere and there is a star with somebody’s partner waiting on it.', zh: '随便对准哪里，那颗星星上都有一只伙伴在等人。' }),
+    odd(say('pot', 7.6, 1.75, 0.45, 1.6, { en: 'Cauldron', zh: '魔药锅' }, { en: 'It should be blue by now.', zh: '按照课本，它现在应该是蓝色的。' }), 'brew'),
+    odd(say('sword', -2.1, -5.3, 0.45, 2.5, { en: 'Sword in the stone', zh: '石中剑' }, { en: 'It does not want the strongest. It wants the one who comes back every day to sign in.', zh: '它等的不是最强的人，是每天都来签到的人。' }), 'sword'),
+    odd(say('dome', 3.7, -7.0, 0.5, 2.9, { en: 'Observatory', zh: '观星台' }, { en: 'Point it anywhere and there is a star with somebody’s partner waiting on it.', zh: '随便对准哪里，那颗星星上都有一只伙伴在等人。' }), 'sky'),
   ],
 }
 /** the arena in angles: 0 is towards you, 90 to the right, 180 the far side */
@@ -407,9 +414,9 @@ const planet: AreaRules = {
     say('stones', 5.2, -10.3, 0.5, 3.6, { en: 'Something older', zh: '更古老的东西' }, { en: 'Nobody built this. Or somebody did, and then forgot why.', zh: '不知道是谁造的。也可能造的人自己都忘了为什么。' }, { en: 'It hums a little louder when you hold still.', zh: '你站着不动，它的嗡嗡声就会大一点。' }),
     { id: 'plot', x: -9.6, z: 6.75, r: 0.5, h: 1.2, name: { en: 'Lay some blocks', zh: '放几个方块' }, act: { build: [{ en: 'Your house. There is a bed inside you will never sleep in, and four chests you will never sort.', zh: '你的房子。里面有一张从来不睡的床，和四个从来不整理的箱子。' }] }, at: { x: -9.6, z: 4.6, w: 1.3, d: 1.3, h: 1.6 } },
     say('green', -10.4, 8.2, 0.4, 2, { en: 'A green neighbour', zh: '绿色的邻居' }, { en: 'Ssss…', zh: '嘶……' }, { en: 'Sorry. I get nervous when people come close. I have already ruined three houses.', zh: '对不起，有人靠近我就紧张。我已经弄坏三栋房子了。' }),
-    say('table', -11.5, 8, 0.35, 1.3, { en: 'Table and oven', zh: '工作台和炉子' }, { en: 'Three across the top, two down the middle. Your hands still know.', zh: '上面一排三个，中间竖着两个。手还记得怎么摆。' }),
+    odd(say('table', -11.5, 8, 0.35, 1.3, { en: 'Table and oven', zh: '工作台和炉子' }, { en: 'Three across the top, two down the middle. Your hands still know.', zh: '上面一排三个，中间竖着两个。手还记得怎么摆。' }), 'craft'),
     enter(say('blackdoor', -11.8, 5.6, 0.4, 2.8, { en: 'Black door', zh: '黑石门' }, { en: 'It is hot in there. Bring a spare door for the way back.', zh: '里面很热。记得多带一套石头，不然回不来。' }, { en: 'The purple is going round. It comes out somewhere, but not where you think.', zh: '紫色的光在转。它通向某个地方，但不是你以为的那个。' }), 'dark'),
-    say('tree', -7.6, 8, 0.4, 2.4, { en: 'Square tree', zh: '方块树' }, { en: 'Somebody took the bottom block out. The rest did not notice.', zh: '有人把最下面那块挖走过，上面的完全没发现。' }),
+    odd(say('tree', -7.6, 8, 0.4, 2.4, { en: 'Square tree', zh: '方块树' }, { en: 'Somebody took the bottom block out. The rest did not notice.', zh: '有人把最下面那块挖走过，上面的完全没发现。' }), 'resin'),
   ],
 }
 const city: AreaRules = {
@@ -432,9 +439,9 @@ const city: AreaRules = {
     say('bike', -10, -1.6, 0.5, 1.9, { en: 'Motorbike', zh: '摩托车' }, { en: 'It arrives before the hero does. Nobody has ever seen it refuelled.', zh: '每次都是车先到，人再从车上跳下来。从来没人见过它加油。' }, { en: 'On weekends its owner mends bicycles.', zh: '车主平时在隔壁修自行车。' }),
     enter(say('cafe', -9.6, -5.7, 0.6, 3.4, { en: 'Coffee shop', zh: '街角的咖啡店' }, { en: 'Four people live upstairs, all of them out of work, and not one has asked why the bills are paid.', zh: '楼上住着四个人，全都没有正经工作，也没人问过房租是谁付的。' }, { en: 'The coffee is terrible. They come back anyway.', zh: '咖啡很难喝，但打完架大家还是会回来。' }), 'cafe'),
     { ...say('marks', 9, -4.9, 0.5, 1.4, { en: 'The quarry', zh: '采石场' }, { en: 'Five marks on the ground. Stand on every one of them, quickly, and see what is behind you.', zh: '地上画了五个圈。快点把每个都站一遍，然后看看身后会怎样。' }, { en: 'Every week something explodes here. The rocks have stopped taking it personally.', zh: '每个星期这里都要爆炸一次，石头都习惯了。' }), at: { x: 9, z: -8, w: 1.3, d: 0.8, h: 3.4 } },
-    say('drinks', -6.4, 6.3, 0.45, 2.1, { en: 'Drinks machine', zh: '自动售货机' }, { en: 'One can of something warm. It is what heroes hand each other instead of saying thank you.', zh: '掉出来一罐热的。英雄之间不说谢谢，只会丢一罐饮料过去。' }),
+    odd(say('drinks', -6.4, 6.3, 0.45, 2.1, { en: 'Drinks machine', zh: '自动售货机' }, { en: 'One can of something warm. It is what heroes hand each other instead of saying thank you.', zh: '掉出来一罐热的。英雄之间不说谢谢，只会丢一罐饮料过去。' }), 'can'),
     { id: 'wall', x: 7.2, z: 6.4, r: 0.5, h: 2.7, name: { en: 'Posters', zh: '海报墙' }, act: { draw: [{ en: 'Missing: one mask, black, white and red. The finder should not put it on.', zh: '寻物启事：黑白红面具一个。捡到的人请千万不要戴。' }, { en: 'Auditions: wanted, five people with nothing in common.', zh: '招募：需要五个性格完全合不来的人。' }, { en: 'Night school for sidekicks. Lesson one: do not say “it is over”.', zh: '助手夜校招生。第一课：不要在烟雾散开之前说「解决了」。' }, { en: 'Saturday, eight in the morning. Everybody remembers the time.', zh: '周末早上八点。那个时间点，大家到现在都还记得。' }] } },
-    say('bench', -10.8, 6.4, 0.5, 1.5, { en: 'Bench', zh: '长椅' }, { en: 'Somebody sits here after every episode and looks at the sky. You may too.', zh: '每次打完，都会有人坐在这里看一会儿天。你也可以。' }),
+    odd(say('bench', -10.8, 6.4, 0.5, 1.5, { en: 'Bench', zh: '长椅' }, { en: 'Somebody sits here after every episode and looks at the sky. You may too.', zh: '每次打完，都会有人坐在这里看一会儿天。你也可以。' }), 'sit'),
   ],
 }
 const gold: AreaRules = {
@@ -456,7 +463,7 @@ const gold: AreaRules = {
 export const AREAS: Record<AreaId, AreaRules> = withTables({ farm: farmland, stadium, ship, room, isle, quay, cards, pets, arena, planet, city, gold, peak, foot, dorm, dorm4, lesson, canteen, library, studio, b117, dark, street, side, road, deep, toys, fairy: fairyRules, ...ROOMS })
 
 /** the star map; without `go` the gate is still being built */
-export const STARS: { id: string; go?: AreaId; /** through a door, not through the gate */ door?: true; /** never mentioned: you find it yourself */ secret?: true; x: number; y: number; color: string; name: L; note: L }[] = [
+export const STARS: { id: string; go?: AreaId; /** through a door, not through the gate */ door?: true; /** never mentioned: you find it yourself */ secret?: true; /** where the games are; the rest is for living in */ play?: true; x: number; y: number; color: string; name: L; note: L }[] = [
   { id: 'ship', go: 'ship', x: 50, y: 52, color: '#5fe6ff', name: { en: 'The ship', zh: '飞船' }, note: { en: 'You are aboard', zh: '宇宙探险队' } },
   { id: 'room', go: 'room', door: true, x: 0, y: 0, color: '#ffc98a', name: { en: 'Changing room', zh: '更衣室' }, note: { en: 'Twenty-five people to be', zh: '二十五个人等你换' } },
   { id: 'isle', go: 'isle', x: 24, y: 34, color: '#8be08a', name: { en: 'The island nobody left', zh: '没人长大的小岛' }, note: { en: 'Castle, burrows and a big tree', zh: '城堡、地洞和大树' } },
@@ -464,9 +471,9 @@ export const STARS: { id: string; go?: AreaId; /** through a door, not through t
   { id: 'toys', go: 'toys', x: 80, y: 20, color: '#8fe08a', name: { en: 'The island of toys', zh: '小玩具岛' }, note: { en: 'Giggle Lab, on foot. Or take the plane', zh: 'Giggle Lab 的小岛，也能坐飞机去' } },
   { id: 'fairy', go: 'fairy', x: 62, y: 12, color: '#ff8ac8', name: { en: 'Castle Slack', zh: '摸仙堡' }, note: { en: 'Balala, and mind the overtime', zh: '巴啦啦，今天不加班' } },
   { id: 'pets', go: 'pets', x: 16, y: 70, color: '#ffd23d', name: { en: 'Partner land', zh: '伙伴大陆' }, note: { en: 'Six worlds, six partners', zh: '六块土地，六种伙伴' } },
-  { id: 'cards', go: 'cards', x: 40, y: 82, color: '#c79bff', name: { en: 'The card table', zh: '牌桌世界' }, note: { en: 'Generals, a tavern, standing stones', zh: '武将、酒馆，还有能抽陨石的巨石阵' } },
+  { id: 'cards', go: 'cards', play: true, x: 40, y: 82, color: '#c79bff', name: { en: 'The card table', zh: '牌桌世界' }, note: { en: 'Generals, a tavern, standing stones', zh: '武将、酒馆，还有能抽陨石的巨石阵' } },
   { id: 'planet', go: 'planet', x: 49, y: 20, color: '#ffa86a', name: { en: 'The little planet', zh: '小小拓荒星' }, note: { en: 'Air on a line, and a corner of cubes', zh: '氧气线和方块地' } },
-  { id: 'heroes', go: 'city', x: 66, y: 78, color: '#ff5a6a', name: { en: 'City of heroes', zh: '英雄之城' }, note: { en: 'A belt, a light, five marks', zh: '腰带、光和五个圈' } },
+  { id: 'heroes', go: 'city', play: true, x: 66, y: 78, color: '#ff5a6a', name: { en: 'City of heroes', zh: '英雄之城' }, note: { en: 'A belt, a light, five marks', zh: '腰带、光和五个圈' } },
   { id: 'gold', go: 'gold', x: 30, y: 56, color: '#ffd84a', name: { en: 'Yellow Town', zh: '黄澄澄小镇' }, note: { en: 'Everybody here is yellow', zh: '全镇都是黄的' } },
   { id: 'farm', go: 'farm', door: true, x: 0, y: 0, color: '#a8e05a', name: { en: 'The island farm', zh: '全岛农场' }, note: { en: 'Sixty kinds of seed. Mind the neighbours', zh: '六十种种子，小心邻居来偷菜' } },
   { id: 'peak', go: 'peak', door: true, secret: true, x: 0, y: 0, color: '#ffb86a', name: { en: 'The school in the clouds', zh: '高山上的神秘学府' }, note: { en: 'Lessons have started. So has the queue for lunch', zh: '已经开学了，食堂也开了' } },
@@ -483,13 +490,13 @@ export const STARS: { id: string; go?: AreaId; /** through a door, not through t
   { id: 'tent', go: 'tent', door: true, x: 0, y: 0, color: '#ff9a5a', name: { en: 'The command tent', zh: '中军大帐' }, note: { en: 'Waiting for the wind', zh: '正在等东风' } },
   { id: 'cafe', go: 'cafe', door: true, x: 0, y: 0, color: '#8ad0a8', name: { en: 'The coffee shop', zh: '街角的咖啡店' }, note: { en: 'The sofa is free', zh: '沙发是空的' } },
   { id: 'deep', go: 'deep', x: 40, y: 84, color: '#4ae0e8', name: { en: 'The bottom of the sea', zh: '两条街合租的海底' }, note: { en: 'Five scales, one gate, twelve jellyfish', zh: '集龙鳞跃龙门，顺便抓水母' } },
-  { id: 'road', go: 'road', x: 84, y: 46, color: '#ff6a5a', name: { en: 'The open road', zh: '对上眼就开赛的公路' }, note: { en: 'Drive about. Mind who you look at', zh: '兜风、飙车、接奇怪的电话' } },
-  { id: 'side', go: 'side', x: 33, y: 16, color: '#6ad05a', name: { en: 'Sideways', zh: '只能横着走的世界' }, note: { en: 'Run, jump, hit things', zh: '横着跑、跳、打一架' } },
-  { id: 'street', go: 'street', x: 60, y: 38, color: '#ffb05a', name: { en: 'The corner shop', zh: '放学后的小卖部' }, note: { en: 'Tops, marbles, yo-yos, one dish', zh: '陀螺、爆丸、悠悠球，撞一把' } },
+  { id: 'road', go: 'road', play: true, x: 84, y: 46, color: '#ff6a5a', name: { en: 'The open road', zh: '对上眼就开赛的公路' }, note: { en: 'Drive about. Mind who you look at', zh: '兜风、飙车、接奇怪的电话' } },
+  { id: 'side', go: 'side', play: true, x: 33, y: 16, color: '#6ad05a', name: { en: 'Sideways', zh: '只能横着走的世界' }, note: { en: 'Run, jump, hit things', zh: '横着跑、跳、打一架' } },
+  { id: 'street', go: 'street', play: true, x: 60, y: 38, color: '#ffb05a', name: { en: 'The corner shop', zh: '放学后的小卖部' }, note: { en: 'Tops, marbles, yo-yos, one dish', zh: '陀螺、爆丸、悠悠球，撞一把' } },
   { id: 'dark', go: 'dark', door: true, secret: true, x: 0, y: 0, color: '#c04aff', name: { en: 'The other side', zh: '反面世界' }, note: { en: 'Everybody who lost in the last episode', zh: '最后一集输掉的人都住在这' } },
   { id: 'lab', go: 'lab', door: true, x: 0, y: 0, color: '#8af05a', name: { en: 'Grandpa’s garage', zh: '外公的车库' }, note: { en: 'Twenty minutes, in and out', zh: '二十分钟就出来' } },
   { id: 'couch', go: 'couch', door: true, x: 0, y: 0, color: '#ffd84a', name: { en: 'The sofa for five', zh: '有五个人的沙发' }, note: { en: 'Nobody here has aged since 1989', zh: '1989 年起没人长大过' } },
   { id: 'den', go: 'den', door: true, x: 0, y: 0, color: '#9ac8f0', name: { en: 'The living room that cuts away', zh: '随时会切画面的客厅' }, note: { en: 'Mind the chicken', zh: '小心那只鸡' } },
-  { id: 'stadium', go: 'stadium', x: 44, y: 68, color: '#6ab8ff', name: { en: 'The stadium', zh: '全民体育场' }, note: { en: 'Four ball games and three boards', zh: '羽毛球、乒乓球、篮球、足球，还有三张棋桌' } },
-  { id: 'arena', go: 'arena', x: 87, y: 62, color: '#ffb04a', name: { en: 'The great arena', zh: '竞技大厅' }, note: { en: 'Four gun gates, silly weapons, and the storm behind', zh: '四扇枪战门、玩梗武器，后面还有风暴三界' } },
+  { id: 'stadium', go: 'stadium', play: true, x: 44, y: 68, color: '#6ab8ff', name: { en: 'The stadium', zh: '全民体育场' }, note: { en: 'Four ball games and three boards', zh: '羽毛球、乒乓球、篮球、足球，还有三张棋桌' } },
+  { id: 'arena', go: 'arena', play: true, x: 87, y: 62, color: '#ffb04a', name: { en: 'The great arena', zh: '竞技大厅' }, note: { en: 'Four gun gates, silly weapons, and the storm behind', zh: '四扇枪战门、玩梗武器，后面还有风暴三界' } },
 ]

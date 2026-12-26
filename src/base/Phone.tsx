@@ -46,6 +46,8 @@ type Props = {
   station: Station | null
   onStation: (s: Station | null) => void
   onMap: () => void
+  /** three seats, wherever you are */
+  onCards: () => void
   onMenu: () => void
   /** fold it down into the watch */
   onWatch: () => void
@@ -62,8 +64,9 @@ const Glyph = ({ d }: { d: string }) => (
     <path d={d} />
   </svg>
 )
-const APPS: { id: App | 'map' | 'menu' | 'watch'; name: L; d: string }[] = [
+const APPS: { id: App | 'map' | 'menu' | 'watch' | 'cards'; name: L; d: string }[] = [
   { id: 'map', name: { en: 'Map', zh: '星图' }, d: 'm4 7 5-2 6 2 5-2v12l-5 2-6-2-5 2ZM9 5v12M15 7v12' },
+  { id: 'cards', name: { en: 'Kingdoms', zh: '三国牌' }, d: 'M9 5h9v14H9ZM9 7 5 8.500 8.500 19M13.500 9l2 3-2 3-2-3Z' },
   { id: 'jobs', name: { en: 'To do', zh: '要做的事' }, d: 'm5 7 1.500 1.500L9 6M5 13l1.500 1.500L9 12M12.500 7.500H19M12.500 13.500H19M6 19h13' },
   { id: 'camera', name: { en: 'Camera', zh: '拍照' }, d: 'M4 8h3.500L9 5.500h6L16.500 8H20v11H4ZM12 16.500a3.200 3.200 0 1 0 0-6.400 3.200 3.200 0 0 0 0 6.400Z' },
   { id: 'radio', name: { en: 'Radio', zh: '电台' }, d: 'M4 10h16v9H4ZM7 10l9-5M15.500 14.500h.010M7 13.500h4M7 16h4' },
@@ -117,6 +120,7 @@ export function Phone(p: Props) {
   const open = (id: (typeof APPS)[number]['id']) => {
     if (id === 'map') p.onMap()
     else if (id === 'menu') p.onMenu()
+    else if (id === 'cards') p.onCards()
     else if (id === 'watch') p.onWatch()
     else {
       setApp(id)

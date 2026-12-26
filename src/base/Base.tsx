@@ -2776,6 +2776,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
           station={station}
           onStation={(s) => { setStation(s); if (s) setMuted(false) }}
           onMap={() => { setAbout(null); setMap(true) }}
+          onCards={() => { sfx.ding('standby'); setAbout('trio') }}
           onMenu={() => setAbout('menu')}
           onSwap={swap}
           onDial={dial}

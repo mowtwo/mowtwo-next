@@ -239,6 +239,13 @@ Object.assign(RITES, {
     fx: [{ kind: 'puff', colors: ['#7a3ae0', '#b07aff', '#3a1a80'], n: 80, from: 0.6, to: 5, move: 'rise', size: 0.18, r: 1.4 }, { kind: 'shard', colors: ['#c79bff', '#5a2ac0'], n: 60, from: 2.9, to: 4.2, move: 'burst', size: 0.2, r: 3.2 }],
     cues: [{ at: 0.6, ding: 'hum', line: l('哼、哼、哼……', 'Heh. Heh. Heh…') }, { at: 1.8, line: l('哈、哈、哈、哈……', 'Ha, ha, ha, ha…'), ding: 'giggle' }, { at: 2.9, ding: 'boom', line: l('哇——哈哈哈哈哈！', 'WAAAH-hahahahaha!') }, { at: 4.4, ding: 'swing', line: l('（今晚月色不错）', '(nice moon tonight)') }],
   },
+  // a contract. Nobody reads those
+  sin: {
+    long: 3.8, parts: at4(2.1), scene: 'own', shot: swing(2.1, 3.8), shake: [1.5, 2.1],
+    frame: track([[0, DOWN], [0.5, f([-1.2, 0.2], [-1.2, -0.1], { y: -0.3, lean: 0.4, head: [0.3, 0], legs: [[-1.2, 0.2], [0.6, 0.1]] })], [1.3, f([-0.7, 0.2], [-0.5, 0.1], { y: -0.32, lean: 0.55, head: [0.4, 0], legs: [[-1.2, 0.2], [0.6, 0.1]] })], [2.1, f([0.4, 1.2], [0.4, 1.2], { y: 0.15, lean: -0.2, head: [-0.5, 0], legs: [[-0.1, 0.2], [0.2, 0.2]] })], [2.7, f([-1.3, -0.5], [-1.3, -0.5], { head: [0.2, 0], legs: [[0, 0.2], [0, 0.2]] })], [3.8, f([0.4, 0.6], [0.4, 0.6], { head: [-0.15, 0], legs: [[-0.1, 0.22], [0.1, 0.22]] })]], 0.7),
+    fx: [{ kind: 'puff', colors: ['#14080f', '#5a0a1e', '#c8203a'], n: 60, from: 0.5, to: 2.1, move: 'gather', size: 0.09, r: 2 }, { kind: 'star', colors: ['#ffd23a', '#8aff8a', '#8ab4ff', '#7ae0a0', '#ff4a2a', '#ff7ab0', '#ffa05a'], n: 35, from: 0.8, to: 3.8, move: 'orbit', size: 0.075, r: 1.1 }, { kind: 'shard', colors: ['#c8203a', '#14080f', '#ff6a7a'], n: 70, from: 2.1, to: 3.5, move: 'burst', size: 0.2, r: 3 }],
+    cues: [{ at: 0.4, ding: 'hum', line: l('签个合同，77 秒', 'Sign here. Seventy-seven seconds') }, { at: 1.4, line: l('（没看条款）', '(did not read the terms)') }, { at: 2.1, ding: 'boom' }],
+  },
 } satisfies Partial<Record<FormId, Rite>>)
 
 /* ------------------------------------------- another shape of the same change -- */
@@ -257,6 +264,8 @@ const same = (t: Turn): Turn[] => Array.from({ length: 6 }, () => t)
 const belt: Turn = { pose: f([0.4, 0.5], [-0.55, -0.42], { lean: 0.08, legs: [[-0.12, 0.22], [0.12, 0.22]] }), end: f([-2.1, 0.95], [0.6, 0.35], { turn: 0.3, legs: [[-0.3, 0.3], [0.3, 0.3]] }), fx: 'orbit', kind: 'bit', ding: 'mark' }
 const angry: Turn = { pose: FIST, end: WIDE, fx: 'rise', kind: 'puff', ding: 'shout', shake: true }
 const TURNS: Record<FormId, Turn[]> = {
+  // nose up; hands out; asleep on its feet; arms wrapped round itself; both fists; a hand to the heart; in with both hands
+  sin: [{ pose: f([0.5, 0.7], [-1.5, 0.9], { head: [-0.4, 0.3] }), end: OPEN, fx: 'fall', kind: 'star', ding: 'gold' }, { pose: f([-1.5, -0.3], [-1.5, -0.3], { lean: 0.25 }), end: CROSS, fx: 'gather', kind: 'bit', colors: ['#ffd23a', '#fff0a0'], ding: 'gold' }, { pose: f([0.1, 0.05], [0.1, 0.05], { roll: 0.3, head: [0.5, 0.2], y: -0.08 }), end: SIT, fx: 'rise', kind: 'puff', ding: 'hum' }, { pose: CROSS, end: f([-1.1, 0.3], [0.4, 0.5], { lean: 0.35, turn: 0.4 }), fx: 'orbit', kind: 'puff', ding: 'swing' }, angry, { pose: f([-1.7, -0.6], [-1.7, -0.6], { roll: 0.15, head: [-0.2, 0.2] }), end: TWIRL, fx: 'rise', kind: 'star', ding: 'moon' }, { pose: f([-1.6, -0.2], [-2.2, -0.2], { lean: 0.2, head: [-0.3, 0] }), end: f([-0.5, -0.5], [-0.5, -0.5], { lean: -0.2 }), fx: 'gather', kind: 'puff', ding: 'bite' }],
   // forearms up before the brow, a flash of the new colour, and swept down
   giant: same({ pose: BROW, end: OPEN, fx: 'burst', kind: 'star', ding: 'beam' }), horn: same({ pose: BROW, end: OPEN, fx: 'burst', kind: 'star', ding: 'beam' }),
   beetle: same(belt), sun: same(belt),

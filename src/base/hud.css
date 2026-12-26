@@ -71,3 +71,20 @@
   .base.by-touch .base-me { left: calc(160px + env(safe-area-inset-left)) } .base.by-touch .base-pocket { bottom: 100px; max-width: 330px } .base.by-touch .base-hint { top: 52px; left: 200px; right: 200px }
   .base.by-touch .effects { top: 60px } .base:has(.mini) .sea-top { top: 12px }
 }
+
+/* on loan: what is left of it */
+.base-me .sin-left { display: flex; align-items: center; gap: 7px; font-size: 14px; font-variant-numeric: tabular-nums; color: #fff }
+.base-me .sin-left i { display: block; width: 84px; height: 2px; background: linear-gradient(90deg, var(--c) calc(var(--k) * 100%), rgba(255, 255, 255, 0.22) 0) }
+.base-me .sin-left.soon { color: #ff8a8a; animation: sin-soon 1s infinite }
+@keyframes sin-soon { 50% { opacity: 0.45 } } @media (prefers-reduced-motion: reduce) { .base-me .sin-left.soon { animation: none } }
+.moves.sins button svg { color: var(--c) } .moves.sins button.on { box-shadow: 0 0 0 1.5px var(--c), 0 0 18px color-mix(in srgb, var(--c), transparent 45%) }
+.moves.sins button b { font-weight: 300; font-size: 24px; font-variant-numeric: tabular-nums; color: var(--c) } .moves.sins button:disabled { opacity: 0.55; cursor: default }
+
+/* which tree: a number over each, seen from above */
+.tree-pick { position: absolute; inset: 0; z-index: 21; background: radial-gradient(circle, transparent 45%, rgba(6, 10, 24, 0.45)) }
+.tree-pick p { position: absolute; top: calc(18px + env(safe-area-inset-top)); left: 0; right: 0; margin: 0; text-align: center; font-size: 20px; font-weight: 300; letter-spacing: 0.1em; color: #fff; text-shadow: 0 1px 8px #000 }
+.base .tree-pick button { position: absolute; top: 0; left: 0; display: grid; justify-items: center; align-content: center; width: 58px; height: 58px; padding: 0; color: #fff; background: rgba(120, 10, 24, 0.62); border: 1px solid rgba(255, 120, 130, 0.9); border-radius: 50%; transition: background 0.15s }
+.base .tree-pick button:is(:hover, :focus-visible) { background: rgba(230, 30, 50, 0.92) }
+.tree-pick button b { font-size: 22px; font-weight: 400; line-height: 1 } .tree-pick button small { font-size: 12px; opacity: 0.85 }
+.tree-pick kbd { position: absolute; right: 20px; top: 18px; padding: 2px 8px; font: 500 13px/1.4 inherit; font-family: inherit; color: #fff; background: rgba(8, 16, 34, 0.7) }
+.base-me .face .lock { position: absolute; top: 2px; left: 2px; width: 17px; height: 17px; fill: rgba(8, 16, 34, 0.75); stroke: #fff; stroke-width: 1.6 }

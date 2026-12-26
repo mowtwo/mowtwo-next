@@ -29,7 +29,7 @@ export type HeroId = (typeof HEROES)[number]
 export const CREW: HeroId[] = ['tin', 'mole', 'elf', 'nova']
 /** what you can turn into yourself */
 export const CHANGES = ['flame', 'light', 'beetle', 'giant', 'sun', 'horn', 'gold', 'armor', 'asura', 'fairy', 'mask', 'drake', 'tails', 'gears', 'moon'] as const
-export type FormId = (typeof CHANGES)[number]
+export type FormId = (typeof CHANGES)[number] | /** on loan: one of seven, for as long as it lasts; never kept, never on a list */ 'sin'
 /** whole people to change into, each with shapes of their own; everybody knows these from the start */
 export const FAMOUS = ['mask', 'drake', 'tails', 'gears', 'gold', 'moon'] as const satisfies readonly FormId[]
 /** how long a car stands where you locked it */
@@ -209,8 +209,8 @@ export class Game {
   /** the blue one has two gears; and stays behind for a while when it has been locked */
   crawl = false
   parked: { car: Vehicle; x: number; z: number; yaw: number; t: number } | null = null
-  /** the lamps in front, whatever you are in */
-  lamps = false
+  /** the lamps in front, whatever you are in: off, dipped, full beam */
+  lamps: 0 | 1 | 2 = 0
   /** out of the car, on whichever side has room */
   getOut() {
     if (!this.ride || !this.car) return false
@@ -738,14 +738,16 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
   }
   /** a gun in both hands: the trigger held down, or let go of a moment from now */
   gun: { hold: boolean; until: number } | null = null
+  /** somebody near who would mind being shot */
+  onBullet: ((yaw: number, far: number, dmg: number) => void) | null = null
   /** the left button, while it is a trigger */
   trigger: ((on: boolean) => void) | null = null
   /** taking aim: for how long, what with, and which way a thumb has pulled it. 'face': wherever you are looking */
-  aiming: { t: number; key: string; pull: [number, number] | 'face' | null; /** what is in the way does not matter to it; 'full': nor how far off you point */ through?: 'no' | 'yes' | 'full' } | null = null
+  aiming: { t: number; key: string; pull: [number, number] | 'face' | null; /** what is in the way does not matter to it; 'full': nor how far off you point */ through?: 'no' | 'yes' | 'full'; /** how far it can go */ most?: number } | null = null
   /** where on the ground the mouse is; null without one */
   cursor: () => readonly [number, number] | null = () => null
   /** which way, and how far it gets: 0 for nowhere */
-  sight(most = 10, through = this.aiming?.through ?? 'no'): { yaw: number; far: number } {
+  sight(most = this.aiming?.most ?? 10, through = this.aiming?.through ?? 'no'): { yaw: number; far: number } {
     let yaw = this.view === 'first' ? this.look.yaw : this.yaw
     let far = most
     const pull = this.aiming?.pull
@@ -768,9 +770,13 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
     }
     return { yaw, far: best < 1.2 ? 0 : best }
   }
+  /** nailed to the spot until it is done */
+  get stuck() { return this.act?.id === 'chop' }
   /** what the body is up to, and what ends it */
   private limbs(dt: number) {
-    const moved = !this.busy && (!!this.stick.x || !!this.stick.y || !!this.path.length)
+    // both hands are on the axe
+    if (this.stuck) this.path = []
+    const moved = !this.busy && !this.stuck && (!!this.stick.x || !!this.stick.y || !!this.path.length)
     this.still = moved || this.act || this.busy ? 0 : this.still + dt
     if (this.act) {
       this.act.t += dt
@@ -816,7 +822,7 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
     this.limbs(dt)
     this.casts(dt)
     this.digest(dt)
-    const { x: sx, y: sy } = this.hook || this.cast ? { x: 0, y: 0 } : this.stick
+    const { x: sx, y: sy } = this.hook || this.cast || this.stuck ? { x: 0, y: 0 } : this.stick
     this.wall.t += dt
     this.mate.since += dt
     this.shifted += dt

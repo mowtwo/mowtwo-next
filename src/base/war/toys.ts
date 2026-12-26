@@ -46,7 +46,7 @@ const TARGETS: [number, number][] = [[-9.4, 20.8], [-3.2, 20.2], [3.2, 20.2], [9
 export type MobId = 'post' | 'blob' | 'spit' | 'dash' | 'fat' | 'boss'
 const MOB: Record<MobId, { hp: number; v: number; r: number }> = { post: { hp: 60, v: 0, r: 0.42 }, blob: { hp: 26, v: 1.7, r: 0.36 }, spit: { hp: 34, v: 1.1, r: 0.38 }, dash: { hp: 40, v: 1.3, r: 0.42 }, fat: { hp: 95, v: 0.9, r: 0.7 }, boss: { hp: 640, v: 0.9, r: 1.15 } }
 export type Mob = { n: number; kind: MobId; x: number; z: number; yaw: number; hp: number; max: number; r: number; /** seconds since it was hit */ ouch: number; /** until it does its thing */ wait: number; dash: number; vx: number; vz: number; /** just arriving */ born: number }
-export type Shot = { toy: ToyId | 'foe'; x: number; z: number; vx: number; vz: number; t: number; life: number; size: number; hit: number[]; hops: number; spin: number }
+export type Shot = { toy: ToyId | 'foe' | 'own'; /** its own rules, if it is not off the rack */ of?: Toy; x: number; z: number; vx: number; vz: number; t: number; life: number; size: number; hit: number[]; hops: number; spin: number }
 export type Puff = { x: number; z: number; t: number; r: number; color: string; star?: true }
 export type Spark = { a: [number, number]; b: [number, number]; t: number }
 export type Put = { x: number; z: number; t: number; cool: number; yaw: number }
@@ -57,6 +57,10 @@ const TAU = Math.PI * 2
 const turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 
 export class Range {
+  /** with nothing off the rack in your hands, this is what the trigger does */
+  own: Toy | null = null
+  /** they have found something on the floor, and it is money */
+  dazed = 0
   toy: ToyId | null = null
   hold = false
   /** one press is at least one shot */
@@ -94,6 +98,29 @@ export class Range {
     return q
   }
   take(id: ToyId | 'box'): ToyId { const list = TOY_IDS.filter((t) => t !== this.toy); this.toy = id === 'box' ? list[Math.floor(this.rnd() * list.length)] : id; this.cool = 0.2; this.hold = false; return this.toy }
+  /** everything in a circle, less towards the edge */
+  blow(x: number, z: number, r: number, dmg: number, color: string) { this.boom(x, z, r, dmg, color) }
+  /** whoever is in reach, each of them once for as long as `seen` is kept */
+  touch(x: number, z: number, r: number, dmg: number, seen: Set<number>, color = '#fff') {
+    let n = 0
+    for (const m of [...this.mobs]) {
+      if (m.hp <= 0 || m.born < 0.5 || seen.has(m.n) || Math.hypot(m.x - x, m.z - z) > r + m.r) continue
+      seen.add(m.n); n++
+      this.puffs.push({ x: m.x, z: m.z, t: 0.15, r: 0.5, color }); this.says.push('hit')
+      this.hurt(m, dmg, { x, z })
+    }
+    return n
+  }
+  /** everybody along a line */
+  line(x: number, z: number, yaw: number, far: number, r: number, dmg: number) {
+    for (const m of [...this.mobs]) { const [dx, dz] = [m.x - x, m.z - z]; const k = dx * Math.sin(yaw) + dz * Math.cos(yaw); if (m.born >= 0.5 && k > 0 && k < far + m.r && Math.abs(dx * Math.cos(yaw) - dz * Math.sin(yaw)) < r + m.r) this.hurt(m, dmg) }
+  }
+  /** a bullet out of a gun of your own: the first one in the way */
+  bullet(x: number, z: number, yaw: number, far: number, dmg: number) {
+    let [best, d] = [null as Mob | null, far]
+    for (const m of this.mobs) { const [dx, dz] = [m.x - x, m.z - z]; const k = dx * Math.sin(yaw) + dz * Math.cos(yaw); if (m.hp > 0 && m.born >= 0.5 && k > 0 && k < d && Math.abs(dx * Math.cos(yaw) - dz * Math.sin(yaw)) < m.r + 0.12) [best, d] = [m, k] }
+    if (best) { this.puffs.push({ x: best.x, z: best.z, t: 0.25, r: 0.35, color: '#ffe066' }); this.hurt(best, dmg, { x, z }) }
+  }
   drop() { this.toy = null; this.hold = false; this.beam = 0; this.puts = []; this.shots = this.shots.filter((s) => s.toy === 'foe') }
   /** ring it once and they come; ring it again and they go home */
   ring() { if (this.on) { this.stop(); return false } this.mobs = []; this.back = []; Object.assign(this, { wave: 0, score: 0, hearts: HEARTS, safe: 1.5 }); this.next(); return true }
@@ -135,8 +162,8 @@ export class Range {
     this.says.push('boom'); this.puffs.push({ x, z, t: 0, r, color })
     for (const m of [...this.mobs]) { const d = Math.hypot(m.x - x, m.z - z); if (d < r + m.r) this.hurt(m, dmg * (1 - 0.5 * Math.min(1, d / r)), { x, z }) }
   }
-  private fire(id: ToyId, x: number, z: number, yaw: number) {
-    const q = TOYS[id]
+  private fire(id: ToyId | 'own', x: number, z: number, yaw: number) {
+    const q = id === 'own' ? this.own! : TOYS[id]
     this.says.push('shot')
     if (q.how === 'spark') {
       const seen: number[] = []
@@ -151,18 +178,19 @@ export class Range {
     for (let i = 0; i < n; i++) {
       const a = yaw + (n > 1 ? (i / (n - 1) - 0.5) * 2 * (q.wide ?? 0) + (this.rnd() - 0.5) * 0.08 : (this.rnd() - 0.5) * 2 * (q.wide ?? 0.02))
       const v = q.v * (n > 2 ? 0.85 + this.rnd() * 0.3 : 1)
-      this.shots.push({ toy: id, x: x + Math.sin(yaw) * 0.45, z: z + Math.cos(yaw) * 0.45, vx: Math.sin(a) * v, vz: Math.cos(a) * v, t: 0, life: q.life, size: q.size, hit: [], hops: q.hops ?? 0, spin: this.rnd() * 6 })
+      this.shots.push({ toy: id, of: id === 'own' ? q : undefined, x: x + Math.sin(yaw) * 0.45, z: z + Math.cos(yaw) * 0.45, vx: Math.sin(a) * v, vz: Math.cos(a) * v, t: 0, life: q.life, size: q.size, hit: [], hops: q.hops ?? 0, spin: this.rnd() * 6 })
     }
   }
   private foe(x: number, z: number, a: number, v = 4.4) { this.shots.push({ toy: 'foe', x, z, vx: Math.sin(a) * v, vz: Math.cos(a) * v, t: 0, life: 4, size: 0.19, hit: [], hops: 0, spin: 0 }) }
   /** you, for one step: where you are and what is in the way */
   step(dt: number, me: World) {
     this.t += dt
-    this.cool -= dt; this.safe -= dt
+    this.cool -= dt; this.safe -= dt; this.dazed -= dt
     this.beam = 0
     const inside = Math.abs(me.x) < HALL.w && me.z > HALL.z - HALL.d - 1.6
     // walked out on them
     if (this.on && !inside) { this.stop(); this.says.push('over') }
+    if (!this.toy && this.own && (this.hold || this.t < this.until) && this.cool <= 0) { this.cool = this.own.every; this.fire('own', me.x, me.z, this.yaw) }
     if (this.toy && (this.hold || this.t < this.until)) {
       const q = TOYS[this.toy]
       if (q.how === 'beam') {
@@ -205,7 +233,7 @@ export class Range {
     }
     if (!this.come.length && !this.mobs.length) { if (!this.rest) { this.rest = 2.4; this.says.push('clear') } else if ((this.rest = Math.max(0, this.rest - dt)) === 0) this.next() }
     for (const m of this.mobs) {
-      if (m.born < 0.5) continue
+      if (m.born < 0.5 || (this.dazed > 0 && m.kind !== 'boss')) continue
       const [dx, dz] = [me.x - m.x, me.z - m.z]
       const d = Math.hypot(dx, dz) || 1
       const { v } = MOB[m.kind]
@@ -238,7 +266,7 @@ export class Range {
         if (Math.hypot(s.x - me.x, s.z - me.z) < 0.42) { this.ouch(); return false }
         return s.t < s.life && me.free(s.x, s.z, 0.05)
       }
-      const q = TOYS[s.toy]
+      const q = s.of ?? TOYS[s.toy as ToyId]
       if (q.homing) { const m = this.near(s.x, s.z, 7); if (m) { const v = Math.hypot(s.vx, s.vz); const a = Math.atan2(s.vx, s.vz); const b = a + turn(Math.atan2(m.x - s.x, m.z - s.z) - a) * Math.min(1, dt * 6); s.vx = Math.sin(b) * v; s.vz = Math.cos(b) * v } }
       if (q.back) { if (s.t > s.life * 0.42) { const [dx, dz] = [me.x - s.x, me.z - s.z]; const d = Math.hypot(dx, dz) || 1; if (d < 0.6) return false; s.vx += ((dx / d) * q.v - s.vx) * Math.min(1, dt * 7); s.vz += ((dz / d) * q.v - s.vz) * Math.min(1, dt * 7); if (s.life < 3) { s.life += 2; s.hit = [] } } }
       if (q.grows) s.size = q.size + (s.t / s.life) * q.grows

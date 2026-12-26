@@ -1,4 +1,4 @@
-import type { Blow, Hum } from './motor'
+import type { Blow, Engine, Hum } from './motor'
 import type { Noise } from './arcade/run'
 import type { Switch } from './typing/switches'
 import type { AreaId, FormId, HeroId } from './game'
@@ -411,7 +411,7 @@ export class Sfx {
   }
   private hover: { of: Hum; out: GainNode; tones: OscillatorNode[]; wob: OscillatorNode; band: BiquadFilterNode } | null = null
   /** what an electric car sings to people crossing the road. `v` 0 … 1, how fast; null: off. Loud: left out in the rain */
-  crawl(v: number | null, h: Hum | null = null, loud = false) {
+  crawl(v: number | null, h: Hum | null = null, loud = false, level = 1) {
     const c = this.ctx
     if (!c || c.state !== 'running') return
     if (this.hover && h && this.hover.of !== h) { const was = this.hover; was.out.gain.setTargetAtTime(0, c.currentTime, 0.05); window.setTimeout(() => { for (const o of [...was.tones, was.wob]) o.stop(); was.out.disconnect() }, 400); this.hover = null }
@@ -434,12 +434,45 @@ export class Sfx {
     }
     const [k, at] = [this.hover, c.currentTime]
     const w = k.of
-    k.out.gain.setTargetAtTime(v === null || this.muted ? 0 : loud ? 0.2 + v * 0.14 : w.loud * (0.75 + v * 0.6), at, 0.12)
+    k.out.gain.setTargetAtTime(v === null || this.muted ? 0 : loud ? 0.2 + v * 0.14 : w.loud * level, at, 0.12)
     if (v === null) return
     const f = w.low + v * w.up
     k.tones.forEach((o, i) => o.frequency.setTargetAtTime(f * w.notes[i], at, 0.15))
     k.wob.frequency.setTargetAtTime(w.wob * (1 + v * (loud ? 3 : 0.8)), at, 0.2)
     k.band.frequency.setTargetAtTime(w.open * (1 + v * 1.6), at, 0.2)
+  }
+  private engine: { of: Engine; out: GainNode; saw: OscillatorNode; sub: OscillatorNode; lump: OscillatorNode; depth: GainNode; band: BiquadFilterNode; air: GainNode; stop: () => void } | null = null
+  /** something burning petrol. `rev` 0 … 1, `load`: how far down your foot is; null: switched off */
+  rev(rev: number | null, load = 0, e: Engine | null = null) {
+    const c = this.ctx
+    if (!c || c.state !== 'running') return
+    if (this.engine && (rev === null || this.engine.of !== e)) { const was = this.engine; this.engine = null; was.out.gain.setTargetAtTime(0, c.currentTime, 0.09); window.setTimeout(was.stop, 600) }
+    if (rev === null || !e) return
+    if (!this.engine) {
+      if (this.muted) return
+      const [out, body, depth, air] = [c.createGain(), c.createGain(), c.createGain(), c.createGain()]
+      out.gain.value = 0; air.gain.value = 0; body.gain.value = 1
+      const band = c.createBiquadFilter()
+      band.type = 'lowpass'; band.Q.value = 3
+      const [saw, sub, lump] = [c.createOscillator(), c.createOscillator(), c.createOscillator()]
+      saw.type = 'sawtooth'; sub.type = 'square'; lump.type = 'sine'
+      saw.connect(band); sub.connect(band); band.connect(body).connect(out).connect(c.destination)
+      // every cylinder is a small push, not a steady note
+      lump.connect(depth).connect(body.gain)
+      const hiss = this.hiss ? c.createBufferSource() : null
+      if (hiss) { hiss.buffer = this.hiss; hiss.loop = true; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 520; f.Q.value = 0.6; hiss.connect(f).connect(air).connect(body); hiss.start() }
+      for (const o of [saw, sub, lump]) o.start()
+      this.engine = { of: e, out, saw, sub, lump, depth, band, air, stop: () => { for (const o of [saw, sub, lump]) o.stop(); hiss?.stop(); out.disconnect() } }
+    }
+    const [k, at] = [this.engine, c.currentTime]
+    const f = e.low + (e.high - e.low) * rev
+    k.saw.frequency.setTargetAtTime(f, at, 0.05)
+    k.sub.frequency.setTargetAtTime(f / 2, at, 0.05)
+    k.lump.frequency.setTargetAtTime(f / 4, at, 0.05)
+    k.depth.gain.setTargetAtTime(e.lump * (1 - rev * 0.6), at, 0.1)
+    k.band.frequency.setTargetAtTime(e.open * (0.55 + rev * 1.5 + load * 0.9), at, 0.08)
+    k.air.gain.setTargetAtTime(0.1 + load * 0.55, at, 0.08)
+    k.out.gain.setTargetAtTime(this.muted ? 0 : e.loud * (0.4 + load * 0.75 + rev * 0.25), at, 0.08)
   }
   private winds: { rain: GainNode; wind: GainNode; tone: BiquadFilterNode } | null = null
   /** the noise the weather makes; both 0 … 1 */

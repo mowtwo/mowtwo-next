@@ -28,6 +28,12 @@ export const SHAPES: Record<FormId, Shape[]> = {
     { name: { en: 'Fourth gear', zh: '四挡' }, hex: '#c83a4a', quick: 1.9, flies: true, cry: { en: 'Fourth gear. He cannot stand still', zh: '四挡！他停不下来，一直在弹' } }, { name: { en: 'Fifth gear', zh: '五挡' }, hex: '#f4f0ff', quick: 2.1, flies: true, cry: { en: 'Boom-da-da. Boom-da-da', zh: '咚哒哒，咚哒哒，尼卡来了！' } },
   ],
   fairy: [{ name: { en: 'Pink slacker', zh: '摸仙小粉' }, quick: 1.4, flies: true }, { name: { en: 'Blue slacker', zh: '摸仙小蓝' }, hex: '#6ab4ff', quick: 1.7, flies: true }, { name: { en: 'Black slacker', zh: '黑摸仙' }, hex: '#b06aff', quick: 1.4, flies: true }],
+  sin: [
+    { name: { en: 'Pride', zh: '傲慢' }, hex: '#ffd23a', quick: 1.6, flies: true, cry: { en: 'You may look. From down there', zh: '准你看我，站那儿看就行' } }, { name: { en: 'Greed', zh: '贪婪' }, hex: '#8aff8a', quick: 1.4, cry: { en: 'Mine. That too. What is that? Mine', zh: '这个我的，那个也是我的' } },
+    { name: { en: 'Sloth', zh: '懒惰' }, hex: '#8ab4ff', quick: 0.7, flies: true, cry: { en: 'Five more minutes. I will float there', zh: '再躺五分钟……飘过去算了' } }, { name: { en: 'Envy', zh: '嫉妒' }, hex: '#7ae0a0', quick: 1.7, swims: true, cry: { en: 'Why does HE get one', zh: '凭什么他有我没有' } },
+    { name: { en: 'Wrath', zh: '暴怒' }, hex: '#ff4a2a', quick: 2.1, cry: { en: 'I AM CALM', zh: '我没生气！！！' } }, { name: { en: 'Lust', zh: '色欲' }, hex: '#ff7ab0', quick: 1.5, flies: true, cry: { en: 'They looked at me. We are getting married', zh: '他看了我一眼，孩子名字都想好了' } },
+    { name: { en: 'Gluttony', zh: '暴食' }, hex: '#ffa05a', quick: 1.15, cry: { en: 'The diet starts tomorrow', zh: '明天再减肥' } },
+  ],
   moon: [{ name: { en: 'As he is', zh: '普通' }, quick: 1.55, cry: { en: 'The strap between the knees is fashion. Do not ask.', zh: '两条裤腿中间绑根带子，是潮流，别问' } }],
   gold: [{ name: { en: 'As he is', zh: '黑发' }, quick: 1.5, flies: true, cry: { en: 'Hungry again. Then training.', zh: '又饿了，吃完再练' } }, { name: { en: 'Golden hair', zh: '金发' }, hex: '#ffd23d', quick: 1.6, flies: true, cry: { en: 'He heard what you said. His hair went up', zh: '气炸了，头发也炸了！' } }, { name: { en: 'Hair to the waist', zh: '长发' }, quick: 1.6, flies: true }, { name: { en: 'Blue hair', zh: '蓝发' }, hex: '#4fd0ff', quick: 1.9, flies: true }],
 }

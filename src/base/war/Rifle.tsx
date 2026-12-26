@@ -51,7 +51,7 @@ export default function Rifle({ game, arm, sfx }: { game: Game; arm: ArmId; sfx:
     if (want && s.cool <= 0) {
       s.cool = spec.every
       s.since = 0
-      if (spec.melee) sfx.ding('swing')
+      if (spec.melee) { sfx.ding('swing'); game.onBullet?.(yaw, 1.7, 40) }
       else {
         sfx.bang(spec.deep ?? 1, 0.4)
         for (let i = 0; i < (spec.pellets ?? 1); i++) {
@@ -60,6 +60,7 @@ export default function Rifle({ game, arm, sfx }: { game: Game; arm: ArmId; sfx:
           let far = 0.6
           while (far < 11 && game.free(game.x + Math.sin(w) * far, game.z + Math.cos(w) * far)) far += 0.25
           const wall = far < 11
+          game.onBullet?.(w, far, 12 / (spec.pellets ? 2.4 : 1) + spec.every * 26)
           const from = new THREE.Vector3(...ARMOURY[arm].mouth).applyMatrix4(g.updateMatrixWorld() ?? g.matrixWorld)
           const up = first ? Math.max(-0.3, Math.min(0.5, game.look.pitch)) : 0
           s.shots.push({ a: from, b: new THREE.Vector3(ox + game.x + Math.sin(w) * far, wall ? Math.max(oy + 0.15, from.y + Math.tan(up) * far + (Math.random() - 0.5) * 0.3) : oy + game.height + 0.03, oz + game.z + Math.cos(w) * far), t: 0, c: s.n++ % COLOURS.length, wall, yaw: w })

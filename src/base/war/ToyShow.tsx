@@ -8,6 +8,7 @@ import type { Game } from '../game'
 import type { Sound } from '../life'
 import { ball, block, bone, box, cone, cyl, flat, plate, prism, put, rock, torus } from '../shape'
 import { HEARTS, type MobId, type Range, type Say, STANDS, type ToyId, TOYS } from './toys'
+import { Own } from './own'
 import { hallBlocks, inArena } from './yard'
 
 /** What the hall looks like while it is being shot up: the things you hold, what comes out of them, and who gets it. */
@@ -28,7 +29,9 @@ const LOOKS: Record<ToyId, () => G[]> = {
   hole: () => [put(prism(0.3, 0.33, 0.07, 14), '#aab2c4', [0, 0, 0.1], 1, [PI / 2, 0, 0]), put(ball, '#2a2440', [0, 0, 0.17], 0.07), put(torus(0.3, 0.035), '#7a5ad8', [0, 0, 0.08])],
   sprinkler: () => [put(prism(0.2, 0.24, 0.12, 8), '#3a4654', [0, -0.22, 0]), put(prism(0.05, 0.07, 0.24, 6), '#6a7686', [0, -0.08, 0]), put(block(0.24, 0.2, 0.3, 0.04), '#4ad0b0', [0, 0.1, -0.02]), put(cyl, '#e4e8f0', [0, 0.1, 0.24], [0.04, 0.26, 0.04], [PI / 2, 0, 0]), put(torus(0.12, 0.02), '#2a8a76', [0, 0.26, -0.04])],
 }
-const SHOTS: Partial<Record<ToyId | 'foe', () => G[]>> = {
+const SHOTS: Partial<Record<ToyId | 'foe' | 'own', () => G[]>> = {
+  // a wide edge, whatever colour you are
+  own: () => [put(plate([[-1, -0.35], [-0.55, 0.15], [0, 0.35], [0.55, 0.15], [1, -0.35], [0.5, -0.02], [0, 0.08], [-0.5, -0.02]], 0.2), '#fff', [0, 0, 0], 1, [PI / 2, 0, 0]), put(ball, '#fff', [0, 0, 0.12], 0.26)],
   tears: () => [put(ball, '#8fd4ff', [0, 0, 0], [0.9, 0.9, 1.1]), put(ball, '#fff', [0.3, 0.45, 0.3], 0.25)],
   keys: () => [put(block(1.7, 1, 1.7, 0.2), '#eef1f6'), put(block(1.1, 0.2, 1.1, 0.1), '#8ab0e0', [0, 0.5, 0])],
   boba: () => [put(ball, '#4a2a1c', [0, 0, 0], 1)], cactus: () => [put(cone, '#d8f0a0', [0, 0, 0], [0.35, 3, 0.35], [PI / 2, 0, 0])],
@@ -75,11 +78,12 @@ export function Racks() {
 const NOISE: Partial<Record<Say, Sound>> = { boom: 'boom', down: 'pop', ouch: 'doh', heart: 'pick', wave: 'horn', clear: 'gold', over: 'back', put: 'plant' }
 const BANG: Record<ToyId, Sound> = { tears: 'water', keys: 'bite', boba: 'bite', cactus: 'slap', banana: 'swing', pan: 'clang', ducks: 'quack', fish: 'launch', router: 'hum', swatter: 'slap', rainbow: 'beam', hole: 'rift', sprinkler: 'plant' }
 /** runs it, and draws it */
-export function ToyShow({ game, range, sound, onWave }: { game: Game; range: Range; sound: (s: Sound) => void; onWave: (best: number) => void }) {
+export function ToyShow({ game, range, sound, onWave, onFray }: { game: Game; range: Range; sound: (s: Sound) => void; onWave: (best: number) => void; /** they are here, or they have gone */ onFray: (on: boolean) => void }) {
   const kit = useMemo(() => {
     const glow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide })
     glow.onBeforeCompile = whole
-    const shots = new Map((Object.keys(SHOTS) as (ToyId | 'foe')[]).map((id) => [id, many(mergeGeometries(SHOTS[id]!()), 260, glow)]))
+    const shots = new Map((Object.keys(SHOTS) as (ToyId | 'foe' | 'own')[]).map((id) => [id, many(mergeGeometries(SHOTS[id]!()), 260, glow)]))
+    shots.get('own')!.setColorAt(0, new THREE.Color())
     const mobs = new Map(MOB_IDS.map((id) => [id, many(mergeGeometries(MOBS[id]()), 40, skin(), true)]))
     const ring = many(new THREE.RingGeometry(0.72, 1, 24).rotateX(-PI / 2) as G, 60, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.75, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }))
     ring.setColorAt(0, new THREE.Color())
@@ -97,26 +101,30 @@ export function ToyShow({ game, range, sound, onWave }: { game: Game; range: Ran
   const aim = useRef<THREE.Mesh>(null)
   const [toy, setToy] = useState<ToyId | null>(range.toy)
   const [n, setN] = useState(0)
-  const v = useMemo(() => ({ m: new THREE.Matrix4(), q: new THREE.Quaternion(), p: new THREE.Vector3(), s: new THREE.Vector3(), e: new THREE.Euler(), c: new THREE.Color(), at: 0, best: 0 }), [])
+  const v = useMemo(() => ({ m: new THREE.Matrix4(), q: new THREE.Quaternion(), p: new THREE.Vector3(), s: new THREE.Vector3(), e: new THREE.Euler(), c: new THREE.Color(), at: 0, best: 0, on: false }), [])
   const world = useMemo(() => ({ x: 0, z: 0, free: (x: number, z: number, pad: number) => inArena(x, z, pad) && hallBlocks.every((b) => ('r' in b ? Math.hypot(x - b.x, z - b.z) > b.r + pad : Math.abs(x - b.x) > b.w / 2 + pad || Math.abs(z - b.z) > b.d / 2 + pad)) }), [])
+  const [mine] = useState(() => new Own())
+  if (import.meta.env.DEV) Object.assign(window, { m2range: range })
+  useEffect(() => { game.onBullet = (yaw, far, dmg) => range.bullet(game.x, game.z, yaw, far, dmg); return () => { game.onBullet = null } }, [game, range])
   // it all stays here
   useEffect(() => () => { range.drop(); if (range.on) range.stop() }, [range])
   useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime
     world.x = game.x; world.z = game.z
-    if (range.toy) {
+    if (range.toy || range.own) {
       if (game.view === 'classic') { const to = game.cursor(); range.yaw = to ? Math.atan2(to[0] - game.x, to[1] - game.z) : range.aimFor(game.x, game.z, game.yaw) } else range.yaw = game.look.yaw
       if (game.busy) range.hold = false
       if (range.hold && game.view !== 'first') game.yaw = range.yaw
     }
-    if (!game.busy && !game.morph) range.step(Math.min(dt, 0.05), world)
+    if (!game.busy && !game.morph) { mine.step(range, game, Math.min(dt, 0.05)); range.step(Math.min(dt, 0.05), world) }
+    if (range.on !== v.on) onFray((v.on = range.on))
     if (range.toy !== toy) setToy(range.toy)
     if (range.puts.length !== n) setN(range.puts.length)
     // one of each noise at a time, and not every bullet
     const heard = new Set(range.says)
     range.says.length = 0
     for (const s of heard) {
-      if (s === 'shot') { if (range.toy && t - v.at > 0.13) { v.at = t; sound(BANG[range.toy]) } } else if (NOISE[s]) sound(NOISE[s])
+      if (s === 'shot') { if (t - v.at > 0.13) { v.at = t; sound(range.toy ? BANG[range.toy] : 'swing') } } else if (NOISE[s]) sound(NOISE[s])
       if (s === 'clear' || s === 'over') { const b = s === 'clear' ? range.wave : range.best; if (b > v.best) onWave((v.best = b)) }
     }
     const { m, q, p, s, e, c } = v
@@ -129,6 +137,7 @@ export function ToyShow({ game, range, sound, onWave }: { game: Game; range: Ran
         p.set(b.x, id === 'foe' ? 0.5 : 0.75, b.z); s.setScalar(b.size)
         e.set(0, id === 'banana' || id === 'pan' || id === 'hole' || id === 'keys' ? b.spin : Math.atan2(b.vx, b.vz), 0)
         lay(mesh, i++)
+        if (b.of) mesh.setColorAt(i - 1, c.set(b.of.color).multiplyScalar(1.7))
       }
       done(mesh, i)
     }

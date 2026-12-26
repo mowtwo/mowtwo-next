@@ -176,16 +176,24 @@ const pool = () => {
 }
 let light: THREE.MeshBasicMaterial | null = null
 const glare = () => (light ??= new THREE.MeshBasicMaterial({ map: pool(), color: '#fff0c8', transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }))
+let beam: THREE.MeshBasicMaterial | null = null
+const blaze = () => (beam ??= new THREE.MeshBasicMaterial({ map: pool(), color: '#dfeaff', transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }))
 function Headlights({ id, game }: { id: Vehicle; game: Game }) {
-  const g = useRef<THREE.Group>(null)
+  const [g, dipped, high] = [useRef<THREE.Group>(null), useRef<THREE.Group>(null), useRef<THREE.Group>(null)]
   const at = MOTOR[id].lamp
-  useFrame(() => { if (!g.current) return; g.current.visible = game.lamps && (!!game.area.drive || game.car === id); g.current.position.y = game.area.drive ? 0.14 : 0 })
+  useFrame(() => { if (!g.current) return; g.current.visible = game.lamps > 0 && (!!game.area.drive || game.car === id); const full = game.lamps === 2; if (dipped.current) dipped.current.visible = !full; if (high.current) high.current.visible = full; g.current.position.y = game.area.drive ? 0.14 : 0 })
   if (!at) return null
   const [x, y, z] = at
   const wide = x ? 3.4 : 2.2
   return (
     <group ref={g} visible={false}>
-      <mesh position={[0, 0.05, z + 3.2]} rotation={[PI / 2, 0, 0]} material={glare()} renderOrder={3}><planeGeometry args={[wide, 6.4]} /></mesh>
+      {/* dipped: short, wide, warm, on the road in front. Full: white, three times as far, and in everybody's eyes */}
+      <group ref={dipped}><mesh position={[0, 0.05, z + 2.4]} rotation={[PI / 2, 0, 0]} material={glare()} renderOrder={3}><planeGeometry args={[wide, 4.8]} /></mesh></group>
+      <group ref={high} visible={false}>
+        <mesh position={[0, 0.05, z + 7.5]} rotation={[PI / 2, 0, 0]} material={blaze()} renderOrder={3}><planeGeometry args={[wide * 1.7, 15]} /></mesh>
+        {(x ? [x, -x] : [0]).map((q) => <mesh key={q} position={[q, y + 0.02, z + 3.2]} rotation={[PI / 2, 0, 0]} material={blaze()} renderOrder={3}><planeGeometry args={[1.3, 6.4]} /></mesh>)}
+        <Lit color={[8, 8.5, 10]} build={() => (x ? [x, -x] : [0]).map((q) => put(block(0.3, 0.14, 0.06, 0.02), '#fff', [q, y, z + 0.01]))} />
+      </group>
       {(x ? [x, -x] : [0]).map((q) => <mesh key={q} position={[q, y, z + 1.1]} rotation={[PI / 2, 0, 0]} material={glare()} renderOrder={3}><planeGeometry args={[0.8, 2.3]} /></mesh>)}
       <Lit color={[4.5, 4, 3]} build={() => (x ? [x, -x] : [0]).map((q) => put(block(0.24, 0.09, 0.05, 0.02), '#fff', [q, y, z]))} />
     </group>

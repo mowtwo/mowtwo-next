@@ -39,6 +39,7 @@ export const FORM_NAMES: Record<FormId, L> = {
   gears: { en: 'Straw hat', zh: '草帽船长' },
   gold: { en: 'Martial artist', zh: '武道家' },
   moon: { en: 'Red hair, crescent moon', zh: '红发月牙' },
+  sin: { en: 'Seven sins', zh: '七宗罪' },
   mask: { en: 'Orange hair, enormous blade', zh: '橘子头死神' },
   drake: { en: 'The small captain of ice', zh: '冰龙小队长' },
 }

@@ -25,18 +25,18 @@ export const WHERE: Partial<Record<FormId, L>> = {
 }
 
 /** Who you are, bottom left, and everything to do with changing: the large portrait is who you are, the small one who F makes you (a ghost of what is to come, or whoever is underneath); the chip on its edge is the next shape. */
-export function Status({ hero, guest, form, next, modes, touch, onChange, onShape }: { hero: HeroId; guest: Guest | null; form: FormId | null; next: FormId | null; modes: Modes; touch: boolean; onChange: () => void; onShape: () => void }) {
+export function Status({ hero, guest, form, next, modes, touch, onChange, onShape, left, held }: { /** the key is locked for now */ held?: boolean; /** how long this one lasts, if it does not last */ left?: React.ReactNode; hero: HeroId; guest: Guest | null; form: FormId | null; next: FormId | null; modes: Modes; touch: boolean; onChange: () => void; onShape: () => void }) {
   const { t } = useLocale()
   const p = guest ? { ...PEOPLE[hero], name: guest.name } : PEOPLE[hero]
   const tap = (f: () => void) => (e: React.MouseEvent<HTMLButtonElement>) => { e.currentTarget.blur(); f() }
   const all = form ? SHAPES[form] : []
   const [fn, sn] = next ? [FORMS[next].name, SHAPES[next].length > 1 && modes[next] ? shapeOf(next, modes).name : null] : [null, null]
-  const does = t(form ? { en: `Back to ${p.name.en}`, zh: `变回${p.name.zh}` } : fn ? { en: `Change into ${fn.en}${sn ? `, ${sn.en}` : ''}`, zh: `变身：${fn.zh}${sn ? ` · ${sn.zh}` : ''}` } : { en: 'Choose a change', zh: '选一个变身' })
+  const does = t(held ? { en: 'Locked while one of the seven has you', zh: '七宗罪期间不能用 F 变身' } : form ? { en: `Back to ${p.name.en}`, zh: `变回${p.name.zh}` } : fn ? { en: `Change into ${fn.en}${sn ? `, ${sn.en}` : ''}`, zh: `变身：${fn.zh}${sn ? ` · ${sn.zh}` : ''}` } : { en: 'Choose a change', zh: '选一个变身' })
   return (
     <div className="base-me" style={{ '--c': form ? shapeOf(form, modes).hex ?? FORMS[form].hex : p.color } as React.CSSProperties}>
       <button className="face-of" aria-label={does} data-name={does} onClick={tap(onChange)}>
         <i className="face" ref={(e) => { holes.big = e }} aria-hidden />
-        <i className={`face small ${form ? '' : next ? 'ghost' : 'ghost none'}`} style={!form && next ? ({ '--g': shapeOf(next, modes).hex ?? FORMS[next].hex } as React.CSSProperties) : undefined} ref={(e) => { holes.small = e }} aria-hidden>{!touch && <kbd>F</kbd>}</i>
+        <i className={`face small ${form ? '' : next ? 'ghost' : 'ghost none'}`} style={!form && next ? ({ '--g': shapeOf(next, modes).hex ?? FORMS[next].hex } as React.CSSProperties) : undefined} ref={(e) => { holes.small = e }} aria-hidden>{held ? <svg className="lock" viewBox="0 0 24 24"><path d="M7 11V8a5 5 0 0 1 10 0v3M5 11h14v9H5Z" /></svg> : !touch && <kbd>F</kbd>}</i>
       </button>
       <span>
         <b>{t(form ? FORMS[form].name : p.name)}</b>
@@ -45,6 +45,7 @@ export function Status({ hero, guest, form, next, modes, touch, onChange, onShap
             {!touch && <kbd>X</kbd>}<em>{t(shapeOf(form, modes).name)}</em><u aria-hidden>{all.map((_, i) => <i key={i} className={i === (modes[form] ?? 0) ? 'on' : ''} />)}</u>
           </button>
         ) : <small>{form ? t(p.name) : fn ? `→ ${t(fn)}` : ''}</small>}
+        {left}
       </span>
     </div>
   )

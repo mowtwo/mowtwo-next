@@ -2,6 +2,7 @@ import type { L } from '../i18n/types'
 import type { Look } from './Hero'
 import type { FormId } from './game'
 import { FORM_NAMES } from './people'
+import { SINNERS } from './sins3d'
 import { ARMOUR, ASURA } from './armour3d'
 import { FAIRY } from './fairy3d'
 import { MORE, SUN } from './people3d'
@@ -146,6 +147,7 @@ export const FORMS: Record<FormId, { name: L; color: V3; hex: string; look: () =
   gears: { name: FORM_NAMES.gears, color: [3, 0.9, 0.5], hex: '#ffcf4a', look: MORE.pirate },
   gold: { name: FORM_NAMES.gold, color: [3, 2.2, 0.5], hex: '#ff8a2a', look: MORE.fighter },
   moon: { name: FORM_NAMES.moon, color: [2.2, 0.8, 3.2], hex: '#c8283c', look: MORE.crimson },
+  sin: { name: FORM_NAMES.sin, color: [3, 0.6, 0.8], hex: '#e0304a', look: SINNERS[0] },
   mask: { name: FORM_NAMES.mask, color: [3, 0.9, 0.4], hex: '#ff8a2c', look: MORE.reaper },
   drake: { name: FORM_NAMES.drake, color: [0.5, 2.3, 3], hex: '#8fd8f0', look: MORE.frost },
 }

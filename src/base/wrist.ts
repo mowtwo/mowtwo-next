@@ -7,7 +7,7 @@ const KEY = 'm2.base.wrist'
 export const worn = () => { try { return localStorage.getItem(KEY) === '1' } catch { return false } }
 export const wear = (on: boolean) => { try { localStorage.setItem(KEY, on ? '1' : '0') } catch { /* private window */ } }
 /** heads, cut out of the face of the dial; 48 across, the middle at 0, 0 */
-export const HEADS: Record<FormId, string> = {
+export const HEADS: Record<Exclude<FormId, 'sin'>, string> = {
   flame: 'M0-22C4-14 15-9 15 4A15 15 0 0 1-15 4C-15-4-9-7-8-14C-4-12-3-9-2-6C1-10 1-16 0-22ZM-9 4L-2 8L-3 11L-10 8ZM9 4L2 8L3 11L10 8Z',
   light: 'M-15-21L-6-11H6L15-21L17 0L8 12L3 20H-3L-8 12L-17 0ZM-11-2L-3 3L-4 6L-11 3ZM11-2L3 3L4 6L11 3Z',
   beetle: 'M-2-11L-12-23L-9-24L0-14L9-24L12-23L2-11C10-11 15-4 15 4C15 12 8 20 0 20C-8 20-15 12-15 4C-15-4-10-11-2-11ZM-3-4C-9-7-13-1-11 6C-8 10-3 6-3-4ZM3-4C9-7 13-1 11 6C8 10 3 6 3-4Z',

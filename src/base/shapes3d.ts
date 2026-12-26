@@ -1,3 +1,4 @@
+import { SINNERS } from './sins3d'
 import { ARMOUR, ASURA } from './armour3d'
 import { FAIRY } from './fairy3d'
 import { FORMS } from './forms'
@@ -103,4 +104,4 @@ const MADE: Partial<Record<FormId, (() => Look)[]>> = {
     () => ({ ...painted(GOLD(), { '#ffd23a': '#2fb4f4', '#ffe37a': '#7fe0ff' }), glowColor: [0.6, 2.1, 3] }),
   ],
 }
-export const lookOf = (id: FormId, mode: number): Look => (mode && MADE[id]?.[mode - 1] ? MADE[id]![mode - 1]() : FORMS[id].look())
+export const lookOf = (id: FormId, mode: number): Look => (id === 'sin' ? (SINNERS[mode] ?? SINNERS[0])() : mode && MADE[id]?.[mode - 1] ? MADE[id]![mode - 1]() : FORMS[id].look())

@@ -1,8 +1,10 @@
 import { useFrame } from '@react-three/fiber'
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { useLocale } from '../i18n/context'
 import type { Game } from './game'
-import { CLEAR, CRUMBLE, DOWN, type Grove, HITS, lean, LIFE, MOST, PRINT, type Tree, wither } from './trees'
+import { useClock } from './SinWheel'
+import { AIR, CLEAR, CRUMBLE, DOWN, type Grove, HITS, lean, LIFE, MOST, PRINT, type Tree, wither } from './trees'
 
 /** Printed trees: you can count the layers. The printer stands over each one until it is done. */
 const [TRUNK, CROWN] = [9, 19]
@@ -10,7 +12,7 @@ const ROWS = TRUNK + CROWN
 const H = 0.082
 const BITS = 26
 const ALL = MOST * 2
-const { sin, cos, max, min, floor, PI } = Math
+const { abs, sin, cos, max, min, floor, PI } = Math
 /** how wide each layer is: a trunk, then two tiers of leaves */
 const wide = (i: number) => {
   if (i < TRUNK) return 0.135 - i * 0.006
@@ -20,11 +22,39 @@ const wide = (i: number) => {
 const LEAF = ['#5ad06a', '#a8cc3a', '#e0a83a', '#a8683a', '#6a5a50'].map((c) => new THREE.Color(c))
 const BARK = ['#a8703c', '#8a6040', '#5e5048'].map((c) => new THREE.Color(c))
 const along = (list: THREE.Color[], k: number, out: THREE.Color) => { const v = min(0.9999, k) * (list.length - 1); const i = floor(v); return out.copy(list[i]).lerp(list[i + 1], v - i) }
-export function Trees({ game, grove, area, onNews }: { game: Game; grove: Grove; area: string; onNews: (n: 'chop' | 'fall' | 'land' | 'lost') => void }) {
+/** the numbers over them, while you choose: put where the trees are, once a picture */
+const tags: (HTMLElement | null)[] = []
+export function TreePick({ grove, area, touch, onPick, onClose }: { grove: Grove; area: string; touch: boolean; onPick: (t: Tree) => void; onClose: () => void }) {
+  const { t: say } = useLocale()
+  const now = useClock()
+  const list = grove.here(area, now)
+  const none = !list.length
+  useEffect(() => { if (none) onClose() }, [none, onClose])
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { const n = /^(?:Digit|Numpad)([1-5])$/.exec(e.code)?.[1]; const t = n && !e.repeat && grove.here(area, performance.now() / 1000)[Number(n) - 1]; if (t) { e.preventDefault(); e.stopPropagation(); onPick(t) } }
+    window.addEventListener('keydown', key, true)
+    return () => window.removeEventListener('keydown', key, true)
+  }, [grove, area, onPick])
+  return (
+    <div className="tree-pick" role="dialog" aria-label={say({ en: 'Which tree', zh: '砍哪一棵' })} onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <p>{say({ en: 'Which one?', zh: '砍哪一棵？' })}</p>
+      {list.map((t, i) => <button key={t.born} ref={(e) => { tags[i] = e }} aria-label={say({ en: `Tree ${i + 1}`, zh: `第 ${i + 1} 棵` })} onClick={() => onPick(t)}><b>{i + 1}</b><small>{Math.max(0, Math.ceil(LIFE - (now - t.born)))}{say({ en: ' s', zh: ' 秒' })}</small></button>)}
+      {!touch && <kbd onClick={onClose}>Esc</kbd>}
+    </div>
+  )
+}
+export function Trees({ game, grove, area, picking, onNews }: { game: Game; grove: Grove; area: string; picking: boolean; onNews: (n: 'chop' | 'fall' | 'land' | 'lost' | 'slam', t?: Tree) => void }) {
   const [rows, bits, rig, nozzle] = [useRef<THREE.InstancedMesh>(null), useRef<THREE.InstancedMesh>(null), useRef<THREE.Group>(null), useRef<THREE.Group>(null)]
   const last = useRef(0)
   const v = useMemo(() => ({ layer: new THREE.CylinderGeometry(0.97, 1, 1, 7), bit: new THREE.TetrahedronGeometry(1), base: new THREE.Matrix4(), m: new THREE.Matrix4(), q: new THREE.Quaternion(), axis: new THREE.Vector3(), at: new THREE.Vector3(), o: new THREE.Object3D(), c: new THREE.Color(), one: new THREE.Vector3(1, 1, 1) }), [])
-  useFrame(() => {
+  useFrame(({ camera, size }) => {
+    if (picking) grove.here(area, performance.now() / 1000).forEach((t, i) => {
+      const e = tags[i]
+      if (!e) return
+      const [x, y, z] = game.area.origin ?? [0, 0, 0]
+      v.at.set(x + t.x, y + 2.5, z + t.z).project(camera)
+      e.style.transform = `translate(${((v.at.x + 1) / 2) * size.width}px, ${((1 - v.at.y) / 2) * size.height}px) translate(-50%, -50%)`
+    })
     const [r, b, g, n] = [rows.current, bits.current, rig.current, nozzle.current]
     if (!r || !b || !g || !n) return
     const now = performance.now() / 1000
@@ -37,12 +67,21 @@ export function Trees({ game, grove, area, onNews }: { game: Game; grove: Grove;
     const layer = (t: Tree) => {
       const age = now - t.born
       const k = wither(t, now)
-      const gone = t.cut ? max(0, (now - t.cut.at - DOWN - 0.45) / (CLEAR - DOWN - 0.45)) : max(0, (age - LIFE) / CRUMBLE)
+      const air = t.fling ? (now - t.fling.at) / AIR : -1
+      const gone = t.fling ? max(0, min(1, (now - t.fling.at - AIR - 0.1) / 0.6)) : t.cut ? max(0, (now - t.cut.at - DOWN - 0.45) / (CLEAR - DOWN - 0.45)) : max(0, (age - LIFE) / CRUMBLE)
       const y0 = oy + (game.area.islet ? game.trek.dig.at(t.x, t.z) : 0)
       const a = lean(t, now) * (t.cut ? 1 : 0) + (t.cut ? 0 : sin(now * 1.3 + t.seed) * 0.012 + k * 0.05)
       const way = t.cut?.way ?? t.seed
       v.axis.set(cos(way), 0, -sin(way))
       v.base.compose(v.at.set(ox + t.x, y0, oz + t.z), v.q.setFromAxisAngle(v.axis, a), v.one)
+      if (t.fling) {
+        // it shakes, comes out, goes over twice on the way, and arrives head first
+        const u = max(0, min(1, air))
+        const go = Math.atan2(t.fling.x - t.x, t.fling.z - t.z)
+        v.axis.set(cos(go), 0, -sin(go))
+        v.base.compose(v.at.set(ox + t.x + (t.fling.x - t.x) * u, y0 + sin(u * PI) * 3.4 + (air < 0 ? abs(sin(now * 40)) * 0.05 : u * 0.15), oz + t.z + (t.fling.z - t.z) * u), v.q.setFromAxisAngle(v.axis, air < 0 ? sin(now * 46) * 0.07 : u * (PI * 2.5)), v.one)
+        if (was < t.fling.at + AIR && now >= t.fling.at + AIR) onNews('slam', t)
+      }
       const done = min(ROWS, (age / PRINT) * ROWS)
       for (let l = 0; l < ROWS && l < done; l++) {
         const leaf = l >= TRUNK

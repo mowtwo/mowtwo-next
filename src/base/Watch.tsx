@@ -11,7 +11,7 @@ const N = CHANGES.length
 /** Turn it, slap it. That is all it does, apart from going back to being a phone. */
 export function Watch({ form, onChange, onPhone, onClose, onTick, onSlap }: { form: FormId | null; onChange: (f: FormId | null) => void; onPhone: () => void; onClose: () => void; onTick: () => void; onSlap: () => void }) {
   const { t } = useLocale()
-  const [at, setAt] = useState(() => Math.max(0, form ? CHANGES.indexOf(form) : 0))
+  const [at, setAt] = useState(() => Math.max(0, CHANGES.findIndex((c) => c === form)))
   const [awake, setAwake] = useState(false)
   const [down, setDown] = useState(false)
   const face = useRef<HTMLDivElement>(null)

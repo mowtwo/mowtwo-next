@@ -8,7 +8,7 @@ import type { KitId } from './kits.ts'
 /** Which set of powers somebody brings through the gate: by what sort of fighter they are. Their name and the name of the big one are their own. */
 const KIND: Record<HeroId | FormId, KitId> = {
   tin: 'vet', mole: 'hammer', elf: 'scope', nova: 'comet', goggles: 'vet', catcher: 'flash', duel: 'scope', sage: 'scope', biker: 'flash', scout: 'comet', jumper: 'hammer', sword: 'blade', pioneer: 'vet', carton: 'hammer', sheet: 'flash', frog: 'blade', cube: 'hammer', doc: 'comet', boy: 'vet',
-  flame: 'hammer', light: 'blade', beetle: 'blade', giant: 'comet', sun: 'flash', horn: 'comet', gold: 'comet', armor: 'hammer', asura: 'blade', fairy: 'flash', mask: 'blade', drake: 'blade', tails: 'flash', gears: 'hammer', moon: 'blade',
+  sin: 'comet', flame: 'hammer', light: 'blade', beetle: 'blade', giant: 'comet', sun: 'flash', horn: 'comet', gold: 'comet', armor: 'hammer', asura: 'blade', fairy: 'flash', mask: 'blade', drake: 'blade', tails: 'flash', gears: 'hammer', moon: 'blade',
 }
 const BY: [Guest['gear'][number], KitId][] = [['roll', 'ball'], ['axe', 'hammer'], ['rifle', 'vet'], ['hook', 'scope'], ['tank', 'hammer'], ['jets', 'comet'], ['wingkit', 'comet'], ['deck', 'scope'], ['goban', 'scope'], ['navy', 'hammer']]
 export type Person = { kit: KitId; name: L; ult: L | null; /** what they shout with it */ cry: L | null }

@@ -71,7 +71,7 @@ export function choresOf(day: string): Chore[] {
   return all.filter((_, i) => i !== skip && i !== other)
 }
 
-export type Sound = 'suck' | 'swing' | 'hum' | 'clang' | 'door' | 'slap' | 'standby' | 'plant' | 'water' | 'pick' | 'coin' | 'shake' | 'splash' | 'bite' | 'miss' | 'moon' | 'pop' | 'morph' | 'back' | 'loot' | 'gold' | 'moo' | 'whirr' | 'rift' | 'horn' | 'win' | 'drill' | 'launch' | 'mark' | 'boom' | 'beam' | 'giggle' | 'shout' | 'boing' | 'quack' | 'bark'
+export type Sound = 'suck' | 'doh' | 'bass' | 'swing' | 'hum' | 'clang' | 'door' | 'slap' | 'standby' | 'plant' | 'water' | 'pick' | 'coin' | 'shake' | 'splash' | 'bite' | 'miss' | 'moon' | 'pop' | 'morph' | 'back' | 'loot' | 'gold' | 'moo' | 'whirr' | 'rift' | 'horn' | 'win' | 'drill' | 'launch' | 'mark' | 'boom' | 'beam' | 'giggle' | 'shout' | 'boing' | 'quack' | 'bark'
 export type News = { life: Life; say?: L; sound?: Sound; big?: boolean }
 const plus = (n: number): L => ({ en: `+${n} shells`, zh: `+${n} 贝壳` })
 const join = (...p: L[]): L => ({ en: p.map((x) => x.en).join(' · '), zh: p.map((x) => x.zh).join(' · ') })

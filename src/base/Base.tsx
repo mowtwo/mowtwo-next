@@ -78,6 +78,7 @@ const Peak = lazy(() => import('./areas/Peak'))
 const Dorm = lazy(() => import('./areas/Dorm'))
 const B117 = lazy(() => import('./areas/B117'))
 const Rooms = lazy(() => import('./areas/Rooms'))
+const Toons = lazy(() => import('./areas/Toons'))
 const ArenaGround = lazy(() => import('./areas/Arena'))
 const Partners = lazy(() => import('./areas/Partners'))
 
@@ -663,6 +664,9 @@ const GUIDE: Record<AreaId, L[]> = {
   castle: [{ en: 'Supper is on. Do not argue with the hat.', zh: '晚饭摆好了。别跟那顶帽子吵架。' }],
   hat: [{ en: 'The fire runs this place. Say hello to it first.', zh: '这家店其实是壁炉里那团火在管，先跟它打个招呼。' }],
   tent: [{ en: 'They are discussing the plan. They have been for a while.', zh: '他们在商量计划，已经商量很久了。' }],
+  lab: [{ en: 'Nothing on the bench is labelled. Pluck the bass; step through the green if you like.', zh: '桌上的东西都没贴标签，别乱按。贝斯可以拨，绿门可以进。' }],
+  couch: [{ en: 'Poke all five. The father says his word.', zh: '五个人都戳一下，爸爸会喊他那句。' }],
+  den: [{ en: 'Everything here reminds them of something. Do not mention the coupon.', zh: '什么事都能让他们想起另一件事。别提优惠券。' }],
   cafe: [{ en: 'Sit anywhere. The sofa is always free when it should not be.', zh: '随便坐，那张沙发总是刚好空着。' }],
   b117: [{ en: 'Six beds, six desks. Go up to each one.', zh: '六个床位，六张桌子，走近看看每一个。' }],
   dorm4: [{ en: 'Nothing to see here but water. Back up you go.', zh: '四楼除了水什么都没有，回楼上吧。' }],
@@ -784,6 +788,9 @@ const CASTS: Partial<Record<AreaId, { who: Folk[]; all: L }>> = {
   castle: { who: TENANTS.castle, all: { en: 'Ten points for manners', zh: '人都认全了，加十分' } },
   hat: { who: TENANTS.hat, all: { en: 'Everybody in the shop knows you. One of them is following you', zh: '店里的都认识你了，其中一位想跟你走' } },
   tent: { who: TENANTS.tent, all: { en: 'You know them all. Same here!', zh: '人都认全了。俺也一样！' } },
+  lab: { who: TENANTS.lab, all: { en: 'Twenty minutes are up. It has been six years', zh: '二十分钟到了，外面过了六年' } },
+  couch: { who: TENANTS.couch, all: { en: 'You know all five. There is no room on the sofa', zh: '五个人都认识了，但沙发上没你的位子' } },
+  den: { who: TENANTS.den, all: { en: 'This is like that time you met them all', zh: '这让你想起那次你把他们全认识了一遍' } },
   cafe: { who: TENANTS.cafe, all: { en: 'You are a regular now. You still have to pay', zh: '你现在是熟客了，但还是要付钱' } },
   city: { who: LEAGUE, all: { en: 'You have met the whole league. They have already forgotten your name', zh: '整个联盟你都见过了。他们已经忘了你叫什么' } },
 }
@@ -1858,6 +1865,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
             {area === 'dorm4' && <Dorm game={game} floor={4} />}
             {area === 'b117' && <B117 />}
             {(area === 'castle' || area === 'hat' || area === 'tent' || area === 'cafe') && <Rooms key={area} id={area} game={game} />}
+            {(area === 'lab' || area === 'couch' || area === 'den') && <Toons key={area} id={area} game={game} />}
             {area === 'arena' && <ArenaGround game={game} />}
             {area === 'pets' && <Partners game={game} pals={pals} form={form} />}
             <Landed key={'at' + area} flag={landed} />

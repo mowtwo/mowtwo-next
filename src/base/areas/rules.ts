@@ -1,6 +1,6 @@
 import { type Act, type AreaId, type AreaRules, type CardId, CREW, type HeroId, type PetId, type Spot } from '../game.ts'
 import { spotsOf } from '../cast.ts'
-import { FOLK, GOLD, GOLD_BLOCKS } from '../gold.ts'
+import { FOLK, GOLD, GOLD_BLOCKS, VILLAS } from '../gold.ts'
 import { LEAGUE, LEAGUE_BLOCKS } from '../league.ts'
 import { b117 } from '../b117.ts'
 import { dorm, dorm4 } from '../dorm.ts'
@@ -429,6 +429,8 @@ const gold: AreaRules = {
   spots: [
     { id: 'home', x: 0, z: 17.6, r: 0.9, h: 2.2, name: { en: 'Back to the ship', zh: '回飞船' }, act: { go: 'ship' } },
     ...spotsOf(FOLK),
+    enter(say('home5', VILLAS[0].x, -0.3, 0.55, 2.8, { en: 'The house with the brown garage', zh: '有棕色车库门的房子' }, { en: 'Five people live here, and none of them has had a birthday since 1989.', zh: '这家住着五口人，从 1989 年到现在谁也没长大过。' }), 'couch'),
+    enter(say('home6', VILLAS[1].x, -0.3, 0.55, 2.8, { en: 'The house next door', zh: '隔壁那家' }, { en: 'Also five people and a sofa. They say it is a coincidence. There is a chicken in the hall.', zh: '也是一家人加一张沙发，他们说纯属巧合。玄关里站着一只公鸡。' }), 'den'),
   ],
 }
 const peak: AreaRules = { id: 'peak', name: { en: 'The school in the clouds', zh: '高山上的神秘学府' }, half: PEAK, spawn: [0, 7.6, Math.PI], blocks: PEAK_BLOCKS, spots: PEAK_SPOTS }
@@ -453,5 +455,8 @@ export const STARS: { id: string; go?: AreaId; /** through a door, not through t
   { id: 'hat', go: 'hat', door: true, x: 0, y: 0, color: '#e8a8b8', name: { en: 'The hat house', zh: '帽子屋' }, note: { en: 'Every hat has been told something', zh: '每顶帽子都有话要说' } },
   { id: 'tent', go: 'tent', door: true, x: 0, y: 0, color: '#ff9a5a', name: { en: 'The command tent', zh: '中军大帐' }, note: { en: 'Waiting for the wind', zh: '正在等东风' } },
   { id: 'cafe', go: 'cafe', door: true, x: 0, y: 0, color: '#8ad0a8', name: { en: 'The coffee shop', zh: '街角的咖啡店' }, note: { en: 'The sofa is free', zh: '沙发是空的' } },
+  { id: 'lab', go: 'lab', door: true, x: 0, y: 0, color: '#8af05a', name: { en: 'Grandpa’s garage', zh: '外公的车库' }, note: { en: 'Twenty minutes, in and out', zh: '二十分钟就出来' } },
+  { id: 'couch', go: 'couch', door: true, x: 0, y: 0, color: '#ffd84a', name: { en: 'The sofa for five', zh: '有五个人的沙发' }, note: { en: 'Nobody here has aged since 1989', zh: '1989 年起没人长大过' } },
+  { id: 'den', go: 'den', door: true, x: 0, y: 0, color: '#9ac8f0', name: { en: 'The living room that cuts away', zh: '随时会切画面的客厅' }, note: { en: 'Mind the chicken', zh: '小心那只鸡' } },
   { id: 'arena', go: 'arena', x: 87, y: 62, color: '#7fa8ff', name: { en: 'The arena', zh: '竞技场' }, note: { en: 'A storm, three worlds and a cart', zh: '风暴三界' } },
 ]

@@ -30,12 +30,12 @@ const SHOES = {
 const WEARS: Partial<Record<HeroId, keyof typeof SHOES>> = { tin: 'tin', mole: 'boot', elf: 'soft', nova: 'boot', sage: 'clog', biker: 'boot', scout: 'boot', ninja: 'soft', pirate: 'clog', sword: 'boot', pioneer: 'boot', carton: 'paper', sheet: 'soft', frog: 'flap', cube: 'block' }
 export function floorAt(area: AreaId, x: number, z: number): Floor {
   if (area === 'ship') return 'metal'
-  if (area === 'quay' || area === 'room' || area === 'hat' || area === 'cafe') return 'wood'
+  if (area === 'quay' || area === 'room' || area === 'hat' || area === 'cafe' || area === 'couch' || area === 'den') return 'wood'
   if (area === 'cards') return z > 12 ? 'grass' : z > 7.2 ? 'wood' : 'cloth'
   if (area === 'isle' && x > 11 && Math.abs(z - 2) < 5.5) return x < 14.2 ? 'wood' : 'sand'
   if (area === 'isle') return Math.hypot(x, z) > 11.9 ? 'water' : Math.hypot(x, z) > 9.9 ? 'sand' : 'grass'
   if (area === 'city') return x > 4.6 && z < 1.2 ? 'sand' : 'stone'
-  if (area === 'peak' || area === 'dorm' || area === 'dorm4' || area === 'b117' || area === 'castle') return 'stone'
+  if (area === 'peak' || area === 'dorm' || area === 'dorm4' || area === 'b117' || area === 'castle' || area === 'lab') return 'stone'
   if (area === 'gold') return Math.abs(x) < 1.6 && z > 3 ? 'stone' : 'grass'
   if (area === 'planet') return Math.abs(x + 9.6) < 4 && Math.abs(z - 6.6) < 4 ? 'grass' : 'sand'
   if (area === 'arena') {
@@ -69,6 +69,8 @@ const DINGS: Record<Sound, [number, number, number, OscillatorType][]> = {
   bite: [[620, 300, 0.07, 'triangle'], [620, 300, 0.07, 'triangle'], [620, 300, 0.09, 'triangle']],
   miss: [[330, 300, 0.12, 'triangle'], [247, 220, 0.2, 'triangle']],
   moon: [[523, 523, 0.11, 'triangle'], [659, 659, 0.11, 'triangle'], [880, 880, 0.11, 'triangle'], [784, 784, 0.11, 'triangle'], [1175, 1175, 0.45, 'triangle']],
+  doh: [[330, 250, 0.1, 'square'], [240, 150, 0.22, 'sawtooth']],
+  bass: [[82, 78, 0.3, 'sawtooth'], [110, 104, 0.22, 'sawtooth'], [98, 58, 0.5, 'sawtooth']],
   suck: [[90, 150, 0.16, 'sawtooth'], [150, 260, 0.18, 'triangle']],
   swing: [[900, 180, 0.16, 'triangle'], [420, 90, 0.2, 'sawtooth']],
   hum: [[110, 190, 0.18, 'sawtooth'], [190, 95, 0.42, 'sawtooth'], [220, 380, 0.2, 'triangle']],

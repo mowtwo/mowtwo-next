@@ -41,12 +41,15 @@ export function Light({ area }: { area: AreaId }) {
         </Environment>
       </>
     )
-  if (area === 'castle' || area === 'hat' || area === 'tent' || area === 'cafe') {
+  if (area === 'castle' || area === 'hat' || area === 'tent' || area === 'cafe' || area === 'lab' || area === 'couch' || area === 'den') {
     // candles, a window and a fire, two braziers, shaded lamps
     const [top, low, amb, sun, beam, spots] = ({
       castle: ['#ffdca8', '#2a3260', 1.0, '#a8c0ff', 0.9, [[0, 3.4, 1.5, '#ffb45a', 40], [0, 3.2, -4.6, '#ffc070', 34]]],
       hat: ['#fff0d0', '#6a4a3a', 1.1, '#ffe0a8', 2.1, [[-4, 1.3, -1.2, '#ff7a2a', 30], [0.6, 3, -3, '#ffe0b0', 14]]],
       tent: ['#ffdcae', '#5a3a28', 0.95, '#ffd09a', 1.1, [[-4.6, 1.8, -3.4, '#ff8a3a', 34], [4.6, 1.8, -3.4, '#ff8a3a', 34], [0, 3.4, 1, '#ffd8a0', 14]]],
+      lab: ['#d8ecff', '#3a4a4a', 1.15, '#e8f4ff', 1.2, [[5, 1.7, 0.2, '#6aff4a', 30], [-1, 3.2, -3, '#d8f0ff', 18]]],
+      couch: ['#fff2dc', '#8a6a5a', 1.35, '#fff0c8', 1.7, [[3.8, 1.5, 2.4, '#8ad0ff', 8]]],
+      den: ['#fff4e4', '#7a7a6a', 1.35, '#fff0d8', 1.7, [[-4.6, 2.2, 2.4, '#ffd8a0', 10]]],
       cafe: ['#ffe0c0', '#4a3a4a', 0.95, '#ffcf9a', 1.0, [[0, 2.7, 0.4, '#ffc070', 26], [4.4, 2.6, -3, '#ffd090', 18], [-4.4, 2.6, -2.8, '#d89aff', 16]]],
     } as const)[area]
     return (

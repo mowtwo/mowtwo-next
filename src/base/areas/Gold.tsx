@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { useLocale } from '../../i18n/context'
 import { air } from '../air'
 import type { Game } from '../game'
-import { FLOWERS, FOLK, GOLD, HILL, POND, SINGERS, TREES } from '../gold'
+import { FLOWERS, FOLK, GOLD, HILL, POND, SINGERS, TREES, VILLAS } from '../gold'
 import { block, bone, hull, pair, prism, rock } from '../shape'
 import { type G, Gate, painted, put, Spin, torus, type V3 } from './shared'
 import { Chatter, dot, hop, INK, laugh, limb, type Move, o, One as Any, orb, shake, Soft as Solid, wobble } from './cast'
@@ -37,6 +37,17 @@ const thin = (): G[] => [
     limb('#f5a52c', [s * 0.3, 0.86, 0.05], [s * 0.46, 0.6, 0.3], 0.085), ...[-1, 0, 1].map((k) => bone('#fffaf0', [s * 0.46 + k * 0.06, 0.58, 0.32], [s * 0.47 + k * 0.09, 0.5, 0.47], 0.035, 0.004)), limb('#f5a52c', [s * 0.2, 0.4, 0], [s * 0.26, 0.12, 0.02], 0.14), o('#f5a52c', [s * 0.27, 0.08, 0.13], [0.16, 0.09, 0.26]), ...[-1, 0, 1].map((k) => bone('#fffaf0', [s * 0.27 + k * 0.09, 0.06, 0.32], [s * 0.27 + k * 0.1, 0.03, 0.44], 0.035, 0.004))]),
   o('#f5a52c', [0, 0.62, 0], [0.32, 0.4, 0.28]), o('#f8cf7e', [0, 0.6, 0.1], [0.24, 0.32, 0.21]), bone('#f5a52c', [0, 0.42, -0.15], [0, 0.2, -0.75], 0.16, 0.03),
 ]
+/** two houses out of two cartoons: a brown garage and a bay window; a yellow one with a red door */
+const villas = (): G[] => VILLAS.flatMap(({ x, z }, i) => [
+  put(block(3.6, 1.75, 2.2, 0.04), i ? '#f2e2a0' : '#f0a8a0', [0, 0.88, 0]), put(block(3.7, 0.12, 2.3, 0.02), '#fbf4e4', [0, 0.06, 0]),
+  put(hull([[1.98, 0, 1.3], [1.98, 0, -1.3], [1.5, 1.0, 0]]), i ? '#7a5a4a' : '#8a5a48', [0, 1.72, 0]), put(block(0.4, 1.0, 0.4, 0.03), '#b8604a', [i ? 1 : -1, 2.6, -0.4]),
+  // the door, its step and its frame
+  put(block(0.86, 1.4, 0.08, 0.02), '#fbf4e4', [0, 0.74, 1.12]), put(block(0.66, 1.26, 0.1, 0.02), i ? '#c8403a' : '#8a5030', [0, 0.7, 1.14]), o('#ffd84a', [0.22, 0.68, 1.21], 0.04), put(block(1.1, 0.12, 0.5, 0.03), '#d8ccb8', [0, 0.06, 1.36]),
+  ...(i ? [put(block(1.05, 0.9, 0.1, 0.02), '#fbf4e4', [-1.15, 0.98, 1.1]), put(block(0.88, 0.74, 0.12, 0.02), '#8ad0f0', [-1.15, 0.98, 1.11])]
+    : [put(block(1.05, 1.15, 0.1, 0.02), '#fbf4e4', [-1.15, 0.62, 1.1]), ...[0, 1, 2, 3].map((k) => put(block(0.92, 0.24, 0.1, 0.02), '#a8704a', [-1.15, 0.2 + k * 0.27, 1.13]))]),
+  put(block(0.95, 0.8, i ? 0.1 : 0.3, 0.03), '#fbf4e4', [1.12, 1.02, i ? 1.1 : 1.15]), put(block(0.8, 0.64, i ? 0.12 : 0.34, 0.03), '#8ad0f0', [1.12, 1.02, i ? 1.11 : 1.15]), put(block(0.05, 0.64, 0.05, 0.01), '#fbf4e4', [1.12, 1.02, i ? 1.18 : 1.33]),
+  ...pair((s) => [o('#6ab04a', [s * 0.72, 0.24, 1.42], [0.24, 0.24, 0.2])]), put(new THREE.CylinderGeometry(0.03, 0.03, 0.7, 6), '#8a6a4a', [1.62, 0.35, 1.7]), put(block(0.2, 0.16, 0.32, 0.03), i ? '#4a78c8' : '#e8403a', [1.62, 0.76, 1.7]),
+].map((g) => g.translate(x, 0, z)))
 /** a delivery kangaroo, or as much of it as gets over the top */
 const roo = (): G[] => [
   o('#ffcf2e', [0, 0.2, 0], [0.2, 0.22, 0.18]), o('#ffcf2e', [0, 0.52, 0.02], [0.25, 0.23, 0.23]), o('#ffe89a', [0, 0.45, 0.2], [0.12, 0.09, 0.1]), o(INK, [0, 0.5, 0.29], [0.045, 0.03, 0.03]), ...dot(0.11, 0.58, 0.21, 0.035),
@@ -308,6 +319,7 @@ export default function Gold({ game }: { game: Game }) {
         <meshStandardMaterial map={map} roughness={0.95} />
       </mesh>
       <Solid rough={0.95} build={place} />
+      <Solid rough={0.85} build={villas} />
       <Open rough={0.9} build={trees} sway={(_, y) => Math.max(0, y - 1) * 0.04} />
       <mesh position={[-6, 1.9, 14.7]}><planeGeometry args={[2.9, 0.86]} /><meshStandardMaterial map={title} roughness={0.8} /></mesh>
       <mesh rotation={[-PI / 2, 0, 0]} position={[POND.x, 0.03, POND.z]}><circleGeometry args={[POND.r, 40]} /><meshStandardMaterial color="#5cc4e8" roughness={0.12} metalness={0.2} /></mesh>

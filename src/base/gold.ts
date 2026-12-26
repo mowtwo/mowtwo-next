@@ -35,7 +35,10 @@ export const TREES: [number, number, number][] = [[-17.6, 3.6, 1.2], [-17, -3.4,
 /** rows of singers on the steps, in the choir's own space */
 export const SINGERS = Array.from({ length: 11 }, (_, i) => { const row = i < 4 ? 0 : i < 8 ? 1 : 2; const n = row === 2 ? 3 : 4; const k = i - [0, 4, 8][row]; return { x: (k - (n - 1) / 2) * 1.02, y: 0.12 + row * 0.42, z: 0.9 - row * 0.95 } })
 export const FLOWERS = Array.from({ length: 20 }, (_, i) => ({ x: 9.6 + (i % 5) * 1.25 + (Math.floor(i / 5) % 2) * 0.5, z: -9.8 + Math.floor(i / 5) * 1.5, h: 1.15 + ((i * 7) % 5) * 0.13, face: (i * 3) % 5 }))
+/** two houses side by side, whose families have a good deal in common */
+export const VILLAS = [{ x: 8.5, z: -2.1 }, { x: 13.1, z: -2.1 }]
 export const GOLD_BLOCKS: Block[] = [
+  ...VILLAS.map((h) => ({ ...h, w: 3.8, d: 2.4 })),
   ...FOLK.filter((f) => f.r).map((f) => ({ x: f.x, z: f.z, r: f.r * 0.9 })),
   ...TREES.map(([x, z, s]) => ({ x, z, r: s * 0.35 })),
   { x: -9.6, z: -8.6, r: 2.2 }, ...FLOWERS.map((f) => ({ x: f.x, z: f.z, r: 0.12 })),

@@ -1,3 +1,4 @@
+// oxlint-disable react/only-export-components
 import { useMemo } from 'react'
 import * as THREE from 'three'
 import { useLocale } from '../../i18n/context'
@@ -11,12 +12,12 @@ import { box, flat, type G, Lit, painted, put, Solid, Spin, torus, type V3 } fro
 
 const PI = Math.PI
 type Pen = CanvasRenderingContext2D
-const tex = (w: number, h: number, f: (x: Pen) => void, rx = 1, ry = 1) => { const t = painted(w, h, f); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); return t }
-const boards = (a: string[], rx: number, ry: number) => tex(512, 512, (x) => { x.fillStyle = '#4a2f1e'; x.fillRect(0, 0, 512, 512); for (let i = 0; i < 8; i++) for (let j = -1; j < 3; j++) { x.fillStyle = a[(i * 3 + j * 2 + 5) % a.length]; x.fillRect(i * 64 + 1, j * 171 + ((i * 77) % 171) + 1, 62, 169); } for (let i = 0; i < 90; i++) { x.fillStyle = 'rgba(40,20,8,.09)'; x.fillRect((i * 67) % 512, (i * 131) % 512, 2, 60) } }, rx, ry)
+export const tex = (w: number, h: number, f: (x: Pen) => void, rx = 1, ry = 1) => { const t = painted(w, h, f); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); return t }
+export const boards = (a: string[], rx: number, ry: number) => tex(512, 512, (x) => { x.fillStyle = '#4a2f1e'; x.fillRect(0, 0, 512, 512); for (let i = 0; i < 8; i++) for (let j = -1; j < 3; j++) { x.fillStyle = a[(i * 3 + j * 2 + 5) % a.length]; x.fillRect(i * 64 + 1, j * 171 + ((i * 77) % 171) + 1, 62, 169); } for (let i = 0; i < 90; i++) { x.fillStyle = 'rgba(40,20,8,.09)'; x.fillRect((i * 67) % 512, (i * 131) % 512, 2, 60) } }, rx, ry)
 const stones = (a: string[], rx: number, ry: number) => tex(512, 512, (x) => { x.fillStyle = '#4a4640'; x.fillRect(0, 0, 512, 512); for (let j = 0; j < 8; j++) for (let i = -1; i < 4; i++) { x.fillStyle = a[(i * 5 + j * 3 + 9) % a.length]; x.fillRect(i * 128 + (j % 2) * 64 + 3, j * 64 + 3, 122, 58) } }, rx, ry)
 
 /** four walls, each seen only from inside */
-function Shell({ id, floor, wall, ceil, north = true }: { id: RoomId; floor: THREE.Texture; wall: THREE.Texture; ceil: string; north?: boolean }) {
+export function Shell({ id, floor, wall, ceil, north = true }: { id: RoomId; floor: THREE.Texture; wall: THREE.Texture; ceil: string; north?: boolean }) {
   const { x, z, h } = SIZE[id]
   return (
     <>
@@ -27,7 +28,7 @@ function Shell({ id, floor, wall, ceil, north = true }: { id: RoomId; floor: THR
   )
 }
 /** the way out, from inside; one-sided, so the view from above looks past it */
-function Exit({ id, color, wood, light }: { id: RoomId; color: string; wood: string; light: string }) {
+export function Exit({ id, color, wood, light }: { id: RoomId; color: string; wood: string; light: string }) {
   const { z } = SIZE[id]
   const m = useMemo(() => painted(256, 384, (x) => { x.fillStyle = wood; x.fillRect(0, 0, 256, 384); x.fillStyle = color; x.beginPath(); x.moveTo(22, 384); x.lineTo(22, 120); x.quadraticCurveTo(128, -30, 234, 120); x.lineTo(234, 384); x.fill(); x.strokeStyle = 'rgba(0,0,0,.28)'; x.lineWidth = 5; for (const a of [75, 128, 181]) { x.beginPath(); x.moveTo(a, 50); x.lineTo(a, 384); x.stroke() } x.fillStyle = light; x.beginPath(); x.arc(200, 236, 11, 0, 7); x.fill() }), [color, wood, light])
   return <mesh position={[0, 1.35, z - 0.03]} rotation={[0, PI, 0]}><planeGeometry args={[1.8, 2.7]} /><meshStandardMaterial map={m} roughness={0.7} /></mesh>

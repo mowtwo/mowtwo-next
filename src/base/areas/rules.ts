@@ -13,7 +13,8 @@ import { FIELD } from '../dig.ts'
 import { ROOMS } from '../rooms.ts'
 import { HANGAR_BLOCKS, HANGAR_SPOTS } from '../hangar.ts'
 import { PIER_BLOCKS, PIER_SPOTS } from '../pier.ts'
-import { PEAK, PEAK_BLOCKS, PEAK_SPOTS } from '../peak.ts'
+import { lesson } from '../lesson.ts'
+import { peak } from '../peak.ts'
 import { MOOR_BLOCKS } from '../stones.ts'
 import { PEOPLE } from '../people.ts'
 import type { L } from '../../i18n/types.ts'
@@ -438,8 +439,7 @@ const gold: AreaRules = {
     enter(say('home6', VILLAS[1].x, -0.3, 0.55, 2.8, { en: 'The house next door', zh: '隔壁那家' }, { en: 'Also five people and a sofa. They say it is a coincidence. There is a chicken in the hall.', zh: '也是一家人加一张沙发，他们说纯属巧合。玄关里站着一只公鸡。' }), 'den'),
   ],
 }
-const peak: AreaRules = { id: 'peak', name: { en: 'The school in the clouds', zh: '高山上的神秘学府' }, half: PEAK, spawn: [0, 7.6, Math.PI], blocks: PEAK_BLOCKS, spots: PEAK_SPOTS }
-export const AREAS: Record<AreaId, AreaRules> = { ship, room, isle, quay, cards, pets, arena, planet, city, gold, peak, dorm, dorm4, b117, dark, street, side, road, deep, ...ROOMS }
+export const AREAS: Record<AreaId, AreaRules> = { ship, room, isle, quay, cards, pets, arena, planet, city, gold, peak, dorm, dorm4, lesson, b117, dark, street, side, road, deep, ...ROOMS }
 
 /** the star map; without `go` the gate is still being built */
 export const STARS: { id: string; go?: AreaId; /** through a door, not through the gate */ door?: true; /** never mentioned: you find it yourself */ secret?: true; x: number; y: number; color: string; name: L; note: L }[] = [
@@ -452,9 +452,10 @@ export const STARS: { id: string; go?: AreaId; /** through a door, not through t
   { id: 'planet', go: 'planet', x: 49, y: 20, color: '#ffa86a', name: { en: 'The little planet', zh: '小小拓荒星' }, note: { en: 'Air on a line, and a corner of cubes', zh: '氧气线和方块地' } },
   { id: 'heroes', go: 'city', x: 66, y: 78, color: '#ff5a6a', name: { en: 'City of heroes', zh: '英雄之城' }, note: { en: 'A belt, a light, five marks', zh: '腰带、光和五个圈' } },
   { id: 'gold', go: 'gold', x: 30, y: 56, color: '#ffd84a', name: { en: 'Yellow Town', zh: '黄澄澄小镇' }, note: { en: 'Everybody here is yellow', zh: '全镇都是黄的' } },
-  { id: 'peak', go: 'peak', door: true, secret: true, x: 0, y: 0, color: '#ffb86a', name: { en: 'The school in the clouds', zh: '高山上的神秘学府' }, note: { en: 'Not finished yet', zh: '还没装修完' } },
+  { id: 'peak', go: 'peak', door: true, secret: true, x: 0, y: 0, color: '#ffb86a', name: { en: 'The school in the clouds', zh: '高山上的神秘学府' }, note: { en: 'Lessons have started. So has the queue for lunch', zh: '已经开学了，食堂也开了' } },
   { id: 'dorm', go: 'dorm', door: true, secret: true, x: 0, y: 0, color: '#ffb86a', name: { en: 'East dormitory', zh: '东区宿舍' }, note: { en: 'Fifth floor. The door of 505 is open', zh: '五楼，505 的门开着' } },
   { id: 'dorm4', go: 'dorm4', door: true, secret: true, x: 0, y: 0, color: '#7ab8d0', name: { en: 'East dormitory', zh: '东区宿舍' }, note: { en: 'Fourth floor. Mind the water', zh: '四楼，小心地滑' } },
+  { id: 'lesson', go: 'lesson', door: true, secret: true, x: 0, y: 0, color: '#9ad0a8', name: { en: 'First teaching building', zh: '第一教学楼' }, note: { en: 'Room 101 is still going', zh: '101 还在拖堂' } },
   { id: 'b117', go: 'b117', door: true, secret: true, x: 0, y: 0, color: '#ffc890', name: { en: 'The mystery dormitory', zh: '神秘宿舍' }, note: { en: 'B117. All six have left', zh: 'B117，六个人都已经离开了' } },
   { id: 'castle', go: 'castle', door: true, x: 0, y: 0, color: '#ffcf8a', name: { en: 'The great hall', zh: '城堡大礼堂' }, note: { en: 'Supper is on the table', zh: '晚饭已经摆好了' } },
   { id: 'hat', go: 'hat', door: true, x: 0, y: 0, color: '#e8a8b8', name: { en: 'The hat house', zh: '帽子屋' }, note: { en: 'Every hat has been told something', zh: '每顶帽子都有话要说' } },

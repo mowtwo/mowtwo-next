@@ -67,6 +67,8 @@ import { Pack } from './Pack'
 import { Watch } from './Watch'
 import { wear, worn } from './wrist'
 import { MATES } from './dorm'
+import { PUPILS } from './lesson'
+import { CAMPUS } from './peak'
 import { Door, type DoorKind, doorOf } from './Door'
 import { TENANTS } from './rooms'
 import { LEAGUE } from './league'
@@ -95,6 +97,7 @@ const CityStreets = lazy(() => import('./areas/City'))
 const Planet = lazy(() => import('./areas/Planet'))
 const Gold = lazy(() => import('./areas/Gold'))
 const Peak = lazy(() => import('./areas/Peak'))
+const Lesson = lazy(() => import('./areas/Lesson'))
 const Dorm = lazy(() => import('./areas/Dorm'))
 const B117 = lazy(() => import('./areas/B117'))
 const Rooms = lazy(() => import('./areas/Rooms'))
@@ -747,6 +750,7 @@ const GUIDE: Record<AreaId, L[]> = {
   dorm: [
     { en: 'Eight doors. The one to 505 opens for you.', zh: '一共八扇门，505 的门会自己开。' },
     { en: 'You could go up to six. No, you could not.', zh: '你可以去六楼看看。不，你不可以。' },
+    { en: 'There is a balcony at the back of 505. The machine has one minute left.', zh: '505 里面有阳台，洗衣机还剩一分钟。' },
   ],
   castle: [{ en: 'Supper is on. Do not argue with the hat.', zh: '晚饭摆好了。别跟那顶帽子吵架。' }],
   hat: [{ en: 'The fire runs this place. Say hello to it first.', zh: '这家店其实是壁炉里那团火在管，先跟它打个招呼。' }],
@@ -779,9 +783,10 @@ const GUIDE: Record<AreaId, L[]> = {
   den: [{ en: 'Everything here reminds them of something. Do not mention the coupon.', zh: '什么事都能让他们想起另一件事。别提优惠券。' }],
   cafe: [{ en: 'Sit anywhere. The sofa is always free when it should not be.', zh: '随便坐，那张沙发总是刚好空着。' }],
   b117: [{ en: 'Six beds, six desks. Go up to each one.', zh: '六个床位，六张桌子，走近看看每一个。' }],
+  lesson: [{ en: 'Room 101 on the left, computers on the right. Mind the back window.', zh: '左边是 101 教室，右边是机房。小心后门那块玻璃。' }],
   dorm4: [{ en: 'Nothing to see here but water. Back up you go.', zh: '四楼除了水什么都没有，回楼上吧。' }],
   peak: [
-    { en: 'You found it. It is not on the star map, and it is not finished.', zh: '居然被你找到了。它不在星图上，而且还没装修完。' },
+    { en: 'You found it. It is not on the star map. The teaching building is straight ahead, the dormitory on the right.', zh: '居然被你找到了，它不在星图上。正前方是教学楼，右边是东区宿舍。' },
     { en: 'Look down the stairs. Then think of doing that with a suitcase.', zh: '去台阶口往下看一眼，再想想拖着行李箱走上来。' },
   ],
   planet: [
@@ -893,6 +898,8 @@ installSeeThrough()
 /** everybody who can be poked, by map, and what you hear once you know them all */
 const CASTS: Partial<Record<AreaId, { who: Folk[]; all: L }>> = {
   gold: { who: FOLK, all: { en: 'You know the whole town now. You look a little yellow yourself', zh: '全镇的人你都认识了。你看着也有点黄了' } },
+  peak: { who: CAMPUS, all: { en: 'You know everybody in the yard. The guard still wants to know who you are', zh: '校园里的人你都认识了，但保安大爷还是要问你是谁' } },
+  lesson: { who: PUPILS, all: { en: 'You have met the whole class. The teacher is still not finished', zh: '全班你都认识了，老师还没讲完' } },
   dorm: { who: MATES, all: { en: 'Hello said. Asleep again', zh: '打过招呼了。他又睡着了' } },
   castle: { who: TENANTS.castle, all: { en: 'Ten points for manners', zh: '人都认全了，加十分' } },
   hat: { who: TENANTS.hat, all: { en: 'Everybody in the shop knows you. One of them is following you', zh: '店里的都认识你了，其中一位想跟你走' } },
@@ -2166,6 +2173,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
             {area === 'peak' && <Peak game={game} />}
             {area === 'dorm' && <Dorm game={game} />}
             {area === 'dorm4' && <Dorm game={game} floor={4} />}
+            {area === 'lesson' && <Lesson game={game} />}
             {area === 'b117' && <B117 />}
             {(area === 'castle' || area === 'hat' || area === 'tent' || area === 'cafe') && <Rooms key={area} id={area} game={game} />}
             {area === 'dark' && <Dark game={game} />}

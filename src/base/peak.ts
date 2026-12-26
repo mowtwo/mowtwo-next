@@ -1,24 +1,34 @@
-import type { Block, Spot } from './game.ts'
-import { l } from './cast.ts'
+import type { AreaRules, Block, Spot } from './game.ts'
+import { type Folk, l, spotsOf } from './cast.ts'
 
-/** A school on top of a mountain. Not on the star map: you have to come across the way up. Still being fitted out. */
+/** A school on top of a mountain. Not on the star map: you have to come across the way up. */
 export const PEAK: [number, number] = [15.6, 11.2]
-export const CRATES: { x: number; z: number; s: number; turn: number }[] = [{ x: -6.8, z: -3.6, s: 1.3, turn: 0.2 }, { x: -8.3, z: -3.9, s: 1, turn: -0.3 }, { x: -7.4, z: -5.1, s: 1.1, turn: 0.6 }, { x: 5.6, z: -3.9, s: 1.2, turn: -0.15 }, { x: 11.6, z: 6.6, s: 1.1, turn: 0.4 }]
-export const PEAK_BLOCKS: Block[] = [
-  { x: 0, z: -9.6, w: 20, d: 4.2 }, { x: -12.6, z: -7.4, r: 3.5 }, { x: 13, z: -7.2, w: 5.6, d: 7.4 },
-  ...CRATES.map((c) => ({ x: c.x, z: c.z, r: c.s * 0.62 })),
-  { x: 13.5, z: 1.4, w: 4.2, d: 7 }, { x: 0, z: -2.6, r: 0.4 }, { x: 8.6, z: 2.2, r: 0.95 }, { x: -9.6, z: 7.9, r: 0.3 },
-  // the board across the way in, and the top of the stairs
-  { x: 0, z: 2.6, w: 3, d: 0.5 }, { x: -3.5, z: 11, r: 0.35 }, { x: 3.5, z: 11, r: 0.35 }, { x: -12.6, z: -0.6, w: 0.4, d: 1.6 },
+export const CAMPUS: Folk[] = [
+  { id: 'guard', x: -2.6, z: 9.7, yaw: 2.6, r: 0.45, h: 2, name: l('门口的保安大爷', 'The old man at the gate'), sound: 'shout', lines: [l('你是谁？你从哪里来？你要到哪里去？', 'Who are you? Where do you come from? Where are you going?'), l('这三个问题，哲学系四年都没答上来', 'Philosophy have had four years and still cannot answer those'), l('外卖放这里。奶茶我帮你看着（少了一口）', 'Leave deliveries here. I will mind your tea (it is one sip short)')] },
+  { id: 'late', x: 3.4, z: 1.2, yaw: 3.6, r: 0.42, h: 2, name: l('叼着面包赶早八的同学', 'Late for eight o’clock, toast in mouth'), sound: 'swing', lines: [l('唔唔唔！（早八要迟到了）', 'Mmf mmf mmf! (late for the eight o’clock)'), l('据说在拐角撞到人，就会开始一段故事', 'They say if you bump into somebody at a corner, a story starts'), l('我撞了三年，只撞到过保安', 'Three years of corners. I have only ever hit the guard')] },
+  { id: 'ace', x: -10.6, z: 1.6, yaw: 0.9, r: 0.45, h: 2.1, name: l('自称天才的红头发 10 号', 'Number ten, red hair, self-declared genius'), sound: 'shout', lines: [l('因为我是天才！', 'Because I am a genius!'), l('左手只是辅助', 'The left hand is only there to help'), l('两万个球？这点小事，今天投完', 'Twenty thousand shots? I will have it done by tonight')] },
+  { id: 'ladle', x: 10.4, z: -3.2, yaw: -0.5, r: 0.48, h: 2, name: l('食堂打菜的阿姨', 'The canteen lady'), sound: 'clang', lines: [l('（勺子舀起满满一勺，抖了三下）', '(a full ladle. She shakes it three times)'), l('我手没抖，是勺子它自己有想法', 'I am not shaking. The ladle has views'), l('孩子，多吃点！（还是那两块肉）', 'Eat up, dear! (it is the same two pieces of meat)')] },
+  { id: 'cat', x: 7, z: 3.4, yaw: -1.1, r: 0.4, h: 1, name: l('全校最胖的学长（猫）', 'The largest senior on campus (a cat)'), sound: 'hum', lines: [l('喵。（它在这里读了八年）', 'Meow. (eighth year here)'), l('喵？（没有火腿肠就别摸）', 'Meow? (no sausage, no stroking)'), l('（它翻了个身，挡住了整条路）', '(it rolls over and blocks the path)')] },
+]
+const PEAK_BLOCKS: Block[] = [
+  { x: 0, z: -9.6, w: 20, d: 4.2 }, { x: -12.6, z: -7.4, r: 3.5 }, { x: 13, z: -7.2, w: 5.8, d: 7.4 },
+  { x: 13.5, z: 1.4, w: 4.2, d: 7 }, { x: 0, z: -2.6, r: 0.75 }, { x: 8.6, z: 2.2, r: 0.95 },
+  { x: -3.5, z: 11, r: 0.35 }, { x: 3.5, z: 11, r: 0.35 }, { x: -12.6, z: -0.6, w: 0.4, d: 1.6 },
+  // the club stall, the bicycles, two benches
+  { x: -6.6, z: -4.6, w: 2.6, d: 0.9 }, { x: 6.2, z: -5.6, w: 4, d: 1.2 }, { x: -4.4, z: 4.4, w: 0.6, d: 2 }, { x: 4.6, z: 6.6, w: 0.6, d: 2 },
+  ...CAMPUS.map((f) => ({ x: f.x, z: f.z, r: f.r * 0.85 })),
 ]
 const say = (id: string, x: number, z: number, h: number, name: Spot['name'], ...lines: Spot['name'][]): Spot => ({ id, x, z, r: 0.6, h, name, act: { say: lines } })
-export const PEAK_SPOTS: Spot[] = [
+const PEAK_SPOTS: Spot[] = [
   { id: 'home', x: -12.4, z: 8.4, r: 0.9, h: 2.2, name: l('回飞船', 'Back to the ship'), act: { go: 'ship' } },
-  { ...say('board', 0, 3.6, 2.5, l('施工告示', 'Notice'), l('本学府还没有装修完。', 'This school is not finished yet.'), l('老师和同学正在运来的路上，快递显示：已到达山脚。', 'The teachers and students are on their way up. Tracking says: arrived at the foot of the hill.'), l('预计完工时间：下学期。每个学期都这么写。', 'Expected to open: next term. It says that every term.')), at: { x: 0, z: 2.6, w: 1.5, d: 0.3, h: 2 } },
+  { id: 'hall', x: 0, z: -6.1, r: 0.8, h: 2.9, name: l('进第一教学楼', 'Into the first teaching building'), act: { go: 'lesson' }, at: { x: 0, z: -7.9, w: 0.9, d: 0.2, h: 2.7 } },
+  { id: 'dorm', x: 10.7, z: 1.9, r: 0.55, h: 2.6, name: l('进东区宿舍', 'Into the east dormitory'), act: { go: 'dorm' }, at: { x: 11.5, z: 1.9, w: 0.25, d: 0.8, h: 2.3 } },
   { ...say('stairs', 0, 9.9, 1.6, l('往下看', 'Look down'), l('两百五十六级台阶。画在上面的锦鲤，每天都比你先到山顶。', 'Two hundred and fifty-six steps. The carp painted on them gets to the top before you, every day.'), l('下山买早饭十分钟，上山吃完早饭一小时。', 'Ten minutes down for breakfast. An hour back up, and you are hungry again.')), see: { look: [0, -8.5, 25], eye: [0.9, 5.2, 11.6] } },
   { ...say('banyan', 8.6, 3.9, 3, l('大榕树', 'Banyan'), l('榕城的树，胡子比谁都长。', 'Trees round here have longer beards than anybody.'), l('考试前拍三下树干，据说有用。树皮已经秃了一块。', 'Pat it three times before an exam. One side has gone bald.')), at: { x: 8.6, z: 2.2, w: 1, d: 1, h: 2.6 } },
-  { ...say('crate', -6.6, -2.2, 1.8, l('还没拆的箱子', 'Unopened crates'), l('箱子上写着：人物，轻放，朝上。', 'It says: PEOPLE. FRAGILE. THIS WAY UP.'), l('里面有人在背书，声音很小。', 'Somebody inside is reciting something, very quietly.')), at: { x: -7.4, z: -4.1, w: 1.4, d: 1, h: 1.3 } },
-  { id: 'dorm', x: 10.7, z: 1.9, r: 0.55, h: 2.6, name: l('进东区宿舍', 'Into the east dormitory'), act: { go: 'dorm' }, at: { x: 11.5, z: 1.9, w: 0.25, d: 0.8, h: 2.3 } },
-  { ...say('hall', 3.2, -6.8, 2.6, l('教学楼', 'The main building'), l('钟永远停在七点五十九分。上课永远还差一分钟。', 'The clock always says 7:59. There is always one minute left.'), l('电梯正在维修。它建好的那天就在维修。', 'The lift is out of order. It was out of order the day they built it.')), at: { x: 3.2, z: -8, w: 1.5, d: 0.5, h: 2.6 } },
+  { ...say('clubs', -6.6, -3.2, 2.3, l('社团招新', 'Join a club'), l('睡觉社：报名的人都没来。他们通过了考核。', 'The Sleeping Society: nobody who signed up came. They all passed.'), l('摸鱼社：社长今天也不在。', 'The Slacking Society: the president is not in today either.'), l('变身研究会：活动时间是满月，活动地点是电话亭。', 'The Transformation Circle: meets at full moon, in a phone box.')), at: { x: -6.6, z: -4.6, w: 1.2, d: 0.4, h: 1.9 } },
+  { ...say('bikes', 6, -4.2, 1.6, l('车棚', 'The bicycle shed'), l('一共六辆车，五辆没有坐垫。', 'Six bicycles. Five have no saddle.'), l('学校在山顶。没人知道它们是怎么上来的。', 'The school is on top of a mountain. Nobody knows how they got here.')), at: { x: 6.2, z: -5.6, w: 1.8, d: 0.5, h: 1.2 } },
+  { ...say('flag', 0, -1.2, 2.2, l('校训石', 'The school motto'), l('石头上刻着四个字：来都来了。', 'Cut into the stone: WELL, YOU ARE HERE NOW.'), l('背面还有四个字：早点睡吧。', 'And on the back: GO TO BED.')), at: { x: 0, z: -2.4, w: 0.9, d: 0.3, h: 1.2 } },
   { ...say('view', 13.6, 9.4, 1.6, l('看江', 'The river'), l('江边那座小石塔，几百年来一直在给船指路。', 'The little stone tower has been telling ships where to go for centuries.'), l('雾大的时候，全校都住在天上。', 'When the mist comes in, the whole school lives in the sky.')), see: { look: [30, -9, 46], eye: [12.6, 2.4, 8.2] } },
+  ...spotsOf(CAMPUS),
 ]
+export const peak: AreaRules = { id: 'peak', name: l('高山上的神秘学府', 'The school in the clouds'), half: PEAK, spawn: [0, 7.6, Math.PI], blocks: PEAK_BLOCKS, spots: PEAK_SPOTS }

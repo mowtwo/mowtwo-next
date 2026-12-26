@@ -339,7 +339,7 @@ export function GearInUse({ game }: { game: Game }) {
     if (bed.current && zs.current) {
       bed.current.visible = !!game.bed && !game.hidden
       if (game.bed) {
-        bed.current.position.set(ox + game.bed.x, oy, oz + game.bed.z)
+        bed.current.position.set(ox + game.bed.x, oy + (game.area.side ? game.height : 0), oz + game.bed.z)
         bed.current.rotation.y = game.bed.yaw
         const u = game.bed.t < 0.35 ? game.bed.t / 0.35 : 1
         bed.current.scale.setScalar(u * (1 + Math.sin(u * PI) * 0.18))

@@ -19,9 +19,9 @@ const POWERS: Record<string, Hold> = { ...HOLD, KeyQ: 'q', KeyE: 'e', KeyX: 'ult
 const PLAIN: Record<string, Hold> = { ...HOLD, KeyG: 'q', KeyH: 'e' }
 const TILT: Record<string, number> = { KeyQ: -1, KeyE: 1 }
 /** how deep each one sounds */
-const DEEP: Record<KitId, number> = { trooper: 1.15, flash: 0.65, vet: 0.85, hammer: 1.6, blade: 0.7, comet: 1.7, scope: 1.9, ball: 0.7 }
+const DEEP: Record<KitId, number> = { trooper: 1.15, flash: 0.65, vet: 0.85, hammer: 1.6, blade: 0.7, comet: 1.7, scope: 1.9, ball: 0.7, nap: 1 }
 /** who you can be, once you know the keys: by number */
-const ANYBODY: KitId[] = [...HEROES, 'ball']
+const ANYBODY: KitId[] = [...HEROES, 'ball', 'nap']
 const HELMET = 'M4 14a8 8 0 0 1 16 0v2h-4l-1-3H9l-1 3H4Z'
 const JACKET = 'M8 4 5 6v13h14V6l-3-2c-1 3-7 3-8 0ZM12 8v11'
 const SIGNS = {

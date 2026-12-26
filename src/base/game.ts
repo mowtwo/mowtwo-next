@@ -651,7 +651,7 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
       }
       this.tapped = false
       if (this.path.length && s.claw?.mode === 'hang') s.claw = null
-      Object.assign(s, { fly: this.fly, jet: this.jet })
+      Object.assign(s, { fly: this.fly, jet: this.jet, nap: !!this.bed })
       const { x, news } = s.step(dt, this.x, go, jump, down, this.run)
       this.x = x
       this.z = 0

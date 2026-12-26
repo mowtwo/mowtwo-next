@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { useState } from 'react'
 import { useLocale } from '../i18n/context'
 import { Bench } from './Bench'
@@ -8,7 +8,14 @@ import type { Life } from './life'
 import type { L } from '../i18n/types'
 
 /** What is in the hands, always in sight; and the backpack, when it is open. */
-export type Tool = { id: string; name: L; d: string; color: string; on: boolean; use: () => void; /** goes on for as long as it is held */ hold?: (on: boolean) => void; /** its own key, if not its number */ key?: string; /** held down it takes aim, let go it goes off; given how far the pointer has been pulled, and whether by a mouse */ aim?: { start: () => void; pull: (dx: number, dy: number, mouse: boolean) => void; stop: () => void } }
+/** seconds until it can be had again */
+function Rest({ of }: { of: () => number }) {
+  const n = Math.ceil(of())
+  const [, tick] = useState(0)
+  useEffect(() => { const id = window.setInterval(() => tick((k) => k + 1), 250); return () => window.clearInterval(id) }, [])
+  return n > 0 ? <b className="rest">{n}</b> : null
+}
+export type Tool = { id: string; /** how long until it is ready */ wait?: () => number; name: L; d: string; color: string; on: boolean; use: () => void; /** goes on for as long as it is held */ hold?: (on: boolean) => void; /** its own key, if not its number */ key?: string; /** held down it takes aim, let go it goes off; given how far the pointer has been pulled, and whether by a mouse */ aim?: { start: () => void; pull: (dx: number, dy: number, mouse: boolean) => void; stop: () => void } }
 export function Pocket({ onJump, cash, tools, onMoves, life, touch, flies, up, mount, onUse, onFly, onOpen, onPals, onRide }: { /** always there, in the corner; null where nobody jumps */ onJump: (() => void) | null; /** money in the bag, while it lasts */ cash: number; /** what a guest has brought */ tools: Tool[]; onMoves: () => void; /** the partner here can carry you: are you up? */ mount: boolean | null;  onPals: () => void; onRide: () => void; life: Life; touch: boolean; flies: boolean; up: boolean; onUse: (id: ItemId) => void; onFly: () => void; onOpen: () => void }) {
   const { t } = useLocale()
   const tap = (f: () => void) => (e: React.MouseEvent<HTMLButtonElement>) => { e.currentTarget.blur(); f() }
@@ -34,6 +41,7 @@ export function Pocket({ onJump, cash, tools, onMoves, life, touch, flies, up, m
       {tools.map((g, k) => (
         <button key={g.id} className={g.on ? 'tool on' : 'tool'} aria-label={t(g.name)} data-name={t(g.name)} style={{ '--c': g.color } as React.CSSProperties} {...(g.aim ? aimed(g) : g.hold ? { onPointerDown: () => g.hold!(true), onPointerUp: () => g.hold!(false), onPointerCancel: () => g.hold!(false), onPointerLeave: () => g.hold!(false), onContextMenu: (e: React.MouseEvent) => e.preventDefault(), onClick: tap(() => {}) } : { onClick: tap(g.use) })}>
           <svg viewBox="0 0 24 24" aria-hidden><path d={g.d} /></svg>
+          {g.wait && <Rest of={g.wait} />}
           {key(g.key ?? String(k + 1))}
         </button>
       ))}

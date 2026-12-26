@@ -80,6 +80,9 @@
 .moves.sins button svg { color: var(--c) } .moves.sins button.on { box-shadow: 0 0 0 1.5px var(--c), 0 0 18px color-mix(in srgb, var(--c), transparent 45%) }
 .moves.sins button b { font-weight: 300; font-size: 24px; font-variant-numeric: tabular-nums; color: var(--c) } .moves.sins button:disabled { opacity: 0.55; cursor: default }
 
+.base-me .sin-left em { font-style: normal; font-size: 12px; opacity: 0.75 }
+.base-pocket button:has(.rest) svg { opacity: 0.2 } .base-pocket button .rest { position: absolute; inset: 0; display: grid; place-items: center; font-size: 20px; font-weight: 300; font-variant-numeric: tabular-nums; color: #fff }
+
 /* which tree: a number over each, seen from above */
 .tree-pick { position: absolute; inset: 0; z-index: 21; background: radial-gradient(circle, transparent 45%, rgba(6, 10, 24, 0.45)) }
 .tree-pick p { position: absolute; top: calc(18px + env(safe-area-inset-top)); left: 0; right: 0; margin: 0; text-align: center; font-size: 20px; font-weight: 300; letter-spacing: 0.1em; color: #fff; text-shadow: 0 1px 8px #000 }

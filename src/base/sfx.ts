@@ -1,3 +1,4 @@
+import { BLOCKS, loop, SPEEDS } from './engine.ts'
 import type { Blow, Engine, Hum } from './motor'
 import type { Noise } from './arcade/run'
 import type { Switch } from './typing/switches'
@@ -441,38 +442,57 @@ export class Sfx {
     k.wob.frequency.setTargetAtTime(w.wob * (1 + v * (loud ? 3 : 0.8)), at, 0.2)
     k.band.frequency.setTargetAtTime(w.open * (1 + v * 1.6), at, 0.2)
   }
-  private engine: { of: Engine; out: GainNode; saw: OscillatorNode; sub: OscillatorNode; lump: OscillatorNode; depth: GainNode; band: BiquadFilterNode; air: GainNode; stop: () => void } | null = null
+  private engine: { of: Engine; out: GainNode; body: GainNode; layers: { src: AudioBufferSourceNode; gain: GainNode; at: number; load: number }[]; gone: boolean } | null = null
+  private blocks = new Map<string, AudioBuffer>()
   /** something burning petrol. `rev` 0 … 1, `load`: how far down your foot is; null: switched off */
   rev(rev: number | null, load = 0, e: Engine | null = null) {
     const c = this.ctx
     if (!c || c.state !== 'running') return
-    if (this.engine && (rev === null || this.engine.of !== e)) { const was = this.engine; this.engine = null; was.out.gain.setTargetAtTime(0, c.currentTime, 0.09); window.setTimeout(was.stop, 600) }
+    if (this.engine && (rev === null || this.engine.of !== e)) {
+      const was = this.engine
+      this.engine = null; was.gone = true
+      was.out.gain.setTargetAtTime(0, c.currentTime, 0.12)
+      window.setTimeout(() => { for (const q of was.layers) q.src.stop(); was.out.disconnect() }, 900)
+    }
     if (rev === null || !e) return
+    const b = BLOCKS[e.block]
     if (!this.engine) {
       if (this.muted) return
-      const [out, body, depth, air] = [c.createGain(), c.createGain(), c.createGain(), c.createGain()]
-      out.gain.value = 0; air.gain.value = 0; body.gain.value = 1
-      const band = c.createBiquadFilter()
-      band.type = 'lowpass'; band.Q.value = 3
-      const [saw, sub, lump] = [c.createOscillator(), c.createOscillator(), c.createOscillator()]
-      saw.type = 'sawtooth'; sub.type = 'square'; lump.type = 'sine'
-      saw.connect(band); sub.connect(band); band.connect(body).connect(out).connect(c.destination)
-      // every cylinder is a small push, not a steady note
-      lump.connect(depth).connect(body.gain)
-      const hiss = this.hiss ? c.createBufferSource() : null
-      if (hiss) { hiss.buffer = this.hiss; hiss.loop = true; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 520; f.Q.value = 0.6; hiss.connect(f).connect(air).connect(body); hiss.start() }
-      for (const o of [saw, sub, lump]) o.start()
-      this.engine = { of: e, out, saw, sub, lump, depth, band, air, stop: () => { for (const o of [saw, sub, lump]) o.stop(); hiss?.stop(); out.disconnect() } }
+      const [out, body] = [c.createGain(), c.createGain()]
+      out.gain.value = 0
+      // a cabin's worth of low end, and nothing sharp on top
+      const low = c.createBiquadFilter(); low.type = 'lowshelf'; low.frequency.value = 130; low.gain.value = 4
+      const top = c.createBiquadFilter(); top.type = 'highshelf'; top.frequency.value = 3800; top.gain.value = -8
+      body.connect(low).connect(top).connect(out).connect(c.destination)
+      const eng = (this.engine = { of: e, out, body, layers: [] as { src: AudioBufferSourceNode; gain: GainNode; at: number; load: number }[], gone: false })
+      // the speeds are made one at a time, the slow ones first, so that nothing on the screen has to wait
+      const list = SPEEDS.flatMap((at) => [0, 1].map((q) => ({ at, load: q })))
+      const more = () => {
+        const q = list.shift()
+        if (!q || eng.gone) return
+        const key = `${e.block}:${q.at}:${q.load}`
+        let buf = this.blocks.get(key)
+        if (!buf) { const d = loop(c.sampleRate, b, b.idle + q.at * (b.red - b.idle), q.load); buf = c.createBuffer(1, d.length, c.sampleRate); buf.getChannelData(0).set(d); this.blocks.set(key, buf) }
+        const [src, gain] = [c.createBufferSource(), c.createGain()]
+        src.buffer = buf; src.loop = true; gain.gain.value = 0
+        src.connect(gain).connect(body); src.start(0, Math.random() * buf.duration)
+        eng.layers.push({ src, gain, ...q })
+        window.setTimeout(more, 0)
+      }
+      more()
     }
-    const [k, at] = [this.engine, c.currentTime]
-    const f = e.low + (e.high - e.low) * rev
-    k.saw.frequency.setTargetAtTime(f, at, 0.05)
-    k.sub.frequency.setTargetAtTime(f / 2, at, 0.05)
-    k.lump.frequency.setTargetAtTime(f / 4, at, 0.05)
-    k.depth.gain.setTargetAtTime(e.lump * (1 - rev * 0.6), at, 0.1)
-    k.band.frequency.setTargetAtTime(e.open * (0.55 + rev * 1.5 + load * 0.9), at, 0.08)
-    k.air.gain.setTargetAtTime(0.1 + load * 0.55, at, 0.08)
-    k.out.gain.setTargetAtTime(this.muted ? 0 : e.loud * (0.4 + load * 0.75 + rev * 0.25), at, 0.08)
+    const [k, now] = [this.engine, c.currentTime]
+    const rpm = b.idle + rev * (b.red - b.idle)
+    const have = [...new Set(k.layers.map((q) => q.at))].sort((x, y) => x - y)
+    const lo = have.filter((q) => q <= rev).at(-1) ?? have[0]
+    const hi = have.find((q) => q > rev) ?? lo
+    const mix = hi === lo ? 0 : (rev - lo) / (hi - lo)
+    for (const q of k.layers) {
+      const near = q.at === lo ? Math.cos((mix * Math.PI) / 2) : q.at === hi ? Math.sin((mix * Math.PI) / 2) : 0
+      q.gain.gain.setTargetAtTime(near * (q.load ? Math.sqrt(load) : Math.sqrt(1 - load)), now, 0.05)
+      q.src.playbackRate.setTargetAtTime(rpm / (b.idle + q.at * (b.red - b.idle)), now, 0.07)
+    }
+    k.out.gain.setTargetAtTime(this.muted ? 0 : e.loud * (0.3 + load * 0.5 + rev * 0.2), now, 0.08)
   }
   private winds: { rain: GainNode; wind: GainNode; tone: BiquadFilterNode } | null = null
   /** the noise the weather makes; both 0 … 1 */

@@ -29,7 +29,7 @@ const plainly = (c: string): Look => ({
 })
 
 /** and the three who wait at the end of the sideways world */
-export type FighterId = 'karate' | 'shinobi' | 'pale'
+export type FighterId = 'karate' | 'shinobi' | 'pale' | 'elder'
 /** pyjamas have no pockets, no racket and no plans */
 export const PJ = 10
 const FUR = '#8fb4f4'
@@ -58,6 +58,17 @@ const torusBand = () => put(torus(0.345, 0.018, Math.PI), '#3a4256', [0, 0.23, -
 export const FRIENDS: Record<GuestId | FighterId, (mode?: number) => Look> = {
   // white suit, black belt, red gloves, and a headband that does most of the acting
   pale: () => PALE_ONE(),
+  // somebody's big brother: a greatcoat over the shoulders, a peaked cap pulled down, dark glasses, a loud-hailer
+  elder: () => ({
+    headY: 0.9, armAt: [0.31, 0.82, 0], legX: 0.14, glowColor: [3.2, 1.4, 0.4],
+    body: [chest('#2e3a2c', 1.16), ...hips('#2a3228', '#1a1c18'), put(hull([[0.36, 0.9, -0.02], [0.4, 0.86, -0.2], [0.34, 0.16, -0.36], [0.44, 0.16, -0.12], [0.3, 0.88, -0.24]]), '#39452f'),
+      ...pair((s) => [put(solid([[s * 0.2, 0.92, 0.12], [s * 0.2, 0.92, -0.16], [s * 0.47, 0.88, 0.12], [s * 0.47, 0.88, -0.16], [s * 0.45, 0.8, 0.1], [s * 0.45, 0.8, -0.14]]), '#c8a040'), put(solid([[s * 0.03, 0.9, 0.17], [s * 0.2, 0.94, 0.08], [s * 0.14, 0.72, 0.2], [s * 0.03, 0.6, 0.22]]), '#4a5a3c'), put(prism(0.022, 0.022, 0.02, 8), '#e8c860', [s * 0.1, 0.56, 0.2], 1, [PI / 2, 0, 0])]),
+      put(block(0.5, 0.07, 0.38, 0.015), '#5a3a22', [0, 0.45, 0]), put(block(0.1, 0.09, 0.05), '#e8c860', [0, 0.45, 0.2])],
+    head: [skull('#d8a884', 0.94), put(hull([[0.33, 0.44, 0.16], [0.36, 0.42, -0.22], [0.42, 0.6, 0.08], [0.4, 0.58, -0.26], [0.2, 0.66, 0.2], [0.14, 0.56, 0.3]]), '#2e3a2c'), put(prism(0.345, 0.355, 0.075, 14), '#14161a', [0, 0.42, -0.02]), put(hull([[0.22, 0.4, 0.28], [0.17, 0.35, 0.42], [0.24, 0.42, 0.22]]), '#14161a'), put(block(0.09, 0.09, 0.04, 0.02), '#e8c860', [0, 0.53, 0.3], 1, [0, 0, PI / 4]),
+      ...pair((s) => [put(solid([[s * 0.03, 0.31, 0.3], [s * 0.2, 0.32, 0.25], [s * 0.18, 0.2, 0.26], [s * 0.05, 0.2, 0.3], [s * 0.12, 0.27, 0.33]]), '#0b0d12')]), bone('#8a5a34', [0.06, 0.1, 0.3], [0.13, 0.08, 0.42], 0.018, 0.02), ...pair((s) => [bone('#3a2618', [s * 0.02, 0.145, 0.3], [s * 0.1, 0.13, 0.28], 0.014, 0.008)])],
+    glow: [put(block(0.022, 0.022, 0.02, 0.004), '#fff', [0.135, 0.08, 0.435])],
+    arm: (s) => [...arm('#2e3a2c', '#2e3a2c', '#1a1c18', '#c8a040', 1.12)(s), ...(s > 0 ? [put(prism(0.045, 0.13, 0.26, 10), '#e8e4da', [0, -0.52, 0.02]), put(prism(0.135, 0.135, 0.03, 10), '#d8402a', [0, -0.65, 0.02])] : [])], leg: leg('#2a3228', '#14161a', '#0e1014'),
+  }),
   karate: () => ({
     headY: 0.86, armAt: [0.29, 0.79, 0], legX: 0.14, glowColor: [2.6, 1.6, 0.6],
     body: [chest('#f4f2ea', 1.14), put(solid([[-0.12, 0.84, 0.13], [0.12, 0.84, 0.13], [0.02, 0.58, 0.17], [-0.02, 0.58, 0.17], [0, 0.72, 0.21]]), '#e0a878'), ...pair((s) => [bone('#dcd8cc', [s * 0.13, 0.84, 0.14], [s * -0.03, 0.55, 0.19], 0.028, 0.028)]), ...hips('#f4f2ea', '#1c1a1e'), put(block(0.1, 0.09, 0.06), '#1c1a1e', [0, 0.5, 0.18]), ...pair((s) => [bone('#1c1a1e', [s * 0.03, 0.48, 0.19], [s * 0.1, 0.28, 0.23], 0.026, 0.02)])],
@@ -238,10 +249,10 @@ export const FRIENDS: Record<GuestId | FighterId, (mode?: number) => Look> = {
     glow: [...pair((s) => [eye(s, 0.11, 0.26, 0.3, 0.09, 0.055, 0.12, 0.1), put(prism(0.065, 0.065, 0.015, 10), '#fff', [s * 0.105, 0.41, 0.285], 1, [PI / 2 - 0.45, 0, 0])]), bone('#fff', [-0.11, 0.66, -0.305], [-0.06, 0.615, -0.305], 0.011, 0.011), bone('#fff', [-0.06, 0.615, -0.305], [-0.11, 0.57, -0.305], 0.011, 0.011), put(block(0.09, 0.02, 0.01, 0.002), '#fff', [0.02, 0.57, -0.305])],
     arm: arm('#d9852e', '#39404f', '#f2c8a0', '#f4c81a', 1.06), leg: leg('#39404f', '#1c1e28', '#f4c81a'),
   }),
-  // a rabbit in two halves. White with a printer in its paw, black with an axe; standing about, it is both
+  // a rabbit in two halves. Black with a printer in its paw, and kind; white with an axe, and not; standing about, it is both
   g18: (mode = 0) => {
     const [W, B] = ['#f6f4f0', '#1d1b24']
-    const [a, b] = mode === 1 ? [W, W] : mode === 2 ? [B, B] : [W, B]
+    const [a, b] = mode === 1 ? [B, B] : mode === 2 ? [W, W] : [W, B]
     const ink = (c: string) => (c === W ? '#ffb4c8' : '#c8202e')
     // one side of a body only: its left is the bad one
     const side = (s: 1 | -1, p: V3[]) => put(solid(p.flatMap(([x, y, z]): V3[] => [[s * -x, y, z], [0, y, z * 1.04]])), s > 0 ? a : b)
@@ -251,7 +262,7 @@ export const FRIENDS: Record<GuestId | FighterId, (mode?: number) => Look> = {
       headY: 0.8, armAt: [0.3, 0.74, 0], legX: 0.15, glowColor: mode === 2 ? [3, 0.3, 0.4] : [1.6, 1.4, 1.5], sticker: mode,
       body: [
         ...both([[0.2, 0.84, 0.13], [0.2, 0.84, -0.14], [0.31, 0.6, 0.2], [0.31, 0.6, -0.22], [0.32, 0.42, 0.21], [0.32, 0.42, -0.23], [0.2, 0.28, 0.16], [0.2, 0.28, -0.17]]),
-        put(prism(0.17, 0.15, 0.03, 12), mode === 2 ? '#34303e' : '#ffffff', [0, 0.53, 0.215], 1, [PI / 2, 0, 0]), put(new THREE.IcosahedronGeometry(0.11, 0).toNonIndexed(), mode === 2 ? B : W, [0, 0.42, -0.27]),
+        put(prism(0.17, 0.15, 0.03, 12), mode === 1 ? '#34303e' : '#ffffff', [0, 0.53, 0.215], 1, [PI / 2, 0, 0]), put(new THREE.IcosahedronGeometry(0.11, 0).toNonIndexed(), mode === 1 ? B : W, [0, 0.42, -0.27]),
         // a scarf: green for go, red for the other thing
         put(prism(0.23, 0.25, 0.09, 9), mode === 2 ? '#c8202e' : '#3aa85a', [0, 0.84, 0]), put(solid([[0.08, 0.84, 0.2], [0.2, 0.84, 0.18], [0.1, 0.6, 0.27], [0.22, 0.58, 0.25], [0.14, 0.7, 0.22]]), mode === 2 ? '#a01824' : '#2c8a48'),
       ],

@@ -1,5 +1,5 @@
-import { useFrame } from '@react-three/fiber'
-import { useMemo, useRef, useState } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
+import { type RefObject, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { flat, Lit, painted, put, Solid, Spin } from '../areas/shared'
@@ -230,6 +230,7 @@ function Man({ match, n }: { match: Match; n: number }) {
           if (m.dead) { const k = min(1, (match.war.t - m.fell) * 3); return { pace: 0, frame: { y: 0.1 * k, lean: -1.5 * k, arms: [[-2.6, 0.7], [-2.2, 0.9]], legs: [[0.2, 0.2], [-0.2, 0.25]] } } }
           if (m.sky === 'fall') return { pace: 0, frame: { lean: 1.35, arms: [[-2.3, 0.9], [-2.3, 0.9]], legs: [[0.4 + s0(match, n) * 0.1, 0.25], [0.4 - s0(match, n) * 0.1, 0.25]] } }
           if (m.sky === 'chute' || m.sky === 'rope') return { pace: 0, frame: { arms: [[-2.9, 0.12], [-2.9, 0.12]], legs: [[-0.3 + s0(match, n) * 0.2, 0], [0.2 - s0(match, n) * 0.2, 0]] } }
+          if (m.nap > 0) return { pace: 0, frame: { y: 0.12, lean: -PI / 2, arms: [[0, 0.1], [-0.6, -0.2]], legs: [[0, 0], [0, 0]], head: [0.1, 0.2] } }
           if (m.stun) return { pace: 0, frame: { y: 0.05, lean: -1.1, arms: [[-2, 0.8], [-2, 0.8]], legs: [[0.5, 0.2], [0.2, 0.2]] } }
           const s = sin(match.war.t * 9.5 + n) * min(1, m.pace)
           const up = m.ground ? 0 : 0.5
@@ -307,7 +308,7 @@ function Air({ match }: { match: Match }) {
     s.booms = s.booms.filter((b) => b.t < 0.42)
     // --- things thrown
     i = 0
-    for (const b of w.bolts) { if (i >= 48) break; d.position.set(b.x, b.y, b.z); d.lookAt(b.x + b.vx, b.y + b.vy, b.z + b.vz + 1e-4); const k = b.kind === 'star' ? [0.09, 0.02, 0.09] : b.kind === 'rocket' || b.kind === 'trio' || b.kind === 'rain' ? [0.07, 0.07, 0.24] : b.kind === 'mine' ? [0.17, 0.09, 0.17] : [0.09, 0.09, 0.09]; d.scale.set(k[0], k[1], k[2]); d.updateMatrix(); bolts.current.setMatrixAt(i, d.matrix); bolts.current.setColorAt(i++, s.c.copy(s.glow[w.men[b.by].team]).multiplyScalar(b.kind === 'nade' || b.kind === 'sticky' || b.kind === 'mine' ? 0.5 + (sin(b.age * 28) > 0 ? 0.8 : 0) : 1)) }
+    for (const b of w.bolts) { if (i >= 48) break; d.position.set(b.x, b.y, b.z); d.lookAt(b.x + b.vx, b.y + b.vy, b.z + b.vz + 1e-4); const k = b.kind === 'star' ? [0.09, 0.02, 0.09] : b.kind === 'rocket' || b.kind === 'trio' || b.kind === 'rain' ? [0.07, 0.07, 0.24] : b.kind === 'mine' ? [0.17, 0.09, 0.17] : [0.09, 0.09, 0.09]; d.scale.set(k[0], k[1], k[2]); d.updateMatrix(); bolts.current.setMatrixAt(i, d.matrix); bolts.current.setColorAt(i++, s.c.copy(s.glow[tint(w.men[b.by].team)]).multiplyScalar(b.kind === 'nade' || b.kind === 'sticky' || b.kind === 'mine' ? 0.5 + (sin(b.age * 28) > 0 ? 0.8 : 0) : 1)) }
     bolts.current.count = i; bolts.current.instanceMatrix.needsUpdate = true; if (bolts.current.instanceColor) bolts.current.instanceColor.needsUpdate = true
     // --- rings on the floor: the ones that mend and the ones that do not
     rings.current.children.forEach((g, k) => { const r = w.rings[k]; g.visible = !!r; if (!r) return; g.position.set(r.x, r.y + 0.05, r.z); g.scale.set(r.r, r.heal ? 0.5 : 1.5, r.r); const m = (g as THREE.Mesh).material as THREE.MeshBasicMaterial; m.color.set(r.heal ? '#ffe27a' : '#b45aff'); m.opacity = min(1, r.t) * (r.heal ? 0.3 : 0.34) * (0.85 + sin(w.t * 7) * 0.15) })
@@ -477,6 +478,7 @@ function Mine({ match, game }: { match: Match; game: Game }) {
       flash.current.rotation.z = Math.random() * 6
       flash.current.scale.setScalar((0.045 + Math.random() * 0.03) * (1 - a * 0.35))
       lamp.current.intensity = lit ? 1.6 : 0
+      lamp.current.position.set(cam.position.x + f.x, cam.position.y + f.y + 0.1, cam.position.z + f.z)
     }
     const root = g.parent!
     root.position.copy(cam.position)
@@ -486,14 +488,15 @@ function Mine({ match, game }: { match: Match; game: Game }) {
     <>
     <group>
       <group ref={hold}>
-        {([...ARMS_IDS, ...HEROES, 'ball'] as Held[]).map((k) => <group key={k} ref={(o) => void (parts.current[k] = o)} visible={false}><Weapon kit={k} /></group>)}
+        {([...ARMS_IDS, ...HEROES, 'ball', 'nap'] as Held[]).map((k) => <group key={k} ref={(o) => void (parts.current[k] = o)} visible={false}><Weapon kit={k} /></group>)}
         {(['dot', 'four'] as const).map((k) => <group key={k} ref={(o) => void (parts.current[k] = o)} visible={false}><Solid rough={0.4} metal={0.3} build={() => GLASSES[k].body} /><Lit color={k === 'dot' ? [4, 0.3, 0.2] : [0.3, 0.5, 0.9]} build={() => GLASSES[k].lit} /></group>)}
         <group ref={(o) => void (parts.current.left = o)} position={[0.32, 0, 0]} scale={[-1, 1, 1]} visible={false}><Weapon kit="flash" /></group>
         <group ref={(o) => void (parts.current.sword = o)} visible={false}><mesh geometry={v.sword}><meshStandardMaterial vertexColors roughness={0.4} side={THREE.DoubleSide} /></mesh><mesh geometry={v.edge}><meshBasicMaterial color={[0.5, 3, 0.9]} toneMapped={false} side={THREE.DoubleSide} /></mesh></group>
         <mesh ref={flash} visible={false}><circleGeometry args={[1, 5]} /><meshBasicMaterial color={[1.9, 1.3, 0.6]} toneMapped={false} side={THREE.DoubleSide} transparent opacity={0.9} /></mesh>
-        <pointLight ref={lamp} position={[0, 0.1, 1]} color="#ffc070" distance={5} intensity={0} />
       </group>
     </group>
+    {/* never inside anything that comes and goes: one lamp more or less, and every surface has to be worked out again */}
+    <pointLight ref={lamp} color="#ffc070" distance={5} intensity={0} />
     {rolls ? <group ref={ball_} visible={false} scale={0.9}><Wrecker feed={() => ({ x: match.war.me.x, z: match.war.me.z, roll: match.war.me.roll })} /></group> : null}
     </>
   )
@@ -516,11 +519,36 @@ function Marks({ match }: { match: Match }) {
   )
   return match.war.zone ? <mesh ref={ring}><cylinderGeometry args={[1, 1, 26, 72, 1, true]} /><meshBasicMaterial color={[0.4, 1.2, 3]} toneMapped={false} transparent opacity={0.22} depthWrite={false} side={THREE.DoubleSide} /></mesh> : null
 }
+/** everything that is hidden now and will be there suddenly, drawn once where nobody sees it */
+const slip = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType })
+function Ready({ of }: { of: RefObject<THREE.Group | null> }) {
+  const { gl, scene, camera } = useThree()
+  const n = useRef(0)
+  useFrame(() => {
+    // the third picture: by then everybody is where they start
+    if (++n.current !== 3 || !of.current) return
+    const back: (() => void)[] = []
+    of.current.traverse((o) => {
+      if ((o as THREE.Light).isLight) return
+      if (!o.visible) { o.visible = true; back.push(() => void (o.visible = false)) }
+      if (o.frustumCulled) { o.frustumCulled = false; back.push(() => void (o.frustumCulled = true)) }
+    })
+    const was = gl.getRenderTarget()
+    gl.setRenderTarget(slip)
+    gl.render(scene, camera)
+    gl.setRenderTarget(was)
+    for (const f of back) f()
+  })
+  return null
+}
+
 export default function Front({ match, game }: { match: Match; game: Game }) {
   if (import.meta.env.DEV) Object.assign(window, { m2war: match })
+  const all = useRef<THREE.Group>(null)
   return (
     <>
       <color attach="background" args={['#a4cbe6']} />
+      <group ref={all}>
       <Yard at={match.war.at} />
       <Pickups match={match} />
       <Things match={match} />
@@ -529,6 +557,8 @@ export default function Front({ match, game }: { match: Match; game: Game }) {
       <Arrivals match={match} />
       <Air match={match} />
       <Mine match={match} game={game} />
+      <Ready of={all} />
+      </group>
     </>
   )
 }

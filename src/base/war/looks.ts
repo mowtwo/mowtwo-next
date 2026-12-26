@@ -4,14 +4,14 @@ import { block, bone, eye, type G, half, hull, pair, plate, prism, put, solid } 
 import type { KitId } from './kits'
 
 /** Seven ways to be shot at, in two colours. Same joints as everybody else. */
-export type WarId = `war-${Exclude<KitId, 'ball'>}-${0 | 1}`
+export type WarId = `war-${Exclude<KitId, 'ball' | 'nap'>}-${0 | 1}`
 const PI = Math.PI
 const BLACK = '#0b0f18'
 export const SIDE = ['#3a8ae8', '#e8503a'] as const
 /** which side, at a glance: both shoulders and a stripe down the back */
 const colours = (c: string, w = 1): G[] => [...pair((s) => [put(solid([[s * 0.2 * w, 0.86, 0.1], [s * 0.2 * w, 0.86, -0.12], [s * 0.39 * w, 0.8, 0.1], [s * 0.39 * w, 0.8, -0.12], [s * 0.37 * w, 0.7, 0.09], [s * 0.37 * w, 0.7, -0.11], [s * 0.22 * w, 0.76, 0]]), c)]), put(block(0.16, 0.26, 0.04), c, [0, 0.68, -0.2 * w])]
 const visor = (c: string, w = 0.24, y = 0.27, h = 0.07) => put(solid([[-w, y + h, 0.2], [w, y + h, 0.2], [-w, y - h, 0.2], [w, y - h, 0.2], [-w * 0.5, y + h, 0.32], [w * 0.5, y + h, 0.32], [-w * 0.45, y - h, 0.31], [w * 0.45, y - h, 0.31]]), c)
-const MADE: Record<Exclude<KitId, 'ball'>, (c: string) => Look> = {
+const MADE: Record<Exclude<KitId, 'ball' | 'nap'>, (c: string) => Look> = {
   trooper: (c) => ({
     headY: 0.86, armAt: [0.28, 0.78, 0], legX: 0.13, glowColor: [2.2, 1.7, 0.7],
     body: [chest('#6a7048', 1.05), ...hips('#4e5438', '#2c2a22'), ...colours(c), put(block(0.42, 0.24, 0.12), '#3e4430', [0, 0.66, 0.15]), ...[-0.13, 0, 0.13].map((x) => put(block(0.1, 0.13, 0.07), '#59603e', [x, 0.6, 0.23])), put(block(0.36, 0.3, 0.14), '#4e5438', [0, 0.66, -0.22])],
@@ -55,4 +55,4 @@ const MADE: Record<Exclude<KitId, 'ball'>, (c: string) => Look> = {
     glow: ([[-0.12, 0.42], [0.12, 0.42], [-0.04, 0.38], [0.04, 0.38], [-0.13, 0.34], [0.13, 0.34]] as const).map(([x, y]) => put(prism(0.022, 0.022, 0.03, 6), '#fff', [x, y - 0.01, 0.3], 1, [PI / 2, 0, 0])).concat(pair((s) => [eye(s, 0.09, 0.24, 0.29, 0.07, 0.03, 0.3, 0.15)])), arm: arm('#5a3a86', '#a89ad0', '#2c2040', c, 0.9), leg: leg('#5a3a86', '#2c2040', BLACK),
   }),
 }
-export const warLook = (id: WarId): Look => { const [, kit, side] = id.split('-') as [string, KitId, string]; return MADE[kit as Exclude<KitId, 'ball'>](SIDE[side === '1' ? 1 : 0]) }
+export const warLook = (id: WarId): Look => { const [, kit, side] = id.split('-') as [string, KitId, string]; return MADE[kit as Exclude<KitId, 'ball' | 'nap'>](SIDE[side === '1' ? 1 : 0]) }

@@ -21,6 +21,8 @@ export type Man = {
   /** the one in the ball: rolling, coming down hard, how long until it may again, and a second skin */
   roll: boolean; drop: boolean; slam: number; bump: number; extra: number
   /** how far down on one knee, how far out to the side in metres, put down in a row, money, when they last went down */
+  /** seconds of sleep left: out of it, and out of everybody's mind */
+  nap: number
   low: number; side: number; streak: number; cash: number; fell: number
   // for those who think for themselves
   foe: number; seen: number; path: [number, number][]; think: number; seek: P3 | null; off: [number, number]; lean: number; held: boolean[]
@@ -83,6 +85,8 @@ export class War {
   place = 0
   bolts: Bolt[] = []
   rings: Ring[] = []
+  /** shelling: where, for how much longer, and when the next one leaves */
+  fires: (P3 & { by: number; left: number; next: number; r: number; dmg: number })[] = []
   pads: (P3 & { kit: KitId; wait: number })[]
   packs: (P3 & { wait: number })[]
   news: News[] = []
@@ -119,7 +123,7 @@ export class War {
     this.pads = mode.powers ? this.at.pads.map(([x, z]) => ({ x, y: 0, z, kit: this.next(), wait: 0 })) : []
     this.packs = this.at.packs.map(([x, z]) => ({ x, y: 0, z, wait: 0 }))
     const faces = [...FACES].sort(() => rnd() - 0.5)
-    this.men = Array.from({ length: mode.men }, (_, n) => ({ n, team: mode.alone ? n : n < mode.men / 2 ? 0 : 1, name: NAMES[n], face: faces[n], bag: [null, null, null, 'fist'], sky: null, let: true, aimAt: [0, 0], slot: 3, clips: [0, 0, 0, 0], helm: 0, helmHp: 0, vest: 0, vestHp: 0, glass: 0, big: false, roll: false, drop: false, slam: 0, bump: 0, extra: 0, low: 0, side: 0, streak: 0, cash: 800, fell: 0, bot: alone || n > 0, kit: 'trooper', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, hp: 100, ammo: 30, load: 0, cool: 0, q: 0, qs: 1, e: 0, ult: 0, dead: 0, safe: 0, aim: 0, shot: 9, stun: 0, ground: true, pace: 0, dash: null, shield: 450, up: false, back: 0, on: 0, fuel: 1, down: 0, downs: 0, was: [], will: STILL(), by: -1, hurt: 9, foe: -1, seen: 0, path: [], think: rnd() * 0.3, seek: null, off: [0, 0], lean: 1, held: [] }))
+    this.men = Array.from({ length: mode.men }, (_, n) => ({ n, team: mode.alone ? n : n < mode.men / 2 ? 0 : 1, name: NAMES[n], face: faces[n], bag: [null, null, null, 'fist'], sky: null, let: true, aimAt: [0, 0], slot: 3, clips: [0, 0, 0, 0], helm: 0, helmHp: 0, vest: 0, vestHp: 0, glass: 0, big: false, roll: false, drop: false, slam: 0, bump: 0, extra: 0, nap: 0, low: 0, side: 0, streak: 0, cash: 800, fell: 0, bot: alone || n > 0, kit: 'trooper', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, hp: 100, ammo: 30, load: 0, cool: 0, q: 0, qs: 1, e: 0, ult: 0, dead: 0, safe: 0, aim: 0, shot: 9, stun: 0, ground: true, pace: 0, dash: null, shield: 450, up: false, back: 0, on: 0, fuel: 1, down: 0, downs: 0, was: [], will: STILL(), by: -1, hurt: 9, foe: -1, seen: 0, path: [], think: rnd() * 0.3, seek: null, off: [0, 0], lean: 1, held: [] }))
     if (mode.enter === 'ship') {
       const a = rnd() * 6.283
       const [hx, hz] = this.at.half
@@ -498,7 +502,9 @@ export class War {
     if (!m.up) m.shield = Math.min(450, m.shield + dt * 60)
     m.was.push([m.x, m.y, m.z, m.hp, this.t])
     while (m.was.length && m.was[0][4] < this.t - 2.6) m.was.shift()
-    const go = this.phase === 'play' && !m.stun
+    // fast asleep: until it is over, or until you reach for something
+    if (m.nap > 0) { m.nap = w.fire || (w.jump && !m.held[0]) || m.dead ? 0 : Math.max(0, m.nap - dt); m.safe = Math.max(m.safe, 0.4); this.heal(m, dt * 22) }
+    const go = this.phase === 'play' && !m.stun && !m.nap
     const fresh = (i: number, v: boolean) => { const on = v && !m.held[i]; m.held[i] = v; return on && go }
     const [jump, q, e, ult] = [fresh(0, w.jump), fresh(1, w.q), fresh(2, w.e), fresh(3, w.ult)]
     const [grab, swap, pull] = [fresh(4, w.grab), fresh(5, w.swap), fresh(6, w.aim)]
@@ -639,6 +645,7 @@ export class War {
     }
     if (m.kit === 'hammer') { m.up = false; m.dash = { x: Math.sin(m.yaw) * 13, y: -1, z: Math.cos(m.yaw) * 13, t: 0.95, hit: new Set(), kind: 'hammer' }; this.news.push({ k: 'dash', by: m.n }) }
     if (m.kit === 'blade') { m.dash = { x: f.x * 30, y: f.y * 22, z: f.z * 30, t: 0.24, hit: new Set(), kind: 'blade' }; this.news.push({ k: 'dash', by: m.n }) }
+    if (m.kit === 'nap') this.shellAt(m, 2.7, 32)
     if (m.kit === 'ball') { m.roll = !m.roll; m.load = 0; this.news.push({ k: 'dash', by: m.n }) }
     if (m.kit === 'comet') { m.vy = 10.5; m.ground = false; m.fuel = Math.min(1, m.fuel + 0.4); this.news.push({ k: 'jet', by: m.n }) }
     if (m.kit === 'scope') {
@@ -654,16 +661,26 @@ export class War {
     if (m.kit === 'trooper') { this.heal(m, 60); this.news.push({ k: 'heal', by: m.n }) }
     if (m.kit === 'vet') { this.rings.push({ x: m.x, y: m.y, z: m.z, r: 3, t: 5, heal: true, by: m.n, team: m.team }); this.news.push({ k: 'heal', by: m.n }) }
     if (m.kit === 'flash') { const p = m.was[0]; if (p) { [m.x, m.y, m.z] = p; m.hp = Math.max(m.hp, p[3]) } m.vx = m.vy = m.vz = 0; m.ammo = KITS.flash.gun.mag; m.load = 0; m.safe = 0.3; this.news.push({ k: 'rewind', by: m.n }) }
+    if (m.kit === 'nap') { m.nap = 5; m.vx = m.vz = 0; m.up = false; this.news.push({ k: 'heal', by: m.n }) }
     if (m.kit === 'ball') { const n = this.men.filter((o) => o.team !== m.team && !o.dead && Math.hypot(o.x - m.x, o.z - m.z) < 8).length; m.extra = 100 + n * 75; this.news.push({ k: 'shield', by: m.n }) }
     if (m.kit === 'hammer' && (m.up || m.shield > 0)) { m.up = !m.up; this.news.push({ k: 'shield', by: m.n }) }
     if (m.kit === 'blade') { m.back = 2; this.news.push({ k: 'back', by: m.n }) }
     if (m.kit === 'comet') { this.toss(m, 'push', 26, { dmg: 12, blast: 4 }); this.news.push({ k: 'throw', by: m.n }) }
     if (m.kit === 'scope') { const f = dirOf(m.yaw, m.pitch); this.toss(m, 'gas', 12, { vy: f.y * 12 + 2.5, g: 15, dmg: 10, blast: 2.6, life: 2.2 }); this.news.push({ k: 'throw', by: m.n }) }
   }
+  /** where they are looking, or as far as anybody can throw a map reference */
+  private shellAt(m: Man, r: number, dmg: number) {
+    const [e, f] = [eyeOf(m), dirOf(m.yaw, m.pitch)]
+    const d = Math.max(3, this.at.reach(e.x, e.y, e.z, f.x, f.y, f.z, 26) - 0.4)
+    const [x, z] = [e.x + f.x * d, e.z + f.z * d]
+    this.fires.push({ x, y: this.at.floorAt(x, z, e.y + f.y * d), z, by: m.n, left: 7.9, next: 0, r, dmg })
+    this.news.push({ k: 'throw', by: m.n })
+  }
   private special(m: Man) {
     const f = dirOf(m.yaw, m.pitch)
     if (m.kit === 'ball') for (let i = 0; i < 14; i++) { const a = i * 2.4; const v = 1.5 + (i % 5) * 1.1; this.bolts.push({ n: ++this.n, kind: 'mine', x: m.x, y: m.y + 1.2, z: m.z, vx: Math.cos(a) * v, vy: 4, vz: Math.sin(a) * v, g: 14, by: m.n, dmg: 115, blast: 2.1, life: 15, age: 0 }) }
     if (m.kit === 'flash') this.toss(m, 'sticky', 11, { vy: f.y * 11 + 2, g: 13, dmg: 230, blast: 3.6, life: 1.7 })
+    if (m.kit === 'nap') this.shellAt(m, 5.5, 60)
     if (m.kit === 'vet') { m.on = 6; m.load = 0; m.ammo = KITS.vet.gun.mag }
     if (m.kit === 'blade') { m.on = 6.5; m.load = 0; m.qs = 1; m.q = 0 }
     if (m.kit === 'comet') { m.on = 2.6; m.vy = Math.max(2, m.vy) }
@@ -853,6 +870,14 @@ export class War {
     }
     const air = this.bolts
     this.bolts = []
+    for (const f of this.fires) {
+      f.left -= dt; f.next -= dt
+      if (f.next > 0 || f.left > 7) continue
+      f.next = 0.17
+      const [a, r] = [rnd() * 6.283, Math.sqrt(rnd()) * f.r]
+      this.bolts.push({ n: ++this.n, kind: 'rain', x: f.x + Math.cos(a) * r, y: f.y + 9, z: f.z + Math.sin(a) * r, vx: 0, vy: -19, vz: 0, g: 0, by: f.by, dmg: f.dmg, blast: 1.9, life: 2, age: 0 })
+    }
+    this.fires = this.fires.filter((f) => f.left > 0)
     const kept = air.filter((b) => this.fly(b, dt))
     this.bolts.unshift(...kept)
     for (const r of this.rings) {

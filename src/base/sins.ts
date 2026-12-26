@@ -8,22 +8,23 @@ export const SIGILS = [
 export class Sins {
   on: number | null = null
   until = 0
-  /** when each may be had again */
-  free: number[] = Array.from({ length: MANY }, () => 0)
+  /** when the next one may be had: they all rest together, after every change and after the last of it */
+  free = 0
   /** `extra`: how long getting into it takes; that is not held against you */
   take(i: number, now: number, extra = 0) {
-    if (this.wait(i, now) > 0) return false
-    if (this.on !== null && this.on !== i) this.drop(now)
+    if (this.on === i || this.wait(i, now) > 0) return false
     this.on = i
+    this.free = now + extra + REST
     this.until = now + extra + HOLD
     return true
   }
   drop(now: number) {
     if (this.on === null) return
-    this.free[this.on] = now + REST
+    this.free = now + REST
     this.on = null
   }
-  wait(i: number, now: number) { return Math.max(0, this.free[i] - now) }
+  /** the one you are is no wait: that is how you put it down */
+  wait(i: number, now: number) { return i === this.on ? 0 : Math.max(0, this.free - now) }
   left(now: number) { return this.on === null ? 0 : Math.max(0, this.until - now) }
   /** the one after this that has had its rest */
   next(now: number) {

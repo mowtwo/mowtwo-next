@@ -3,7 +3,7 @@ import type { L } from '../i18n/types.ts'
 /** What the people behind the words bring along: something to ride, or something to do. */
 export const VEHICLES = ['forme', 'sedan', 'ev', 'bike', 'tank', 'share', 'suv', 'scoot', 'navy', 'volt', 'yu', 'zero', 'roll'] as const
 export type Vehicle = (typeof VEHICLES)[number]
-export const GEAR_IDS = [...VEHICLES, 'gate', 'jets', 'hook', 'sack', 'bed', 'deck', 'racket', 'can', 'rifle', 'wingkit', 'goban', 'cash', 'console', 'casing', 'keys', 'agent', 'print', 'axe', 'sins'] as const
+export const GEAR_IDS = [...VEHICLES, 'gate', 'jets', 'hook', 'army', 'sack', 'bed', 'deck', 'racket', 'can', 'rifle', 'wingkit', 'goban', 'cash', 'console', 'casing', 'keys', 'agent', 'print', 'axe', 'sins'] as const
 export type GearId = (typeof GEAR_IDS)[number]
 export const isVehicle = (x: unknown): x is Vehicle => (VEHICLES as readonly unknown[]).includes(x)
 /** how high you sit, and times walking speed */
@@ -44,6 +44,10 @@ export const GEAR: Record<GearId, { name: L; say: L; d: string; color: string }>
   gate: { name: { en: 'The pass to everywhere', zh: '万能传送器' }, say: { en: 'Any place there is, including the ones with no address', zh: '哪儿都能去，包括没有地址的地方' }, d: 'M12 3a5 9 0 1 0 0 18 5 9 0 0 0 0-18M12 8v8M9.500 12h5', color: '#5fe6ff' },
   jets: { name: { en: 'Rocket suit', zh: '火箭喷气甲' }, say: { en: 'Justice will— and down again', zh: '正义从天……哎，掉下来了' }, d: 'M9 3h6v9H9ZM7 6v5M17 6v5M10 12l-1 4M14 12l1 4M10 18l-.500 3M14 18l.500 3', color: '#ffb84a' },
   hook: { name: { en: 'Grappling claw', zh: '猫爪钩索' }, say: { en: 'Got it!', zh: '抓住了，喵！' }, d: 'M4 20 14 10M14 10l-1-5M14 10l5 1M14 10l5-5', color: '#ff9a5a' },
-  sack: { name: { en: 'The bag with no bottom', zh: '无底背包' }, say: { en: 'There is always room for one more', zh: '再塞一个也塞得下' }, d: 'M7 10a5 5 0 0 1 10 0v10H7ZM9.500 5V4a2.500 2.500 0 0 1 5 0v1M9 15c1.500-2 4.500 2 6 0s-4.500-2-6 0', color: '#c8a8ff' },
-  bed: { name: { en: 'A bed, right here', zh: '随地一张床' }, say: { en: 'Zzz…', zh: 'Zzz……' }, d: 'M3 18V8M3 15h18v3M21 15v-2a3 3 0 0 0-3-3h-8v5M6.500 13a1.500 1.500 0 1 0 0-3 1.500 1.500 0 0 0 0 3', color: '#a8c8ff' },
+  army: { name: { en: 'Call my brother', zh: '叫我哥来' }, say: { en: 'Who touched my little brother? Everybody: FIRE!', zh: '谁动我弟？兄弟们，给我轰！' }, d: 'M5 20h9M7 20l7-11M10 20l7-9.500M13 7l5 4M19 3v3M22 5l-2 2M22.500 9H20', color: '#ff8a4a' },
+  sack: { name: { en: 'The bag with no bottom (always on)', zh: '无底背包（被动）' }, say: { en: 'There is always room for one more', zh: '再塞一个也塞得下' }, d: 'M7 10a5 5 0 0 1 10 0v10H7ZM9.500 5V4a2.500 2.500 0 0 1 5 0v1M9 15c1.500-2 4.500 2 6 0s-4.500-2-6 0', color: '#c8a8ff' },
+  bed: { name: { en: 'A bed, right here: nobody can touch a sleeper', zh: '原地睡觉（无敌，谁都当你不存在）' }, say: { en: 'Zzz… (Nobody sees you, nothing hurts)', zh: 'Zzz……（无敌，谁都当你不存在）' }, d: 'M3 18V8M3 15h18v3M21 15v-2a3 3 0 0 0-3-3h-8v5M6.500 13a1.500 1.500 0 1 0 0-3 1.500 1.500 0 0 0 0 3', color: '#a8c8ff' },
 }
+
+/** always on, so there is no key for it */
+export const PASSIVE: readonly GearId[] = ['sack']

@@ -10,7 +10,7 @@ const KIND: Record<HeroId | FormId, KitId> = {
   tin: 'vet', mole: 'hammer', elf: 'scope', nova: 'comet', goggles: 'vet', catcher: 'flash', duel: 'scope', sage: 'scope', biker: 'flash', scout: 'comet', jumper: 'hammer', sword: 'blade', pioneer: 'vet', carton: 'hammer', sheet: 'flash', frog: 'blade', cube: 'hammer', doc: 'comet', boy: 'vet',
   sin: 'comet', flame: 'hammer', light: 'blade', beetle: 'blade', giant: 'comet', sun: 'flash', horn: 'comet', gold: 'comet', armor: 'hammer', asura: 'blade', fairy: 'flash', mask: 'blade', drake: 'blade', tails: 'flash', gears: 'hammer', moon: 'blade',
 }
-const BY: [Guest['gear'][number], KitId][] = [['roll', 'ball'], ['axe', 'hammer'], ['rifle', 'vet'], ['hook', 'scope'], ['tank', 'hammer'], ['jets', 'comet'], ['wingkit', 'comet'], ['deck', 'scope'], ['goban', 'scope'], ['navy', 'hammer']]
+const BY: [Guest['gear'][number], KitId][] = [['roll', 'ball'], ['army', 'nap'], ['axe', 'hammer'], ['rifle', 'vet'], ['hook', 'scope'], ['tank', 'hammer'], ['jets', 'comet'], ['wingkit', 'comet'], ['deck', 'scope'], ['goban', 'scope'], ['navy', 'hammer']]
 export type Person = { kit: KitId; name: L; ult: L | null; /** what they shout with it */ cry: L | null }
 export function personOf(hero: HeroId, form: FormId | null, guest: Guest | null, mode = 0): Person {
   const big = MOVES[kitFor(hero, form, guest?.id ?? null, mode) as Fight].ult

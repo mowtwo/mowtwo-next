@@ -116,6 +116,9 @@ export function ToyShow({ game, range, sound, onWave, onFray }: { game: Game; ra
       if (game.busy) range.hold = false
       if (range.hold && game.view !== 'first') game.yaw = range.yaw
     }
+    // to hit anybody you have to get up first
+    if (game.bed && range.hold) game.bed = null
+    range.blind = !!game.bed
     if (!game.busy && !game.morph) { mine.step(range, game, Math.min(dt, 0.05)); range.step(Math.min(dt, 0.05), world) }
     if (range.on !== v.on) onFray((v.on = range.on))
     if (range.toy !== toy) setToy(range.toy)

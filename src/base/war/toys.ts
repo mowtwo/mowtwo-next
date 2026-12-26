@@ -61,6 +61,8 @@ export class Range {
   own: Toy | null = null
   /** they have found something on the floor, and it is money */
   dazed = 0
+  /** you are asleep, and they have forgotten you were ever here */
+  blind = false
   toy: ToyId | null = null
   hold = false
   /** one press is at least one shot */
@@ -145,6 +147,7 @@ export class Range {
     return best
   }
   /** by touch there is nothing to point with: it points itself */
+  nearest(x: number, z: number) { return this.near(x, z, 13) }
   aimFor(x: number, z: number, yaw: number) { const m = this.near(x, z, 13); return m ? Math.atan2(m.x - x, m.z - z) : yaw }
   hurt(m: Mob, n: number, from?: { x: number; z: number }) {
     if (m.hp <= 0) return
@@ -234,10 +237,12 @@ export class Range {
     if (!this.come.length && !this.mobs.length) { if (!this.rest) { this.rest = 2.4; this.says.push('clear') } else if ((this.rest = Math.max(0, this.rest - dt)) === 0) this.next() }
     for (const m of this.mobs) {
       if (m.born < 0.5 || (this.dazed > 0 && m.kind !== 'boss')) continue
-      const [dx, dz] = [me.x - m.x, me.z - m.z]
+      const at = this.blind ? { x: Math.sin(this.t * 0.4 + m.n * 1.7) * 7, z: HALL.z + Math.cos(this.t * 0.33 + m.n * 2.3) * 5 } : me
+      const [dx, dz] = [at.x - m.x, at.z - m.z]
       const d = Math.hypot(dx, dz) || 1
       const { v } = MOB[m.kind]
       let [gx, gz] = [dx / d, dz / d]
+      if (this.blind) m.wait = Math.max(m.wait, 0.8)
       m.wait -= dt
       let pace = v
       if (m.kind === 'spit') { if (d < 5) [gx, gz] = [-gx * 0.6 + gz * 0.6, -gz * 0.6 - gx * 0.6]; if (m.wait <= 0) { m.wait = 2.1; this.foe(m.x, m.z, Math.atan2(dx, dz)) } }
@@ -252,7 +257,7 @@ export class Range {
       const stays = (z: number) => z > HALL.z - HALL.d + 0.6
       if (me.free(nx, m.z, pad)) m.x = nx; else if (me.free(m.x, m.z + Math.sign(gz || 1) * dt * pace, pad)) m.z += Math.sign(gz || 1) * dt * pace
       if (me.free(m.x, nz, pad) && stays(nz)) m.z = nz; else if (me.free(m.x + Math.sign(gx || 1) * dt * pace, m.z, pad)) m.x += Math.sign(gx || 1) * dt * pace
-      if (d < m.r + 0.36) this.ouch()
+      if (d < m.r + 0.36 && !this.blind) this.ouch()
     }
     this.drops = this.drops.filter((h) => { h.t += dt; if (Math.hypot(h.x - me.x, h.z - me.z) < 0.8 && this.hearts < HEARTS) { this.hearts = Math.min(HEARTS, this.hearts + 1); this.says.push('heart'); return false } return h.t < 14 })
   }
@@ -263,7 +268,7 @@ export class Range {
       s.t += dt; s.spin += dt * 9
       if (s.toy === 'foe') {
         s.x += s.vx * dt; s.z += s.vz * dt
-        if (Math.hypot(s.x - me.x, s.z - me.z) < 0.42) { this.ouch(); return false }
+        if (Math.hypot(s.x - me.x, s.z - me.z) < 0.42 && !this.blind) { this.ouch(); return false }
         return s.t < s.life && me.free(s.x, s.z, 0.05)
       }
       const q = s.of ?? TOYS[s.toy as ToyId]

@@ -37,7 +37,8 @@ export function SinWheel({ sins, touch, onPick, onClose }: { sins: Sins; touch: 
 /** how much of it is left, under whoever you are */
 export function SinLeft({ sins }: { sins: Sins }) {
   const { t } = useLocale()
-  const left = sins.left(useClock())
+  const now = useClock()
+  const [left, rest] = [sins.left(now), Math.ceil(sins.free - now)]
   const s = Math.min(HOLD, Math.ceil(left))
-  return <small className={`sin-left ${s <= 10 ? 'soon' : ''}`} role="timer" aria-label={t({ en: `${s} seconds left`, zh: `还剩 ${s} 秒` })}><i style={{ '--k': Math.min(1, left / HOLD) } as React.CSSProperties} />{s}</small>
+  return <small className={`sin-left ${s <= 10 ? 'soon' : ''}`} role="timer" aria-label={t({ en: `${s} seconds left`, zh: `还剩 ${s} 秒` })}><i style={{ '--k': Math.min(1, left / HOLD) } as React.CSSProperties} />{s}{rest > 0 && <em>{t({ en: `next in ${rest}`, zh: `再换 ${rest}` })}</em>}</small>
 }

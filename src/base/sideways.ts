@@ -48,6 +48,7 @@ export type Kind = 'jab' | 'heavy' | 'wave' | 'leap' | 'spear'
 /** how long he shows what is coming, and what he does in what order */
 const WIND: Record<Kind, number> = { jab: 0.42, heavy: 0.6, wave: 0.75, leap: 0.4, spear: 0.7 }
 const PLAN: Kind[][] = [['jab', 'heavy', 'wave', 'jab', 'leap'], ['jab', 'spear', 'leap', 'heavy', 'spear'], ['heavy', 'wave', 'jab', 'leap', 'wave', 'heavy']]
+const SALVO: Move = { ...KITS.g5.b, id: 'g5-salvo', rank: 1, dmg: 1.5, stop: 0.03, up: 2, push: 1.5, shot: 'drop', hue: 'fire', prop: 'shell', size: 0.9, more: [0.1] }
 export type Rival = { /** three of them, one after the other */ who: 0 | 1 | 2; x: number; y: number; vx: number; vy: number; hp: number; mode: 'wait' | 'enter' | 'walk' | 'wind' | 'blow' | 'rest' | 'hit' | 'guard' | 'air' | 'lie' | 'down'; t: number; kind: Kind; n: number; /** how far the rope is out */ rope: number; /** up again and angry: nothing stops the next one */ tough: boolean; /** hits while in the air */ up: number }
 export const RIVAL_HP = [34, 46, 54] as const
 export const LAST = 2
@@ -133,6 +134,8 @@ export class Side {
   private save = 0
   private held = false
   private drop = 0
+  /** asleep in the middle of it: nothing lands, and he cannot remember who he was fighting */
+  nap = false
   /** the claw: on its way out, coming back empty, hauling you in, holding you there, or bringing somebody to you */
   claw: { mode: 'out' | 'back' | 'pull' | 'hang' | 'reel'; x: number; y: number; dx: number; dy: number; t: number; /** thrown as part of a fight */ by?: Move } | null = null
   /** up, up, and so on: hearts and energy never run out */
@@ -364,6 +367,8 @@ export class Side {
     else if (him && (!this.ground || (r.mode === 'air' && far < 5))) q.vy = Math.max(-14, Math.min(9, (r.y + 0.9 - q.y) / Math.max(0.1, far / 13)))
     this.shots.push(q)
   }
+  /** shells from people who are not in the fight themselves. They come down round him wherever he goes */
+  shell(x: number, n: number) { this.send(SALVO, x, n) }
   /** is there anybody it would land on */
   private near(x: number, m: Move) {
     const reach = (at: number) => { const d = (at - x) * this.dir; return d > -0.5 && d < m.reach }
@@ -438,7 +443,7 @@ export class Side {
     return true
   }
   private hurt(out: SideNews[], from: number, x: number) {
-    if (this.sore < 1.3) return
+    if (this.sore < 1.3 || this.nap) return
     if (this.guarding && (from - x) * this.dir >= 0) {
       this.vx = x < from ? -4 : 4
       this.stop = 0.06
@@ -668,6 +673,7 @@ export class Side {
     const swing = (far: number) => { if (Math.abs(d) < far && Math.abs(this.y - r.y) < 1.3) this.hurt(news, r.x, x) }
     if (r.mode === 'wait') { if (x > 28 && x < GATE && this.y < 4 && this.y > -2) { set(r.who ? 'enter' : 'walk'); if (r.who) r.y = 9; news.push('next') } }
     else if (r.mode === 'enter') { if (!r.y && r.t > 0.2) { if (r.t < 5) { this.jolt = 0.25; this.spark(r.x, 0.2, 1.6); r.t = 5; news.push('heavy') } if (r.t > 5.5) set('walk') } }
+    else if (this.nap && r.mode !== 'down' && r.mode !== 'lie' && r.mode !== 'air') { r.rope = 0; r.tough = false; if (r.mode !== 'walk') set('walk'); r.vx = Math.sin(r.t * 0.9) * 1.6; r.x = Math.max(29, Math.min(GATE - 1, r.x)) }
     else if (r.mode === 'walk') {
       const plan = PLAN[r.who]
       r.kind = plan[r.n % plan.length]

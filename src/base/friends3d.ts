@@ -16,6 +16,16 @@ const leg = (c: string, shoe: string, sole: string) => (): G[] => [put(block(0.1
 const skull = (c: string, w = 1) => put(hull([[0.3 * w, 0.44, 0.1], [0.32 * w, 0.4, -0.2], [0.33 * w, 0.24, 0.1], [0.27 * w, 0.08, -0.14], [0.2 * w, 0.08, 0.16], [0.09, 0, 0.21], [0.16 * w, 0.4, 0.27], [0.15 * w, 0.2, 0.29]]), c)
 const whiskers = (y: number) => pair((s) => [0, 1].map((i) => bone('#fff6e0', [s * 0.13, y - i * 0.035, 0.29], [s * 0.42, y + 0.02 - i * 0.08, 0.2], 0.007, 0.004)))
 
+/** somebody whose looks have not been decided: a plain suit, no face yet, and one colour of their own */
+const plainly = (c: string): Look => ({
+  headY: 0.86, armAt: [0.28, 0.78, 0], legX: 0.13, glowColor: [1.8, 2, 2.3],
+  body: [chest('#7a8494'), ...hips('#4a5262', c), put(hull([[0.262, 0.72, 0.14], [0.262, 0.72, -0.18], [0.06, 0.72, 0.2], [0.262, 0.66, 0.14], [0.262, 0.66, -0.18], [0.06, 0.66, 0.2]]), c)],
+  head: [skull('#9aa4b4', 0.96), put(plate([[-0.24, 0.13], [-0.15, 0.19], [0.15, 0.19], [0.24, 0.13], [0.21, -0.12], [0.1, -0.19], [-0.1, -0.19], [-0.21, -0.12]], 0.05), BLACK, [0, 0.25, 0.25]), ...pair((s) => [put(prism(0.06, 0.06, 0.04, 8), c, [s * 0.32, 0.28, -0.03], 1, [0, 0, PI / 2])])],
+  // a question mark where a face goes
+  glow: [bone('#fff', [-0.075, 0.33, 0.31], [-0.05, 0.38, 0.31], 0.016, 0.016), bone('#fff', [-0.05, 0.38, 0.31], [0.04, 0.38, 0.31], 0.016, 0.016), bone('#fff', [0.04, 0.38, 0.31], [0.07, 0.32, 0.31], 0.016, 0.016), bone('#fff', [0.07, 0.32, 0.31], [0, 0.25, 0.31], 0.016, 0.016), bone('#fff', [0, 0.25, 0.31], [0, 0.2, 0.31], 0.016, 0.016), put(block(0.035, 0.035, 0.02, 0.005), '#fff', [0, 0.14, 0.315])],
+  arm: arm('#7a8494', '#7a8494', '#c8d0dc', c), leg: leg('#4a5262', '#c8d0dc', c),
+})
+
 /** and the two who wait at the end of the sideways world */
 export type FighterId = 'karate' | 'shinobi'
 export const FRIENDS: Record<GuestId | FighterId, () => Look> = {
@@ -87,6 +97,7 @@ export const FRIENDS: Record<GuestId | FighterId, () => Look> = {
     ],
     glow: pair((s) => [eye(s, 0.125, 0.27, 0.32, 0.12, 0.07, 0.15, 0.08)]), arm: arm('#3fae3a', '#3fae3a', '#ffffff', '#eef4f0'), leg: leg('#1c2a3a', '#17181f', '#2a2c36'),
   }),
+  g6: () => plainly('#e8a04a'), g7: () => plainly('#4aa8c8'), g8: () => plainly('#d86a8a'),
   // a dark hood, two eyes that are nearly shut, a pillow on the back and somebody else's controller
   g5: () => ({
     headY: 0.84, armAt: [0.27, 0.77, 0], legX: 0.125, glowColor: [2.2, 1.2, 3],

@@ -71,6 +71,8 @@ export class War {
     if (by === to) n *= 0.35
     // armour made for grandfathers
     if (to.kit === 'hammer') n *= 0.8
+    // those who think for themselves are kinder to you than to each other, and slow at both
+    if (by.bot) n *= (to.n === 0 && !to.bot ? 0.55 : 0.6) * (by.kit === 'trooper' ? 0.75 : 1)
     to.hp -= n
     to.hurt = 0
     if (by !== to) {
@@ -360,7 +362,7 @@ export class War {
           else if (b.kind === 'sticky' && h.man) { b.stuck = h.man.n; b.life = Math.min(b.life, 1) }
           else if (b.kind === 'nade' || b.kind === 'gas' || b.kind === 'sticky') {
             // off whatever it met: the floor, or a side
-            if (reach(b.x, b.y, b.z, 0, -1, 0, 0.2) < 0.1) { b.vy = Math.abs(b.vy) * 0.32; b.vx *= 0.55; b.vz *= 0.55; if (b.vy < 0.7) { b.vy = 0; b.g = 0 } if (b.kind === 'gas') b.life = 0; if (b.kind === 'sticky') b.vx = b.vz = b.vy = b.g = 0 }
+            if (reach(b.x, b.y, b.z, 0, -1, 0, 0.2) < 0.1) { b.vy = Math.abs(b.vy) * 0.32; b.vx *= 0.34; b.vz *= 0.34; if (b.vy < 0.7) { b.vy = 0; b.g = 0 } if (b.kind === 'gas') b.life = 0; if (b.kind === 'sticky') b.vx = b.vz = b.vy = b.g = 0 }
             else if (reach(b.x, b.y, b.z, Math.sign(b.vx), 0, 0, 0.2) < 0.15) b.vx *= -0.35; else b.vz *= -0.35
           } else b.life = 0
         }
@@ -368,8 +370,8 @@ export class War {
       }
     }
     if (b.life > 0) return true
-    if (b.kind === 'gas') this.rings.push({ x: b.x, y: Math.max(0, b.y - 0.1), z: b.z, r: b.blast, t: 5, heal: false, by: b.by, team: by.team })
-    if (b.blast) this.boom(b, b.blast, b.dmg, by, b.kind === 'push' || b.kind === 'gas')
+    if (b.kind === 'gas') { this.news.push({ k: 'boom', at: { x: b.x, y: b.y, z: b.z }, r: b.blast, by: b.by, soft: true }); this.rings.push({ x: b.x, y: Math.max(0, b.y - 0.1), z: b.z, r: b.blast, t: 5, heal: false, by: b.by, team: by.team }) }
+    else if (b.blast) this.boom(b, b.blast, b.dmg, by, b.kind === 'push')
     return false
   }
   /* --------------------------------------------------------- those who think for themselves */
@@ -396,7 +398,7 @@ export class War {
       const near = <T extends P3 & { wait: number }>(list: T[], far: number) => list.filter((p) => !p.wait && Math.hypot(p.x - m.x, p.z - m.z) < far).sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z))[0]
       const heroes = this.men.filter((q) => q.team === m.team && q.kit !== 'trooper' && !q.dead).length
       const pack = low ? near(this.packs, 14) : undefined
-      const pad = m.kit === 'trooper' && heroes < 2 && m.foe < 0 ? near(this.pads, 13) : undefined
+      const pad = m.kit === 'trooper' && heroes < 2 && (m.foe < 0 || rnd() < 0.3) ? near(this.pads, 16) : undefined
       const to = pack ?? pad
       if (to) m.path = route(m, to.x, to.z)
       else if (m.foe >= 0) {
@@ -489,7 +491,7 @@ export class War {
     for (const p of this.pads) {
       if (p.wait) { if ((p.wait = Math.max(0, p.wait - dt)) === 0) p.kit = this.next(); continue }
       const m = this.men.find((q) => !q.dead && Math.hypot(q.x - p.x, q.z - p.z) < 0.85 && Math.abs(q.y - p.y) < 0.8 && q.kit === 'trooper')
-      if (m && this.phase === 'play') { this.wear(m, p.kit); p.wait = 17; this.news.push({ k: 'hero', who: m.n, kit: p.kit }) }
+      if (m && this.phase === 'play') { this.wear(m, p.kit); p.wait = 12; this.news.push({ k: 'hero', who: m.n, kit: p.kit }) }
     }
     for (const p of this.packs) {
       if (p.wait) { p.wait = Math.max(0, p.wait - dt); continue }

@@ -3,30 +3,47 @@ import { useLocale } from '../i18n/context'
 import type { L } from '../i18n/types'
 import type { AreaRules, Game, Spot } from './game'
 
-/** Round, in the corner, and turned the way you look: where you can walk, what there is, and where you are. A touch on it and you go there. */
-const REACH = 13
+/**
+ * Turned the way you look: where you can walk, what there is, and where you are. Three ways to have it:
+ * round in the corner, the same but larger, or laid thinly over everything, with you in the middle.
+ */
+export const SIZES = ['small', 'big', 'over'] as const
+export type Size = (typeof SIZES)[number]
+/** how many metres there are from the middle to the nearest edge */
+const REACH: Record<Size, number> = { small: 13, big: 19, over: 19 }
+const KEY = 'm2.base.mini'
+export const sizeWas = (): Size => { try { return SIZES.find((s) => s === localStorage.getItem(KEY)) ?? 'small' } catch { return 'small' } }
+export const keepSize = (s: Size) => { try { localStorage.setItem(KEY, s) } catch { /* private window */ } }
+const CALLED: Record<Size, L> = { small: { en: 'Small', zh: '小地图' }, big: { en: 'Large', zh: '大一点' }, over: { en: 'Before your eyes', zh: '铺在眼前' } }
 const SIGN = '#8ff0ff'
 const WAY = '#ffd76a'
 const STAR = '#ff9df0'
 const HOME = '#9dffb8'
-type Plan = { pic: HTMLCanvasElement; x: number; z: number; step: number }
+type Plan = { pic: HTMLCanvasElement; rim: HTMLCanvasElement; x: number; z: number; step: number }
 /** the ground itself, asked square by square whether you can stand there */
 function survey(game: Game): Plan {
   const { half, north, south } = game.area
   const [w, up, down] = [half[0] + 1, (north ?? half[1]) + 1, (south ?? half[1]) + 1]
-  const step = Math.max(0.25, Math.sqrt((w * 2 * (up + down)) / 16_000))
+  const step = Math.max(0.25, Math.sqrt((w * 2 * (up + down)) / 40_000))
   const pic = document.createElement('canvas')
   pic.width = Math.ceil((w * 2) / step); pic.height = Math.ceil((up + down) / step)
   const c = pic.getContext('2d')!
   const img = c.createImageData(pic.width, pic.height)
   for (let j = 0; j < pic.height; j++) for (let i = 0; i < pic.width; i++) if (game.free(-w + (i + 0.5) * step, -up + (j + 0.5) * step, 0.15, false)) img.data.set([176, 226, 244, 105], (j * pic.width + i) * 4)
   c.putImageData(img, 0, 0)
-  return { pic, x: -w, z: -up, step }
+  // the same place as a line drawing: only where the ground stops
+  const rim = document.createElement('canvas')
+  rim.width = pic.width; rim.height = pic.height
+  const line = c.createImageData(pic.width, pic.height)
+  const on = (i: number, j: number) => i >= 0 && j >= 0 && i < pic.width && j < pic.height && img.data[(j * pic.width + i) * 4 + 3] > 0
+  for (let j = 0; j < pic.height; j++) for (let i = 0; i < pic.width; i++) if (on(i, j)) line.data.set(on(i - 1, j) && on(i + 1, j) && on(i, j - 1) && on(i, j + 1) ? [150, 210, 240, 26] : [190, 240, 255, 235], (j * pic.width + i) * 4)
+  rim.getContext('2d')!.putImageData(line, 0, 0)
+  return { pic, rim, x: -w, z: -up, step }
 }
 const seen = (game: Game, s: Spot) => !s.quiet && !game.gone.has(s.id) && !(game.area.deep && !!s.y !== game.sea.out)
 const toneOf = (s: Spot) => (s.mark ? STAR : s.id === 'home' ? HOME : 'go' in s.act || 'map' in s.act || ('then' in s.act && s.act.then) ? WAY : SIGN)
 
-export function MiniMap({ game, area, name, onMap }: { game: Game; area: AreaRules; name: L; onMap: () => void }) {
+export function MiniMap({ game, area, name, size, touch, onSize, onMap }: { game: Game; area: AreaRules; name: L; size: Size; touch: boolean; onSize: () => void; onMap: () => void }) {
   const { t } = useLocale()
   const ref = useRef<HTMLCanvasElement>(null)
   const plan = useRef<Plan | null>(null)
@@ -41,54 +58,61 @@ export function MiniMap({ game, area, name, onMap }: { game: Game; area: AreaRul
       if (!el || document.hidden || game.area !== area) return
       plan.current ??= survey(game)
       const dpr = Math.min(2, window.devicePixelRatio || 1)
-      const px = Math.round(el.clientWidth * dpr)
-      if (!px) return
-      if (el.width !== px) el.width = el.height = px
+      const [w, h] = [Math.round(el.clientWidth * dpr), Math.round(el.clientHeight * dpr)]
+      if (!w || !h) return
+      if (el.width !== w || el.height !== h) { el.width = w; el.height = h }
       const c = el.getContext('2d')!
-      const [mid, k, a] = [px / 2, px / 2 / REACH, turn()]
+      const over = size === 'over'
+      const [mx, my, rad] = [w / 2, h / 2, Math.min(w, h) / 2]
+      const [k, a] = [rad / REACH[size], turn()]
       const [sa, ca] = [Math.sin(a), Math.cos(a)]
-      const at = (x: number, z: number): [number, number] => { const [dx, dz] = [x - game.x, z - game.z]; return [mid + (sa * dz - ca * dx) * k, mid - (sa * dx + ca * dz) * k] }
+      const at = (x: number, z: number): [number, number] => { const [dx, dz] = [x - game.x, z - game.z]; return [mx + (sa * dz - ca * dx) * k, my - (sa * dx + ca * dz) * k] }
       c.setTransform(1, 0, 0, 1, 0, 0)
-      c.clearRect(0, 0, px, px)
+      c.clearRect(0, 0, w, h)
       c.save()
-      c.beginPath(); c.arc(mid, mid, mid - dpr, 0, 7); c.clip()
-      c.fillStyle = 'rgba(8,16,34,.58)'; c.fillRect(0, 0, px, px)
+      if (!over) { c.beginPath(); c.arc(mx, my, rad - dpr, 0, 7); c.clip(); c.fillStyle = 'rgba(8,16,34,.58)'; c.fillRect(0, 0, w, h) }
       const p = plan.current
       const [ox, oy] = at(p.x, p.z)
       c.setTransform(-ca * k * p.step, -sa * k * p.step, sa * k * p.step, -ca * k * p.step, ox, oy)
-      c.drawImage(p.pic, 0, 0)
+      c.drawImage(over ? p.rim : p.pic, 0, 0)
       c.setTransform(1, 0, 0, 1, 0, 0)
       // the way there
       if (game.path.length) {
-        c.beginPath(); c.moveTo(mid, mid)
+        c.beginPath(); c.moveTo(mx, my)
         for (const [x, z] of game.path) c.lineTo(...at(x, z))
         c.strokeStyle = WAY; c.lineWidth = 1.5 * dpr; c.setLineDash([4 * dpr, 4 * dpr]); c.stroke(); c.setLineDash([])
       }
-      const r = 3.1 * dpr
-      for (const s of area.spots) {
+      const r = (size === 'small' ? 3.1 : 4) * dpr
+      const words: [number, number, number, number][] = []
+      for (const s of [...area.spots].sort((a, b) => Math.hypot(a.x - game.x, a.z - game.z) - Math.hypot(b.x - game.x, b.z - game.z))) {
         if (!seen(game, s)) continue
         let [x, y] = at(s.x, s.z)
-        const [dx, dy] = [x - mid, y - mid]
+        const [dx, dy] = [x - mx, y - my]
         const d = Math.hypot(dx, dy)
-        const [edge, tone] = [mid - r * 2.2, toneOf(s)]
+        const tone = toneOf(s)
         // ways out wait at the rim; the rest simply comes into view
-        if (d > edge) { if (!s.mark && (tone === SIGN || d > mid * 3.2)) continue; x = mid + (dx / d) * edge; y = mid + (dy / d) * edge }
+        const edge = over ? Math.min(d ? (Math.abs(dx) > 1 ? ((mx - 40 * dpr) / Math.abs(dx)) * d : 1e9) : 1e9, d ? (Math.abs(dy) > 1 ? ((my - 40 * dpr) / Math.abs(dy)) * d : 1e9) : 1e9) : rad - r * 2.2
+        if (d > edge) { if (!s.mark && (tone === SIGN || d > rad * 3.2)) continue; x = mx + (dx / d) * edge; y = my + (dy / d) * edge }
         const q = s === game.near || s.mark ? r * 1.7 : r
         c.beginPath(); c.moveTo(x, y - q); c.lineTo(x + q, y); c.lineTo(x, y + q); c.lineTo(x - q, y); c.closePath()
         c.fillStyle = tone; c.fill()
-        if (s.mark) {
-          // by name, and always inside the glass
-          const word = t(s.mark)
-          c.font = `500 ${12 * dpr}px system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'
-          const [lx, ly] = [x + (mid - x) * 0.12, y + (y > mid ? -1 : 1) * 14 * dpr]
-          const room = Math.sqrt(Math.max(0, edge ** 2 - (ly - mid) ** 2)) - c.measureText(word).width / 2
-          const px_ = Math.max(mid - room, Math.min(mid + room, lx))
-          c.strokeStyle = 'rgba(8,16,34,.9)'; c.lineWidth = 3 * dpr; c.lineJoin = 'round'; c.strokeText(word, px_, ly); c.fillStyle = '#fff'; c.fillText(word, px_, ly)
-        }
+        // by name: the ones worth finding always, ways out on the larger one, and everything there is room for on the largest
+        if (!s.mark && !(size === 'big' && tone !== SIGN) && !over) continue
+        const word = t(s.mark ?? s.name)
+        c.font = `500 ${(size === 'small' ? 12 : 13) * dpr}px system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'
+        const half = c.measureText(word).width / 2
+        const ly = y + (y > my || over ? -1 : 1) * 15 * dpr
+        const room = over ? mx - half - 8 * dpr : Math.sqrt(Math.max(0, (rad - r * 2) ** 2 - (ly - my) ** 2)) - half
+        if (room < 0) continue
+        const lx = Math.max(mx - room, Math.min(mx + room, x))
+        const box: [number, number, number, number] = [lx - half - 4 * dpr, ly - 9 * dpr, lx + half + 4 * dpr, ly + 9 * dpr]
+        if (words.some((b) => box[0] < b[2] && b[0] < box[2] && box[1] < b[3] && b[1] < box[3])) continue
+        words.push(box)
+        c.strokeStyle = 'rgba(8,16,34,.9)'; c.lineWidth = 3 * dpr; c.lineJoin = 'round'; c.strokeText(word, lx, ly); c.fillStyle = tone === SIGN ? '#e4f8ff' : '#fff'; c.fillText(word, lx, ly)
       }
       // you, and which way you face
       const f = game.yaw - a
-      c.translate(mid, mid); c.rotate(-f)
+      c.translate(mx, my); c.rotate(-f)
       c.beginPath(); c.moveTo(0, -7 * dpr); c.lineTo(5 * dpr, 5.5 * dpr); c.lineTo(0, 2.5 * dpr); c.lineTo(-5 * dpr, 5.5 * dpr); c.closePath()
       c.fillStyle = '#fff'; c.shadowColor = '#000'; c.shadowBlur = 4 * dpr; c.fill()
       c.restore()
@@ -97,10 +121,10 @@ export function MiniMap({ game, area, name, onMap }: { game: Game; area: AreaRul
     id = window.setInterval(draw, 66)
     return () => window.clearInterval(id)
     // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [game, area, t])
+  }, [game, area, size, t])
   const under = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const r = e.currentTarget.getBoundingClientRect()
-    const k = r.width / 2 / REACH
+    const k = r.width / 2 / REACH[size]
     const [rx, up, a] = [(e.clientX - r.left - r.width / 2) / k, -(e.clientY - r.top - r.height / 2) / k, turn()]
     const [x, z] = [game.x - Math.cos(a) * rx + Math.sin(a) * up, game.z + Math.sin(a) * rx + Math.cos(a) * up]
     let [best, bd]: [Spot | null, number] = [null, 13 / k]
@@ -108,15 +132,21 @@ export function MiniMap({ game, area, name, onMap }: { game: Game; area: AreaRul
     return { x, z, spot: best, px: e.clientX - r.left, py: e.clientY - r.top }
   }
   return (
-    <div className="mini">
+    <div className={`mini ${size}`}>
       <canvas ref={ref} role="img" aria-label={t({ en: 'Map of this place: click to walk there', zh: '这里的小地图，点哪里走到哪里' })}
         onMouseMove={(e) => { const u = under(e); setTip(u.spot ? { x: u.px, y: u.py, name: u.spot.name } : null) }} onMouseLeave={() => setTip(null)}
-        onClick={(e) => { if (game.busy) return; const u = under(e); if (u.spot) game.walkTo(u.spot.x, u.spot.z, u.spot); else game.walkTo(u.x, u.z) }} />
+        onClick={(e) => { if (game.busy || size === 'over') return; const u = under(e); if (u.spot) game.walkTo(u.spot.x, u.spot.z, u.spot); else game.walkTo(u.x, u.z) }} />
       {tip && <span className="mini-tip" style={{ left: tip.x, top: tip.y }}>{t(tip.name)}</span>}
-      <button onClick={(e) => { e.currentTarget.blur(); onMap() }} aria-label={t({ en: `${name.en}. Open the star map`, zh: `${name.zh}，打开星图` })}>
-        <b>{t(name)}</b>
-        <svg viewBox="0 0 24 24" aria-hidden><path d="M12 3.500 14 10l6.500 2-6.500 2-2 6.500L10 14l-6.500-2L10 10Z" /></svg>
-      </button>
+      <div className="mini-foot">
+        <button onClick={(e) => { e.currentTarget.blur(); onMap() }} aria-label={t({ en: `${name.en}. Open the star map`, zh: `${name.zh}，打开星图` })}>
+          <b>{t(name)}</b>
+          <svg viewBox="0 0 24 24" aria-hidden><path d="M12 3.500 14 10l6.500 2-6.500 2-2 6.500L10 14l-6.500-2L10 10Z" /></svg>
+        </button>
+        <button className="mini-size" onClick={(e) => { e.currentTarget.blur(); onSize() }} aria-label={t({ en: `Map: ${CALLED[size].en}. Change`, zh: `地图：${CALLED[size].zh}，点一下切换` })} data-name={t(CALLED[SIZES[(SIZES.indexOf(size) + 1) % 3]])}>
+          <svg viewBox="0 0 24 24" aria-hidden><path d={size === 'small' ? 'M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7' : size === 'big' ? 'M3 7V4h3M18 4h3v3M21 17v3h-3M6 20H3v-3M8 9h8v6H8Z' : 'M20 10h-6V4M14 10l6-6M4 14h6v6M10 14l-6 6'} /></svg>
+          {!touch && <kbd>Tab</kbd>}
+        </button>
+      </div>
     </div>
   )
 }

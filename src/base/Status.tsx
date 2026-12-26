@@ -10,7 +10,7 @@ import { type Modes, shapeOf, SHAPES } from './shapes'
 /** what you can turn into: what you have learnt, and what whoever you are was born with */
 export const waysOf = (hero: HeroId, forms: FormId[]) => CHANGES.filter((f) => forms.includes(f) || PEOPLE[hero].form === f)
 /** where to learn the others */
-const WHERE: Partial<Record<FormId, L>> = {
+const WHERE: Record<FormId, L> = {
   flame: { en: 'Partner land, or the kid with goggles', zh: '伙伴大陆，或者换成护目镜少年' },
   light: { en: 'Partner land', zh: '伙伴大陆' },
   beetle: { en: 'City of heroes, the belt', zh: '英雄之城的腰带' },
@@ -19,6 +19,8 @@ const WHERE: Partial<Record<FormId, L>> = {
   horn: { en: 'Be the patrol cadet', zh: '换成巡逻队员' },
   fairy: { en: 'Castle Slack, the queen', zh: '摸仙堡的女王' },
   gold: { en: 'Be the martial artist', zh: '换成武道家' },
+  armor: { en: 'By phone: dial 2009', zh: '用手机拨 2009' },
+  asura: { en: 'By phone: dial 369', zh: '用手机拨 369' },
 }
 
 export function Status({ hero, guest, form, modes, touch, onOpen }: { hero: HeroId; guest: Guest | null; form: FormId | null; modes: Modes; touch: boolean; onOpen: () => void }) {
@@ -64,7 +66,7 @@ export function StatePanel({ hero, guest, form, forms, modes, onShape, onChange,
         {mine.length < CHANGES.length && (
           <>
             <h2>{t({ en: 'Still to find', zh: '还没学会' })}</h2>
-            <ul>{CHANGES.filter((f) => !mine.includes(f)).map((f) => <li key={f}>{t(WHERE[f]!)}</li>)}</ul>
+            <ul>{CHANGES.filter((f) => !mine.includes(f)).map((f) => <li key={f}>{t(WHERE[f])}</li>)}</ul>
           </>
         )}
       </article>

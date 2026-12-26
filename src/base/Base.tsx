@@ -53,7 +53,7 @@ import { CardTable } from './play/CardTable'
 import { GEAR, type GearId, isVehicle, RIDE } from './gear'
 import { GearInUse, roll, tumble } from './Ride'
 import { Faces } from './Faces'
-import { MiniMap } from './MiniMap'
+import { keepSize, MiniMap, SIZES, sizeWas } from './MiniMap'
 import { Effects } from './Effects'
 import { StarMap } from './StarMap'
 import { Anywhere, Moves } from './Tools'
@@ -1038,6 +1038,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const { t, locale } = useLocale()
   const [wrist, setWrist] = useState(worn)
   const [calling, setCalling] = useState(false)
+  const [mini, setMini] = useState(sizeWas)
+  const nextMini = useCallback(() => setMini((m) => { const n = SIZES[(SIZES.indexOf(m) + 1) % SIZES.length]; keepSize(n); return n }), [])
   /** the ten on their way down, and the sky they come out of */
   const [falling, setFalling] = useState<{ n: number; all: Find[]; sky: Sky } | null>(null)
   const lens = useRef<THREE.WebGLRenderer | null>(null)
@@ -2652,6 +2654,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         else if (e.code === 'KeyR' && flies) toggleFly()
       }
       else if (e.code === 'KeyP' && !game.busy) setAbout('phone')
+      else if (e.code === 'Tab' && !game.busy && !e.shiftKey && !['side', 'road'].includes(game.area.id)) { e.preventDefault(); if (!e.repeat) nextMini() }
       else if (e.code === 'KeyM') setMap((m) => !m && !talk && !about)
       else if (e.code === 'KeyH') chat()
       else if (e.code === 'Escape') {
@@ -3002,7 +3005,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       )}
 
       {ready && !warp && !about && !map && !playing && !changing && !talk && <Effects game={game} />}
-      {ready && !warp && !about && !map && !playing && !changing && !talk && !['side', 'road'].includes(area) && <MiniMap game={game} area={AREAS[area]} name={STARS.find((s) => s.go === area)!.name} onMap={() => setMap(true)} />}
+      {ready && !warp && !about && !map && !playing && !changing && !talk && !['side', 'road'].includes(area) && <MiniMap game={game} area={AREAS[area]} name={STARS.find((s) => s.go === area)!.name} size={mini} touch={touch} onSize={nextMini} onMap={() => setMap(true)} />}
       {ready && !warp && !about && !map && !playing && !changing && ['side', 'road'].includes(area) && (
         <p key={'place-' + area} className="base-place" aria-hidden>
           <b>{t(STARS.find((s) => s.go === area)!.name)}</b>

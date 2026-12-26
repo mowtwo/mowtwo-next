@@ -5,6 +5,7 @@ import { Combine } from './gallery.ts'
 import { City } from './city.ts'
 import { Trek } from './planet.ts'
 import type { Shape } from './shapes.ts'
+import type { ItemId } from './items.ts'
 import { type Life, NEW_LIFE, Rod } from './life.ts'
 
 /** The secret base's rules, free of rendering: where you can walk, what you can use, how you get there. */
@@ -92,7 +93,7 @@ const SPEED = 3.7
 /** how high you fly, and where the beach ends */
 const ALOFT = 2.6
 const BEACH = 1.3
-export type Prop = { kind: 'portal' | 'door' | 'block' | 'ring' | 'bubbles' | 'bolt' | 'void' | 'home'; x: number; z: number; yaw: number; t: number }
+export type Prop = { /** which thing did it, and how high */ id?: ItemId; y?: number; kind: 'slash' | 'wave' | 'throw' | 'slam' | 'drop' | 'portal' | 'door' | 'block' | 'ring' | 'bubbles' | 'bolt' | 'void' | 'home'; x: number; z: number; yaw: number; t: number }
 
 export class Game {
   x = 0

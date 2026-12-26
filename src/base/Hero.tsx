@@ -7,6 +7,7 @@ import { FORMS } from './forms'
 import { lookOf } from './shapes3d'
 import type { FormId, Game, HeroId } from './game'
 import { MORE } from './people3d'
+import { isOut, swingOf } from './blades.ts'
 import { isBig, Thing } from './Held'
 import type { ItemId } from './items'
 
@@ -179,6 +180,13 @@ export function Hero({ id, mode = 0, held = NONE, whirl = false, pose }: { id: H
       if (i < 2) g.rotation.z = p.look.four ? 0 : s * (0.14 + Math.sin(t * 2.1) * 0.02 + glide * 0.9)
       if (i > 1) g.rotation.z = sit ? s * 0.55 : 0
       if (sit) g.rotation.x = i > 1 ? -1.15 : -0.75
+      if (i < 2 && full) {
+        const id = held[i ? 0 : 1]
+        const k = swingOf(id)
+        // up and back, then right through
+        if (k) { g.rotation.x = -0.55 + (k < 0 ? k * 1.9 : -1.9 + (1 - k) * 0.2 + k * 2.6); g.rotation.z += k * s * -0.5 }
+        if (g.children[1]) g.children[1].visible = !isOut(id)
+      }
       if (i < 2 && lift) g.rotation.set(-2.95 + Math.sin(w) * 0.05 * pace, 0, s * -0.12)
     })
   })
@@ -244,6 +252,9 @@ export function OwnArms({ id, mode = 0, held = NONE, game }: { id: HeroId | Form
       const full = !!held[i ? 0 : 1] || lift
       a.position.set(s * 0.42 - turn * 0.25, -0.25 + Math.sin(w + i * Math.PI) * 0.035 * game.pace + Math.sin(t * 1.9) * 0.008 + (full ? 0.03 : -0.05) + (i ? push * 0.12 : 0), 0.3 + (i ? push * 0.28 : 0) + Math.sin(w + i * Math.PI) * 0.05 * game.pace)
       a.rotation.set((full ? -1.3 : -1.12) + (game.look.pitch - l.pitch) * 0.3 - (i ? push * 0.25 : 0) - game.pace * 0.06, s * -0.12, s * -0.1)
+      const k = swingOf(held[i ? 0 : 1])
+      if (k) { a.rotation.x += k * 0.8; a.rotation.z += s * k * 0.35; a.position.z += Math.max(0, k) * 0.18 }
+      if (a.children[1]) a.children[1].visible = !isOut(held[i ? 0 : 1])
     })
   })
   return (

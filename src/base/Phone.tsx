@@ -7,7 +7,7 @@ import { errands, type Life, MOONS } from './life'
 import { Album } from './Kitchen'
 import { HOUSE, KITS } from './planet'
 import { FORMS } from './forms'
-import { CALLS, CLUES, found, known, TRICKS } from './numbers'
+import { ALL, armName, ARMS, CALLS, CLUES, found, known, TRICKS } from './numbers'
 import './phone.css'
 
 /**
@@ -87,7 +87,7 @@ export function Phone(p: Props) {
     }
     if (!n) return
     const { say, go } = onDial(n)
-    if (n in CALLS || n in TRICKS) setBook(found(n))
+    if (n in ALL) setBook(found(n))
     setSay(say)
     if (!go) return setN('')
     setShut('ready')
@@ -223,8 +223,8 @@ function Numbers({ n, say, book, ready }: { n: string; say: L | null; book: stri
       <p aria-live="polite">{t(say ?? hint)}</p>
       {!ready && (
         <ul>
-          {book.map((k) => <li key={k}><b>{k}</b><span>{t(k in CALLS ? FORMS[CALLS[k]].name : TRICKS[k].name)}</span></li>)}
-          <li className="rest">{t({ en: `${Object.keys(CALLS).length + Object.keys(TRICKS).length - book.length} numbers still unknown`, zh: `还有 ${Object.keys(CALLS).length + Object.keys(TRICKS).length - book.length} 个号码没找到` })}</li>
+          {book.map((k) => <li key={k}><b>{k}</b><span>{t(k in CALLS ? FORMS[CALLS[k]].name : k in ARMS ? armName(k) : TRICKS[k].name)}</span></li>)}
+          <li className="rest">{t({ en: `${Object.keys(ALL).length - book.length} numbers still unknown`, zh: `还有 ${Object.keys(ALL).length - book.length} 个号码没找到` })}</li>
         </ul>
       )}
     </div>

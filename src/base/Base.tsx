@@ -7,7 +7,9 @@ import { useLocale } from '../i18n/context'
 import type { L } from '../i18n/types'
 import { BASE_SEO } from '../data/seo'
 import { AREAS, setCrew, STARS } from './areas/rules'
-import { CALLS, CLUES, COMBO_CLUES, known, PAIRS, RUSH, TRICKS } from './numbers'
+import { FLIGHT, struck, THROWN } from './blades.ts'
+import { Strikes, STUCK } from './Strikes'
+import { ARMS, CALLS, CLUES, COMBO_CLUES, known, PAIRS, RUSH, TRICKS } from './numbers'
 import { type Toss, OPEN, Shift, Tossed } from './Carrier'
 import { type Modes, nextShape, shapeOf, SHAPES } from './shapes'
 import { foxFor, isPal, join as joinPals, PACK, palName, PALS, type Saddle, saddleOf } from './pals'
@@ -55,7 +57,7 @@ import { floorAt, Sfx } from './sfx'
 import Loading from './Loading'
 import { BagPanel, Pocket } from './Bag'
 import { Props, VOID } from './Held'
-import { DRAWS, drop as lose, GIFT, hold, type ItemId, ITEMS, make, take, PEACH, STILL, unpack } from './items'
+import { BAG, DRAWS, drop as lose, isArm, GIFT, hold, type ItemId, ITEMS, make, take, PEACH, STILL, unpack } from './items'
 import './bag.css'
 import { tuneFor } from './tunes'
 import './base.css'
@@ -1164,7 +1166,33 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       game.path = []
       game.props = [...game.props.filter((q) => q.kind === 'block' || q.kind !== kind), p]
     }
-    if (id === 'copter') toggleFly()
+    if (isArm(id)) {
+      // everything with an edge: the arm, the mark in the air, and a line of its own
+      if (performance.now() - struck.at < 650 || ((THROWN as string[]).includes(id) && performance.now() - struck.at < (FLIGHT + 0.25) * 1000)) return
+      Object.assign(struck, { id, at: performance.now() })
+      const mark = (kind: Prop['kind'], far: number) => {
+        game.props = [...game.props.filter((q) => q.kind !== kind), { kind, id, x: game.x + dx * far, y: game.alt, z: game.z + dz * far, yaw: game.yaw, t: 0 }]
+      }
+      if (id === 'saber') { mark('slash', 0.35); say({ en: 'Vvvvmmm', zh: '嗡——' }, 'hum') }
+      else if (id === 'halberd') { mark('slash', 0); say({ en: 'Anybody else?', zh: '还有谁！' }, 'swing') }
+      else if (id === 'crescent') { mark('slash', 0.35); mark('wave', 0.6); say({ en: 'Back before the wine is cold', zh: '酒且斟下，某去便来' }, 'swing') }
+      else if (id === 'relic') { mark('slash', 0.35); mark('wave', 0.6); say({ en: 'Only works with full hearts', zh: '满血才放得出来，看来你很健康' }, 'beam') }
+      else if (id === 'butcher') { mark('slash', 0.35); tell({ life: game.life, sound: 'gold', say: { en: '-999', zh: '-999' }, big: true }) }
+      else if (id === 'pan') { mark('slash', 0.35); say({ en: 'Clang!', zh: '铛——！' }, 'clang') }
+      else if (id === 'shield') { mark('throw', 0); say({ en: 'It will be back', zh: '它会自己回来的' }, 'swing'); window.setTimeout(() => sfx.ding('clang'), 780) }
+      else if (id === 'hammer') {
+        mark('throw', 0)
+        sfx.ding('swing')
+        const here = game.area.id
+        window.setTimeout(() => { if (game.area.id === here) put('bolt', 4.6); say({ en: 'And here comes the weather', zh: '雷，来！' }, 'boom') }, 720)
+      } else {
+        if (game.up || game.swim) { struck.at = -9999; return say({ en: 'It needs ground to stand on', zh: '脚下没有地，撑不起来' }, 'miss') }
+        mark('slam', 0.5)
+        say({ en: 'Bigger! Bigger! Bigger!', zh: '大！大！大！' }, 'whirr')
+        const here = game.area.id
+        window.setTimeout(() => { if (game.area.id === here) put('ring', 3.2); sfx.ding('boom') }, 620)
+      }
+    } else if (id === 'copter') toggleFly()
     else if (id === 'gun') {
       if (game.props.some((p) => p.kind === 'portal')) return
       put('portal', 1.3)
@@ -1446,6 +1474,26 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     if (to) {
       sfx.ding('standby')
       return { say: { en: `${FORMS[to].name.en}: standing by`, zh: `${FORMS[to].name.zh}：待命` }, go: into(to) }
+    }
+    const arm = ARMS[n]
+    if (arm) {
+      const { name } = ITEMS[arm]
+      if (game.life.bag.includes(arm)) return { say: { en: `One of each. ${name.en}: on its way back`, zh: `一人只能领一把。${name.zh}这就收回去` }, go: () => { setAbout(null); tell({ life: lose(game.life, arm), sound: 'back', say: { en: `Sent back: ${name.en}. Same number to call it again`, zh: `${name.zh}收回去了，想要再拨同一个号` } }) } }
+      if (game.life.bag.length >= BAG) return { say: { en: 'Your backpack is full. Dial one you have to send it back', zh: '背包满了。拨一个已经有的武器号码，可以先收回去一把' } }
+      sfx.ding('standby')
+      return { say: { en: `${name.en}: dispatched`, zh: `${name.zh}：已出库，请注意头顶` }, go: () => {
+        setAbout(null)
+        const [x, z] = [game.x + Math.sin(game.yaw) * 1.3, game.z + Math.cos(game.yaw) * 1.3]
+        const at = game.free(x, z) ? { x, z } : { x: game.x + 0.01, z: game.z }
+        game.props = [...game.props.filter((q) => q.kind !== 'drop'), { kind: 'drop', id: arm, ...at, y: game.alt, yaw: game.yaw, t: 0 }]
+        sfx.ding('whirr')
+        window.setTimeout(() => { game.props = [...game.props.filter((q) => q.kind !== 'ring'), { kind: 'ring', ...at, yaw: 0, t: 0 }]; sfx.ding('boom') }, 430)
+        window.setTimeout(() => {
+          const got = take(game.life, arm)
+          // straight into an empty hand, or else it waits in the backpack
+          tell({ life: got.hands.length ? got : hold(got, arm), sound: 'gold', say: { en: `You have: ${name.en}`, zh: `获得：${name.zh}` }, big: true })
+        }, STUCK * 1000)
+      } }
     }
     const trick = TRICKS[n]?.trick
     if (trick === 'random') {
@@ -1772,6 +1820,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
             {area === 'pets' && <Partners game={game} pals={pals} form={form} />}
             <Landed key={'at' + area} flag={landed} />
             <Props game={game} />
+            <Strikes game={game} />
           </Suspense>
           <Suspense fallback={null}>
             <Helper game={game} hero={hero} time={time} at={pal} />

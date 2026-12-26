@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { painted } from './areas/shared'
 import type { Game } from './game'
+import { BLADES } from './blades.ts'
 import { type ItemId, ITEMS } from './items'
 import { block, bone, type G, half, hull, pair, plate, prism, put, star, torus, type V3 } from './shape'
 
@@ -20,6 +21,7 @@ const star3 = new THREE.OctahedronGeometry(1).toNonIndexed()
 const card = (back: string, edge: string, sign: G[]): G[] => [put(block(0.25, 0.36, 0.022, 0.008), edge, [0, 0.16, 0.1]), put(block(0.215, 0.325, 0.03, 0.006), back, [0, 0.16, 0.1]), ...sign.map((g) => g.translate(0, 0.16, 0.1))]
 const ZIG: [number, number][] = [[0.02, 0.11], [-0.06, -0.02], [-0.01, -0.02], [-0.03, -0.12], [0.06, 0.03], [0.01, 0.03], [0.06, 0.11]]
 const MODELS: Record<ItemId, () => { solid: G[]; glow?: G[]; color?: V3 }> = {
+  ...BLADES,
   copter: () => ({ solid: [put(prism(0.09, 0.15, 0.08, 8), '#c8743a', [0, 0.02, 0]), put(prism(0.018, 0.018, 0.16, 6), '#8a5a32', [0, 0.14, 0]), put(block(0.62, 0.018, 0.07, 0.006), '#3fb0a4', [0, 0.23, 0]), put(prism(0.035, 0.035, 0.04, 8), '#8a5a32', [0, 0.235, 0])] }),
   gun: () => ({
     solid: [put(prism(0.07, 0.07, 0.3, 8), '#c89a4a', [0, 0.05, 0.12], 1, [PI / 2, 0, 0]), put(torus(0.12, 0.025), '#8a5a32', [0, 0.05, 0.3]), bone('#5a3520', [0, 0.02, 0.04], [0, -0.16, 0], 0.035, 0.04), put(prism(0.09, 0.09, 0.04, 8), '#8a5a32', [0, 0.05, -0.04], 1, [PI / 2, 0, 0])],

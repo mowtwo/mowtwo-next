@@ -181,6 +181,9 @@ const Cheat = lazy(() => import('./Cheat'))
 const COMMAND = typeof navigator !== 'undefined' && /Mac|iP/.test(navigator.platform) ? '⌘K' : '⌃K'
 const Agent = lazy(() => import('./agent/Agent'))
 const AutoChess = lazy(() => import('./play/AutoChess'))
+const RiftPlay = lazy(() => import('./play/RiftPlay'))
+const KitchenPlay = lazy(() => import('./play/KitchenPlay'))
+const CellarPlay = lazy(() => import('./play/CellarPlay'))
 const Emblem = lazy(() => import('./play/Emblem'))
 const Field = lazy(() => import('./play/Field'))
 const Score = lazy(() => import('./play/Score'))
@@ -1152,7 +1155,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   }
   /** the sky of a ten-pull is up: it needs every picture it can get, and what is under it none */
   const [streaking, setStreaking] = useState(true)
-  const [about, setAbout] = useState<'photo' | 'menu' | 'how' | 'save' | 'phone' | 'crew' | 'bag' | 'bench' | 'pot' | 'pals' | 'pack' | 'wish' | 'war' | 'people' | 'say' | 'moves' | 'gate' | 'trio' | 'xiangqi' | 'go' | 'gomoku' | 'typing' | 'emblem' | 'auto' | 'agent' | 'sins' | 'trees' | 'code' | 'match' | 'farm' | 'show' | null>(null)
+  const [about, setAbout] = useState<'photo' | 'menu' | 'how' | 'save' | 'phone' | 'crew' | 'bag' | 'bench' | 'pot' | 'pals' | 'pack' | 'wish' | 'war' | 'people' | 'say' | 'moves' | 'gate' | 'trio' | 'xiangqi' | 'go' | 'gomoku' | 'typing' | 'emblem' | 'auto' | 'rift' | 'kitchen' | 'cellar' | 'agent' | 'sins' | 'trees' | 'code' | 'match' | 'farm' | 'show' | null>(null)
   /** a festival being rehearsed: which one it opened with, and whether one is on */
   const [feast, setFeast] = useState<string | null>(null)
   const [rolling, setRolling] = useState(false)
@@ -1571,7 +1574,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const face = useCallback((id: HeroId | GuestId | FormId) => (lens.current ? mug(lens.current, id) : ''), [])
   const likeness = useCallback((id: string, make: () => G) => (lens.current ? photoOf(lens.current, id, make) : ''), [])
   /** whoever's word you know may turn up in the endless pot */
-  const allies = useMemo(() => (about === 'emblem' || about === 'auto' ? met().map((k) => k.guest) : []), [about])
+  const allies = useMemo(() => (about === 'emblem' || about === 'auto' || about === 'rift' || about === 'kitchen' || about === 'cellar' ? met().map((k) => k.guest) : []), [about])
   // the first four came with theirs; everybody else puts one together
   const tied = bound(hero, !!guest)
   const chum = useMemo(() => wornBy(life.mate, PEOPLE[hero].kit, tied), [life.mate, hero, tied])
@@ -3140,7 +3143,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       held.clear()
       steer()
     }
-    if (playing || reel || duel || singing || about === 'match' || about === 'typing' || about === 'emblem' || about === 'auto' || about === 'agent' || about === 'code') return held.clear() // the console, or the line, has the keys
+    if (playing || reel || duel || singing || about === 'match' || about === 'typing' || about === 'emblem' || about === 'auto' || about === 'rift' || about === 'kitchen' || about === 'cellar' || about === 'agent' || about === 'code') return held.clear() // the console, or the line, has the keys
     steer()
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
@@ -3521,6 +3524,9 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       }} /></Suspense>}
       {about === 'show' && <Suspense fallback={null}><Rehearsal first={feast} onRoll={roll} ding={(s) => sfx.ding(s)} onClose={() => setAbout(null)} /></Suspense>}
       {about === 'auto' && <Suspense fallback={null}><AutoChess self={guest?.id ?? hero} friends={allies} touch={touch} face={face} ding={ding} onRoll={roll} onClose={leaveTable} onWin={wonTable} /></Suspense>}
+      {about === 'rift' && <Suspense fallback={null}><RiftPlay self={guest?.id ?? hero} friends={allies} touch={touch} face={face} ding={ding} onRoll={roll} onClose={leaveTable} onWin={wonTable} /></Suspense>}
+      {about === 'kitchen' && <Suspense fallback={null}><KitchenPlay self={guest?.id ?? hero} friends={allies} touch={touch} face={face} ding={ding} onRoll={roll} onClose={leaveTable} onWin={wonTable} /></Suspense>}
+      {about === 'cellar' && <Suspense fallback={null}><CellarPlay self={guest?.id ?? hero} friends={allies} touch={touch} face={face} ding={ding} onRoll={roll} onClose={leaveTable} onWin={wonTable} /></Suspense>}
       {about === 'emblem' && <Suspense fallback={null}><Emblem self={guest?.id ?? hero} friends={allies} touch={touch} face={face} photo={likeness} ding={ding} onRoll={roll} onClose={leaveTable} onWin={wonTable} /></Suspense>}
       {about === 'agent' && <Suspense fallback={null}><Agent ding={ding} onClose={() => setAbout(null)} /></Suspense>}
       {(about === 'trio' || about === 'xiangqi' || about === 'go' || about === 'gomoku' || about === 'typing') && <Suspense fallback={null}><Table id={about} owner={!!guest?.gear.includes('keys')} touch={touch} clack={clack} flair={guest?.gear.includes('goban')} ding={ding} onClose={leaveTable} onWin={wonTable} /></Suspense>}

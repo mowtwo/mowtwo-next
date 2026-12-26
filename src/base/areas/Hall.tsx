@@ -3,12 +3,12 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { Game } from '../game'
 import { Hero } from '../Hero'
-import { ball, block, bone, prism, torus } from '../shape'
+import { ball, block, bone, prism, rock, torus } from '../shape'
 import { type Mode, MODES } from '../war/modes'
 import { Weapon } from '../war/Weapon'
 import { BELL, COVER, HALL, type Range } from '../war/toys'
 import { Racks } from '../war/ToyShow'
-import { GATES, POT, TUB } from '../war/yard'
+import { CHILL, COOK, GATES, POT, TUB, VALE } from '../war/yard'
 import { STANDINS } from './rules'
 import { flat, type G, Lit, painted, put, Solid, Spin } from './shared'
 
@@ -64,6 +64,15 @@ const things = (): G[] => [
   ...[0, 1, 2].flatMap((y) => Array.from({ length: 4 - y }, (_, i) => put(ball, ['#c4a878', '#b4976a', '#cdb488'][(i + y) % 3], [-9 + (i + y / 2) * 0.5, 0.15 + y * 0.25, N + 0.5], [0.3, 0.16, 0.24]))),
   ...Array.from({ length: 11 }, (_, i) => put(block(0.44, 0.1, 0.24, 0.012), i % 3 ? '#6aa870' : '#7cbc82', [7.8 + (i % 3) * 0.48, 0.06 + Math.floor(i / 3) * 0.11, N + 0.4 + ((i * 7) % 3) * 0.02], 1, [0, ((i * 5) % 7) * 0.04 - 0.1, 0])),
   put(block(0.9, 0.7, 0.9, 0.04), '#c8402e', [14.3, 0.35, N + 0.7]), put(block(0.94, 0.1, 0.94, 0.02), '#3a6ac8', [14.3, 0.66, N + 0.7]), put(prism(0.55, 0.66, 0.24, 10), '#3a4254', [-14.3, 0.12, N + 0.7]),
+  // a valley on a table: one road, two pots, four towers no taller than a thumb
+  put(block(2.4, 0.12, 1.4, 0.03), '#6a4630', [VALE[0], 0.78, VALE[1]]), ...[[-1, -0.5], [1, -0.5], [-1, 0.5], [1, 0.5]].map(([a, b]) => put(block(0.12, 0.72, 0.12, 0.02), '#5a3a28', [VALE[0] + a, 0.36, VALE[1] + b])), put(block(2.2, 0.06, 1.2, 0.02), '#5f9a5a', [VALE[0], 0.86, VALE[1]]), put(block(2.16, 0.02, 0.28, 0.005), '#d0b084', [VALE[0], 0.9, VALE[1]]),
+  ...[-1, 1].flatMap((s) => [put(prism(0.15, 0.12, 0.13, 12), '#d08840', [VALE[0] + s * 0.9, 0.97, VALE[1]]), put(torus(0.15, 0.015), s < 0 ? '#4aa8ff' : '#ff5a44', [VALE[0] + s * 0.9, 1.04, VALE[1]], 1, flat), ...[0.6, 0.3].flatMap((x) => [put(prism(0.05, 0.07, 0.24, 8), s < 0 ? '#4a6a8a' : '#8a3a2a', [VALE[0] + s * x, 1, VALE[1] - 0.17]), put(ball, '#ff5a2a', [VALE[0] + s * x, 1.15, VALE[1] - 0.17], 0.05)])]),
+  ...Array.from({ length: 12 }, (_, i) => put(rock, i % 2 ? '#3f8a48' : '#4f9a52', [VALE[0] - 1 + (i % 6) * 0.4, 0.94, VALE[1] + (i < 6 ? -0.45 : 0.42)], [0.12, 0.11 + (i % 3) * 0.03, 0.1], [0, i, 0])),
+  // a steel table laid out like a war
+  put(block(2.4, 0.1, 1.4, 0.03), '#c4ccd4', [COOK[0], 0.82, COOK[1]]), put(block(2.2, 0.08, 1.2, 0.02), '#8a949e', [COOK[0], 0.28, COOK[1]]), ...[[-1.08, -0.58], [1.08, -0.58], [-1.08, 0.58], [1.08, 0.58]].map(([a, b]) => put(prism(0.045, 0.045, 0.82, 8), '#8a949e', [COOK[0] + a, 0.41, COOK[1] + b])),
+  ...[-1, 1].flatMap((s) => [put(prism(0.24, 0.2, 0.2, 14), '#d08840', [COOK[0] + s * 0.82, 0.98, COOK[1]]), put(prism(0.21, 0.21, 0.02, 14), s < 0 ? '#f4e4c4' : '#e8482a', [COOK[0] + s * 0.82, 1.09, COOK[1]]), put(prism(0.01, 0.01, 0.4, 5), '#3a3028', [COOK[0] + s * 0.82, 1.2, COOK[1] - 0.2]), put(block(0.2, 0.12, 0.012, 0.004), s < 0 ? '#2f78c8' : '#c8402e', [COOK[0] + s * 0.72, 1.33, COOK[1] - 0.2]), ...[0, 1, 2, 3].map((i) => put(i % 2 ? ball : block(1, 1, 1, 0.1), i % 2 ? '#fff2dc' : '#f2dfa8', [COOK[0] + s * (0.42 - (i >> 1) * 0.16), 0.93, COOK[1] - 0.24 + (i % 2) * 0.42], 0.1))]),
+  // the freezer, lid up, and a light coming from a good deal further down than it should
+  put(block(1.7, 0.86, 1.1, 0.06), '#e6eef4', [CHILL[0], 0.43, CHILL[1]]), put(block(1.72, 0.08, 0.06, 0.02), '#4a9ad8', [CHILL[0], 0.6, CHILL[1] - 0.55]), put(block(1.4, 0.02, 0.82, 0.005), '#06121e', [CHILL[0], 0.87, CHILL[1]]), put(block(1.7, 0.08, 1.1, 0.03), '#d4e2ec', [CHILL[0], 1.36, CHILL[1] + 0.58], 1, [1.2, 0, 0]), ...[-0.2, 0.2].map((x) => put(prism(0.025, 0.025, 0.5, 6), '#ffb03a', [CHILL[0] + x, 1.02, CHILL[1] - 0.2])), ...[0.9, 1.1, 1.24].map((y) => put(block(0.4, 0.035, 0.035, 0.01), '#ffb03a', [CHILL[0], y, CHILL[1] - 0.2])),
   // a tub of water, a chequered raft on it, a few people the size of a thumb, two fish
   put(prism(0.95, 0.8, 0.86, 18), '#7a5236', [TUB[0], 0.43, TUB[1]]), put(torus(0.93, 0.05), '#c8a060', [TUB[0], 0.86, TUB[1]], 1, flat), put(prism(0.88, 0.88, 0.02, 18), '#2f8a8a', [TUB[0], 0.86, TUB[1]]),
   ...Array.from({ length: 16 }, (_, i) => put(block(0.24, 0.05, 0.24, 0.01), (i + (i >> 2)) % 2 ? '#a0c8b0' : '#d6a08c', [TUB[0] - 0.375 + (i % 4) * 0.25, 0.91, TUB[1] - 0.375 + (i >> 2) * 0.25])),

@@ -340,7 +340,7 @@ const by = (id: string, deg: number, r: number, h: number, name: L, act: Act, bo
   return { id, x, z, r: 0.5, h, name, act, at: { x: bx, z: bz, w: box[2], d: box[2], h: box[3] } }
 }
 /** standing about in the hall: walk up to one and be them */
-export const STANDINS = (['goggles', 'jumper', 'sword', 'pioneer', 'scout', 'biker'] as const).map((hero, i) => ({ hero, x: [-12, -8.6, -5.2, 5.2, 8.6, 12][i], z: 35 }))
+export const STANDINS = (['goggles', 'jumper', 'sword', 'pioneer', 'scout', 'biker'] as const).map((hero, i) => ({ hero, x: [-12, -8.6, -6.9, 6.9, 8.6, 12][i], z: 35 }))
 const arena: AreaRules = {
   id: 'arena',
   name: { en: 'The great arena', zh: '竞技大厅' },

@@ -41,6 +41,7 @@ import type { Folk } from './cast'
 import { DONE, draw as drawFall, LAND, OPEN as CRACK, WAKE } from './fall'
 import { FOLK } from './gold'
 import { Pack } from './Pack'
+import { MATES } from './dorm'
 import { LEAGUE } from './league'
 import { under } from './areas/sky'
 import { installSeeThrough, lookPast } from './seethrough'
@@ -66,6 +67,8 @@ const Cards = lazy(() => import('./areas/Cards'))
 const CityStreets = lazy(() => import('./areas/City'))
 const Planet = lazy(() => import('./areas/Planet'))
 const Gold = lazy(() => import('./areas/Gold'))
+const Peak = lazy(() => import('./areas/Peak'))
+const Dorm = lazy(() => import('./areas/Dorm'))
 const ArenaGround = lazy(() => import('./areas/Arena'))
 const Partners = lazy(() => import('./areas/Partners'))
 
@@ -643,6 +646,15 @@ const GUIDE: Record<AreaId, L[]> = {
     { en: 'Poke anybody. They all have something to say, and each says more than one thing.', zh: '谁都可以戳一下，每个人都不止一句台词。' },
     { en: 'Do not take the big belly personally.', zh: '中间那座山是个肚子，别问是谁的。' },
   ],
+  dorm: [
+    { en: 'Eight doors. The third on the left opens for you.', zh: '一共八扇门，左手边第三扇会自己开。' },
+    { en: 'You could go up to six. No, you could not.', zh: '你可以去六楼看看。不，你不可以。' },
+  ],
+  dorm4: [{ en: 'Nothing to see here but water. Back up you go.', zh: '四楼除了水什么都没有，回楼上吧。' }],
+  peak: [
+    { en: 'You found it. It is not on the star map, and it is not finished.', zh: '居然被你找到了。它不在星图上，而且还没装修完。' },
+    { en: 'Look down the stairs. Then think of doing that with a suitcase.', zh: '去台阶口往下看一眼，再想想拖着行李箱走上来。' },
+  ],
   planet: [
     { en: 'Just walk. The line comes with you, and the posts go in by themselves.', zh: '放心往外走，氧气线会跟着你，桩子会自己插好。' },
     { en: 'Bring ore back to the printer by the camp. There is a rover in it for you.', zh: '挖到的矿拿回营地的打印台，能造出一辆越野车。' },
@@ -712,7 +724,7 @@ function Shutter({ at }: { at: RefObject<() => string | null> }) {
   }, [at, gl, advance, clock])
   return null
 }
-const OUTSIDE: AreaId[] = ['isle', 'pets', 'quay', 'gold']
+const OUTSIDE: AreaId[] = ['isle', 'pets', 'quay', 'gold', 'peak']
 /** some shapes need no propeller */
 /** which of the things in the way stand higher than you fly */
 function survey(game: Game, world: THREE.Object3D) {
@@ -751,6 +763,7 @@ installSeeThrough()
 /** everybody who can be poked, by map, and what you hear once you know them all */
 const CASTS: Partial<Record<AreaId, { who: Folk[]; all: L }>> = {
   gold: { who: FOLK, all: { en: 'You know the whole town now. You look a little yellow yourself', zh: '全镇的人你都认识了。你看着也有点黄了' } },
+  dorm: { who: MATES, all: { en: 'Everybody in 505 has said hello. Lights out at eleven', zh: '505 的人都打过招呼了。十一点熄灯' } },
   city: { who: LEAGUE, all: { en: 'You have met the whole league. They have already forgotten your name', zh: '整个联盟你都见过了。他们已经忘了你叫什么' } },
 }
 export default function Base({ onLeave }: { onLeave: () => void }) {
@@ -1721,6 +1734,9 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
             {area === 'city' && <CityStreets game={game} form={form} />}
             {area === 'planet' && <Planet game={game} kit={life.kit} cubes={life.cubes} gauge={gauge} />}
             {area === 'gold' && <Gold game={game} />}
+            {area === 'peak' && <Peak game={game} />}
+            {area === 'dorm' && <Dorm game={game} />}
+            {area === 'dorm4' && <Dorm game={game} floor={4} />}
             {area === 'arena' && <ArenaGround game={game} />}
             {area === 'pets' && <Partners game={game} pals={pals} form={form} />}
             <Landed key={'at' + area} flag={landed} />
@@ -1898,7 +1914,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
           <h2>{t({ en: 'How to play', zh: '怎么玩' })}</h2>
           <ul>{BASE_SEO[locale].how.map((p) => <li key={p}>{p}</li>)}</ul>
           <h2>{t({ en: 'Places to go', zh: '可以去的地方' })}</h2>
-          <ul>{STARS.filter((s) => s.go).map((s) => <li key={s.id}><b>{t(s.name)}</b> · {t(s.note)}</li>)}</ul>
+          <ul>{STARS.filter((s) => s.go && !s.secret).map((s) => <li key={s.id}><b>{t(s.name)}</b> · {t(s.note)}</li>)}</ul>
           <h2>{t({ en: 'Who you can be', zh: '可以扮演的角色' })}</h2>
           <p>{HEROES.map((h) => t(PEOPLE[h].name)).join(t({ en: ', ', zh: '、' }))}</p>
         </article>

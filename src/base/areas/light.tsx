@@ -41,6 +41,18 @@ export function Light({ area }: { area: AreaId }) {
         </Environment>
       </>
     )
+  if (area === 'dorm' || area === 'dorm4')
+    return (
+      <>
+        {/* strip lights in the corridor, a warmer one in the room */}
+        <hemisphereLight args={['#f4f6ee', '#7a8a78', area === 'dorm' ? 1.7 : 1.05]} />
+        <Sun at={[3, 11, 6]} power={area === 'dorm' ? 1.3 : 0.7} color="#fff0d8" reach={14} />
+        <pointLight position={[3.2, 2.5, -4.6]} color="#ffdca8" intensity={area === 'dorm' ? 18 : 0} distance={7} />
+        <Environment key="dorm" resolution={128} frames={1} environmentIntensity={0.4}>
+          <Lightformer form="rect" intensity={2.4} color="#f0fff4" position={[0, 4, 0]} scale={[10, 0.6, 1]} target={[0, 0, 0]} />
+        </Environment>
+      </>
+    )
   if (area === 'pets')
     return (
       <>

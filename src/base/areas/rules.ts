@@ -2,6 +2,8 @@ import { type Act, type AreaId, type AreaRules, type CardId, CREW, type HeroId, 
 import { spotsOf } from '../cast.ts'
 import { FOLK, GOLD, GOLD_BLOCKS } from '../gold.ts'
 import { LEAGUE, LEAGUE_BLOCKS } from '../league.ts'
+import { dorm, dorm4 } from '../dorm.ts'
+import { PEAK, PEAK_BLOCKS, PEAK_SPOTS } from '../peak.ts'
 import { MOOR_BLOCKS } from '../stones.ts'
 import { PEOPLE } from '../people.ts'
 import type { L } from '../../i18n/types.ts'
@@ -120,6 +122,8 @@ const isle: AreaRules = {
   spots: [
     { id: 'home', x: 0, z: 8.6, r: 0.9, h: 2.2, name: { en: 'Back to the ship', zh: '回飞船' }, act: { go: 'ship' } },
     { id: 'vane', x: -1.9, z: 6, r: 0.5, h: 2.6, name: { en: 'Turn the weather vane', zh: '转一下风向标' }, act: { weather: true }, at: { x: -1.9, z: 5.3, w: 0.4, d: 0.4, h: 2.3 } },
+    // the way up: nobody looks behind the castle
+    { id: 'path', x: 2.4, z: -9.75, r: 0.5, h: 1.5, name: { en: 'Steps in the mist', zh: '雾里的石阶' }, quiet: true, see: { look: [4.4, 0.8, -9.7], eye: [0.4, 1.9, -10.3] }, act: { say: [{ en: 'Steps nobody swept, with a carp painted on them. They go up, and keep going up.', zh: '几级没人扫的石阶，上面画着一条锦鲤。它一直往上游，看不到头。' }, { en: 'This is a school of mysteries on a high mountain.', zh: '这是一座在高山上的神秘学府。' }], then: 'peak' } },
     say('castle', 0, -5.7, 0.6, 2.4, { en: 'Castle gate', zh: '城堡大门' }, { en: 'Magic class starts at eight. Brooms go in the rack, owls stay outside.', zh: '魔法课八点开始。扫帚放架子上，猫头鹰不许进教室。' }),
     say('elf', 2.2, -3.6, 0.7, 2.3, { en: 'Pointy ears', zh: '尖耳朵人' }, { en: 'I learned one spell this term. It makes homework longer.', zh: '我这学期只学会一个咒语，效果是让作业变多。' }),
     turned(say('mole', -4.9, 3.3, 0.7, 2.1, { en: 'Mole', zh: '地鼠人' }, { en: 'My house, my field, my rules: everybody waters everybody else’s flowers.', zh: '我的房子我的地，规矩只有一条：路过要帮别人浇花。' }, { en: 'The big tree was here before all of us.', zh: '那棵大树，比我们谁都来得早。' }), (say) => ({ errands: say })),
@@ -404,10 +408,11 @@ const gold: AreaRules = {
     ...spotsOf(FOLK),
   ],
 }
-export const AREAS: Record<AreaId, AreaRules> = { ship, room, isle, quay, cards, pets, arena, planet, city, gold }
+const peak: AreaRules = { id: 'peak', name: { en: 'The school in the clouds', zh: '高山上的神秘学府' }, half: PEAK, spawn: [0, 7.6, Math.PI], blocks: PEAK_BLOCKS, spots: PEAK_SPOTS }
+export const AREAS: Record<AreaId, AreaRules> = { ship, room, isle, quay, cards, pets, arena, planet, city, gold, peak, dorm, dorm4 }
 
 /** the star map; without `go` the gate is still being built */
-export const STARS: { id: string; go?: AreaId; /** through a door, not through the gate */ door?: true; x: number; y: number; color: string; name: L; note: L }[] = [
+export const STARS: { id: string; go?: AreaId; /** through a door, not through the gate */ door?: true; /** never mentioned: you find it yourself */ secret?: true; x: number; y: number; color: string; name: L; note: L }[] = [
   { id: 'ship', go: 'ship', x: 50, y: 52, color: '#5fe6ff', name: { en: 'The ship', zh: '飞船' }, note: { en: 'You are aboard', zh: '宇宙探险队' } },
   { id: 'room', go: 'room', door: true, x: 0, y: 0, color: '#ffc98a', name: { en: 'Changing room', zh: '更衣室' }, note: { en: 'Twenty-two people to be', zh: '二十二个人等你换' } },
   { id: 'isle', go: 'isle', x: 24, y: 34, color: '#8be08a', name: { en: 'The island nobody left', zh: '没人长大的小岛' }, note: { en: 'Castle, burrows and a big tree', zh: '城堡、地洞和大树' } },
@@ -417,5 +422,8 @@ export const STARS: { id: string; go?: AreaId; /** through a door, not through t
   { id: 'planet', go: 'planet', x: 49, y: 20, color: '#ffa86a', name: { en: 'The little planet', zh: '小小拓荒星' }, note: { en: 'Air on a line, and a corner of cubes', zh: '氧气线和方块地' } },
   { id: 'heroes', go: 'city', x: 66, y: 78, color: '#ff5a6a', name: { en: 'City of heroes', zh: '英雄之城' }, note: { en: 'A belt, a light, five marks', zh: '腰带、光和五个圈' } },
   { id: 'gold', go: 'gold', x: 30, y: 56, color: '#ffd84a', name: { en: 'Yellow Town', zh: '黄澄澄小镇' }, note: { en: 'Everybody here is yellow', zh: '全镇都是黄的' } },
+  { id: 'peak', go: 'peak', door: true, secret: true, x: 0, y: 0, color: '#ffb86a', name: { en: 'The school in the clouds', zh: '高山上的神秘学府' }, note: { en: 'Not finished yet', zh: '还没装修完' } },
+  { id: 'dorm', go: 'dorm', door: true, secret: true, x: 0, y: 0, color: '#ffb86a', name: { en: 'East dormitory', zh: '东区宿舍' }, note: { en: 'Fifth floor. Room 505 is in', zh: '五楼，505 有人在' } },
+  { id: 'dorm4', go: 'dorm4', door: true, secret: true, x: 0, y: 0, color: '#7ab8d0', name: { en: 'East dormitory', zh: '东区宿舍' }, note: { en: 'Fourth floor. Mind the water', zh: '四楼，小心地滑' } },
   { id: 'arena', go: 'arena', x: 87, y: 62, color: '#7fa8ff', name: { en: 'The arena', zh: '竞技场' }, note: { en: 'A storm, three worlds and a cart', zh: '风暴三界' } },
 ]

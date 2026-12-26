@@ -57,6 +57,8 @@ const tower = (x: number, z: number, r: number, h: number, roof = '#ef8a34'): G[
 const tree = (x: number, z: number, s: number, c = '#4f9f3e'): G[] => [put(cyl, '#8a5a35', [x, 0.4 * s, z], [0.12 * s, 0.8 * s, 0.12 * s]), put(rock, c, [x, 1.15 * s, z], [0.62 * s, 0.6 * s, 0.6 * s]), put(rock, '#69b84c', [x - 0.2 * s, 1.5 * s, z + 0.1 * s], [0.4 * s, 0.38 * s, 0.4 * s])]
 const pine = (x: number, z: number, s: number): G[] => [put(cyl, '#7a4e2c', [x, 0.2 * s, z], [0.1 * s, 0.4 * s, 0.1 * s]), ...[0, 1, 2].map((i) => put(cone, ['#2f7f4a', '#3a9056', '#48a162'][i], [x, (0.75 + i * 0.42) * s, z], [(0.6 - i * 0.14) * s, 0.75 * s, (0.6 - i * 0.14) * s]))]
 
+/** behind the castle: a few steps that have no business being there */
+const way = (): G[] => [...[0, 1, 2, 3, 4].map((k) => put(box, k % 2 ? '#a8a294' : '#b8b2a2', [3.5 + k * 0.42, 0.07 + k * 0.16, -9.75], [0.44, 0.16 + k * 0.32, 1.1])), ...[0, 1, 2, 3].map((k) => put(box, k % 2 ? '#f08a3a' : '#e8532a', [3.5 + k * 0.42, 0.16 + k * 0.32, -9.75], [0.36, 0.02, 0.5 - Math.abs(k - 1.5) * 0.12])), put(box, '#8a8676', [3.1, 0.3, -9.1], [0.26, 0.6, 0.16], [0, 0.3, 0.12])]
 const castle = (): G[] => [
   put(box, '#ead7aa', [0, 1.3, -7.8], [6.4, 2.6, 1.8]), put(box, '#d8c08c', [0, 2.65, -7.8], [6.6, 0.2, 2]), ...Array.from({ length: 11 }, (_, i) => put(box, '#f0dfb6', [-3 + i * 0.6, 2.88, -6.95], [0.32, 0.32, 0.22])),
   put(box, '#f0dfb6', [0, 2.6, -8.2], [2.6, 3.8, 1.5]), put(new THREE.ConeGeometry(1, 1, 4, 1), '#ef8a34', [0, 5.3, -8.2], [2.2, 1.7, 1.5], [0, PI / 4, 0]),
@@ -218,6 +220,7 @@ export default function Isle({ game, pals, decor }: { game: Game; pals: PetId[];
         <primitive object={floor} attach="material" />
       </mesh>
       <Open rough={0.8} build={castle} />
+      <Open rough={0.95} build={way} />
       <Open rough={0.8} build={farm} />
       <Open rough={0.8} build={east} />
       <Open rough={0.9} build={greens} sway={(_, y) => Math.max(0, y - 0.12) ** 1.4 * 0.055} />

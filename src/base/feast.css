@@ -1,0 +1,16 @@
+.feast { position: absolute; inset: 0; z-index: 30; pointer-events: none; color: var(--hud, #dff6ff); text-shadow: 0 0 8px rgba(40, 0, 25, 0.9); }
+.feast-lips { position: absolute; left: 0; right: 0; top: calc(20px + env(safe-area-inset-top)); display: flex; justify-content: center; gap: 12px; }
+.feast-lips svg { width: 38px; height: 38px; fill: rgba(30, 0, 20, 0.35); stroke: rgba(255, 220, 240, 0.7); stroke-width: 0.8; stroke-linejoin: round; }
+.feast-lips svg.on { fill: color-mix(in srgb, #ff0040 calc(var(--n) * 20%), #ff9ab4); stroke: #fff; filter: drop-shadow(0 0 7px #ff2a6a); }
+.feast-lips svg.new { animation: feastPop 0.7s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+@keyframes feastPop { 0% { transform: scale(3.4); opacity: 0; } 100% { transform: none; opacity: 1; } }
+.feast-ask { position: absolute; left: 0; right: 0; bottom: calc(30px + env(safe-area-inset-bottom)); display: grid; justify-items: center; gap: 12px; padding: 0 16px; animation: feastIn 0.3s ease both; }
+@keyframes feastIn { from { opacity: 0; transform: translateY(14px); } }
+.feast-ask p { margin: 0; font-size: 19px; font-weight: 300; text-align: center; }
+.feast-ask div { display: flex; gap: 12px; }
+.base .feast-ask button { display: grid; gap: 2px; min-width: 138px; min-height: 58px; padding: 8px 16px; color: inherit; font: inherit; text-align: center; background: rgba(50, 4, 32, 0.6); border: 0.5px solid rgba(255, 190, 220, 0.7); border-radius: 0; pointer-events: auto; cursor: pointer; }
+.base .feast-ask button:is(:hover, :focus-visible) { background: rgba(255, 60, 140, 0.35); }
+.feast-ask b { font-size: 17px; font-weight: 400; }
+.feast-ask small { font-size: 13px; opacity: 0.8; }
+@media (max-height: 480px) { .feast-lips { top: 10px; } .feast-lips svg { width: 28px; height: 28px; } .feast-ask { bottom: 12px; gap: 6px; } .base .feast-ask button { min-height: 48px; padding: 4px 14px; } }
+@media (prefers-reduced-motion: reduce) { .feast-lips svg.new, .feast-ask { animation: none; } }

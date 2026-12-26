@@ -24,12 +24,33 @@ export function Morph({ game, world, stage, onCue, onDone }: { game: Game; world
     const g = root.current
     const m = game.morph
     if (!g) return
-    g.visible = !!m
+    const f = game.feast
+    g.visible = !!m || !!f
     const rite = riteOf(m)
-    game.away = !!m && m.t > MORPH * 0.07
+    game.away = (!!m && m.t > MORPH * 0.07) || (!!f && f.t > 0.12)
     if (sky.current) sky.current.visible = game.away
     if (lamps.current) lamps.current.visible = game.away
     if (world.current) world.current.visible = !game.away
+    if (f && !m && rain.current && dark.current && bits.current && pillar.current && ring.current && hex.current) {
+      // the same nowhere, only pink, and what comes past is seeds
+      bits.current.visible = pillar.current.visible = ring.current.visible = false
+      hex.current.visible = rain.current.visible = true
+      const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
+      g.position.set(ox + game.x, oy + game.height, oz + game.z)
+      dark.current.color.setRGB(0.16, 0.012, 0.075)
+      for (let i = 0; i < RAIN; i++) {
+        const a = i * 2.39996
+        const r = 5.5 + (i % 7) * 0.9
+        d.position.set(Math.cos(a) * r, ((i * 1.37 + f.t * (1.2 + (i % 5) * 0.5)) % 12) - 3.5, Math.sin(a) * r)
+        d.rotation.y = -a
+        d.scale.set(0.05, 0.09 + (i % 3) * 0.03, 0.05)
+        d.updateMatrix()
+        rain.current.setMatrixAt(i, d.matrix)
+      }
+      rain.current.instanceMatrix.needsUpdate = true
+      ;(rain.current.material as THREE.MeshBasicMaterial).color.setRGB(1.5, 0.2, 0.75)
+      return
+    }
     if (!m || !bits.current || !pillar.current || !ring.current || !rain.current || !dark.current) return
     // steps keep to the music, so a slow frame is made up for
     const from = m.t

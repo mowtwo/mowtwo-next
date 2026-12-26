@@ -2,6 +2,7 @@ import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import type { Frame } from '../acts'
+import { dragon } from '../areas/Plants'
 import { painted, Solid } from '../areas/shared'
 import type { FighterId } from '../friends3d'
 import type { FormId, Game, HeroId } from '../game'
@@ -44,6 +45,10 @@ export default function Field({ run, game, me, mode = 0 }: Props) {
   const hands = [useRef<THREE.Group>(null), useRef<THREE.Group>(null)]
   const ball = useRef<THREE.Group>(null)
   const spot = useRef<THREE.Mesh>(null)
+  /** one player's strokes do not always send a shuttlecock */
+  const fruit = useRef<THREE.Group>(null)
+  const cork = useRef<THREE.Group>(null)
+  const sent = useRef<unknown>(null)
   const aim = useRef<THREE.Group>(null)
   const fall = useRef<THREE.Mesh>(null)
   const mine = useRef<THREE.Group>(null)
@@ -85,6 +90,11 @@ export default function Field({ run, game, me, mode = 0 }: Props) {
       if (far > 0.03) { v.past.unshift(v.past.pop()!.copy(v.last)) }
       v.last.set(b.x, b.y, b.z)
     }
+    if (fruit.current && cork.current) {
+      const f = (m as Badminton).fly
+      if (f !== sent.current) { sent.current = f; const on = !!f && f.by === 0 && Math.random() < 0.45; if (on !== fruit.current.visible) { fruit.current.visible = on; cork.current.visible = !on } }
+      fruit.current.rotation.x += dt * 9
+    }
     if (trail.current) {
       const quick = Math.min(1, m.men.reduce((a, q) => Math.min(a, q.swing), 9) < 1.2 ? 1 : 0.4)
       v.past.forEach((p, i) => { v.d.position.copy(p); v.d.quaternion.identity(); v.d.scale.setScalar(max(0.0001, (1 - i / 14) * quick)); v.d.updateMatrix(); trail.current!.setMatrixAt(i, v.d.matrix) })
@@ -121,7 +131,7 @@ export default function Field({ run, game, me, mode = 0 }: Props) {
       ))}
       {run.pocket && <group position={at}><Pocket /></group>}
       <group position={at}>
-        <group ref={ball}>{sport === 'badminton' ? <Solid rough={0.5} build={() => [put(prism(0.035, 0.04, 0.05, 8), '#ff7a3a', [0, 0, 0.05], 1.3, [PI / 2, 0, 0]), put(new THREE.ConeGeometry(0.075, 0.15, 9, 1, true), '#ffffff', [0, 0, -0.06], 1.35, [PI / 2, 0, 0])]} /> : <Ball sport={sport} />}</group>
+        <group ref={ball}>{sport === 'badminton' ? <><group ref={cork}><Solid rough={0.5} build={() => [put(prism(0.035, 0.04, 0.05, 8), '#ff7a3a', [0, 0, 0.05], 1.3, [PI / 2, 0, 0]), put(new THREE.ConeGeometry(0.075, 0.15, 9, 1, true), '#ffffff', [0, 0, -0.06], 1.35, [PI / 2, 0, 0])]} /></group>{me === 'g10' && <group ref={fruit} visible={false} scale={0.75}><Solid rough={0.45} build={() => dragon()} /></group>}</> : <Ball sport={sport} />}</group>
         <instancedMesh ref={trail} args={[undefined, undefined, 14]} frustumCulled={false}><sphereGeometry args={[size * 0.55, 6, 5]} /><meshBasicMaterial color={sport === 'pong' ? '#ffb070' : '#d8f4ff'} transparent opacity={sport === 'badminton' ? 0.4 : 0.2} depthWrite={false} /></instancedMesh>
         <mesh ref={spot} geometry={dot}><meshBasicMaterial color="#081018" transparent opacity={0.42} depthWrite={false} toneMapped={false} /></mesh>
         {sport === 'badminton' && <>

@@ -1,3 +1,4 @@
+import { feastFrame } from './feast.ts'
 import type { L } from '../i18n/types.ts'
 import type { Game } from './game.ts'
 import type { PoseId } from './kits.ts'
@@ -13,7 +14,7 @@ import type { Rival, Side } from './sideways.ts'
 type Limb = [number, number]
 export type Frame = { y?: number; /** forward, with the blow */ z?: number; lean?: number; roll?: number; turn?: number; arms: [Limb, Limb]; legs: [Limb, Limb]; head?: [number, number] }
 export const ACT_IDS = ['wave', 'bow', 'clap', 'cheer', 'dance', 'sit', 'press', 'lie'] as const
-export type ActId = (typeof ACT_IDS)[number] | 'munch' | 'gulp' | 'lock'
+export type ActId = (typeof ACT_IDS)[number] | 'munch' | 'lock'
 const PI = Math.PI
 const { sin, cos, abs, min, max } = Math
 const DOWN: Limb = [0, 0.14]
@@ -36,13 +37,10 @@ export const ACTS: Record<ActId, { name: L; d: string; long?: number; f: (t: num
   lock: { name: { en: 'Out, and lock it', zh: '下车锁车' }, d: '', long: 3.2, f: (t) => { const k = hump(t - 0.45, 1.5, 0.22); const cool = hump(t - 1.9, 1.3, 0.3); return { lean: -0.05 * k, arms: [[0.9 * k - 0.7 * cool, 0.14 + 0.95 * k], [-0.25 - 0.9 * cool, 0.14 - 0.5 * cool]], legs: [[0.12 * k, 0.1], [-0.12 * k, 0.1]], head: [-0.08 * k + 0.1 * cool, sin(t * 3) * 0.04] } } },
   munch: { name: { en: 'Eat', zh: '吃' }, d: '', long: 2.2, f: (t) => { const near = max(...MUNCH.map((b) => max(0, 1 - abs(t - b) / 0.22))); return { arms: [[-1.75 - near * 0.5, -0.42], [-1.75 - near * 0.5, -0.42]], legs: STILL, head: [near * 0.18 + abs(sin(t * 13)) * 0.05, 0] } } },
   // lifted high, a long look, the whole head goes in; then hands on hips, enormously pleased
-  gulp: { name: { en: 'Half in one go', zh: '一口半个' }, d: '', long: 3.3, f: (t) => { const near = max(...GULP.map((b) => max(0, 1 - abs(t - b) / 0.34))); if (t > 2.6) return { y: abs(sin((t - 2.6) * 9)) * 0.16, lean: -0.1, arms: [[-2.8, 0.55], [-2.8, 0.55]], legs: STILL, head: [-0.25, sin(t * 9) * 0.2] }; return { y: near * 0.05, lean: -0.16 + near * 0.42, arms: [[-2.3 + near * 0.35, -0.4], [-2.3 + near * 0.35, -0.4]], legs: [[-near * 0.25, 0.12], [near * 0.25, 0.12]], head: [-0.42 + near * 0.8, sin(t * 26) * 0.05 * (1 - near)] } } },
 }
 
-/** how a mouthful goes: up to the face at each bite, down in between to chew */
 const MUNCH = [0.55, 1.15, 1.75]
 /** the one who eats a dragon fruit: half of it, and then the other half */
-export const GULP = [0.95, 2.15]
 /** squares of chalk: where they are, and how many feet each one wants */
 export type Hop = { x: number; z: number; feet: 1 | 2 }
 /** where you are on them: which square is nearest, and how far through the jump you are (0 and 1 are on the ground) */
@@ -138,6 +136,7 @@ export function frameOf(g: Game, t: number): Frame | null {
     return { ...f, turn: (f.turn ?? 0) - PI * 2 * Math.round((f.turn ?? 0) / (PI * 2)) }
   }
   if (g.area.id === 'fairy' && g.clash.t < CLASH.long) return g.clash.t < 1.9 ? { lean: -0.12, arms: [[-1.7, -0.5], [-1.7, -0.5]], legs: [[-0.25, 0.12], [0.35, 0.12]] } : g.clash.t < CLASH.hit + 0.5 ? { lean: 0.14, arms: [[0.4, 0.5], [-1.55, 0.05]], legs: [[-0.3, 0.15], [0.35, 0.15]] } : { arms: [[0.4, 0.85], [-2.35, -0.3]], legs: [[0, 0.04], [-0.5, 0.3]], roll: 0.12, head: [0, 0.25] }
+  if (g.feast) return feastFrame(g.feast)
   if (g.bed) return { y: 0.52, lean: -PI / 2, arms: [[0, 0.1], [-0.6, -0.2]], legs: STILL, head: [0.1, 0.2] }
   if (g.ride || g.area.drive) return null
   if (g.hook) return { lean: 0.3, arms: [[-1.6, 0], [0.5, 0.3]], legs: [[0.6, 0.1], [0.3, 0.1]], head: [-0.3, 0] }

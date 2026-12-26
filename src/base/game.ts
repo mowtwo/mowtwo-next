@@ -160,8 +160,8 @@ export class Game {
   bulk = { to: 1, left: 0, now: 1 }
   /** what is being eaten: how big it started, and how long ago */
   bite: { id: SeedId; t: number } | null = null
-  /** and by whom: half of it at a time */
-  gulps = false
+  /** the long way of eating one particular fruit */
+  feast: import('./feast.ts').Feast | null = null
   /** the blue one has two gears; and stays behind for a while when it has been locked */
   crawl = false
   parked: { x: number; z: number; yaw: number; t: number } | null = null
@@ -270,7 +270,7 @@ export class Game {
   /** something is moving that you are steering, whether or not your hands are */
   get going() {
     const { drive, side, deep } = this.area
-    if (this.pace > 0.05 || this.morph || this.choir || (this.area.id === 'street' && this.rope.inside) || this.away || this.glide || this.mate.since < 2 || this.act || this.hop.y > 0 || this.bulk.now !== 1 || this.stray || this.parked || this.jet > 0 || this.hook || this.still % 7 < 2.4 || this.rod.phase === 'reel' || this.stick.x || this.stick.y || this.leaping) return true
+    if (this.pace > 0.05 || this.morph || this.choir || (this.area.id === 'street' && this.rope.inside) || this.away || this.glide || this.mate.since < 2 || this.act || this.hop.y > 0 || this.bulk.now !== 1 || this.feast || this.stray || this.parked || this.jet > 0 || this.hook || this.still % 7 < 2.4 || this.rod.phase === 'reel' || this.stick.x || this.stick.y || this.leaping) return true
     if (this.flight) return true
     return drive ? this.race.mode !== 'free' || Math.abs(this.race.speed) > 0.5 : side ? this.side.fighting : !!deep && (this.sea.swims || this.sea.out || this.sea.jumped < 14)
   }
@@ -370,7 +370,7 @@ export class Game {
     if (area.deep) this.sea = new Deep()
     if (area.drive) this.race = Object.assign(new Race(), { car: this.race.car, beaten: this.race.beaten })
     // from above you arrive facing the viewer
-    Object.assign(this, { flight: null, x, z, yaw: this.view === 'classic' ? yaw + Math.PI : yaw, pace: 0, path: [], goal: null, fresh: true, close: null, hidden: false, hover: null, shroom: false, ride: 0, extra: [], fly: false, alt: 0, act: null, still: 0, car: null, jet: 0, hook: null, bed: null, glide: null, props: [], stray: null, bite: null, parked: null, hop: { y: 0, v: 0 } })
+    Object.assign(this, { flight: null, x, z, yaw: this.view === 'classic' ? yaw + Math.PI : yaw, pace: 0, path: [], goal: null, fresh: true, close: null, hidden: false, hover: null, shroom: false, ride: 0, extra: [], fly: false, alt: 0, act: null, still: 0, car: null, jet: 0, hook: null, bed: null, glide: null, props: [], stray: null, bite: null, feast: null, parked: null, hop: { y: 0, v: 0 } })
     this.rod.phase = 'idle'
     this.look.yaw = yaw
     this.setNear(null)

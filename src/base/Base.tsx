@@ -42,7 +42,9 @@ import { kitFor } from './kits'
 import { RaceHud } from './RaceHud'
 import { SeaHud } from './SeaHud'
 import { carOf, type Guest, type GuestId } from './guests'
-import { type ActId, ACTS, frameOf, GULP } from './acts'
+import { type ActId, ACTS, frameOf } from './acts'
+import { FeastHud, FeastShow } from './Feasting'
+import { ASK, type FeastCue, IN } from './feast'
 import { type Cue, riteOf, stageOf } from './rites'
 import { CARD_TABLES } from './play/where'
 import { CardTable } from './play/CardTable'
@@ -421,7 +423,7 @@ function You({ plain, guest, game, hero, mode, fox, pet, saddle, onMount, grown,
           // white all over by the middle; then you are the other one
           const k = game.morph ? stageOf(game.morph, MORPH) : null
           skin.emissiveIntensity = k?.shine ?? 0
-          return { frame: frameOf(game, t), pace: game.ride ? 0 : game.pace, sit: !!game.ride || !!game.area.drive || !!game.flight, glide: game.ride ? 0 : glideOf(game), show: (!!game.morph || game.view !== 'first') && !game.hidden && !game.shroom && (k ? k.before < 4 : !form), gone: k?.before ?? 0 }
+          return { frame: frameOf(game, t), pace: game.ride ? 0 : game.pace, sit: !!game.ride || !!game.area.drive || !!game.flight, glide: game.ride ? 0 : glideOf(game), show: (!!game.morph || !!game.feast || game.view !== 'first') && !game.hidden && !game.shroom && (k ? k.before < 4 : !form), gone: k?.before ?? 0 }
         }}
       />
       <GearInUse game={game} />
@@ -438,7 +440,7 @@ function You({ plain, guest, game, hero, mode, fox, pet, saddle, onMount, grown,
             g.rotation.y = game.yaw
             const k = game.morph ? stageOf(game.morph, MORPH) : null
             g.scale.setScalar((k?.size ?? 1) * game.bulk.now)
-            return { frame: frameOf(game, t), pace: game.ride ? 0 : game.pace, sit: !!game.ride || !!game.area.drive || !!game.flight, glide: game.ride ? 0 : glideOf(game), built: k ? Math.max(0, k.after) : Math.min(4, game.shifted * 9), show: (!!game.morph || game.view !== 'first') && !game.hidden && !game.shroom && (!k || k.after >= 0) }
+            return { frame: frameOf(game, t), pace: game.ride ? 0 : game.pace, sit: !!game.ride || !!game.area.drive || !!game.flight, glide: game.ride ? 0 : glideOf(game), built: k ? Math.max(0, k.after) : Math.min(4, game.shifted * 9), show: (!!game.morph || !!game.feast || game.view !== 'first') && !game.hidden && !game.shroom && (!k || k.after >= 0) }
           }}
         />
       )}
@@ -1056,12 +1058,14 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const gauge = useRef<HTMLElement>(null)
   const [riding, setRiding] = useState(false)
   const [morphing, setMorphing] = useState(false)
+  /** in the middle of the long way of eating one: how red, and whether it is time to ask */
+  const [feasting, setFeasting] = useState<{ red: number; fresh: boolean; ask: boolean } | null>(null)
   /** up in the sky between two people */
   const [between, setBetween] = useState(false)
   const [flying, setFlying] = useState(false)
   /** watching the five machines */
   const [watching, setWatching] = useState(false)
-  const changing = morphing || between || watching || flying
+  const changing = !!feasting || morphing || between || watching || flying
   const [station, setStation] = useState<Station | null>(null)
   const snap = useRef<() => string | null>(() => null)
   const [toast, setToast] = useState<{ id: number; say: L; big?: boolean } | null>(null)
@@ -1715,43 +1719,85 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const fond = guest?.id === 'g10'
   const plain = fond ? life.red + (life.pyjamas ? PJ : 0) : 0
   const [strays, setStrays] = useState(0)
-  /** eat one: out of the basket, or off the ground */
-  const eat = useCallback((id: SeedId, ground = false) => {
-    if (game.bite || game.morph || game.area.drive) return
-    if (!ground) {
-      const farm = pluck(game.life.farm, id)
-      if (!farm) return
-      tell({ life: { ...game.life, farm } })
+  const boon = useCallback((id: SeedId, k: number) => {
+    const give = (b: (typeof SEED)[SeedId]['boon']) => {
+      const sec = BOONS[b].sec * k
+      if (b === 'fast') { game.boost = game.rush > 0 ? Math.max(game.boost, 1.9) : 1.9; game.rush = Math.max(game.rush, sec) } else if (b === 'leap') game.spring = Math.max(game.spring, sec)
+      else if (b === 'luck') game.luck = Math.max(game.luck, sec)
+      else Object.assign(game.bulk, { to: b === 'big' ? 1.55 : 0.55, left: sec })
     }
+    give(SEED[id].boon)
+    if (id === 'dragon') give('leap')
+  }, [game])
+  /** eat one, out of the basket in the backpack. Most people just eat it */
+  const eat = useCallback((id: SeedId) => {
+    if (game.bite || game.feast || game.morph || game.area.drive) return
     const mine = fond && id === 'dragon'
+    if (mine && (game.ride || game.up || game.hook || game.jet > 0 || game.bed)) return tell({ life: game.life, sound: 'miss', say: { en: 'Not up here. This needs both hands and both feet', zh: '先站稳了再吃，这可是大事' } })
+    const farm = pluck(game.life.farm, id)
+    if (!farm) return
+    tell({ life: { ...game.life, farm } })
     setAbout(null)
-    game.bite = { id, t: 0 }
-    game.gulps = mine
     game.path = []
-    if (!game.ride && !game.up && !game.shape?.four) game.act = { id: mine ? 'gulp' : 'munch', t: 0 }
-    for (const at of mine ? GULP : [0.55, 1.15, 1.75]) window.setTimeout(() => sfx.ding(mine ? 'suck' : 'plant'), at * 1000)
+    if (mine) {
+      Object.assign(game, { act: null, feast: { t: 0, quick: 1, from: game.life.red } })
+      setToast(null)
+      return setFeasting({ red: game.life.red, fresh: false, ask: false })
+    }
+    game.bite = { id, t: 0 }
+    if (!game.ride && !game.up && !game.shape?.four) game.act = { id: 'munch', t: 0 }
+    for (const at of [0.55, 1.15, 1.75]) window.setTimeout(() => sfx.ding('plant'), at * 1000)
     window.setTimeout(() => {
       game.bite = null
       const s = SEED[id]
-      const k = mine ? 2 : 1
-      const give = (b: typeof s.boon) => {
-        const sec = BOONS[b].sec * k
-        if (b === 'fast') { game.boost = game.rush > 0 ? Math.max(game.boost, 1.9) : 1.9; game.rush = Math.max(game.rush, sec) } else if (b === 'leap') game.spring = Math.max(game.spring, sec)
-        else if (b === 'luck') game.luck = Math.max(game.luck, sec)
-        else Object.assign(game.bulk, { to: b === 'big' ? 1.55 : 0.55, left: sec })
-      }
-      give(s.boon)
-      if (id === 'dragon') give('leap')
-      const red = mine ? Math.min(5, game.life.red + 1) : game.life.red
-      const more = red > game.life.red
-      tell({ life: { ...game.life, red }, sound: mine ? 'gold' : 'pick', big: mine, say: mine ? (more ? { zh: red === 5 ? '第五颗！嘴巴红透了，擦都不想擦' : `两口一颗！嘴巴又红了一点（${red}/5）`, en: red === 5 ? 'Number five! As red as a mouth gets' : `Two bites, gone. The mouth is redder (${red}/5)` } : { zh: '嘴巴已经红到头了，但不妨碍继续吃', en: 'It cannot get any redder. That is no reason to stop' }) : { zh: `${s.name.zh}真甜。${BOONS[s.boon].say.zh}`, en: `Good ${s.name.en}. ${BOONS[s.boon].say.en}` } })
-    }, mine ? 3300 : 2200)
-  }, [game, fond, sfx, tell])
+      boon(id, 1)
+      tell({ life: game.life, sound: 'pick', say: { zh: `${s.name.zh}真甜。${BOONS[s.boon].say.zh}`, en: `Good ${s.name.en}. ${BOONS[s.boon].say.en}` } })
+    }, 2200)
+  }, [game, fond, sfx, tell, boon])
+  const onFeast = useCallback((c: FeastCue) => {
+    if (c === 'kiss') {
+      const red = Math.min(5, game.life.red + 1)
+      boon('dragon', 2)
+      setFeasting({ red, fresh: true, ask: false })
+      return tell({ life: { ...game.life, red }, sound: red === 5 ? 'win' : 'gold' })
+    }
+    if (c === 'ask') return setFeasting((f) => f && { ...f, ask: true })
+    sfx.ding(({ out: 'loot', up: 'launch', grab: 'mark', bite: 'clang', last: 'clang' } as const)[c])
+    if (c === 'bite' || c === 'last') window.setTimeout(() => sfx.ding('suck'), 160)
+  }, [game, sfx, tell, boon])
+  const endFeast = useCallback(() => { game.feast = null; game.close = null; setFeasting(null); sfx.ding('back') }, [game, sfx])
+  const nextFeast = useCallback(() => {
+    const farm = pluck(game.life.farm, 'dragon')
+    if (!farm || !game.feast) return endFeast()
+    tell({ life: { ...game.life, farm } })
+    // no need to be introduced twice
+    game.feast = { t: IN - 0.5, quick: 1, from: game.life.red }
+    setFeasting({ red: game.life.red, fresh: false, ask: false })
+    sfx.ding('loot')
+  }, [game, sfx, tell, endFeast])
+  const dining = !!feasting
+  useEffect(() => {
+    if (!dining) return
+    // a tap hurries it along; it is still every bit of it
+    const hurry = (e: Event) => {
+      const f = game.feast
+      if (!f) return
+      if (e instanceof KeyboardEvent && e.code === 'Escape' && f.t >= ASK) return endFeast()
+      if (e instanceof KeyboardEvent && !['Space', 'Enter', 'Escape', 'KeyE'].includes(e.code)) return
+      if (f.t > 0.6 && f.t < ASK) f.quick = 2.4
+    }
+    window.addEventListener('pointerdown', hurry)
+    window.addEventListener('keydown', hurry)
+    return () => { window.removeEventListener('pointerdown', hurry); window.removeEventListener('keydown', hurry) }
+  }, [dining, game, endFeast])
+  /** off the ground and into the backpack; when to eat it is up to them */
   const found = useCallback(() => {
     game.stray = null
-    eat('dragon', true)
-    setStrays((n) => n + 1)
-  }, [game, eat])
+    const { farm } = game.life
+    const n = (farm.bins.dragon ?? 0) + 1
+    tell({ life: { ...game.life, farm: { ...farm, bins: { ...farm.bins, dragon: n } } }, sound: 'loot', big: true, say: { zh: `火龙果 ×${n}，放进背包了。打开背包的果篮就能吃`, en: `Dragon fruit ×${n}, in the backpack. Open the basket to eat it` } })
+    setStrays((k) => k + 1)
+  }, [game, tell])
   useEffect(() => {
     if (!fond || !ready || area === 'road') return
     const id = window.setTimeout(() => {
@@ -2580,6 +2626,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
           {toss && <Tossed key={toss.n} toss={toss} game={game} />}
           <group ref={self}><You plain={plain} guest={guest?.id ?? null} game={game} hero={hero} mode={mode} fox={fox} pet={pet} saddle={saddle} onMount={setMounted} grown={!!pet && grown.includes(pet)} capped={capped} form={form} hands={life.hands} rite={morphing && !!riteOf(game.morph)} /></group>
           <Warm world={world} self={self} show={stage} on={`${ready}${area}${guest?.id ?? hero}${form}${mode}${pet}${plain}`} />
+          {fond && <FeastShow game={game} onCue={onFeast} />}
           <Morph game={game} world={world} stage={stage} onCue={onCue} onDone={onChanged} />
           <Hands game={game} onUse={() => act(game.near)} pal={pal} onPal={chat} stick={stick} onTouch={onTouch} onHover={setHover} />
           <EffectComposer key={spec.msaa} multisampling={spec.msaa}>
@@ -2773,6 +2820,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       {ready && !map && !talk && !about && !warp && !playing && !changing && <Status guest={guest} hero={hero} form={form} modes={modes} touch={touch} onOpen={() => setAbout('state')} />}
       {ready && !map && !talk && !about && !warp && !playing && !changing && <Pocket tools={tools} onMoves={() => setAbout('moves')} life={life} touch={touch} flies={flies} up={aloft} mount={saddle ? mounted : null} shape={form && SHAPES[form].length > 1 ? t(shapeOf(form, nextShape(form, modes)).name) : null} onShape={() => shift()} onPals={() => setAbout('pals')} onRide={() => mount()} onUse={wield} onFly={toggleFly} onOpen={() => setAbout('bag')} />}
       {(about === 'trio' || about === 'xiangqi' || about === 'go' || about === 'gomoku') && <Suspense fallback={null}><Table id={about} ding={ding} onClose={leaveTable} onWin={wonTable} /></Suspense>}
+      {feasting && <FeastHud red={feasting.red} fresh={feasting.fresh} ask={feasting.ask} left={life.farm.bins.dragon ?? 0} onMore={nextFeast} onStop={endFeast} />}
       {about === 'match' && run && <Suspense fallback={null}><Score run={run} touch={touch} onClose={leaveTable} onWin={wonTable} /></Suspense>}
       {about === 'moves' && <Moves touch={touch} onPick={perform} onClose={() => setAbout(null)} />}
       {about === 'gate' && <Anywhere area={area} onClose={() => setAbout(null)} onGo={(id) => { setAbout(null); sfx.ding('rift'); go(id) }} />}

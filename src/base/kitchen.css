@@ -26,6 +26,8 @@
   left: calc(50% + 74px);
   width: 80px;
   height: min(62%, 400px);
+  /* it moves all the time: a glow would be painted anew each time */
+  filter: none;
   fill: none;
   stroke: currentColor;
   stroke-linecap: round;

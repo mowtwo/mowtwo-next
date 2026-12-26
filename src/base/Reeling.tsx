@@ -14,6 +14,8 @@ export function Reeling({ id, met, onDone }: { id: FishId; /** seen before, so y
     let [hold, last, raf] = [false, 0, 0]
     const set = (on: boolean) => { hold = on; box.current?.classList.toggle('hold', on) }
     const frame = (ms: number) => {
+      // some screens tick 320 times a second; sixty is plenty
+      if (last && ms - last < 14) return void (raf = requestAnimationFrame(frame))
       const end = reel.step(last ? Math.min(0.05, (ms - last) / 1000) : 0, hold)
       last = ms
       const y = (v: number) => 14 + (1 - v) * H

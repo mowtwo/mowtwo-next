@@ -204,7 +204,7 @@ export default function Isle({ game, pals, decor }: { game: Game; pals: PetId[];
   return (
     <>
       <Sky />
-      <Mist />
+      <Mist game={game} />
       <Falling />
       <Bow at={BOW} r={24} />
       <Fireflies at={FLIES} />

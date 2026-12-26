@@ -1,5 +1,6 @@
 // oxlint-disable react/only-export-components
 import { useFrame, useThree } from '@react-three/fiber'
+import type { Game } from '../game'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -205,17 +206,17 @@ export function Falling() {
   )
 }
 /** fog that thickens and thins with the weather */
-export function Mist() {
+export function Mist({ game }: { game: Game }) {
   const scene = useThree((s) => s.scene)
-  const fog = useMemo(() => new THREE.FogExp2('#ffffff', 0), [])
+  const fog = useMemo(() => new THREE.Fog('#ffffff', 10, 1000), [])
   useFrame(({ camera }) => {
     const m = air.fog
-    // from far above, the same fog would hide everything
-    const far = Math.max(8, camera.position.length())
-    fog.density = ((m * 0.75 + air.rain * 0.16 + air.snow * 0.16) / far) * 1.05
+    // it begins behind you, however far off the camera is: never a grey sheet over everything
+    fog.near = Math.hypot(camera.position.x - game.x, camera.position.y, camera.position.z - game.z) + 3
+    fog.far = fog.near + 24 / Math.max(0.001, m * 0.8 + air.rain * 0.3 + air.snow * 0.3)
     fog.color.setRGB(...air.low)
     // oxlint-disable-next-line react/immutability
-    scene.fog = m + air.rain + air.snow > 0.02 ? fog : null
+    scene.fog = fog // always there, only thinner: taking it away or putting it back would rebuild every material and freeze the picture
   })
   return null
 }

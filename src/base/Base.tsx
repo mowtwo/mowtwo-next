@@ -33,7 +33,7 @@ import { FORMS } from './forms'
 import { Morph } from './Morph'
 import { Pet } from './Pet'
 import { Phone, type Answer, type Station } from './Phone'
-import { IDLE_FPS, POWERS, readPower, SPEC, writePower } from './power'
+import { IDLE_FPS, paceFor, POWERS, readPower, SPEC, strained, tempo, writePower } from './power'
 import { useCloud } from './cloud'
 import { bedName, buy, chore, DECOR, errands, findMoon, land, type News, rainOn, shake, stew, tend } from './life'
 import { readSave, sameGame, type Save, writeSave } from './save'
@@ -598,15 +598,22 @@ const GUIDE: Record<AreaId, L[]> = {
   ],
 }
 /** sets the pace: no more frames than asked for, and shadows only every few of them */
-function Pace({ fps, shadow }: { fps: number; shadow: number }) {
-  const { gl, advance, clock } = useThree()
+function Pace({ game, fps, shadow }: { game: Game; fps: number; shadow: number }) {
+  const { gl, advance, clock, scene } = useThree()
+  useEffect(() => void (import.meta.env.DEV && Object.assign(window, { m2gl: { gl, advance, clock, scene } })), [gl, advance, clock, scene])
   useEffect(() => {
-    const step = 1000 / fps
     let [last, prev, n, id] = [0, performance.now(), 0, 0]
+    const touch = () => void (tempo.touched = performance.now())
+    const signs = ['pointerdown', 'pointermove', 'keydown', 'keyup', 'wheel', 'touchmove', 'focus'] as const
+    touch()
+    tempo.awake = performance.now()
+    for (const s of signs) window.addEventListener(s, touch, { passive: true })
     const map = gl.shadowMap
     map.autoUpdate = false
     const beat = (now: number) => {
       id = requestAnimationFrame(beat)
+      const going = game.pace > 0.05 || !!game.morph || game.away || !!game.glide || game.mate.since < 2 || game.rod.phase === 'reel'
+      const step = 1000 / paceFor(fps, now, going, document.hasFocus())
       // a little early is on time: screens do not tick exactly
       if (now - last < step - 2) return
       last = now - last > step * 2 ? now : last + step
@@ -617,8 +624,11 @@ function Pace({ fps, shadow }: { fps: number; shadow: number }) {
       advance(t)
     }
     id = requestAnimationFrame(beat)
-    return () => cancelAnimationFrame(id)
-  }, [gl, advance, clock, fps, shadow])
+    return () => {
+      cancelAnimationFrame(id)
+      for (const s of signs) window.removeEventListener(s, touch)
+    }
+  }, [game, gl, advance, clock, fps, shadow])
   return null
 }
 /** one more frame, kept as a picture */
@@ -1462,13 +1472,17 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     }
   }, [song])
   const shown = useRef('')
+  const misty = useRef(false)
   const tellSky = useCallback(() => {
     const [time, night] = [clockText(air.hour), air.night > 0.5]
     const key = time + air.weather + night
     if (key === shown.current) return
+    const fog = air.weather === 'fog'
+    if (fog && !misty.current && shown.current) tell({ life: game.life, say: { en: 'Fog is rolling in. It will lift by itself', zh: '起雾了，过一会儿自己会散' } })
+    misty.current = fog
     shown.current = key
     setSky({ time, weather: air.weather, night })
-  }, [])
+  }, [game, tell])
   const last = useRef(0)
   const onTick = useCallback((now: number) => {
     blow(Math.min(0.1, Math.max(0, now - last.current)), game.area.id === 'isle')
@@ -1513,8 +1527,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     <div className={`base at-${area} ${ready ? 'ready' : ''} ${touch ? 'by-touch' : ''}`} role="dialog" aria-label={t({ en: 'Secret base', zh: '秘密基地' })} data-no-drag>
       <Guard onFail={onLeave}>
         <Canvas frameloop="never" shadows camera={{ position: [0, 15, 20], fov: 26, near: 0.1, far: 120 }} dpr={dpr} gl={{ antialias: false }}>
-          <Pace fps={map || about ? IDLE_FPS : spec.fps} shadow={spec.shadow} />
-          {ready && !map && !about && <PerformanceMonitor key={area + power} bounds={() => [spec.fps === 30 ? 20 : 40, 1000]} onDecline={() => setDpr((d) => Math.max(0.75, d - 0.3))} />}
+          <Pace game={game} fps={map || about ? IDLE_FPS : spec.fps} shadow={spec.shadow} />
+          {ready && !map && !about && <PerformanceMonitor key={area + power} bounds={() => [spec.fps === 30 ? 20 : 40, 1000]} onDecline={() => strained(performance.now()) && setDpr((d) => Math.max(0.75, d - 0.3))} />}
           <Clock time={time} onTick={onTick} />
           <Rig game={game} />
           <Shutter at={snap} />

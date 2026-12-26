@@ -153,7 +153,7 @@ export class Game {
   fly = false
   alt = 0
   /** where you will come down, when there is no room right below */
-  private glide: [number, number] | null = null
+  glide: [number, number] | null = null
   /** what is too tall to fly over; worked out at the first take-off in a place */
   tall = new Set<Block>()
   /** the last invisible wall you ran into */

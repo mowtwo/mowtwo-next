@@ -47,6 +47,7 @@ export const STANDS: { hero: HeroId; x: number; z: number; turn: number }[] = [
   ...(['tin', 'mole', 'elf', 'nova'] as const).map((hero, i) => ({ hero, x: -11.6, z: -3.1 + i * 2.35, turn: Math.PI / 2 })),
   ...(['carton', 'sheet', 'frog', 'cube'] as const).map((hero, i) => ({ hero, x: 11.6, z: -3.1 + i * 2.35, turn: -Math.PI / 2 })),
   ...(['doc', 'boy', 'crimson'] as const).map((hero, i) => ({ hero, x: 4.4 + i * 1.8, z: 5.75, turn: Math.PI })),
+  ...(['reaper', 'frost'] as const).map((hero, i) => ({ hero, x: -4.4 - i * 1.8, z: 5.75, turn: Math.PI })),
 ]
 const become = (hero: HeroId): Pick<Spot, 'name' | 'act'> => ({ name: { en: `Dress as: ${PEOPLE[hero].name.en}`, zh: `换成${PEOPLE[hero].name.zh}` }, act: { hero } })
 /** the round table of toys, slowly turning */
@@ -457,7 +458,7 @@ export const AREAS: Record<AreaId, AreaRules> = withTables({ front, farm: farmla
 /** the star map; without `go` the gate is still being built */
 export const STARS: { id: string; go?: AreaId; /** through a door, not through the gate */ door?: true; /** never mentioned: you find it yourself */ secret?: true; x: number; y: number; color: string; name: L; note: L }[] = [
   { id: 'ship', go: 'ship', x: 50, y: 52, color: '#5fe6ff', name: { en: 'The ship', zh: '飞船' }, note: { en: 'You are aboard', zh: '宇宙探险队' } },
-  { id: 'room', go: 'room', door: true, x: 0, y: 0, color: '#ffc98a', name: { en: 'Changing room', zh: '更衣室' }, note: { en: 'Twenty-two people to be', zh: '二十二个人等你换' } },
+  { id: 'room', go: 'room', door: true, x: 0, y: 0, color: '#ffc98a', name: { en: 'Changing room', zh: '更衣室' }, note: { en: 'Twenty-five people to be', zh: '二十五个人等你换' } },
   { id: 'isle', go: 'isle', x: 24, y: 34, color: '#8be08a', name: { en: 'The island nobody left', zh: '没人长大的小岛' }, note: { en: 'Castle, burrows and a big tree', zh: '城堡、地洞和大树' } },
   { id: 'quay', go: 'quay', x: 74, y: 30, color: '#ff9a4a', name: { en: "M2's quay", zh: 'M2 的码头' }, note: { en: 'Main site, blog, toys', zh: '官网、博客、小玩具' } },
   { id: 'toys', go: 'toys', x: 80, y: 20, color: '#8fe08a', name: { en: 'The island of toys', zh: '小玩具岛' }, note: { en: 'Giggle Lab, on foot. Or take the plane', zh: 'Giggle Lab 的小岛，也能坐飞机去' } },

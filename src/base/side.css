@@ -66,3 +66,6 @@
 @media (prefers-reduced-motion: reduce) { .side-said, .side-cut, .side-cut b { animation: none; } }
 /* under the hearts and the two bars, not across them */
 .base:has(.side-top) .base-toast { top: calc(160px + env(safe-area-inset-top)); padding-block: 8px }
+
+/* the move list says enough; the face stays */
+.base:has(.side-list) .base-me span { display: none; }

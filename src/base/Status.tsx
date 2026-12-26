@@ -21,6 +21,7 @@ const WHERE: Record<FormId, L> = {
   gold: { en: 'Be the martial artist', zh: '换成武道家' },
   armor: { en: 'By phone: dial 2009', zh: '用手机拨 2009' },
   asura: { en: 'By phone: dial 369', zh: '用手机拨 369' },
+  mask: { en: 'Be the one with orange hair, or dial 2001', zh: '换成橘子头死神，或用手机拨 2001' },
 }
 
 export function Status({ hero, guest, form, modes, touch, onOpen }: { hero: HeroId; guest: Guest | null; form: FormId | null; modes: Modes; touch: boolean; onOpen: () => void }) {

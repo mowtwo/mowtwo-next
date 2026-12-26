@@ -26,5 +26,7 @@ export const PEOPLE: Record<HeroId, Person> = {
   cube: { name: { en: 'Building-block person', zh: '积木人' }, say: { en: 'Fell over this morning. Was put back in a different order', zh: '早上散架了一次，拼回来好像少了一块' }, kit: 'tin', color: '#e8b04a' },
   doc: { name: { en: 'Muddled inventor', zh: '迷糊发明家' }, say: { en: 'It works. I only forget what it is for', zh: '做是做出来了，就是忘了要干嘛用' }, kit: 'nova', color: '#d8a03a' },
   crimson: { name: { en: 'Red hair, crescent moon', zh: '红发月牙' }, say: { en: 'The strap between the knees is fashion. Do not ask.', zh: '两条裤腿中间绑根带子，是潮流，别问' }, kit: 'nova', color: '#c8283c' },
+  reaper: { name: { en: 'Orange hair, enormous blade', zh: '橘子头死神' }, say: { en: 'The hair is natural. Everybody asks, nobody believes it', zh: '头发是天生的，谁问都这么说，没人信' }, kit: 'nova', color: '#ff8a2c', form: 'mask' },
+  frost: { name: { en: 'The small captain of ice', zh: '冰龙小队长' }, say: { en: 'It is CAPTAIN. And I am not in primary school', zh: '叫队长。还有，我不是小学生' }, kit: 'elf', color: '#8fd8f0' },
   boy: { name: { en: 'Raincoat apprentice', zh: '雨衣小学徒' }, say: { en: 'It is not raining yet. YET', zh: '现在没下雨，不代表等下不会下' }, kit: 'mole', color: '#37a4ab' },
 }

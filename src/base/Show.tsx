@@ -89,7 +89,7 @@ export function Show({ game }: { game: Game }) {
     phone.current.visible = now.form === 'beetle' && t > 0.35 && t < r.parts[0] + 0.2
     phone.current.position.copy(hand)
     phone.current.rotation.set(t < 1.5 ? -0.5 : 0, 0, 0)
-    stick.current.visible = scene === 'light' && t > (now.form === 'horn' ? 0.9 : 0.5) && t < r.parts[0]
+    stick.current.visible = scene === 'light' && now.form !== 'mask' && t > (now.form === 'horn' ? 0.9 : 0.5) && t < r.parts[0]
     stick.current.position.copy(hand)
     const glow = 0.045 + s(t, r.parts[0] - 0.9, r.parts[0]) * 0.24 + sin(t * 30) * 0.008
     stick.current.scale.setScalar(glow)
@@ -173,6 +173,7 @@ export function Show({ game }: { game: Game }) {
     if (rays.current) {
       rays.current.visible = scene !== 'stars' && game.away
       const horn = now.form === 'horn'
+      const dark = now.form === 'mask'
       const fast = scene === 'light' ? (t < r.parts[0] ? 0.5 : 2.4) : t < 2.6 ? 0.35 : 1.5
       for (let i = 0; i < RAYS; i++) {
         const a = i * 2.39996
@@ -192,7 +193,7 @@ export function Show({ game }: { game: Game }) {
         d.rotation.set(0, 0, 0)
         d.updateMatrix()
         rays.current.setMatrixAt(i, d.matrix)
-        if (scene === 'light') rays.current.setColorAt(i, i % 3 ? (horn ? RED : i % 2 ? RED : BLUE) : horn ? AMBER : PALE)
+        if (scene === 'light') rays.current.setColorAt(i, dark ? (i % 4 ? RED : NIGHT) : i % 3 ? (horn ? RED : i % 2 ? RED : BLUE) : horn ? AMBER : PALE)
         else rays.current.setColorAt(i, c)
       }
       rays.current.instanceMatrix.needsUpdate = true
@@ -227,4 +228,5 @@ export function Show({ game }: { game: Game }) {
     </group>
   )
 }
+const NIGHT = new THREE.Color(0.02, 0.02, 0.04)
 const [RED, BLUE, PALE, AMBER] = [new THREE.Color(1.5, 0.16, 0.1), new THREE.Color(0.15, 0.4, 1.7), new THREE.Color(1.5, 1.6, 1.8), new THREE.Color(1.9, 1.1, 0.25)]

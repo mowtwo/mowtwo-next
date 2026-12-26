@@ -6,7 +6,7 @@ import { type ArmId, ITEMS } from './items.ts'
  * What the phone's keys can do. Every change has a number; a few numbers in a row do more than
  * either would alone. Found numbers are kept in the address book on this device.
  */
-export const CALLS: Record<string, FormId> = { 119: 'flame', 2002: 'light', 555: 'beetle', 78: 'giant', 1010: 'sun', 1971: 'horn', 9000: 'gold', 2009: 'armor', 369: 'asura', 2008: 'fairy' }
+export const CALLS: Record<string, FormId> = { 119: 'flame', 2002: 'light', 555: 'beetle', 78: 'giant', 1010: 'sun', 1971: 'horn', 9000: 'gold', 2009: 'armor', 369: 'asura', 2008: 'fairy', 2001: 'mask' }
 /** and what you can have sent: one of each, and the same number sends it back */
 export const ARMS: Record<string, ArmId> = { 1977: 'saber', 190: 'halberd', 200: 'crescent', 1986: 'relic', 1962: 'hammer', 1941: 'shield', 13500: 'staff', 999: 'butcher', 2017: 'pan' }
 export type Trick = 'random' | 'back' | 'cap' | 'coins' | 'night' | 'love' | 'tip' | 'five'

@@ -1,7 +1,8 @@
 import * as THREE from 'three'
+import { FROSTED, KURO, slung, ZAN } from './souls3d'
 import type { Look } from './Hero'
 import type { HeroId } from './game'
-import { block, bone, eye, type G, hull, pair, plate, prism, put, rock, solid, star, torus, type V3 } from './shape'
+import { block, bone, eye, type G, hull, pair, plate, prism, put, repaint, rock, solid, star, torus, type V3 } from './shape'
 
 /** The rest of the wardrobe. One cut for everybody, and then what makes each of them who they are. */
 const BLACK = '#0b0f18'
@@ -248,6 +249,23 @@ export const MORE: Record<Exclude<HeroId, 'tin' | 'mole' | 'elf' | 'nova'>, () =
     ],
     glow: slits(), arm: arm('#2f8f96', '#2f8f96', '#e0b088'), leg: long('#4a4458', '#f4c84a', '#c89a2a'),
   }),
+  // a black robe, hair like a traffic cone, and the knife
+  reaper: () => reaper(),
+  // white hair straight up, a captain's white coat with no sleeves, a scarf, and a dragon he does not mention
+  frost: () => ({
+    ...base, glowColor: [0.5, 2.6, 2.4],
+    body: [
+      ...robe(), ...jacket('#f4f4f0', 0.4, 0.12), put(hull([[0.25, 0.5, -0.12], [0.25, 0.5, -0.2], [0.31, 0.16, -0.16], [0.31, 0.16, -0.24], [0.22, 0.82, -0.17]]), '#f4f4f0'), put(hull([[0.315, 0.2, -0.155], [0.315, 0.2, -0.246], [0.32, 0.155, -0.155], [0.32, 0.155, -0.25]]), '#3f8a6a'),
+      ...pair((s) => [put(solid(flip(s, [[0.2, 0.5, 0.17], [0.27, 0.5, 0.02], [0.31, 0.17, 0.02], [0.24, 0.17, 0.21], [0.27, 0.5, 0.12], [0.2, 0.48, 0.12]])), '#f4f4f0'), put(solid(flip(s, [[0.14, 0.86, 0.1], [0.36, 0.83, 0.04], [0.36, 0.8, -0.1], [0.14, 0.86, -0.14], [0.26, 0.74, 0]])), '#f4f4f0')]),
+      put(plate([[0, 0.12], [0.1, 0], [0, -0.12], [-0.1, 0]], 0.012, 0.003), '#1b1b24', [0, 0.62, -0.21]),
+      put(prism(0.17, 0.21, 0.12, 9), '#4fb8a8', [0, 0.87, 0]), put(solid([[-0.12, 0.88, -0.14], [-0.02, 0.88, -0.17], [-0.2, 0.56, -0.36], [-0.32, 0.6, -0.33], [-0.18, 0.7, -0.2]]), '#3f9a8c'), ...slung(FROSTED(), 0.95, -0.3),
+    ],
+    head: [
+      face('#ffdcb8'), visor(), ...ears('#ffdcb8'), hair('#eef4fc'),
+      ...[[-0.2, 0.5, 0.12, -0.44, 0.78, 0.16], [0.2, 0.5, 0.12, 0.42, 0.8, 0.14], [-0.08, 0.56, 0.14, -0.2, 0.96, 0.16], [0.08, 0.56, 0.12, 0.1, 1.02, 0.1], [0.2, 0.54, 0, 0.36, 0.94, -0.06], [-0.2, 0.54, 0, -0.38, 0.92, -0.08], [0, 0.56, -0.12, -0.04, 0.96, -0.26], [-0.2, 0.42, -0.18, -0.5, 0.6, -0.34], [0.2, 0.42, -0.18, 0.5, 0.6, -0.34], [0, 0.36, -0.26, 0, 0.42, -0.56], [0.12, 0.5, 0.24, 0.28, 0.3, 0.37], [0.02, 0.5, 0.26, 0.06, 0.34, 0.38]].map((p, i) => spike(i % 3 ? '#eef4fc' : '#cfe0f0', p, 0.12)),
+    ],
+    glow: slits(), arm: sleeves('#1b1b24', '#ffdcb8', '#f4f4f0'), leg: hakama('#1b1b24', '#f4f4f0'),
+  }),
   // no curves at all
   // a person stacked out of nursery blocks: one arch for a hat, a letterbox of a face, one odd shoulder
   cube: () => ({
@@ -289,5 +307,64 @@ const gold: () => Look = () => ({
     ],
     glow: slits(), arm: arm('#ff7a1a', SKIN, SKIN, '#2f62d8'), leg: long('#ff7a1a', '#2f62d8', '#e8c23a', '#ff7a1a'),
   })
+/* ------------------------------------------- black robes, white sash, straw sandals -- */
+const [INK_, SASH, ORANGE] = ['#1b1b24', '#f4f2ee', '#ff8a2c']
+const robe = (): G[] => [
+  chest(INK_, 0.42), ...jacket(INK_, 0.42, 0.03),
+  // the white of what is under it, crossed at the neck
+  ...pair((s) => [put(solid(flip(s, [[0.01, 0.7, 0.225], [0.045, 0.7, 0.228], [0.15, 0.87, 0.13], [0.105, 0.87, 0.135], [0.05, 0.76, 0.19]])), SASH)]), ...hips(INK_, SASH), put(block(0.49, 0.085, 0.35), SASH, [0, 0.49, 0]), put(plate([[-0.03, 0], [0.03, 0], [0.05, -0.22], [-0.02, -0.24]], 0.02), SASH, [-0.12, 0.47, 0.19], 1, [-0.08, 0, -0.1]),
+]
+const sleeves = (c: string, hand: string, hem = c) => (s: 1 | -1): G[] => [...arm(c, c, hand, hem)(s), put(prism(0.085, 0.15, 0.2, 7), c, [s * 0.045, -0.12, -0.01], 1, [0, 0, s * 0.12])]
+const hakama = (c: string, sock: string) => (): G[] => [...long(c, sock, '#c8a060', sock)(), put(prism(0.12, 0.165, 0.25, 7), c, [0, -0.09, 0])]
+const reaper = (): Look => ({
+  ...base, glowColor: AMBER,
+  body: [...robe(), put(block(0.05, 0.6, 0.025, 0.008), '#c8343c', [0.02, 0.68, 0.215], [1, 1, 1], [0, 0, 0.72]), ...slung(ZAN())],
+  head: [
+    face(), visor(), ...ears(), hair(ORANGE),
+    ...[[-0.2, 0.5, 0.14, -0.4, 0.62, 0.26], [0.2, 0.5, 0.14, 0.42, 0.6, 0.24], [-0.1, 0.55, 0.16, -0.2, 0.8, 0.26], [0.06, 0.56, 0.16, 0.1, 0.84, 0.26], [0.2, 0.54, 0, 0.4, 0.8, 0.02], [-0.2, 0.54, 0, -0.42, 0.78, 0], [0, 0.57, -0.06, 0.04, 0.86, -0.12], [-0.18, 0.5, -0.16, -0.38, 0.72, -0.32], [0.18, 0.5, -0.16, 0.38, 0.7, -0.32], [0, 0.44, -0.24, 0, 0.62, -0.5], [-0.24, 0.34, -0.14, -0.46, 0.28, -0.28], [0.24, 0.34, -0.14, 0.46, 0.28, -0.28], [0, 0.26, -0.26, 0, 0.12, -0.42], [-0.12, 0.5, 0.24, -0.2, 0.36, 0.36], [0.02, 0.5, 0.26, -0.02, 0.36, 0.38], [0.14, 0.5, 0.23, 0.2, 0.37, 0.35]].map((p, i) => spike(i % 3 ? ORANGE : '#ffa24a', p, 0.12)),
+  ],
+  glow: slits(), arm: sleeves(INK_, SKIN), leg: hakama(INK_, SASH),
+})
+const inked = (l: Look, to: Record<string, string>): Look => ({ ...l, body: l.body.map((g) => repaint(g, to)), head: l.head.map((g) => repaint(g, to)), arm: (s) => l.arm(s).map((g) => repaint(g, to)), leg: (s) => l.leg(s).map((g) => repaint(g, to)) })
+/** the same man with every colour the wrong way round. He is not pleased to be called that */
+export const PALE_ONE = (): Look => ({ ...inked(reaper(), { [INK_]: '#f4f2ee', [SASH]: INK_, [ORANGE]: '#ffffff', '#ffa24a': '#dfe4ee', [SKIN]: '#dfe2ea', '#c8343c': INK_, '#20222c': '#f4f2ee', '#e4eaf2': '#20222c' }), glowColor: [3, 2.3, 0.3] })
+/** the robe has grown a tail and the face has gone white */
+const masked = (): Look => {
+  const r = reaper()
+  return {
+    ...r, glowColor: [3, 2, 0.2],
+    body: [
+      chest(INK_, 0.42), ...jacket(INK_, 0.42, 0.02), ...hips(INK_, INK_), ...pair((s) => [
+        ...[0.76, 0.66, 0.56].map((y) => put(block(0.13, 0.02, 0.03, 0.005), SASH, [s * 0.09, y, 0.205 - (0.76 - y) * 0.12], 1, [0, 0, s * 0.35])),
+        put(solid(flip(s, [[0.08, 0.5, 0.17], [0.25, 0.52, 0.06], [0.34, 0.06, 0.05], [0.24, 0.02, 0.2], [0.14, 0.12, 0.23], [0.24, 0.5, 0.12]])), INK_), put(solid(flip(s, [[0.08, 0.47, 0.155], [0.22, 0.47, 0.06], [0.3, 0.1, 0.05], [0.21, 0.07, 0.17], [0.13, 0.15, 0.2]])), '#b81e2e'),
+        // tails, torn at the hem
+        put(solid(flip(s, [[0.02, 0.52, -0.17], [0.24, 0.52, -0.08], [0.36, 0.0, -0.3], [0.2, -0.06, -0.42], [0.1, 0.08, -0.36], [0.24, 0.5, -0.15]])), INK_), put(solid(flip(s, [[0.04, 0.47, -0.14], [0.21, 0.47, -0.07], [0.31, 0.06, -0.27], [0.19, 0.02, -0.36], [0.1, 0.12, -0.31]])), '#b81e2e'),
+        put(solid(flip(s, [[0.1, 0.84, 0.12], [0.2, 0.84, 0.05], [0.24, 0.98, -0.06], [0.15, 0.96, 0.08], [0.17, 0.84, -0.1]])), INK_),
+      ]), ...slung(KURO(), 1.05),
+    ],
+    head: [
+      ...r.head, put(hull([[0.27, 0.43, 0.17], [0.325, 0.36, 0.06], [0.32, 0.18, 0.1], [0.24, 0.05, 0.12], [0.13, -0.02, 0.23], [0.12, 0.42, 0.32], [0.15, 0.16, 0.335], [0.1, 0.02, 0.3]]), '#f6f4ee'),
+      // teeth it does not need
+      put(block(0.23, 0.045, 0.03, 0.005), INK_, [0, 0.085, 0.315], 1, [0.12, 0, 0]), ...[-2, -1, 0, 1, 2].map((i) => put(block(0.03, 0.038, 0.034, 0.004), '#f6f4ee', [i * 0.043, 0.085, 0.32], 1, [0.12, 0, 0])),
+      // three stripes, one side only
+      ...[0, 1, 2].map((i) => put(plate([[0, 0.11 - i * 0.02], [0.03, 0.1 - i * 0.02], [0.022, -0.02], [0, -0.05]], 0.02, 0.003), '#c81e2e', [0.09 + i * 0.062, 0.36 - i * 0.012, 0.315 - i * 0.045], 1, [-0.2, 0.3 + i * 0.25, -0.1])),
+      ...pair((s) => [put(solid(flip(s, [[0.05, 0.27, 0.338], [0.12, 0.31, 0.336], [0.235, 0.31, 0.27], [0.2, 0.21, 0.29], [0.1, 0.21, 0.338], [0.14, 0.26, 0.25]])), '#0b0f18')]),
+    ],
+    glow: pair((s) => [eye(s, 0.14, 0.262, 0.336, 0.075, 0.042, 0.3, 0.3)]), arm: sleeves(INK_, SKIN, '#b81e2e'), leg: hakama(INK_, SASH),
+  }
+}
+export const MASK = () => grow(masked(), 0.84)
+/** and the time it would not come off: horns, hair to the waist, a hole where the heart was */
+export const MASK_ALL = (): Look => {
+  const l = inked(MASK(), { [SKIN]: '#f2f0ea' })
+  return {
+    ...l, glowColor: [3, 1.1, 0.2],
+    body: [...l.body, put(prism(0.075, 0.075, 0.03, 12), '#0b0f18', [0, 0.86, 0.225], 1, [PI / 2 - 0.12, 0, 0]), put(torus(0.085, 0.012), '#b81e2e', [0, 0.86, 0.232], 1, [-0.12, 0, 0]), ...pair((s) => [0, 1, 2].map((i) => put(solid(flip(s, [[0.16, 1.02, 0.1 - i * 0.08], [0.3, 0.98, 0.08 - i * 0.08], [0.2, 0.96, 0.02 - i * 0.08], [0.36, 1.2, 0.02 - i * 0.12]])), '#b81e2e')))],
+    head: [
+      ...l.head, ...pair((s) => [bone('#f6f4ee', [s * 0.2, 0.34, 0.12], [s * 0.36, 0.46, 0.2], 0.05, 0.04), bone('#f6f4ee', [s * 0.36, 0.46, 0.2], [s * 0.34, 0.58, 0.52], 0.04, 0.004)]),
+      ...[[0, 0.4, -0.18, 0, -0.62, -0.5], [0.16, 0.38, -0.16, 0.26, -0.5, -0.46], [-0.16, 0.38, -0.16, -0.26, -0.5, -0.46], [0.22, 0.32, -0.08, 0.4, -0.3, -0.3], [-0.22, 0.32, -0.08, -0.4, -0.3, -0.3]].map((p, i) => spike(i % 2 ? ORANGE : '#ffa24a', p, 0.15)),
+    ],
+  }
+}
 export const SUN = () => grow(rider())
 export const GOLD = () => grow(gold(), 0.86)

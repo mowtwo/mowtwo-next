@@ -47,10 +47,11 @@ export type SideNews = 'jump' | 'coin' | 'heart' | 'bump' | 'stomp' | 'hurt' | '
 export type Kind = 'jab' | 'heavy' | 'wave' | 'leap' | 'spear'
 /** how long he shows what is coming, and what he does in what order */
 const WIND: Record<Kind, number> = { jab: 0.42, heavy: 0.6, wave: 0.75, leap: 0.4, spear: 0.7 }
-const PLAN: Kind[][] = [['jab', 'heavy', 'wave', 'jab', 'leap'], ['jab', 'spear', 'leap', 'heavy', 'spear']]
-export type Rival = { /** two of them, one after the other */ who: 0 | 1; x: number; y: number; vx: number; vy: number; hp: number; mode: 'wait' | 'enter' | 'walk' | 'wind' | 'blow' | 'rest' | 'hit' | 'guard' | 'air' | 'lie' | 'down'; t: number; kind: Kind; n: number; /** how far the rope is out */ rope: number; /** up again and angry: nothing stops the next one */ tough: boolean; /** hits while in the air */ up: number }
-export const RIVAL_HP = [34, 46] as const
-const stand = (who: 0 | 1): Rival => ({ who, x: 36, y: 0, vx: 0, vy: 0, hp: RIVAL_HP[who], mode: 'wait', t: 0, kind: 'jab', n: 0, rope: 0, tough: false, up: 0 })
+const PLAN: Kind[][] = [['jab', 'heavy', 'wave', 'jab', 'leap'], ['jab', 'spear', 'leap', 'heavy', 'spear'], ['heavy', 'wave', 'jab', 'leap', 'wave', 'heavy']]
+export type Rival = { /** three of them, one after the other */ who: 0 | 1 | 2; x: number; y: number; vx: number; vy: number; hp: number; mode: 'wait' | 'enter' | 'walk' | 'wind' | 'blow' | 'rest' | 'hit' | 'guard' | 'air' | 'lie' | 'down'; t: number; kind: Kind; n: number; /** how far the rope is out */ rope: number; /** up again and angry: nothing stops the next one */ tough: boolean; /** hits while in the air */ up: number }
+export const RIVAL_HP = [34, 46, 54] as const
+export const LAST = 2
+const stand = (who: 0 | 1 | 2): Rival => ({ who, x: 36, y: 0, vx: 0, vy: 0, hp: RIVAL_HP[who], mode: 'wait', t: 0, kind: 'jab', n: 0, rope: 0, tough: false, up: 0 })
 export const FULL = 100
 export type Button = 'J' | 'K' | 'L'
 /** which way the stick was, seen from where you look */
@@ -225,7 +226,7 @@ export class Side {
     this.twice = false
     return x
   }
-  get won() { return this.rival.who === 1 && this.rival.mode === 'down' }
+  get won() { return this.rival.who === LAST && this.rival.mode === 'down' }
   get fighting() { return this.rival.mode !== 'wait' && !this.won }
   private solids(): Slab[] {
     return [...SLABS, ...BOXES.map((b): Slab => [b.x, b.x + 1, b.y, b.y + 1]), ...(this.won ? [] : [[GATE, GATE + 0.5, 0, 9] as Slab])]
@@ -672,7 +673,7 @@ export class Side {
     } else if (r.mode === 'rest') { if (r.t > (r.kind === 'jab' ? 0.45 : r.who ? 0.75 : 0.95)) set('walk') }
     else if (r.mode === 'hit') { if (r.t > 0.32) set('walk') } else if (r.mode === 'guard') { if (r.t > 0.3) { set('walk'); r.n++ } }
     else if (r.mode === 'air') { if (!r.y && r.t > 0.1) { set('lie'); this.jolt = Math.max(this.jolt, 0.14); this.spark(r.x, 0.1, 0.9) } } else if (r.mode === 'lie') { if (r.t > 0.6) { Object.assign(r, { tough: true, kind: Math.abs(d) < 2.2 ? 'heavy' : 'leap' }); set('wind'); news.push('wind') } }
-    else if (r.mode === 'down' && !r.who && r.t > 2) { this.rival = { ...stand(1), mode: 'enter', y: 9, x: Math.max(30, Math.min(40, x + (x > 35 ? -4 : 4))) }; news.push('next'); return }
+    else if (r.mode === 'down' && r.who < LAST && r.t > 2) { this.rival = { ...stand((r.who + 1) as 1 | 2), mode: 'enter', y: 9, x: Math.max(30, Math.min(40, x + (x > 35 ? -4 : 4))) }; news.push('next'); return }
     r.x = Math.max(28, Math.min(GATE - 1, r.x))
     if (this.wave) {
       const w = this.wave

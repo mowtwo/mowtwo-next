@@ -1,5 +1,6 @@
 import type { Look } from './Hero'
 import type { GuestId } from './guests'
+import { PALE_ONE } from './people3d'
 import { block, bone, eye, type G, hull, pair, plate, prism, put, solid, torus, type V3 } from './shape'
 
 /** Friends, and friends of friends. Same joints as everybody else, so they walk, sit and dance like everybody else. */
@@ -26,8 +27,8 @@ const plainly = (c: string): Look => ({
   arm: arm('#7a8494', '#7a8494', '#c8d0dc', c), leg: leg('#4a5262', '#c8d0dc', c),
 })
 
-/** and the two who wait at the end of the sideways world */
-export type FighterId = 'karate' | 'shinobi'
+/** and the three who wait at the end of the sideways world */
+export type FighterId = 'karate' | 'shinobi' | 'pale'
 /** pyjamas have no pockets, no racket and no plans */
 export const PJ = 10
 const FUR = '#8fb4f4'
@@ -53,6 +54,7 @@ const redder = (n: number): G[] => {
 }
 export const FRIENDS: Record<GuestId | FighterId, (mode?: number) => Look> = {
   // white suit, black belt, red gloves, and a headband that does most of the acting
+  pale: () => PALE_ONE(),
   karate: () => ({
     headY: 0.86, armAt: [0.29, 0.79, 0], legX: 0.14, glowColor: [2.6, 1.6, 0.6],
     body: [chest('#f4f2ea', 1.14), put(solid([[-0.12, 0.84, 0.13], [0.12, 0.84, 0.13], [0.02, 0.58, 0.17], [-0.02, 0.58, 0.17], [0, 0.72, 0.21]]), '#e0a878'), ...pair((s) => [bone('#dcd8cc', [s * 0.13, 0.84, 0.14], [s * -0.03, 0.55, 0.19], 0.028, 0.028)]), ...hips('#f4f2ea', '#1c1a1e'), put(block(0.1, 0.09, 0.06), '#1c1a1e', [0, 0.5, 0.18]), ...pair((s) => [bone('#1c1a1e', [s * 0.03, 0.48, 0.19], [s * 0.1, 0.28, 0.23], 0.026, 0.02)])],

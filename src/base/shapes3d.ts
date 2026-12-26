@@ -3,6 +3,7 @@ import { FAIRY } from './fairy3d'
 import { FORMS } from './forms'
 import type { FormId } from './game'
 import type { Look } from './Hero'
+import { MASK_ALL } from './people3d'
 import { block, bone, eye, type G, hull, pair, plate, prism, put, repaint, solid, type V3 } from './shape'
 
 /** What the other shapes of a change look like: mostly the same armour, repainted and added to. */
@@ -66,6 +67,7 @@ const MADE: Partial<Record<FormId, (() => Look)[]>> = {
   armor: ARMOUR.slice(1),
   fairy: FAIRY.slice(1),
   asura: ASURA.slice(1),
+  mask: [MASK_ALL],
   flame: [dragon],
   light: [wolf],
   beetle: [

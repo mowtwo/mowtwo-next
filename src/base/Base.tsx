@@ -2549,7 +2549,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       // a phone can be felt as well as heard
       if (touch && (n === 'heavy' || n === 'hurt' || n === 'ko' || n === 'blast')) navigator.vibrate?.(n === 'ko' ? [40, 40, 90] : n === 'heavy' ? 22 : 45)
       const s = game.side
-      if (n === 'next') tell({ life: game.life, sound: 'shout', say: s.rival.who ? { en: 'Round two. Somebody in yellow drops in', zh: '第二回合！一个穿黄衣服的从天上掉了下来' } : touch ? { en: 'Round one! Light and heavy · push the stick and press heavy for more · down blocks', zh: '第一回合！轻拳接重拳 · 推着摇杆按重拳出招 · 往下推格挡' } : { en: 'Round one! J light, K heavy · hold a direction with K for more · S blocks', zh: '第一回合！J 轻拳，K 重拳 · 方向键加 K 出招 · 按住 S 格挡' } })
+      if (n === 'next') tell({ life: game.life, sound: 'shout', say: s.rival.who === 2 ? { en: 'Last round. White robe, white hair, the big knife. Have we met?', zh: '最后一回合！全身惨白，扛着大刀……怎么跟橘子头长得一样？' } : s.rival.who ? { en: 'Round two. Somebody in yellow drops in', zh: '第二回合！一个穿黄衣服的从天上掉了下来' } : touch ? { en: 'Round one! Light and heavy · push the stick and press heavy for more · down blocks', zh: '第一回合！轻拳接重拳 · 推着摇杆按重拳出招 · 往下推格挡' } : { en: 'Round one! J light, K heavy · hold a direction with K for more · S blocks', zh: '第一回合！J 轻拳，K 重拳 · 方向键加 K 出招 · 按住 S 格挡' } })
       if (n === 'full') tell({ life: game.life, say: touch ? { en: 'Full of energy! A new button lights up', zh: '气满了！旁边亮了一颗新按钮' } : { en: 'Full of energy! Press L', zh: '气满了！按 L 放大招' } })
       if (n === 'spear') tell({ life: game.life, say: { en: 'GET OVER HERE!', zh: '「给我过来！」' } })
       if (n === 'grounded') { setAloft(false); tell({ life: game.life, sound: 'shout', say: { en: 'Referee: feet on the ground, please!', zh: '裁判：比赛中不许一直飞！' } }) }

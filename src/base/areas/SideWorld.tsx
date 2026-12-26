@@ -8,6 +8,7 @@ import { plate, rock, solid } from '../shape'
 import { SCROLLERS } from '../side'
 import { BOXES, CAR, CAVE, COINS, DEN, DUMMY, END, FLAG, GATE, PLANKS, SLABS, snap, SNAPPER } from '../sideways'
 import { FightFx } from './FightFx'
+import { PropModel } from './FightProps'
 import type { KitId } from '../kits'
 import { Chatter, hop, type Move, One, shake } from './cast'
 import { b, block, bone, hull, INK, mop, pair, person, prism, put, torus } from './person'
@@ -234,16 +235,17 @@ function Pad({ x }: { x: number }) {
     </group>
   )
 }
-/** the two who hit back: the same joints as you have */
+/** the three who hit back: the same joints as you have */
 const PUFFS = 12
 function Rival({ game }: { game: Game }) {
-  const [wave, rope] = [useRef<THREE.Group>(null), useRef<THREE.Group>(null)]
+  const [wave, moon, rope] = [useRef<THREE.Group>(null), useRef<THREE.Group>(null), useRef<THREE.Group>(null)]
   useFrame(({ clock }) => {
     const [{ rival: r, wave: w }, t] = [game.side, clock.elapsedTime]
-    if (wave.current) { wave.current.visible = !!w; if (w) { wave.current.position.set(w.x, 0.95, 0); wave.current.rotation.set(t * 9, 0, w.dir > 0 ? 0 : PI); wave.current.scale.setScalar(1 + Math.sin(t * 30) * 0.1) } }
+    if (wave.current) { wave.current.visible = !!w && r.who < 2; if (w) { wave.current.position.set(w.x, 0.95, 0); wave.current.rotation.set(t * 9, 0, w.dir > 0 ? 0 : PI); wave.current.scale.setScalar(1 + Math.sin(t * 30) * 0.1) } }
+    if (moon.current) { moon.current.visible = !!w && r.who === 2; if (w) { moon.current.position.set(w.x, 1, 0); moon.current.rotation.y = w.dir > 0 ? 0 : PI; moon.current.scale.setScalar(1.3 + Math.sin(t * 30) * 0.08) } }
     if (rope.current) { rope.current.visible = r.rope > 0; if (r.rope > 0) { const to = game.x < r.x ? -1 : 1; rope.current.position.set(r.x + to * 0.5, 1.15, 0); rope.current.rotation.y = to > 0 ? 0 : PI; (rope.current.children[0] as THREE.Group).scale.x = r.rope; (rope.current.children[1] as THREE.Group).position.x = r.rope } }
   })
-  const who = (n: 0 | 1) => (g: THREE.Group, t: number) => {
+  const who = (n: 0 | 1 | 2) => (g: THREE.Group, t: number) => {
     const r = game.side.rival
     const to = game.x < r.x ? -1 : 1
     const shake = game.side.stop > 0 && (r.mode === 'hit' || r.mode === 'air' || r.mode === 'down') ? Math.sin(t * 130) * 0.11 : 0
@@ -259,7 +261,9 @@ function Rival({ game }: { game: Game }) {
     <>
       <Hero id="karate" pose={who(0)} />
       <Hero id="shinobi" pose={who(1)} />
+      <Hero id="pale" pose={who(2)} />
       <group ref={wave} visible={false}><Lit color={[0.7, 1.8, 3]} build={ball} /></group>
+      <group ref={moon} visible={false}><PropModel id="crestR" /></group>
       <group ref={rope} visible={false}><group><Solid build={() => [put(box, '#c8a868', [0.5, 0, 0], [1, 0.045, 0.045])]} /></group><group><Solid metal={0.6} rough={0.3} build={() => [put(solid([[0, 0.12, 0], [0, -0.12, 0], [0, 0, 0.05], [0, 0, -0.05], [0.42, 0, 0]]), '#d8dce4')]} /></group></group>
     </>
   )

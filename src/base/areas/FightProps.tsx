@@ -8,6 +8,7 @@ import type { ItemId } from '../items'
 import { type Kit, type KitId, KITS, type Move, type Prop, type Stuff } from '../kits'
 import { Vehicle3D } from '../Ride'
 import { ball, block, bone, cone, type G, hull, pair, plate, prism, put, rock, solid, star, torus, type V3 } from '../shape'
+import { CREST, FROSTED, KURO, level, ZAN } from '../souls3d'
 import { Lit, Solid } from './shared'
 
 /** Whatever comes flying out of somebody, drops on somebody or is swung at somebody. Made to look along +X, about a metre across. */
@@ -17,6 +18,19 @@ type Model = { solid?: () => G[]; lit?: () => G[]; color?: V3 }
 const tin = (c: string, top: string): G[] => [put(prism(0.2, 0.2, 0.62, 12), c), put(prism(0.17, 0.2, 0.06, 12), '#d8dce4', [0, 0.33, 0]), put(prism(0.2, 0.17, 0.06, 12), '#d8dce4', [0, -0.33, 0]), put(prism(0.206, 0.206, 0.18, 12), top)]
 const crate = (c: string, dark: string): G[] => [put(block(0.8, 0.8, 0.8, 0.05), c), put(block(0.16, 0.82, 0.82, 0.01), dark), put(block(0.3, 0.2, 0.02, 0.005), '#f4efe0', [0.2, 0.1, 0.41])]
 const MODELS: Record<Stuff, Model> = {
+  zan: { solid: () => level(ZAN()) }, kuro: { solid: () => level(KURO()) }, frosted: { solid: () => level(FROSTED()) },
+  crest: { lit: () => [put(flatten(CREST()), '#fff', [0, 0, -0.03])], color: [0.7, 1.9, 3.2] },
+  crestR: { solid: () => [put(plate(CREST(0.6, 0.2), 0.12), '#0c0c12', [-0.03, 0, -0.06])], lit: () => [put(plate(CREST(0.68, 0.12), 0.06), '#fff', [0.02, 0, -0.03])], color: [3, 0.25, 0.25] },
+  icicle: { solid: () => [[0, 0, 0.62, 0.16], [0.26, 0.14, 0.4, 0.11], [-0.26, -0.1, 0.46, 0.12], [0.44, -0.1, 0.26, 0.08], [-0.44, 0.12, 0.28, 0.08]].map(([x, z, h, w], i) => put(cone, i % 2 ? '#d4f2ff' : '#9fdcf6', [x, h - 0.45, z], [w, h, w], [0, 0, -x * 0.7])) },
+  icedrake: {
+    solid: () => [
+      ...Array.from({ length: 9 }, (_, i) => bone(i % 2 ? '#bfeaff' : '#8fd2f2', [0.35 - i * 0.14, Math.sin(i * 0.9) * 0.13, Math.cos(i * 0.9) * 0.07], [0.21 - i * 0.14, Math.sin((i + 1) * 0.9) * 0.13, Math.cos((i + 1) * 0.9) * 0.07], 0.13 - i * 0.012, 0.118 - i * 0.012)),
+      ...Array.from({ length: 7 }, (_, i) => put(cone, '#eefaff', [0.24 - i * 0.14, Math.sin((i + 0.5) * 0.9) * 0.13 + 0.14, 0], [0.03, 0.1, 0.03], [0, 0, 0.5])),
+      put(solid([[0.32, 0.14, 0.1], [0.32, 0.14, -0.1], [0.36, 0, 0.12], [0.36, 0, -0.12], [0.74, 0.1, 0.05], [0.74, 0.1, -0.05], [0.72, 0.03, 0], [0.5, 0.19, 0]]), '#bfeaff'), put(solid([[0.36, -0.02, 0.08], [0.36, -0.02, -0.08], [0.64, -0.12, 0.04], [0.64, -0.12, -0.04], [0.42, -0.12, 0]]), '#8fd2f2'),
+      ...pair((s) => [bone('#eefaff', [0.4, 0.16, s * 0.07], [0.12, 0.36, s * 0.16], 0.03, 0.005), put(solid([[0.1, 0.06, s * 0.08], [-0.12, 0.04, s * 0.08], [-0.2, 0.4, s * 0.5], [-0.42, 0.24, s * 0.56], [-0.32, 0.06, s * 0.3]]), '#d4f2ff')]),
+    ],
+    lit: () => pair((s) => [put(rock, '#fff', [0.5, 0.11, s * 0.085], 0.025)]), color: [2.8, 0.5, 0.4],
+  },
   card: { solid: () => [put(block(0.6, 0.86, 0.04, 0.02), '#fdf3da'), put(block(0.5, 0.74, 0.05, 0.02), '#7a3ab8'), put(flatten(star(0.2, 0.09)), '#ffd84a', [0, 0, 0.02]), put(flatten(star(0.2, 0.09)), '#ffd84a', [0, 0, -0.04])] },
   carton: { solid: () => crate('#c89a5a', '#e8d0a0') },
   brolly: { solid: () => [put(new THREE.ConeGeometry(0.62, 0.36, 8, 1, true).toNonIndexed(), '#ffd23a', [0.3, 0, 0], 1, [0, 0, -PI / 2]), put(cone, '#e8b81a', [0.42, 0, 0], [0.16, 0.2, 0.16], [0, 0, -PI / 2]), bone('#6a4a2c', [-0.62, 0, 0], [0.45, 0, 0], 0.03, 0.03), put(torus(0.09, 0.03, PI), '#6a4a2c', [-0.62, -0.09, 0], 1, [0, 0, PI / 2])] },
@@ -132,7 +146,7 @@ export function FightProps({ game, kit }: { game: Game; kit: KitId }) {
         else if (q.kind === 'back') g.rotation.set(0.25, 0, -q.dir * t * 24)
         else if (q.kind === 'drop') g.rotation.set(0, 0, size > 1.5 && m.prop !== 'dragon' && m.prop !== 'rocket' ? Math.sin(q.t * 9) * 0.12 : m.prop === 'cube' || m.prop === 'carton' || m.prop === 'bomb' || m.prop === 'fruit' ? t * 5 + n : -1.57)
         else if (q.kind === 'mine') g.rotation.set(m.prop === 'card' ? -1.45 : 0, face, 0)
-        else if (['arrow', 'bullet', 'rocket', 'shuttle', 'wolf', 'dragon', 'fly', 'leaf', 'puddle', 'ghost', 'claw'].includes(m.prop!)) g.rotation.set(0, face, Math.atan2(q.vy ?? 0, 13))
+        else if (['arrow', 'bullet', 'rocket', 'shuttle', 'wolf', 'dragon', 'fly', 'leaf', 'puddle', 'ghost', 'claw', 'crest', 'crestR', 'icicle', 'icedrake'].includes(m.prop!)) g.rotation.set(0, face, Math.atan2(q.vy ?? 0, 13))
         else g.rotation.set(0, face, -t * 13)
       }
       for (; n < groups.length; n++) if (groups[n]) groups[n]!.visible = false

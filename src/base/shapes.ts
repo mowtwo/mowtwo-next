@@ -16,6 +16,7 @@ export const SHAPES: Record<FormId, Shape[]> = {
     { name: { en: 'Earth tiger', zh: '猛虎' }, hex: '#f0a83a', quick: 1.6 }, { name: { en: 'Snow hound', zh: '雪犬' }, hex: '#bfe8ff', quick: 1.7 }, { name: { en: 'The Emperor', zh: '帝王' }, hex: '#ffd84a', quick: 2, flies: true, swims: true },
   ],
   asura: [{ name: { en: 'Fire', zh: '火相' }, hex: '#ff6a3a', quick: 1.5 }, { name: { en: 'Wind', zh: '风相' }, hex: '#5ae0b0', quick: 2.1 }, { name: { en: 'Thunder', zh: '雷相' }, hex: '#b08aff', quick: 1.7, flies: true }],
+  mask: [{ name: { en: 'Half in control', zh: '面具' }, quick: 1.9 }, { name: { en: 'Not in control', zh: '全虚化' }, hex: '#ff8a2c', quick: 2.2, flies: true }],
   fairy: [{ name: { en: 'Pink slacker', zh: '摸仙小粉' }, quick: 1.4, flies: true }, { name: { en: 'Blue slacker', zh: '摸仙小蓝' }, hex: '#6ab4ff', quick: 1.7, flies: true }, { name: { en: 'Black slacker', zh: '黑摸仙' }, hex: '#b06aff', quick: 1.4, flies: true }],
   gold: [{ ...plain, name: { en: 'Golden hair', zh: '金发' }, flies: true }, { name: { en: 'Hair to the waist', zh: '长发' }, quick: 1.6, flies: true }, { name: { en: 'Blue hair', zh: '蓝发' }, hex: '#4fd0ff', quick: 1.9, flies: true }],
 }

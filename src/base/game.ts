@@ -22,7 +22,7 @@ export const PETS: PetId[] = ['leaf', 'ember', 'drop', 'fox', 'dino', 'volt', 'l
 export type AreaId = 'ship' | 'room' | 'isle' | 'quay' | 'cards' | 'pets' | 'arena' | 'planet' | 'city'
 /** the big cards you can turn over */
 export type CardId = 'crescent' | 'plumes' | 'wyrm' | 'mage'
-export type Act = { map: true } | { hero: HeroId } | { say: L[]; then?: AreaId } | { draw: L[] } | { summon: CardId } | { grow: L[] } | { go: AreaId } | { pet: PetId } | { href: string } | { play: true } | { weather: true } | { bed: number } | { errands: L[] } | { fish: true } | { pot: true } | { shake: L[] } | { shop: L[] } | { moon: string } | { cap: true } | { form: FormId } | { loot: true } | { moo: true } | { ore: number } | { kit: L[] } | { ride: true } | { launch: true } | { reel: true } | { build: L[] } | { raise: true } | { tour: L[]; sees: Close[] } | { combine: true } | { crew: true } | { gift: L[] }
+export type Act = { map: true } | { hero: HeroId } | { say: L[]; then?: AreaId } | { draw: L[]; /** one of the cards you can carry, while there are any left */ pack?: true } | { summon: CardId } | { grow: L[] } | { go: AreaId } | { pet: PetId } | { href: string } | { play: true } | { weather: true } | { bed: number } | { errands: L[] } | { fish: true } | { pot: true } | { shake: L[] } | { shop: L[] } | { moon: string } | { cap: true } | { form: FormId } | { loot: true } | { moo: true } | { ore: number } | { kit: L[] } | { ride: true } | { launch: true } | { reel: true } | { build: L[] } | { raise: true } | { tour: L[]; sees: Close[] } | { combine: true } | { crew: true } | { gift: L[] }
 /** something to use; `h` is how high its marker floats */
 export type Spot = { id: string; x: number; z: number; r: number; h: number; name: L; act: Act; at?: Box; see?: Close; /** no marker: you have to come across it */ quiet?: boolean }
 /** the thing itself, as a box to click on and to look at: middle, half size, height */
@@ -87,7 +87,7 @@ const SPEED = 3.7
 /** how high you fly, and where the beach ends */
 const ALOFT = 2.6
 const BEACH = 1.3
-export type Prop = { kind: 'portal' | 'door' | 'block' | 'ring' | 'bubbles'; x: number; z: number; yaw: number; t: number }
+export type Prop = { kind: 'portal' | 'door' | 'block' | 'ring' | 'bubbles' | 'bolt' | 'void' | 'home'; x: number; z: number; yaw: number; t: number }
 
 export class Game {
   x = 0

@@ -17,6 +17,8 @@ const leaf = (): G[] => [put(block(1, 2, 0.08), '#3fb0a4', [0.5, 1.06, 0]), ...[
 const earth = (): G[] => [...['#7a4a86', '#d8573f', '#e8b04a', '#3f7f78'].map((c, i) => put(block(0.9 - (i % 2) * 0.05, 0.225, 0.9 - (i % 2) * 0.05, 0.03), c, [0, 0.1125 + i * 0.225, 0])), ...[0, PI / 2].map((a) => put(prism(0.16, 0.16, 0.93, 8), '#2f2433', [0, 0.46, 0], 1, [PI / 2, 0, a]))]
 const star3 = new THREE.OctahedronGeometry(1).toNonIndexed()
 /** each is held at 0,0,0; +Z is forward, +Y is up the arm */
+const card = (back: string, edge: string, sign: G[]): G[] => [put(block(0.25, 0.36, 0.022, 0.008), edge, [0, 0.16, 0.1]), put(block(0.215, 0.325, 0.03, 0.006), back, [0, 0.16, 0.1]), ...sign.map((g) => g.translate(0, 0.16, 0.1))]
+const ZIG: [number, number][] = [[0.02, 0.11], [-0.06, -0.02], [-0.01, -0.02], [-0.03, -0.12], [0.06, 0.03], [0.01, 0.03], [0.06, 0.11]]
 const MODELS: Record<ItemId, () => { solid: G[]; glow?: G[]; color?: V3 }> = {
   copter: () => ({ solid: [put(prism(0.09, 0.15, 0.08, 8), '#c8743a', [0, 0.02, 0]), put(prism(0.018, 0.018, 0.16, 6), '#8a5a32', [0, 0.14, 0]), put(block(0.62, 0.018, 0.07, 0.006), '#3fb0a4', [0, 0.23, 0]), put(prism(0.035, 0.035, 0.04, 8), '#8a5a32', [0, 0.235, 0])] }),
   gun: () => ({
@@ -34,6 +36,11 @@ const MODELS: Record<ItemId, () => { solid: G[]; glow?: G[]; color?: V3 }> = {
   }),
   horn: () => ({ solid: [bone('#e8906a', [0, 0.02, -0.02], [0, 0.06, 0.26], 0.025, 0.05), put(prism(0.15, 0.05, 0.14, 9), '#5a7fd0', [0, 0.07, 0.33], 1, [PI / 2, 0, 0]), put(torus(0.145, 0.018), '#f4ead8', [0, 0.07, 0.4]), put(prism(0.035, 0.035, 0.03, 6), '#f4ead8', [0, 0.02, -0.04], 1, [PI / 2, 0, 0])] }),
   mallet: () => ({ solid: [put(prism(0.24, 0.24, 0.7, 9), '#e8734a', [0, 0.26, 0], 1, [0, 0, PI / 2]), ...[-1, 1].flatMap((s) => [put(prism(0.27, 0.27, 0.07, 9), '#3f7f78', [s * 0.3, 0.26, 0], 1, [0, 0, PI / 2]), put(prism(0.13, 0.13, 0.04, 9), '#e8b04a', [s * 0.36, 0.26, 0], 1, [0, 0, PI / 2])]), bone('#7a4a86', [0, 0.26, 0], [0, 0.18, -0.85], 0.045, 0.055)] }),
+  bolt: () => ({ solid: card('#1c2c5a', '#e8c04a', []), glow: [put(plate(ZIG, 0.045, 0.002), '#fff', [0, 0.16, 0.1])], color: [1.2, 2, 3] }),
+  peach: () => ({ solid: card('#f4ead8', '#c8322e', [put(star3, '#ff8aa0', [0, -0.01, 0], [0.07, 0.075, 0.035]), put(plate([[0, 0], [0.06, 0.05], [0.02, 0.06]], 0.045, 0.002), '#3f9a4a', [0, 0.06, 0])]) }),
+  void: () => ({ solid: card('#2a1640', '#3fa07a', [put(prism(0.05, 0.05, 0.045, 10), '#07040c', [0, 0, 0], 1, [PI / 2, 0, 0])]), glow: [put(torus(0.07, 0.01), '#fff', [0, 0.16, 0.118]), put(torus(0.07, 0.01), '#fff', [0, 0.16, 0.082])], color: [1.6, 0.6, 2.8] }),
+  stone: () => ({ solid: [put(prism(0.13, 0.13, 0.07, 8), '#8f98a8', [0, 0.06, 0.1], 1, [PI / 2, 0, 0]), put(prism(0.1, 0.1, 0.085, 8), '#4a5468', [0, 0.06, 0.1], 1, [PI / 2, 0, 0])], glow: [-1, 1].flatMap((s) => [put(torus(0.06, 0.012, PI * 1.4), '#fff', [0, 0.06, 0.1 + s * 0.045]), put(torus(0.028, 0.01, PI * 1.3), '#fff', [0.01, 0.06, 0.1 + s * 0.045], 1, [0, 0, PI])]), color: [0.5, 1.6, 3] }),
+  blue: () => ({ solid: card('#2454d8', '#c8d2e4', [put(block(0.215, 0.035, 0.034, 0.002), '#12204a', [0, -0.11, 0])]), glow: [put(plate([[0, 0.08], [0.07, 0], [0.025, 0], [0.025, -0.06], [-0.025, -0.06], [-0.025, 0], [-0.07, 0]], 0.04, 0.002), '#fff', [0, 0.18, 0.1])], color: [0.8, 2, 3] }),
   door: () => ({ solid: [...doorframe(), ...leaf().map((g) => g.translate(-0.5, 0, 0))].map((g) => g.scale(0.6, 0.6, 0.6).rotateX(-PI / 2).translate(0, 0.1, 0.62)) }),
   block: () => ({ solid: earth().map((g) => g.scale(0.72, 0.72, 0.72)) }),
 }
@@ -94,8 +101,10 @@ const cells = () =>
 const SLOTS = 14
 const SUDS = 22
 /** portals, doors and blocks; and the wall in the air, which shows only where you touch it */
+/** how long it takes to swallow a field */
+export const VOID = 1.1
 export function Props({ game }: { game: Game }) {
-  const { map, hex, geo } = useMemo(() => ({ map: whirl(), hex: cells(), geo: { frame: mergeGeometries(doorframe()), leaf: mergeGeometries(leaf()), earth: mergeGeometries(earth()) } }), [])
+  const { map, hex, geo } = useMemo(() => ({ map: whirl(), hex: cells(), geo: { frame: mergeGeometries(doorframe()), leaf: mergeGeometries(leaf()), earth: mergeGeometries(earth()), bolt: mergeGeometries([0, 1, 2, 3, 4].map((i) => { const x = (k: number) => Math.sin(k * 2.7) * 0.42 * Math.min(1, k); return bone('#fff', [x(i), i * 1.7, Math.cos(i * 4) * 0.2 * Math.min(1, i)], [x(i + 1), (i + 1) * 1.7, Math.cos((i + 1) * 4) * 0.2], 0.05 + i * 0.012, 0.062 + i * 0.012) })) } }), [])
   const holes = useRef<THREE.Mesh>(null)
   const door = useRef<THREE.Group>(null)
   const wing = useRef<THREE.Mesh>(null)
@@ -105,6 +114,9 @@ export function Props({ game }: { game: Game }) {
   const ring = useRef<THREE.Mesh>(null)
   const suds = useRef<THREE.InstancedMesh>(null)
   const lamp = useRef<THREE.PointLight>(null)
+  const flash = useRef<THREE.Mesh>(null)
+  const dark = useRef<THREE.Group>(null)
+  const spiral = useRef<THREE.Group>(null)
   const d = useMemo(() => new THREE.Object3D(), [])
   useFrame(({ clock }) => {
     const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
@@ -130,16 +142,55 @@ export function Props({ game }: { game: Game }) {
         wing.current.rotation.y = -Math.min(1.9, Math.max(0, gate.t - 0.45) * 3.4)
       }
     }
+    const gulp = game.props.find((p) => p.kind === 'void')
+    const drawn = gulp ? Math.min(1, gulp.t / VOID) ** 2 : 0
     if (dirt.current) {
       let n = 0
       for (const p of game.props) {
         if (p.kind !== 'block' || n >= SLOTS) continue
-        d.position.set(ox + p.x, oy + Math.max(0, 0.7 - p.t * 4), oz + p.z)
+        const [gx, gz] = gulp ? [gulp.x, gulp.z] : [p.x, p.z]
+        d.position.set(ox + p.x + (gx - p.x) * drawn, oy + Math.max(0, 0.7 - p.t * 4) + drawn * 1.3, oz + p.z + (gz - p.z) * drawn)
+        d.rotation.y = drawn * 9
+        d.scale.setScalar(1 - drawn * 0.95)
         d.updateMatrix()
         dirt.current.setMatrixAt(n++, d.matrix)
       }
+      d.rotation.set(0, 0, 0)
+      d.scale.setScalar(1)
       dirt.current.count = n
       dirt.current.instanceMatrix.needsUpdate = true
+    }
+    if (dark.current) {
+      dark.current.visible = !!gulp
+      if (gulp) {
+        dark.current.position.set(ox + gulp.x, oy + 1.4, oz + gulp.z)
+        dark.current.scale.setScalar(Math.max(0.001, Math.min(1, gulp.t * 3, (3 - gulp.t) * 1.6)))
+        dark.current.children[1].rotation.z = -clock.elapsedTime * 5
+      }
+    }
+    const strike = game.props.find((p) => p.kind === 'bolt')
+    if (flash.current) {
+      // one stroke, a gap, and a second one from the other side
+      flash.current.visible = !!strike && strike.t < 0.5 && !(strike.t > 0.16 && strike.t < 0.24)
+      if (strike) {
+        flash.current.position.set(ox + strike.x, oy, oz + strike.z)
+        flash.current.rotation.y = strike.yaw + (strike.t > 0.2 ? 2.4 : 0)
+        const k = 1 - Math.min(1, strike.t / 0.5) * 0.7
+        flash.current.scale.set(k, 1, k)
+      }
+    }
+    const way = game.props.find((p) => p.kind === 'home')
+    if (spiral.current) {
+      spiral.current.visible = !!way
+      if (way) {
+        spiral.current.position.set(ox + way.x, oy + 0.06, oz + way.z)
+        spiral.current.children.forEach((m, i) => {
+          const u = (way.t * 0.7 + i / 3) % 1
+          m.position.y = u * 1.9
+          m.scale.setScalar(1.05 - u * 0.55)
+          m.rotation.z = way.t * 5 + i
+        })
+      }
     }
     if (wall.current) {
       const w = game.wall
@@ -200,6 +251,14 @@ export function Props({ game }: { game: Game }) {
       <mesh ref={wall} visible={false}><planeGeometry args={[4.2, 4.2]} /><meshBasicMaterial map={hex} transparent depthWrite={false} side={THREE.DoubleSide} color={[0.6, 1.8, 2.4]} toneMapped={false} /></mesh>
       <mesh ref={ring} visible={false} rotation={[-PI / 2, 0, 0]}><ringGeometry args={[0.84, 1, 36]} /><meshBasicMaterial transparent depthWrite={false} color={[2.4, 1.3, 0.7]} toneMapped={false} /></mesh>
       <instancedMesh ref={suds} args={[undefined, undefined, SUDS]} visible={false} frustumCulled={false}><icosahedronGeometry args={[1, 2]} /><meshStandardMaterial color="#cfeeff" emissive="#6ab0ff" emissiveIntensity={0.25} transparent opacity={0.45} roughness={0.05} depthWrite={false} /></instancedMesh>
+      <mesh ref={flash} geometry={geo.bolt} visible={false}><meshBasicMaterial color={[1.6, 2.4, 3.6]} toneMapped={false} /></mesh>
+      <group ref={dark} visible={false}>
+        <mesh><icosahedronGeometry args={[0.55, 2]} /><meshBasicMaterial color="#05030a" /></mesh>
+        <mesh rotation={[-1.1, 0, 0]}><circleGeometry args={[1.35, 40]} /><meshBasicMaterial map={map} transparent depthWrite={false} side={THREE.DoubleSide} toneMapped={false} /></mesh>
+      </group>
+      <group ref={spiral} visible={false}>
+        {[0, 1, 2].map((i) => <mesh key={i} rotation={[-PI / 2, 0, 0]}><ringGeometry args={[0.72, 0.8, 20, 1, 0, PI * 1.6]} /><meshBasicMaterial transparent opacity={0.85} depthWrite={false} side={THREE.DoubleSide} color={[0.6, 1.7, 3]} toneMapped={false} /></mesh>)}
+      </group>
       <pointLight ref={lamp} color="#d8ff8a" distance={7} intensity={0} />
       <mesh ref={ripple} visible={false} rotation={[-PI / 2, 0, 0]}><ringGeometry args={[0.72, 0.8, 24]} /><meshBasicMaterial transparent depthWrite={false} color="#ffffff" /></mesh>
     </>

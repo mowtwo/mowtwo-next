@@ -10,7 +10,7 @@ import { AREAS, setCrew, STARS } from './areas/rules'
 import { CALLS, CLUES, COMBO_CLUES, known, PAIRS, RUSH, TRICKS } from './numbers'
 import { type Toss, OPEN, Shift, Tossed } from './Carrier'
 import { type Modes, nextShape, shapeOf, SHAPES } from './shapes'
-import { FOXES, foxFor, isPal, join as joinPals, PACK, palName, PALS, type Saddle, saddleOf } from './pals'
+import { foxFor, isPal, join as joinPals, PACK, palName, PALS, type Saddle, saddleOf } from './pals'
 import { PalsPanel } from './PalsPanel'
 import { DISHES, type FishId, hooked, sizeOf } from './fishing'
 import { Kitchen } from './Kitchen'
@@ -42,8 +42,8 @@ import SavePanel from './SavePanel'
 import { floorAt, Sfx } from './sfx'
 import Loading from './Loading'
 import { BagPanel, Pocket } from './Bag'
-import { Props } from './Held'
-import { DRAWS, drop as lose, GIFT, hold, type ItemId, ITEMS, make, take } from './items'
+import { Props, VOID } from './Held'
+import { DRAWS, drop as lose, GIFT, hold, type ItemId, ITEMS, make, take, PEACH, STILL, unpack } from './items'
 import './bag.css'
 import { tuneFor } from './tunes'
 import './base.css'
@@ -1026,6 +1026,19 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     setModes(next)
     tell({ life: game.life, sound: 'gold', say: { en: `${FORMS[form].name.en}: ${s.name.en}`, zh: `${FORMS[form].name.zh} · ${s.name.zh}` }, big: true })
   }, [game, form, modes, tell])
+  /** grown up, or small again */
+  const evolve = useCallback((where: 'altar' | 'card') => {
+    if (!pet) return
+    if (game.ride && grown.includes(pet)) {
+      if (game.up) return tell({ life: game.life, sound: 'miss', say: { en: 'Not up here! Land first', zh: '在天上可不行，先落地' } })
+      game.ride = 0
+    }
+    const up = !grown.includes(pet)
+    const kind = pet === 'fox' && up ? foxFor(where, game.form, air.hour) : fox
+    setWho((w) => ({ ...w, fox: kind, grown: up ? [...w.grown, pet] : w.grown.filter((p) => p !== pet) }))
+    const n = palName(pet, up ? [pet] : [], kind)
+    if (up && (pet === 'fox' || where === 'card')) tell({ life: game.life, sound: 'gold', say: pet === 'fox' ? { en: `It grew into: ${n.en}`, zh: `它长成了${n.zh}` } : { en: `${n.en} grew up!`, zh: `${n.zh}，进化！` }, big: true })
+  }, [game, pet, grown, fox, tell])
   /** the verb of whatever is in the hand */
   const wield = useCallback((id: ItemId) => {
     if (game.busy && !about) return
@@ -1063,6 +1076,37 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       const back = pet ? null : lastPet.current ?? pals[0]
       if (back === undefined) return say({ en: 'Empty. Make a friend in partner land first', zh: '球是空的，先去伙伴大陆交个朋友' }, 'miss')
       callPal(back)
+    } else if (id === 'bolt') {
+      put('bolt', 2.6)
+      say({ en: 'It found somebody. Luckily, nobody was standing there', zh: '劈中了！还好那儿没站人' }, 'boom')
+    } else if (id === 'peach') {
+      game.rush = Math.max(game.rush, PEACH)
+      say({ en: `One point better. Fast for ${PEACH} seconds`, zh: `回复一点体力，${PEACH} 秒跑得飞快` }, 'plant')
+    } else if (id === 'void') {
+      const n = game.props.filter((p) => p.kind === 'block').length
+      put('void', 2)
+      const here = game.area.id
+      window.setTimeout(() => void (game.area.id === here && (game.props = game.props.filter((p) => p.kind === 'void'))), VOID * 1000)
+      say(n ? { en: `The field is clear: ${n} brick${n > 1 ? 's' : ''} gone`, zh: `场地清空，吸走了 ${n} 块砖` } : { en: 'The field was empty. Now it is emptier', zh: '场上本来就是空的，现在更空了' }, 'rift')
+    } else if (id === 'stone') {
+      if (game.area.id === 'ship') return say({ en: 'You are home already', zh: '你已经在家了' }, 'miss')
+      if (game.up || game.swim) return say({ en: 'Both feet on the ground first', zh: '先双脚站稳了再用' }, 'miss')
+      if (game.props.some((p) => p.kind === 'home')) return
+      put('home', 0)
+      const from = [game.x, game.z, game.area.id] as const
+      say({ en: 'Going home. Do not move', zh: '正在回家，别动' }, 'whirr')
+      const wait = window.setInterval(() => {
+        const mark = game.props.find((p) => p.kind === 'home')
+        const still = !!mark && game.area.id === from[2] && Math.hypot(game.x - from[0], game.z - from[1]) < 0.12
+        if (still && mark.t < STILL) return
+        window.clearInterval(wait)
+        game.props = game.props.filter((p) => p !== mark)
+        if (still) go('ship')
+        else if (game.area.id === from[2]) say({ en: 'Interrupted. It is always the last second', zh: '被打断了。总是差最后一秒' }, 'miss')
+      }, 100)
+    } else if (id === 'blue') {
+      if (!pet) return say({ en: 'Nobody here to swipe it for', zh: '身边没有伙伴，刷给谁呢' }, 'miss')
+      evolve('card')
     } else if (id === 'disc') say(DRAWS[Math.floor(Math.random() * DRAWS.length)], 'pick')
     else if (id === 'fan') {
       if (game.area.id !== 'isle') return say({ en: 'No wind here to borrow. Try the island', zh: '这里没有风可借，去小岛上试试' }, 'miss')
@@ -1082,7 +1126,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       for (const i of [0, 1, 2]) window.setTimeout(() => sfx.ding('plant'), i * 260)
       say({ en: 'Knock, knock, knock. A bow', zh: '咚，咚，咚。鞠躬。' })
     }
-  }, [game, about, sfx, tell, go, give, pet, pals, callPal, toggleFly])
+  }, [game, about, sfx, tell, go, give, pet, pals, callPal, toggleFly, evolve])
   const flies = life.hands.includes('copter') || (!!form && !!shapeOf(form, modes).flies) || (mounted && !!saddle?.flies)
   // the wings are gone: come down
   useEffect(() => {
@@ -1215,22 +1259,20 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     }
     else if ('pet' in a) (pals.includes(a.pet) ? release : adopt)(a.pet)
     else if ('grow' in a) {
-      if (pet) {
-        const up = !grown.includes(pet)
-        const kind = pet === 'fox' && up ? foxFor(game.area.id === 'cards' ? 'card' : 'altar', game.form, air.hour) : fox
-        setWho((w) => ({ ...w, fox: kind, grown: up ? [...w.grown, pet] : w.grown.filter((p) => p !== pet) }))
-        if (pet === 'fox' && up) tell({ life: game.life, sound: 'gold', say: { en: `It grew into: ${FOXES[kind].en}`, zh: `它长成了${FOXES[kind].zh}` }, big: true })
-      }
+      if (pet) evolve(game.area.id === 'cards' ? 'card' : 'altar')
       else setTalk({ name: s.name, lines: a.grow, i: 0 })
     } else if ('say' in a) setTalk({ name: s.name, lines: a.say, i: 0, then: a.then })
-    else if ('draw' in a) setTalk({ name: s.name, lines: [a.draw[Math.floor(Math.random() * a.draw.length)]], i: 0 })
+    else if ('draw' in a && a.pack && unpack(game.life, 0)) {
+      game.close = null
+      give(unpack(game.life, Math.random())!)
+    } else if ('draw' in a) setTalk({ name: s.name, lines: [a.draw[Math.floor(Math.random() * a.draw.length)]], i: 0 })
     else if ('summon' in a && isPal(a.summon) && (pals.includes(a.summon) || called.includes(a.summon))) {
       const id = a.summon
       setCalled((c) => c.filter((x) => x !== id))
       ;(pals.includes(id) ? release : adopt)(id)
     } else if ('summon' in a) setCalled((c) => (c.includes(a.summon) ? c.filter((x) => x !== a.summon) : [...c, a.summon]))
     else setTalk({ name: s.name, lines: [{ en: 'This door leads out of the base.', zh: '从这扇门出去，就离开基地了。' }], i: 0, href: a.href })
-  }, [game, go, pet, pals, grown, fox, called, adopt, release, machine, sfx, tell, change, give])
+  }, [game, go, pet, pals, called, adopt, give, evolve, release, machine, sfx, tell, change])
   /** what happens when somebody picks up */
   const rich = useRef(false)
   const lastCall = useRef({ n: '', at: 0 })

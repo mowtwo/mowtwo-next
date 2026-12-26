@@ -187,7 +187,7 @@ const cards: AreaRules = {
     { id: 'swipe', x: 3.5, z: 4.75, r: 0.55, h: 2.9, name: { en: 'Swipe a card', zh: '刷一张卡' }, act: { grow: [{ en: 'The blue card needs somebody to land on. Bring a partner first.', zh: '蓝色卡片要刷在伙伴身上才有用，先带一只来。' }] } },
     say('hearth', -12.8, -4.55, 0.6, 2.4, { en: 'Tavern fireplace', zh: '酒馆壁炉' }, { en: 'Pull up a chair by the fire. The innkeeper has been saying that for years and still means it.', zh: '来炉火边坐坐吧。老板这句话说了很多年，每次都是真心的。' }, { en: 'Ten crystals by the door. Seven lit: exactly one short of the card in your hand.', zh: '门口摆着十颗水晶，亮了七颗，刚好比你手上那张牌少一费。' }),
     say('stone', -12.8, -1.0, 0.5, 2.4, { en: 'The swirling stone', zh: '旋涡石' }, { en: 'Hold it for ten seconds and it takes you home. Nobody has ever sat still that long.', zh: '握住它读条十秒，就能回家。可惜每次都有人在第九秒打断你。' }),
-    { id: 'pack', x: -11.6, z: 2.95, r: 0.5, h: 1.9, name: { en: 'Open a pack', zh: '开一包' }, act: { draw: [
+    { id: 'pack', x: -11.6, z: 2.95, r: 0.5, h: 1.9, name: { en: 'Open a pack', zh: '开一包' }, act: { pack: true, draw: [
       { en: 'Four commons and a rare. As it always was.', zh: '四张白卡，一张蓝卡。一切如常。' },
       { en: 'Orange light! …It is the one you already have.', zh: '橙光！……是你已经有的那张。' },
       { en: 'Purple. You have been told it is playable.', zh: '紫的。听说这张能玩。' },

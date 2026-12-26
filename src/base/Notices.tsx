@@ -24,7 +24,7 @@ export function useNotices(game: Game, ready: boolean) {
       setCount(wants(s))
       const at = game.area.id === 'farm'
       // in the middle of a match nobody wants to hear about cabbages: it is told afterwards
-      if (!document.hidden && !at && (game.busy || game.area.id === 'front' || game.area.drive)) return
+      if (!document.hidden && !at && (game.busy || game.war || game.area.drive)) return
       const say = heard(was.current, s)
       was.current = s
       if (document.hidden) {

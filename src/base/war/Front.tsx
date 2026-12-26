@@ -7,27 +7,30 @@ import type { Game } from '../game'
 import { Hero } from '../Hero'
 import { lookPast } from '../seethrough'
 import { Wrecker } from '../Wrecker'
-import { ball, block, bone, type G, prism, rock, torus, type V3 } from '../shape'
-import { BOXES, floorAt, HALF, reach } from './ground'
-import { type ArmId, armOf, ARMS_IDS, TINT, levelOf, type What } from './arms'
+import { ball, block, bone, hull, plate, prism, rock, torus, type G, type V3 } from '../shape'
+import type { Ground, P3 } from './ground'
+import { armOf, ARMS_IDS, TINT, levelOf, type What } from './arms'
 import { ARMOURY, GLASSES, GUNS, SWORD, WORN } from './guns'
 import { type Held, isArm, Weapon } from './Weapon'
-import { HEROES, type KitId, KITS } from './kits'
-import type { WarId } from './looks'
+import { HEROES } from './kits'
+import { SIDE, type WarId } from './looks'
 import type { Match } from './match'
-import { dirOf, eyeOf, glassy, gunOf, magOf, zoomOf } from './war'
+import { dirOf, eyeOf, glassy, gunOf, magOf, type Man as Body, POINT, zoomOf } from './war'
 
 /** The paint yard: what the match looks like from behind your own eyes. */
 const PI = Math.PI
 const { sin, cos, min, max } = Math
 const rnd = (i: number) => { const v = sin(i * 91.7 + 3.3) * 43758.5453; return v - Math.floor(v) }
 export const PAINT = ['#3a9aff', '#ff5a3a'] as const
+/** yours, or somebody else's: there may be more than two sides */
+const tint = (team: number) => min(1, team)
 const RGB: V3[] = [[0.5, 1.7, 3.4], [3.4, 1, 0.5]]
 
 /* ------------------------------------------------------------- the place */
-const place = (): G[] => {
+const place = (at: Ground): G[] => {
   const out: G[] = []
-  BOXES.forEach((b, i) => {
+  const wild = at.id === 'wild'
+  at.boxes.forEach((b, i) => {
     const { x, z, w, d, h } = b
     if (b.k === 'steel') {
       const c = x < 0 ? '#3f78a8' : '#c2683a'
@@ -49,6 +52,13 @@ const place = (): G[] => {
       const L = long ? w : d
       const n = Math.round(L / 0.55)
       for (let y = 0; y < 3; y++) for (let k = 0; k < n - (y % 2); k++) { const a = -L / 2 + (k + 0.5 + (y % 2) * 0.5) * (L / n); const t = (rnd(i * 50 + y * 9 + k) - 0.5) * 0.16; out.push(put(ball, ['#c4a878', '#b4976a', '#cdb488'][(k + y + i) % 3], long ? [x + a, 0.15 + y * 0.26, z] : [x, 0.15 + y * 0.26, z + a], long ? [0.33, 0.17, 0.34] : [0.34, 0.17, 0.33], [0, t, 0])) }
+    } else if (b.k === 'tree') {
+      const [t, g] = [rnd(i), ['#4f8a3c', '#5f9a44', '#3f7a3a'][i % 3]]
+      out.push(bone('#6a4a30', [x, 0, z], [x, 2.6, z], 0.26, 0.16))
+      if (i % 3) for (let k = 0; k < 3; k++) out.push(put(prism(0.12, 1.9 - k * 0.45, 1.5, 7), g, [x, 2.3 + k * 1 + t * 0.4, z], 1, [0, k + t * 3, 0]))
+      else for (let k = 0; k < 3; k++) out.push(put(rock, g, [x + cos(k * 2.1 + t) * 0.8, 3.2 + (k % 2) * 0.7, z + sin(k * 2.1 + t) * 0.8], [1.35, 1.1, 1.35], [t, k, 0]))
+    } else if (b.k === 'rock') {
+      out.push(put(rock, ['#8f9088', '#a09a8c'][i % 2], [x, h * 0.42, z], [w * 0.66, h * 0.66, d * 0.66], [0, rnd(i) * 3, 0]), put(rock, '#7c7d78', [x + w * 0.4, 0.15, z - d * 0.3], [w * 0.28, 0.34, d * 0.26]))
     } else if (b.k === 'wall') {
       out.push(put(block(w, h, d, 0.025), '#e4d2b0', [x, h / 2, z]), put(block(w + 0.05, 0.3, d + 0.05, 0.02), '#a8643c', [x, 0.15, z]), put(block(w + 0.08, 0.1, d + 0.08, 0.02), '#b89468', [x, h, z]))
       // where the plaster has come off
@@ -59,20 +69,39 @@ const place = (): G[] => {
     }
   })
   // round the outside: a wall of tyres and boards, lamps, a tower at each end
-  const [hx, hz] = HALF
+  const [hx, hz] = at.half
+  if (wild) {
+    // nothing round the outside but a fence, and hills after it
+    for (const s of [-1, 1]) for (let k = 0; k <= 28; k++) { const a = -hx + (k / 28) * hx * 2; out.push(bone('#7c5a3c', [a, 0, s * (hz + 0.2)], [a, 1.3, s * (hz + 0.2)], 0.08, 0.07), bone('#7c5a3c', [s * (hx + 0.2), 0, a], [s * (hx + 0.2), 1.3, a], 0.08, 0.07)) }
+    for (const s of [-1, 1]) for (const y of [0.5, 1.1]) out.push(put(block(hx * 2, 0.12, 0.06, 0.01), '#94704c', [0, y, s * (hz + 0.2)]), put(block(0.06, 0.12, hz * 2, 0.01), '#94704c', [s * (hx + 0.2), y, 0]))
+    for (let k = 0; k < 30; k++) { const a = (k / 30) * PI * 2; const r = hx * 1.5 + rnd(k) * 14; out.push(put(rock, ['#6f9a58', '#5f8a50', '#86a868'][k % 3], [cos(a) * r, -1, sin(a) * r], [13, 7 + rnd(k + 5) * 8, 13], [0, a, 0])) }
+    return out
+  }
   for (const s of [-1, 1]) {
     out.push(put(block(hx * 2 + 1.4, 2.6, 0.5, 0.05), '#8a7a62', [0, 1.3, s * (hz + 0.3)]), put(block(0.5, 2.6, hz * 2 + 0.6, 0.05), s < 0 ? '#4a6c8c' : '#a05a3c', [s * (hx + 0.3), 1.3, 0]))
     for (let k = 0; k < 13; k++) out.push(put(block(0.16, 2.9, 0.62, 0.03), '#5c5040', [-hx + (k / 12) * hx * 2, 1.45, s * (hz + 0.3)]))
     for (let k = 0; k < 9; k++) out.push(put(block(0.62, 2.9, 0.16, 0.03), s < 0 ? '#34506a' : '#7c4028', [s * (hx + 0.3), 1.45, -hz + (k / 8) * hz * 2]))
-    for (let k = 0; k < 10; k++) { const x = -hx + 1.4 + rnd(k + s * 20) * (hx * 2 - 2.8); if (Math.abs(x) < 1.5) continue; for (let y = 0; y < 1 + Math.floor(rnd(k * 3 + s) * 3); y++) out.push(put(torus(0.26, 0.11), '#26262c', [x, 0.12 + y * 0.22, s * (hz - 0.05)], 1, flat)) }
+    for (let k = 0; k < 10; k++) { const x = -hx + 1.4 + rnd(k + s * 20) * (hx * 2 - 2.8); if (Math.abs(x) < 1.5 || at.boxes.some((b) => Math.abs(b.x - x) < b.w / 2 + 0.6 && Math.abs(b.z - s * hz) < b.d / 2 + 0.6)) continue; for (let y = 0; y < 1 + Math.floor(rnd(k * 3 + s) * 3); y++) out.push(put(torus(0.26, 0.11), '#26262c', [x, 0.12 + y * 0.22, s * (hz - 0.05)], 1, flat)) }
     // the towers, out of reach
     const tx = s * (hx + 3.4)
     out.push(...[-1, 1].flatMap((a) => [-1, 1].map((b) => bone('#6a5a44', [tx + a * 1.2, 0, b * 1.2], [tx + a * 0.9, 5.4, b * 0.9], 0.11, 0.1))), put(block(2.7, 0.2, 2.7, 0.03), '#8a7454', [tx, 5.4, 0]), put(block(2.7, 0.8, 0.1, 0.02), '#8a7454', [tx, 5.9, 1.3]), put(block(2.7, 0.8, 0.1, 0.02), '#8a7454', [tx, 5.9, -1.3]), put(prism(0.2, 2.1, 0.9, 4), s < 0 ? '#3f78a8' : '#c2683a', [tx, 7.9, 0], 1, [0, PI / 4, 0]), ...[-1, 1].flatMap((a) => [-1, 1].map((b) => bone('#6a5a44', [tx + a * 1.1, 5.4, b * 1.1], [tx + a * 1.1, 7.5, b * 1.1], 0.06, 0.06))))
   }
   // hills and a town that is only fronts
-  for (let k = 0; k < 26; k++) { const a = (k / 26) * PI * 2; const r = 30 + rnd(k) * 9; const h = 3 + rnd(k + 5) * 6; out.push(put(k % 3 ? block(4 + rnd(k + 8) * 3, h, 3, 0.05) : rock, k % 3 ? ['#c8a884', '#b89478', '#d4b894'][k % 3] : '#a88a6a', [cos(a) * r * 1.15, k % 3 ? h / 2 : 0, sin(a) * r], k % 3 ? 1 : [7, 5, 7], [0, -a + PI / 2, 0])) }
+  for (let k = 0; k < 26; k++) { const a = (k / 26) * PI * 2; const r = hx * 1.67 + rnd(k) * 9; const h = 3 + rnd(k + 5) * 6; out.push(put(k % 3 ? block(4 + rnd(k + 8) * 3, h, 3, 0.05) : rock, k % 3 ? ['#c8a884', '#b89478', '#d4b894'][k % 3] : '#a88a6a', [cos(a) * r * 1.15, k % 3 ? h / 2 : 0, sin(a) * r], k % 3 ? 1 : [7, 5, 7], [0, -a + PI / 2, 0])) }
   return out
 }
+const meadow = (at: Ground) => painted(2048, 2048, (x) => {
+  const k = 1024 / at.half[0]
+  const p = (v: number) => 1024 + v * k
+  x.fillStyle = '#7fa65c'; x.fillRect(0, 0, 2048, 2048)
+  for (let i = 0; i < 1500; i++) { x.fillStyle = ['rgba(96,136,66,.22)', 'rgba(160,184,104,.2)', 'rgba(120,108,72,.12)'][i % 3]; x.beginPath(); x.ellipse(rnd(i) * 2048, rnd(i + 999) * 2048, 10 + rnd(i + 4) * 60, 8 + rnd(i + 6) * 34, rnd(i) * 3, 0, 7); x.fill() }
+  // trodden from door to door
+  const farms = at.packs.concat(at.starts.slice(0, 6))
+  x.strokeStyle = 'rgba(190,164,118,.75)'; x.lineWidth = 34; x.lineCap = 'round'; x.lineJoin = 'round'
+  for (const v of [-35, 0, 35]) { x.beginPath(); for (let i = 0; i <= 12; i++) { const a = -at.half[0] + (i / 12) * at.half[0] * 2; x.lineTo(p(a), p(v + 7 + sin(a * 0.12 + v) * 3)) } x.stroke(); x.beginPath(); for (let i = 0; i <= 12; i++) { const a = -at.half[0] + (i / 12) * at.half[0] * 2; x.lineTo(p(v + 7 + sin(a * 0.1 - v) * 3), p(a)) } x.stroke() }
+  x.fillStyle = 'rgba(196,170,126,.7)'
+  for (const [a, b] of farms) { x.beginPath(); x.ellipse(p(a), p(b), 150, 130, 0, 0, 7); x.fill() }
+})
 const ground = () => painted(1440, 1120, (x) => {
   x.fillStyle = '#c4aa84'; x.fillRect(0, 0, 1440, 1120)
   for (let i = 0; i < 900; i++) { x.fillStyle = ['rgba(150,122,88,.16)', 'rgba(230,212,176,.16)', 'rgba(120,98,74,.12)'][i % 3]; x.beginPath(); x.ellipse(rnd(i) * 1440, rnd(i + 999) * 1120, 8 + rnd(i + 4) * 46, 5 + rnd(i + 6) * 22, rnd(i) * 3, 0, 7); x.fill() }
@@ -86,68 +115,131 @@ const ground = () => painted(1440, 1120, (x) => {
   x.globalAlpha = 1
 })
 const heaven = () => painted(16, 256, (x) => { const g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, '#4f8fd0'); g.addColorStop(0.36, '#a4cbe6'); g.addColorStop(0.5, '#f4dcb4'); g.addColorStop(1, '#d8b88c'); x.fillStyle = g; x.fillRect(0, 0, 16, 256) })
-function Yard() {
-  const [map, sky] = useMemo(() => [ground(), heaven()], [])
+function Yard({ at }: { at: Ground }) {
+  const [map, sky] = useMemo(() => [at.id === 'wild' ? meadow(at) : ground(), heaven()], [at])
+  const big = at.half[0] * 3.9
   return (
     <>
-      <mesh><sphereGeometry args={[70, 24, 16]} /><meshBasicMaterial map={sky} side={THREE.BackSide} toneMapped={false} fog={false} /></mesh>
-      <mesh rotation={flat} position={[0, -0.02, 0]}><circleGeometry args={[60, 32]} /><meshLambertMaterial color="#b89a74" /></mesh>
-      <mesh rotation={flat} receiveShadow><planeGeometry args={[HALF[0] * 2, HALF[1] * 2]} /><meshStandardMaterial map={map} roughness={0.95} /></mesh>
-      <Solid rough={0.85} build={place} />
+      <mesh><sphereGeometry args={[big, 24, 16]} /><meshBasicMaterial map={sky} side={THREE.BackSide} toneMapped={false} fog={false} /></mesh>
+      <mesh rotation={flat} position={[0, -0.02, 0]}><circleGeometry args={[big * 0.86, 32]} /><meshLambertMaterial color={at.id === 'wild' ? '#789c58' : '#b89a74'} /></mesh>
+      <mesh rotation={flat} receiveShadow><planeGeometry args={[at.half[0] * 2, at.half[1] * 2]} /><meshStandardMaterial map={map} roughness={0.95} /></mesh>
+      <Solid rough={0.85} build={() => place(at)} />
     </>
   )
 }
 
 /* ------------------------------------------------------------- the people */
-/** nobody but you is ever in the ball */
-const BODIES = (Object.keys(KITS) as KitId[]).filter((k): k is Exclude<KitId, 'ball'> => k !== 'ball')
-/** one of the other seven, in whichever of the seven bodies they have on */
-function Man({ match, n }: { match: Match; n: number }) {
-  const refs = useRef<Partial<Record<KitId, THREE.Group | null>>>({})
-  const carried = useRef<Partial<Record<KitId, THREE.Group | null>>>({})
-  const arms = useRef<Partial<Record<ArmId, THREE.Group | null>>>({})
-  const sign = useRef<THREE.Mesh>(null)
-  const shield = useRef<THREE.Mesh>(null)
-  const side = match.war.men[n].team
+/** a strap round the chest and a pack on the back in the colour of their side: the rest of them is whoever they are */
+const badge = (c: string): G[] => [put(block(0.36, 0.34, 0.16, 0.04), c, [0, 0.7, -0.27]), put(block(0.3, 0.1, 0.05, 0.015), '#23262e', [0, 0.62, -0.36]), ...[-1, 1].flatMap((k) => [put(block(0.16, 0.09, 0.24, 0.03), c, [k * 0.29, 0.86, 0]), put(block(0.07, 0.34, 0.04, 0.01), c, [k * 0.17, 0.72, 0.21])])]
+/** what they have in their hands: only that one is ever built */
+function Holds({ of }: { of: () => Body }) {
+  const now = (): Held => { const m = of(); return m.kit === 'trooper' ? m.bag[m.slot] ?? 'fist' : m.kit }
+  const [id, set] = useState<Held>(now)
+  useFrame(() => { const k = now(); if (k !== id) set(k) })
+  return <Weapon kit={id} bare />
+}
+/** what they come down under: whatever was lying about at home */
+const chutes: ((c: string) => G[])[] = [
+  // half a watermelon
+  () => [put(prism(0.3, 1.5, 0.75, 10), '#3f9a4a', [0, 0.38, 0]), put(prism(1.36, 1.5, 0.06, 10), '#f4f0d8', [0, -0.02, 0]), put(prism(1.24, 1.24, 0.03, 10), '#e8483f', [0, -0.05, 0]), ...Array.from({ length: 5 }, (_, i) => put(block(0.12, 0.02, 0.1), '#2a1e1e', [cos(i * 1.257) * 0.7, -0.08, sin(i * 1.257) * 0.7]))],
+  // a fried egg
+  () => [put(prism(1.2, 1.5, 0.14, 9), '#fbf7ee', [0, 0.2, 0]), put(prism(0.7, 0.9, 0.14, 7), '#fbf7ee', [0.9, 0.18, 0.5]), put(rock, '#ffb62a', [0, 0.32, 0], [0.58, 0.34, 0.58])],
+  // red shorts, for luck
+  () => [put(block(2, 0.7, 1.1, 0.25), '#d8322e', [0, 0.5, 0]), ...[-1, 1].map((s) => put(block(0.9, 0.7, 1.04, 0.16), '#d8322e', [s * 0.6, 0, 0], 1, [0, 0, s * 0.22])), put(block(2.05, 0.16, 1.15, 0.05), '#ffd23a', [0, 0.84, 0]), put(block(0.4, 0.4, 0.05, 0.02), '#ffd23a', [0, 0.45, 0.56], 1, [0, 0, PI / 4])],
+  // an umbrella in their own colour
+  (c) => [put(prism(0.06, 1.5, 0.7, 8), c, [0, 0.36, 0]), put(prism(0.03, 0.03, 1.5, 5), '#4a3a2a', [0, -0.3, 0]), put(prism(0.02, 0.05, 0.24, 5), '#4a3a2a', [0, 0.78, 0])],
+]
+const lines = (): G[] => [-1, 1].flatMap((a) => [-1, 1].map((b) => bone('#e8e4d8', [a * 0.16, -1.5, b * 0.1], [a * 0.95, -0.05, b * 0.8], 0.012, 0.012)))
+const pod = (c: string): G[] => [put(prism(0.5, 0.72, 0.5, 8), '#3a4254', [0, 0.1, 0]), put(prism(0.72, 0.62, 1.5, 8), '#4a5468', [0, 1.1, 0]), put(prism(0.3, 0.6, 0.5, 8), c, [0, 2.08, 0]), ...[0, 1, 2, 3].map((i) => put(block(0.1, 1.1, 0.5, 0.03), c, [cos(i * PI / 2) * 0.76, 1.5, sin(i * PI / 2) * 0.76], 1, [0, -i * PI / 2, 0]))]
+/** the ship itself: somebody has taught a pirate boat to fly and nobody has asked how */
+const vessel = (): G[] => [
+  put(hull([[1.7, 0.5, 3], [1.7, 0.5, -3.2], [1.2, -0.7, 2.2], [1.2, -0.7, -2.8], [0.2, -1.1, 0], [0.12, 0.5, 5.2], [0.1, -0.4, 4.2]]), '#8a5a34'), put(block(3.1, 0.08, 6), '#c89a60', [0, 0.52, -0.1]),
+  ...[-1, 1].flatMap((s) => [put(block(0.1, 0.12, 6.2), '#6a4024', [s * 1.68, 1.02, -0.1]), ...Array.from({ length: 6 }, (_, i) => put(block(0.09, 0.5, 0.09), '#6a4024', [s * 1.68, 0.76, -3 + i * 1.18])), put(plate([[0, 0], [2.6, 0.5], [2.1, 1.1], [1.2, 0.8], [0.4, 1.2]], 0.08), '#a878e8', [s * 1.7, 0.1, -0.4], [s, 1, 1], [0, 0, 0])]),
+  put(block(3.2, 1.1, 1.2, 0.06), '#7a4c2a', [0, 1, -3.2]), put(block(3.4, 0.14, 1.4, 0.03), '#c89a60', [0, 1.6, -3.2]), put(torus(0.42, 0.06), '#ffd23a', [0, 2.1, -2.8]),
+  // a broom for a mast, bristles up, and a sail made of somebody's blanket
+  put(prism(0.09, 0.12, 5, 7), '#a8783c', [0, 3, 0.4]), put(prism(0.55, 0.16, 1.3, 9), '#e0b04a', [0, 6, 0.4]), put(prism(0.2, 0.2, 0.14, 9), '#d8322e', [0, 5.4, 0.4]),
+  put(hull([[1.7, 5, 0.5], [2, 1.9, 0.6], [1.7, 3.4, 1.35], [1.65, 5, 0.42], [1.95, 1.9, 0.52]]), '#f4ecd8'), put(rock, '#7a5ad8', [0, 3.5, 1.42], [0.5, 0.5, 0.06]), put(block(3.8, 0.1, 0.1), '#8a5a34', [0, 5, 0.42]),
+]
+function Arrivals({ match }: { match: Match }) {
+  const w = match.war
+  const boat = useRef<THREE.Group>(null)
+  const over = useRef<(THREE.Group | null)[]>([])
+  const birds = useRef<(THREE.Group | null)[]>([])
+  const { enter } = w.mode
+  const reel = useMemo(() => new THREE.CylinderGeometry(0.02, 0.02, 1, 5).translate(0, 0.5, 0), [])
   useFrame(() => {
-    const m = match.war.men[n]
-    const me = match.war.me
-    const gone = m.dead > 0 && m.dead < 1.2
-    for (const k of BODIES) { const g = refs.current[k]; if (g) g.visible = m.kit === k && !gone; const c = carried.current[k]; if (c && k !== m.kit) c.visible = false }
-    const holds = m.bag[m.slot] ?? 'rifle'
-    for (const k of ARMS_IDS) { const a = arms.current[k]; if (a) a.visible = k === holds }
-    const g = carried.current[m.kit]
-    if (g) { g.visible = !m.dead; g.position.set(m.x, m.y + 0.86, m.z); g.rotation.set(-m.pitch, m.yaw, 0, 'YXZ'); if (gunOf(m).melee) g.rotation.x -= m.shot < 0.4 ? 1.2 * (1 - m.shot / 0.4) * -1 + 0.9 : 0 }
+    const s = w.ship
+    if (boat.current) { boat.current.visible = !!s; if (s) { boat.current.position.set(s.x, s.y + sin(w.t * 1.1) * 0.04, s.z); boat.current.rotation.y = s.yaw } }
+    w.men.forEach((m, i) => {
+      const g = over.current[i]
+      if (!g) return
+      g.visible = m.sky === 'chute' || m.sky === 'pod' || m.sky === 'rope'
+      if (!g.visible) return
+      // your own pod you see from inside, which is to say not at all
+      if (m.sky === 'pod' && !i) g.visible = false
+      g.position.set(m.x, m.y + (m.sky === 'chute' ? 3 : 0), m.z)
+      g.rotation.set(m.sky === 'chute' ? m.vz * 0.02 : 0, m.sky === 'chute' ? m.yaw : i, m.sky === 'chute' ? -m.vx * 0.02 + sin(w.t * 1.7 + i) * 0.05 : 0)
+      if (m.sky === 'rope') g.scale.set(1, max(0.1, 11 - m.y), 1)
+    })
+    birds.current.forEach((g, s) => { if (!g) return; const up = max(0, w.t - 5); g.visible = w.t < 12; g.position.set((s ? 1 : -1) * (w.at.half[0] - 1.4) + (s ? 1 : -1) * up * up * 0.6, 11.4 + up * 1.4, 0); g.rotation.set(0, 0, sin(w.t * 1.4 + s) * 0.03) })
+  })
+  return (
+    <>
+      {enter === 'ship' && <group ref={boat}><Solid rough={0.8} build={vessel} /><Lit color={[1.5, 0.7, 3]} build={() => [...[-1, 1].flatMap((s) => [put(rock, '#fff', [s * 0.9, -0.5, -3.5], [0.3, 0.3, 0.9]), put(rock, '#fff', [s * 1.72, 0.3, 2.2], [0.05, 0.16, 0.16]), put(rock, '#fff', [s * 1.72, 0.3, 0.6], [0.05, 0.12, 0.12])]), put(torus(1.1, 0.04), '#fff', [0, -1.5, 0], 1, flat), put(torus(0.7, 0.03), '#fff', [0, -1.9, 0], 1, flat)]} /></group>}
+      {w.men.map((m, i) => <group key={i} ref={(o) => void (over.current[i] = o)} visible={false}>{enter === 'ship' ? <Solid rough={0.75} build={() => [...chutes[i % 4](['#7a5ad8', '#3a9aff', '#ff8a3a'][i % 3]), ...lines()]} /> : enter === 'pod' ? <Solid rough={0.5} metal={0.2} build={() => pod(SIDE[tint(m.team)])} /> : <mesh geometry={reel}><meshBasicMaterial color="#2a2a2a" /></mesh>}</group>)}
+      {enter === 'rope' && [0, 1].map((s) => <group key={s} ref={(o) => void (birds.current[s] = o)}><Solid rough={0.6} build={() => [put(hull([[0.9, 0.6, 2], [0.9, 0.6, -2], [0.7, -0.6, 1.8], [0.7, -0.6, -2], [0.3, 0.2, 3], [0.5, 1.1, 0.6], [0.5, 1.1, -1.6]]), s ? '#8a4a3a' : '#3a5a8a'), put(block(0.3, 0.4, 3.4, 0.08), s ? '#8a4a3a' : '#3a5a8a', [0, 0.4, -3.4]), put(block(0.1, 1.2, 0.7, 0.04), '#3a4254', [0, 0.9, -5]), put(prism(0.1, 0.14, 0.5, 6), '#3a4254', [0, 1.3, -0.3]), ...[-4.8, -2.4, 0, 2.4, 4.8].map((z) => put(block(0.2, 0.1, 2.4), '#2a303c', [0, -0.68, z]))]} /><Turner /></group>)}
+    </>
+  )
+}
+/** blades, and not too fast to look at */
+function Turner() {
+  const g = useRef<THREE.Group>(null)
+  useFrame((_, dt) => { if (g.current) g.current.rotation.y += dt * 9 })
+  return <group ref={g} position={[0, 1.6, -0.3]}><mesh><boxGeometry args={[8, 0.05, 0.28]} /><meshStandardMaterial color="#2a303c" /></mesh><mesh rotation={[0, PI / 2, 0]}><boxGeometry args={[8, 0.05, 0.28]} /><meshStandardMaterial color="#2a303c" /></mesh></group>
+}
+const s0 = (match: Match, n: number) => sin(match.war.t * 3 + n)
+function Man({ match, n }: { match: Match; n: number }) {
+  const [body, carried, pack, sign, shield] = [useRef<THREE.Group>(null), useRef<THREE.Group>(null), useRef<THREE.Group>(null), useRef<THREE.Mesh>(null), useRef<THREE.Mesh>(null)]
+  const { team, face } = match.war.men[n]
+  const side = tint(team)
+  useFrame(() => {
+    const w = match.war
+    const m = w.men[n]
+    // there for a moment, then gone; and nobody draws what is far behind the trees
+    const gone = (m.dead > 0 && w.t - m.fell > 2.4) || Math.hypot(m.x - w.me.x, m.z - w.me.z) > 75 || m.sky === 'pod'
+    if (body.current) body.current.visible = !gone
+    const g = carried.current
+    if (g) { g.visible = !m.dead && !gone && !m.sky; g.position.set(m.x - cos(m.yaw) * m.side, m.y + 0.86 - 0.34 * m.low, m.z + sin(m.yaw) * m.side); g.rotation.set(-m.pitch, m.yaw, 0, 'YXZ'); if (gunOf(m).melee) g.rotation.x -= m.shot < 0.4 ? 1.2 * (1 - m.shot / 0.4) * -1 + 0.9 : 0 }
+    if (pack.current) { pack.current.visible = !m.dead && !gone; pack.current.position.set(m.x, m.y - 0.3 * m.low, m.z); pack.current.rotation.set(0, m.yaw, 0) }
     if (sign.current) {
-      // friends always have a mark over them; the others only when you have the glasses on
-      const seen = side === 0 || (me.kit === 'scope' && me.on > 0)
+      // friends always have a mark over them; the others only when you have the glasses on, or a plane up
+      const seen = team === 0 || (w.me.kit === 'scope' && w.me.on > 0) || w.scout[0] > w.t
       sign.current.visible = seen && !m.dead
-      sign.current.position.set(m.x, m.y + 1.95 + sin(match.war.t * 3 + n) * 0.03, m.z)
-      sign.current.rotation.y = match.war.t * 2
+      sign.current.position.set(m.x, m.y + 1.95 + sin(w.t * 3 + n) * 0.03, m.z)
+      sign.current.rotation.y = w.t * 2
     }
     if (shield.current) { shield.current.visible = m.up && !m.dead; shield.current.position.set(m.x + sin(m.yaw) * 0.95, m.y + 1, m.z + cos(m.yaw) * 0.95); shield.current.rotation.y = m.yaw; (shield.current.material as THREE.MeshBasicMaterial).opacity = 0.16 + 0.22 * max(0, m.shield / 450) }
   })
   return (
     <>
-      {BODIES.map((kit) => (
-        <group key={kit}>
-          <group ref={(o) => void (refs.current[kit] = o)} visible={false}>
-            <Hero id={`war-${kit}-${side}` as WarId} pose={(g, t) => {
-              const m = match.war.men[n]
-              g.position.set(m.x, m.y, m.z)
-              g.rotation.set(0, m.yaw, 0)
-              if (m.dead) { const k = min(1, (3.6 - m.dead) * 3); return { pace: 0, frame: { y: 0.1 * k, lean: -1.5 * k, arms: [[-2.6, 0.7], [-2.2, 0.9]], legs: [[0.2, 0.2], [-0.2, 0.25]] } } }
-              if (m.stun) return { pace: 0, frame: { y: 0.05, lean: -1.1, arms: [[-2, 0.8], [-2, 0.8]], legs: [[0.5, 0.2], [0.2, 0.2]] } }
-              const s = sin(match.war.t * 9.5 + n) * min(1, m.pace)
-              const up = m.ground ? 0 : 0.5
-              const lift = -1.42 - m.pitch
-              const swing = gunOf(m).melee || (m.kit === 'blade' && m.on) ? (m.shot < 0.35 ? -2.4 + (m.shot / 0.35) * 2 : -0.9) : lift + max(0, 0.1 - m.shot) * -2
-              return { pace: 0, frame: { y: Math.abs(s) * 0.04, lean: 0.1 * min(1, m.pace) + (m.dash ? 0.5 : 0), turn: 0.12, arms: [[swing, 0.02], [swing + 0.08, -0.38]], legs: [[s * 0.8 - up, 0], [-s * 0.8 + up, 0]], head: [-m.pitch * 0.7, -0.1], ...(t < 0 && { roll: 0 }) } }
-            }} />
-          </group>
-          <group ref={(o) => void (carried.current[kit] = o)} visible={false}><group position={[-0.12, 0, 0.42]} scale={1.25}>{kit === 'trooper' ? ARMS_IDS.map((a) => <group key={a} ref={(o) => void (arms.current[a] = o)} visible={false}><Weapon kit={a} bare /></group>) : <Weapon kit={kit} />}</group></group>
-        </group>
-      ))}
+      <group ref={body}>
+        <Hero id={face} pose={(g, t) => {
+          const m = match.war.men[n]
+          g.position.set(m.x, m.y - 0.3 * m.low, m.z)
+          g.rotation.set(0, m.yaw, 0)
+          if (m.dead) { const k = min(1, (match.war.t - m.fell) * 3); return { pace: 0, frame: { y: 0.1 * k, lean: -1.5 * k, arms: [[-2.6, 0.7], [-2.2, 0.9]], legs: [[0.2, 0.2], [-0.2, 0.25]] } } }
+          if (m.sky === 'fall') return { pace: 0, frame: { lean: 1.35, arms: [[-2.3, 0.9], [-2.3, 0.9]], legs: [[0.4 + s0(match, n) * 0.1, 0.25], [0.4 - s0(match, n) * 0.1, 0.25]] } }
+          if (m.sky === 'chute' || m.sky === 'rope') return { pace: 0, frame: { arms: [[-2.9, 0.12], [-2.9, 0.12]], legs: [[-0.3 + s0(match, n) * 0.2, 0], [0.2 - s0(match, n) * 0.2, 0]] } }
+          if (m.stun) return { pace: 0, frame: { y: 0.05, lean: -1.1, arms: [[-2, 0.8], [-2, 0.8]], legs: [[0.5, 0.2], [0.2, 0.2]] } }
+          const s = sin(match.war.t * 9.5 + n) * min(1, m.pace)
+          const up = m.ground ? 0 : 0.5
+          const swing = gunOf(m).melee || (m.kit === 'blade' && m.on) ? (m.shot < 0.35 ? -2.4 + (m.shot / 0.35) * 2 : -0.9) : -1.42 - m.pitch + max(0, 0.1 - m.shot) * -2
+          const knee = m.low
+          return { pace: 0, frame: { y: Math.abs(s) * 0.04, lean: 0.1 * min(1, m.pace) + (m.dash ? 0.5 : 0), turn: 0.12, arms: [[swing, 0.02], [swing + 0.08, -0.38]], legs: [[s * 0.8 - up - knee * 1.1, 0], [-s * 0.8 + up + knee * 0.9, 0]], head: [-m.pitch * 0.7, -0.1], roll: m.side * -0.7, ...(t < 0 && { roll: 0 }) } }
+        }} />
+      </group>
+      <group ref={pack}><Solid rough={0.6} build={() => badge(SIDE[side])} /></group>
+      <group ref={carried} visible={false}><group position={[-0.12, 0, 0.42]} scale={1.25}><Holds of={() => match.war.men[n]} /></group></group>
       <mesh ref={sign} geometry={rock} scale={[0.07, 0.11, 0.07]} renderOrder={20}><meshBasicMaterial color={PAINT[side]} depthTest={false} transparent toneMapped={false} /></mesh>
       <mesh ref={shield} visible={false}><boxGeometry args={[2.5, 2, 0.05]} /><meshBasicMaterial color={side ? '#ff9a6a' : '#7ac8ff'} transparent opacity={0.3} depthWrite={false} side={THREE.DoubleSide} toneMapped={false} /></mesh>
     </>
@@ -172,7 +264,7 @@ function Air({ match }: { match: Match }) {
     for (const n of match.drawn) {
       if (n.k === 'shot') {
         const by = w.men[n.by]
-        const side = by.team
+        const side = tint(by.team)
         const a = new THREE.Vector3(n.from.x, n.from.y - 0.12, n.from.z)
         const b = new THREE.Vector3(n.to.x, n.to.y, n.to.z)
         // out of the barrel, not out of the eye
@@ -182,12 +274,12 @@ function Air({ match }: { match: Match }) {
         if (s.trails.length > TRAILS) s.trails.shift()
         splash(b.x, b.y, b.z, side, 4, 2.4)
         // and it stays on the ground where it lands
-        if (n.to.y < 0.06 || Math.abs(n.to.y - floorAt(n.to.x, n.to.z, n.to.y + 0.05)) < 0.03) { d.position.set(n.to.x, n.to.y + 0.012, n.to.z); d.rotation.set(-PI / 2, 0, Math.random() * 6); d.scale.setScalar(0.07 + Math.random() * 0.1); d.updateMatrix(); spots.current.setMatrixAt(s.spot % SPOTS, d.matrix); spots.current.setColorAt(s.spot++ % SPOTS, s.paint[side]); spots.current.count = min(SPOTS, s.spot); spots.current.instanceMatrix.needsUpdate = true; if (spots.current.instanceColor) spots.current.instanceColor.needsUpdate = true }
+        if (n.to.y < 0.06 || Math.abs(n.to.y - w.at.floorAt(n.to.x, n.to.z, n.to.y + 0.05)) < 0.03) { d.position.set(n.to.x, n.to.y + 0.012, n.to.z); d.rotation.set(-PI / 2, 0, Math.random() * 6); d.scale.setScalar(0.07 + Math.random() * 0.1); d.updateMatrix(); spots.current.setMatrixAt(s.spot % SPOTS, d.matrix); spots.current.setColorAt(s.spot++ % SPOTS, s.paint[side]); spots.current.count = min(SPOTS, s.spot); spots.current.instanceMatrix.needsUpdate = true; if (spots.current.instanceColor) spots.current.instanceColor.needsUpdate = true }
       }
-      if (n.k === 'boom') { const side = w.men[n.by].team; s.booms.push({ p: [n.at.x, n.at.y, n.at.z], r: n.r, t: 0, side }); if (s.booms.length > BOOMS) s.booms.shift(); splash(n.at.x, n.at.y + 0.2, n.at.z, side, 22, 8) }
-      if (n.k === 'clink') splash(n.at.x, n.at.y, n.at.z, w.me.team, 5, 3)
-      if (n.k === 'down') { const m = w.men[n.who]; splash(m.x, m.y + 0.9, m.z, w.men[n.by].team, 26, 6) }
-      if (n.k === 'blink' || n.k === 'rewind') { const m = w.men[n.by]; splash(m.x, m.y + 0.8, m.z, m.team, 14, 4) }
+      if (n.k === 'boom') { const side = tint(w.men[n.by].team); s.booms.push({ p: [n.at.x, n.at.y, n.at.z], r: n.r, t: 0, side }); if (s.booms.length > BOOMS) s.booms.shift(); splash(n.at.x, n.at.y + 0.2, n.at.z, side, 22, 8) }
+      if (n.k === 'clink') splash(n.at.x, n.at.y, n.at.z, tint(w.me.team), 5, 3)
+      if (n.k === 'down') { const m = w.men[n.who]; splash(m.x, m.y + 0.9, m.z, tint(w.men[n.by].team), 26, 6) }
+      if (n.k === 'blink' || n.k === 'rewind') { const m = w.men[n.by]; splash(m.x, m.y + 0.8, m.z, tint(m.team), 14, 4) }
     }
     match.drawn.length = 0
     // --- straight ones: a streak that runs from one end to the other
@@ -253,15 +345,15 @@ function Pickups({ match }: { match: Match }) {
 /** one thing lying there: turning, a little off the ground, with a ring under it in the colour of how good it is */
 const lying = (w: What): G[] => (w === 'mag' ? WORN.mag() : w === 'dot' ? [...GLASSES.dot.body, ...GLASSES.dot.lit.map((q) => put(q, '#ff4a3a'))].map((q) => q.clone().translate(0, 0, -0.14).scale(4, 4, 4)) : w === 'four' ? GLASSES.four.body.map((q) => q.clone().translate(0, 0, -0.13).scale(3, 3, 3)) : w.startsWith('helm') ? WORN.helm(TINT[levelOf(w)]) : WORN.vest(TINT[levelOf(w)]))
 const ringOf = (w: What) => { const a = armOf(w); return a === 'bolt' || levelOf(w) === 3 ? '#ffb02a' : a === 'lmg' || a === 'dmr' || w === 'four' || levelOf(w) === 2 ? '#5aa8ff' : '#f4f6fa' }
-function Lying({ what, x, y, z, n }: { what: What; x: number; y: number; z: number; n: number }) {
+function Lying({ what, x, y, z, n, me }: { what: What; x: number; y: number; z: number; n: number; me: P3 }) {
   const a = armOf(what)
   return (
-    <group position={[x, y, z]}>
+    <Spin f={(g) => { g.position.set(x, y, z); g.visible = Math.hypot(me.x - x, me.z - z) < 32 }}>
       <mesh rotation={flat} position={[0, 0.03, 0]}><ringGeometry args={[0.42, 0.47, 24]} /><meshBasicMaterial color={ringOf(what)} transparent opacity={0.8} depthWrite={false} toneMapped={false} /></mesh>
       <Spin f={(g, t) => { g.position.y = 0.42 + sin(t * 2.2 + n) * 0.05; g.rotation.y = t * 1.1 + n }}>
         {a ? <group rotation={[0, 0, a === 'pan' ? 0 : 0.25]} scale={1.25}><group position={[0, 0.05, a === 'pan' ? 0 : -0.25]}><Weapon kit={a} bare /></group></group> : <Solid rough={0.5} build={() => lying(what)} />}
       </Spin>
-    </group>
+    </Spin>
   )
 }
 function Things({ match }: { match: Match }) {
@@ -281,7 +373,7 @@ function Things({ match }: { match: Match }) {
   })
   return (
     <>
-      {match.war.loot.map((q) => <Lying key={q.n} what={q.what} x={q.x} y={q.y} z={q.z} n={q.n} />)}
+      {match.war.loot.map((q) => <Lying key={q.n} what={q.what} x={q.x} y={q.y} z={q.z} n={q.n} me={match.war.me} />)}
       <group ref={crate} visible={false}>
         <Solid rough={0.7} build={() => [put(block(0.9, 0.7, 0.9, 0.04), '#c8402e', [0, 0.36, 0]), put(block(0.94, 0.1, 0.94, 0.02), '#3a6ac8', [0, 0.66, 0]), ...[-0.3, 0.3].flatMap((x) => [put(block(0.08, 0.72, 0.94, 0.01), '#f0d8a8', [x, 0.36, 0])])]} />
         <group ref={silk}><Solid rough={0.9} build={() => [...Array.from({ length: 8 }, (_, i) => { const [a, b] = [(i / 8) * PI * 2, ((i + 1) / 8) * PI * 2]; const tri = new THREE.BufferGeometry(); const p = (q: number, r: number, y: number) => [cos(q) * r, y, sin(q) * r]; tri.setAttribute('position', new THREE.Float32BufferAttribute([...p(a, 1.5, 2.6), ...p(b, 1.5, 2.6), ...p(b, 0.9, 3.3), ...p(a, 1.5, 2.6), ...p(b, 0.9, 3.3), ...p(a, 0.9, 3.3), ...p(a, 0.9, 3.3), ...p(b, 0.9, 3.3), 0, 3.55, 0], 3)); tri.computeVertexNormals(); return put(tri, i % 2 ? '#f4f0e4' : '#e8503a') }), ...[0, 1, 2, 3].map((i) => bone('#e8e0c8', [cos(i * PI / 2 + 0.8) * 0.5, 0.7, sin(i * PI / 2 + 0.8) * 0.5], [cos(i * PI / 2 + 0.8) * 1.4, 2.65, sin(i * PI / 2 + 0.8) * 1.4], 0.01, 0.01))]} /></group>
@@ -324,9 +416,16 @@ function Mine({ match, game }: { match: Match; game: Game }) {
       cam.position.lerp(v.at.set(m.x - sin(m.yaw) * 2.4, m.y + 2.7, m.z - cos(m.yaw) * 2.4), 1 - Math.exp(-dt * 4))
       cam.lookAt(by.n ? by.x : m.x, by.n ? by.y + 1 : m.y, by.n ? by.z : m.z)
       v.fov += (62 - v.fov) * near
+    } else if (m.sky === 'ride' && w.ship) {
+      // round the outside of the ship: you are looking for somewhere to live
+      const s = w.ship
+      cam.position.set(s.x - f.x * 13, s.y + 3.4 - f.y * 13, s.z - f.z * 13)
+      cam.up.set(0, 1, 0)
+      cam.lookAt(s.x, s.y + 1.4, s.z)
+      v.fov += (66 - v.fov) * near
     } else if (m.roll) {
       // from behind and above: there is nothing to see from inside a ball
-      const back = max(0.8, min(4.6, reach(e.x, e.y + 0.5, e.z, -f.x, 0.22, -f.z, 5) - 0.3))
+      const back = max(0.8, min(4.6, w.at.reach(e.x, e.y + 0.5, e.z, -f.x, 0.22, -f.z, 5) - 0.3))
       cam.position.lerp(v.at.set(e.x - f.x * back, e.y + 0.6 + back * 0.24 - f.y * 1.6, e.z - f.z * back), 1 - Math.exp(-dt * 16))
       cam.up.set(0, 1, 0)
       cam.lookAt(e.x + f.x * 7, e.y + f.y * 7 + 0.2, e.z + f.z * 7)
@@ -336,11 +435,11 @@ function Mine({ match, game }: { match: Match; game: Game }) {
       cam.position.copy(v.eye)
       cam.up.set(0, 1, 0)
       cam.lookAt(v.eye.x + f.x, v.eye.y + f.y, v.eye.z + f.z)
-      cam.rotateZ((Math.random() - 0.5) * 0.02 * match.ouch)
-      const base = (slim ? 78 : 62) + (m.will.run && m.pace > 1 ? 5 : 0) + (m.dash ? 9 : 0)
+      cam.rotateZ((Math.random() - 0.5) * 0.02 * match.ouch - m.side * 0.3)
+      const base = (slim ? 78 : 62) + (m.will.run && m.pace > 1 ? 5 : 0) + (m.dash ? 9 : 0) + (m.sky === 'fall' ? 12 : 0)
       v.fov += (base + (zoomOf(m) * (slim ? 1.2 : 1) - base) * (kit.gun.melee ? 0 : m.aim) - v.fov) * (1 - Math.exp(-dt * 26))
     }
-    cam.fov = v.fov; cam.near = 0.03; cam.far = 120
+    cam.fov = v.fov; cam.near = 0.03; cam.far = w.at.half[0] * 4 + 110
     cam.updateProjectionMatrix(); cam.updateMatrixWorld()
     lookPast(cam, gl, v.eye, 0, false, 0, 1)
     // --- the gun: at the hip, or lifted until the sights are on the line you look along
@@ -348,13 +447,13 @@ function Mine({ match, game }: { match: Match; game: Game }) {
     if (!rolls && m.kit === 'ball') setRolls(true)
     if (ball_.current) { ball_.current.visible = m.roll && !m.dead; ball_.current.position.set(m.x, m.y, m.z); if (Math.hypot(m.vx, m.vz) > 0.6) ball_.current.rotation.y = Math.atan2(m.vx, m.vz) }
     if (!g) return
-    g.visible = !m.dead && !glassy(m) && !m.roll
+    g.visible = !m.dead && !m.sky && !glassy(m) && !m.roll
     const turnBy = [Math.atan2(sin(m.yaw - v.was[0]), cos(m.yaw - v.was[0])), m.pitch - v.was[1]]
     v.was = [m.yaw, m.pitch]
     v.sway = [v.sway[0] + (max(-0.06, min(0.06, turnBy[0] * 0.5)) - v.sway[0]) * near * 0.5, v.sway[1] + (max(-0.05, min(0.05, turnBy[1] * 0.5)) - v.sway[1]) * near * 0.5]
     const sword = m.kit === 'blade' && m.on > 0
     const melee = !!kit.gun.melee || sword
-    const holds: Held = m.kit === 'trooper' ? m.bag[m.slot] ?? 'rifle' : m.kit
+    const holds: Held = m.kit === 'trooper' ? m.bag[m.slot] ?? 'fist' : m.kit
     const model = isArm(holds) ? ARMOURY[holds] : GUNS[holds]
     const sights = m.kit === 'trooper' && !kit.gun.melee && !kit.gun.sharp
     const a = melee ? 0 : m.aim * m.aim * (3 - 2 * m.aim)
@@ -379,7 +478,7 @@ function Mine({ match, game }: { match: Match; game: Game }) {
     }
     const root = g.parent!
     root.position.copy(cam.position)
-    root.rotation.set(-m.pitch, m.yaw, 0, 'YXZ')
+    root.rotation.set(-m.pitch, m.yaw, m.side * 0.3, 'YXZ')
   })
   return (
     <>
@@ -397,15 +496,35 @@ function Mine({ match, game }: { match: Match; game: Game }) {
     </>
   )
 }
+/** the platform that counts, and the ring that closes: both only light */
+function Marks({ match }: { match: Match }) {
+  const [spot, col, ring] = [useRef<THREE.Mesh>(null), useRef<THREE.Mesh>(null), useRef<THREE.Mesh>(null)]
+  const colours = useMemo(() => [new THREE.Color(1.6, 1.6, 1.6), new THREE.Color(0.4, 1.4, 3), new THREE.Color(3, 0.9, 0.4)], [])
+  useFrame(() => {
+    const w = match.war
+    for (const o of [spot.current, col.current]) if (o) (o.material as THREE.MeshBasicMaterial).color.copy(colours[w.point.own + 1])
+    if (col.current) (col.current.material as THREE.MeshBasicMaterial).opacity = 0.1 + sin(w.t * (w.point.fight ? 9 : 2)) * 0.04
+    if (ring.current && w.zone) { ring.current.position.set(w.zone.x, 10, w.zone.z); ring.current.scale.set(w.zone.r, 1, w.zone.r); (ring.current.material as THREE.MeshBasicMaterial).opacity = 0.2 + sin(w.t * 2) * 0.04 }
+  })
+  if (match.war.mode.powers) return (
+    <>
+      <mesh ref={spot} rotation={flat} position={[0, 0.05, 0]}><ringGeometry args={[POINT - 0.12, POINT, 48]} /><meshBasicMaterial toneMapped={false} transparent opacity={0.9} depthWrite={false} side={THREE.DoubleSide} /></mesh>
+      <mesh ref={col} position={[0, 1.6, 0]}><cylinderGeometry args={[POINT, POINT, 3.2, 40, 1, true]} /><meshBasicMaterial toneMapped={false} transparent opacity={0.12} depthWrite={false} side={THREE.DoubleSide} blending={THREE.AdditiveBlending} /></mesh>
+    </>
+  )
+  return match.war.zone ? <mesh ref={ring}><cylinderGeometry args={[1, 1, 26, 72, 1, true]} /><meshBasicMaterial color={[0.4, 1.2, 3]} toneMapped={false} transparent opacity={0.22} depthWrite={false} side={THREE.DoubleSide} /></mesh> : null
+}
 export default function Front({ match, game }: { match: Match; game: Game }) {
   if (import.meta.env.DEV) Object.assign(window, { m2war: match })
   return (
     <>
       <color attach="background" args={['#a4cbe6']} />
-      <Yard />
+      <Yard at={match.war.at} />
       <Pickups match={match} />
       <Things match={match} />
-      {[1, 2, 3, 4, 5, 6, 7].map((n) => <Man key={n} match={match} n={n} />)}
+      {match.war.men.slice(1).map((m) => <Man key={m.n} match={match} n={m.n} />)}
+      <Marks match={match} />
+      <Arrivals match={match} />
       <Air match={match} />
       <Mine match={match} game={game} />
     </>

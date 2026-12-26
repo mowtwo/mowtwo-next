@@ -46,7 +46,8 @@ import { SeaHud } from './SeaHud'
 import { carOf, type Guest, type GuestId } from './guests'
 import { type ActId, ACTS, frameOf } from './acts'
 import { type ArmId, ARMS as RACK, ARMS_IDS } from './war/arms'
-import type { KitId } from './war/kits'
+import { personOf } from './war/kinds'
+import type { ModeId } from './war/modes'
 import { FeastHud, FeastShow } from './Feasting'
 import { ASK, type FeastCue, IN } from './feast'
 import { type Cue, riteOf, stageOf } from './rites'
@@ -163,6 +164,7 @@ const Field = lazy(() => import('./play/Field'))
 const Score = lazy(() => import('./play/Score'))
 const Stadium = lazy(() => import('./areas/Stadium'))
 const Front = lazy(() => import('./war/Front'))
+const Hall = lazy(() => import('./areas/Hall'))
 const WarPlay = lazy(() => import('./war/WarPlay'))
 const Rifle = lazy(() => import('./war/Rifle'))
 
@@ -1058,12 +1060,11 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const [fight, setFight] = useState<Match | null>(null)
   const fightNo = useRef(0)
   /** where you were when you reached for the rifle */
-  const warFrom = useRef<AreaId>('ship')
   /** what you arrive as, and whether the eight keys have been pressed */
   /** the phone, laid over a match that waits */
   const [over, setOver] = useState<App | null>(null)
   const fightNow = useRef<Match | null>(null)
-  const warStart = useRef<{ kit?: KitId; arm?: ArmId }>({})
+  const warGate = useRef<{ mode: ModeId; arm?: ArmId; from?: AreaId } | null>(null)
   const warCheat = useRef(false)
   const [arm, setArm] = useState<ArmId | null>(null)
   const waking = useRef(false)
@@ -1433,7 +1434,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     // the last one used is the one the key brings back
     setForms((f) => [...f.filter((x) => x !== to), to])
     // in the middle of a fight, or of a war, nobody waits for you
-    if (game.area.side || game.area.id === 'front') return tell({ life: game.life, sound: 'morph', big: true, say: FORMS[to].name })
+    if (game.area.side || game.war) return tell({ life: game.life, sound: 'morph', big: true, say: FORMS[to].name })
     if (game.view === 'classic') game.yaw = 0
     game.morph = { form: to, t: 0, watch }
     game.close = { look: [game.x, 0.85, game.z], eye: [game.x, 1.9, game.z + 3.5], you: true }
@@ -1453,7 +1454,6 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const away = useCallback(() => { setOver(null); setAbout((w) => (w === 'war' ? w : null)) }, [])
   const invite = useCallback((g: Guest | null) => {
     away()
-    if (g?.gear.includes('roll')) fightNow.current?.war.become('ball')
     anew()
     setGuest(g)
     tell({ life: game.life, sound: g ? 'morph' : 'back', big: !!g, say: g ? (g.say.zh ? { en: `${g.name.en}: ${g.say.en}`, zh: `${g.name.zh}：${g.say.zh}` } : g.name) : { en: 'Yourself again', zh: '变回自己了' } })
@@ -2079,13 +2079,47 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     if (id !== game.area.id) return go(id, undefined, spot)
     if (spot === 'bout') game.bout(); else if (spot) game.standBy(spot)
   }, [game, go, sfx, heardIt])
-  const toWar = useCallback((start: { kit?: KitId; arm?: ArmId }) => {
-    if (game.busy || game.area.id === 'front') return
-    sfx.ding(start.kit ? 'whirr' : 'clang')
-    warFrom.current = game.area.id
-    warStart.current = start
-    go('front')
-  }, [game, go, sfx])
+  // the paint hall: you walk about in it, and are in a match only once you have gone through a gate
+  const newFight = useCallback(() => {
+    const gate = warGate.current
+    if (!gate) return
+    fightNo.current++
+    const m = new Match(gate.mode, personNow.current, { arm: gate.arm })
+    m.war.cheat = warCheat.current
+    fightNow.current = m
+    Object.assign(game, { war: true, path: [], goal: null, fly: false })
+    setFight(m)
+    setAbout('war')
+  }, [game])
+  const leaveFight = useCallback(() => {
+    const from = warGate.current?.from
+    warGate.current = null
+    fightNow.current = null
+    Object.assign(game, { war: false, close: null })
+    setAbout(null); setFight(null)
+    if (from && from !== 'front') go(from); else { const [x, z, yaw] = game.area.spawn; Object.assign(game, { x, z, yaw }) }
+  }, [game, go])
+  useEffect(() => {
+    if (area !== 'front') { setFight(null); setOver(null); fightNow.current = null; game.war = false; return }
+    if (ready && !warp && warGate.current && !fightNow.current) newFight()
+  }, [area, ready, warp, newFight, game])
+  // whoever you are is who fights; in the middle of it, from the next time you come back
+  const person = useMemo(() => personOf(hero, form, guest, form ? modes[form] ?? 0 : 0), [hero, form, guest, modes])
+  const personNow = useRef(person)
+  useEffect(() => {
+    personNow.current = person
+    const f = fightNow.current
+    if (!f || f.who === person) return
+    f.who = person
+    if (f.war.mode.powers && !f.war.recast({ kit: person.kit })) tell({ life: game.life, sound: 'pop', say: { en: `Back as ${person.name.en} next time`, zh: `下次复活换成${person.name.zh}` } })
+  }, [person, game, tell])
+  /** straight to one way of playing, from wherever you are; leaving it brings you back here */
+  const toWar = useCallback((mode: ModeId, arm?: ArmId) => {
+    if (game.busy || game.war) return
+    sfx.ding('clang')
+    warGate.current = { mode, arm, from: game.area.id }
+    if (game.area.id === 'front') newFight(); else go('front')
+  }, [game, go, sfx, newFight])
   const nextArm = useCallback(() => {
     if (!arm) return
     const to = ARMS_IDS[(ARMS_IDS.indexOf(arm) + 1) % ARMS_IDS.length]
@@ -2097,9 +2131,10 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     ...(arm && !wheel && !['side', 'road', 'farm'].includes(area) ? [
       { id: 'fire', key: '3', name: { en: 'Fire (hold)', zh: '开火（按住连发）' }, d: 'M12 3v5M12 16v5M3 12h5M16 12h5M12 11.500v1', color: '#ff7a5a', on: false, use: () => {}, hold: (on: boolean) => { if (game.gun) { game.gun.hold = on; if (on) game.gun.until = performance.now() + 40 } } },
       { id: 'arm', key: '4', name: { en: `Another gun (${RACK[arm].name.en})`, zh: `换一把（现在：${RACK[arm].name.zh}）` }, d: 'M4 9h13l-3-3M20 15H7l3 3', color: RACK[arm].color, on: false, use: nextArm },
-      { id: 'war', key: '5', name: { en: 'To the paint yard, with this', zh: '进枪战世界：带着这把枪' }, d: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M9 8l7 4-7 4Z', color: '#ffb04a', on: false, use: () => toWar({ arm }) },
+      { id: 'war', key: '5', name: { en: 'To the paint yard, with this', zh: '去小镇团战：带着这把枪' }, d: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M9 8l7 4-7 4Z', color: '#ffb04a', on: false, use: () => toWar('team', arm) },
     ] : []),
-    ...(guest?.gear.includes('roll') && !['side', 'road'].includes(area) ? [{ id: 'war', key: '3', name: { en: 'To the paint yard, in the ball', zh: '进枪战世界：开着破坏球' }, d: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M9 8l7 4-7 4Z', color: '#ffa02a', on: false, use: () => toWar({ kit: 'ball' }) }] : []),
+    ...(guest?.gear.includes('rifle') && !arm && !['side', 'road'].includes(area) ? [{ id: 'war', key: '3', name: { en: 'Straight to the town battle', zh: '直接去小镇团战' }, d: 'M3 9h15l3-1.500V12h-8l-1.500 3H9l-1 4H4.500l1.500-7H3Z', color: '#7ad0ff', on: false, use: () => toWar('team', 'rifle') }] : []),
+    ...(guest && (guest.gear.includes('roll') || guest.gear.includes('jets')) && !['side', 'road'].includes(area) ? [{ id: 'war', key: '3', name: { en: 'Straight to the heroes', zh: '直接去英雄突击' }, d: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M9 8l7 4-7 4Z', color: '#ffa02a', on: false, use: () => toWar('hero') }] : []),
     ...(area === 'side' ? [{ id: 'code', key: COMMAND, name: { en: 'Special command', zh: '特殊指令' }, d: 'M8 8H6a2 2 0 1 1 2-2v12a2 2 0 1 1-2-2h12a2 2 0 1 1-2 2V6a2 2 0 1 1 2 2Z', color: '#ffd83a', on: false, use: () => setAbout('code') }] : []),
     ...(fish && (wheel || area === 'road') ? [{ id: 'swap', name: { en: 'The other car (Z)', zh: '换另一台车（Z）' }, d: 'M4 9h13l-3-3M20 15H7l3 3', color: '#3ad08a', on: old.current, use: swapCar }] : []),
     ...(blue && (wheel || area === 'road') ? [{ id: 'gear', name: crawl ? { en: 'Quick gear', zh: '切到加速模式' } : { en: 'Idle gear', zh: '切到怠速模式' }, d: crawl ? 'M4 17a8 8 0 1 1 16 0M12 17 7 12' : 'M4 17a8 8 0 1 1 16 0M12 17l5-5', color: crawl ? '#c79bff' : '#5a8aff', on: crawl, use: () => { game.crawl = !game.crawl; setCrawl(game.crawl); tell({ life: game.life, sound: game.crawl ? 'back' : 'launch', say: game.crawl ? { en: 'Idle. It has started to sing', zh: '怠速模式：它开始自己哼歌了，路人都在回头' } : { en: 'Quick gear. Hold on', zh: '加速模式：坐稳了' } }) } }] : []),
@@ -2324,6 +2359,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       setDuel(a.duel)
     } else if ('bench' in a) setAbout('bench')
     else if ('table' in a) { sfx.ding('standby'); setAbout(a.table) }
+    else if ('war' in a) { warGate.current = { mode: a.war, arm: arm ?? undefined }; sfx.ding('horn'); newFight() }
     else if ('match' in a) { const r = new Run(a.match, COURTS[a.match]); r.ding = (s) => sfx.ding(s); sfx.ding('horn'); setRun(r); setAbout('match') }
     else if ('summon' in a) setCalled((c) => (c.includes(a.summon) ? c.filter((x) => x !== a.summon) : [...c, a.summon]))
     else if ('fly' in a) fly(a.fly)
@@ -2521,14 +2557,6 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const ding = useCallback((s: Sound) => sfx.ding(s), [sfx])
   const clack = useCallback((...a: Parameters<Sfx['clack']>) => sfx.clack(...a), [sfx])
   // the paint yard: you are in a match for as long as you are there
-  const newFight = useCallback(() => { fightNo.current++; const m = new Match(warStart.current); m.war.cheat = warCheat.current; fightNow.current = m; setFight(m) }, [])
-  const leaveFight = useCallback(() => { const to = warFrom.current; warFrom.current = 'ship'; warStart.current = {}; game.close = null; setAbout(null); go(to === 'front' ? 'ship' : to) }, [game, go])
-  useEffect(() => {
-    if (area !== 'front') { setFight(null); setOver(null); fightNow.current = null; return }
-    if (!ready || warp) return
-    newFight()
-    setAbout('war')
-  }, [area, ready, warp, newFight])
   const leaveTable = useCallback(() => { setAbout(null); setRun(null) }, [])
   const wonTable = useCallback(() => tell({ life: { ...game.life, shells: game.life.shells + 8 }, say: { en: '+8 shells', zh: '+8 贝壳' } }), [game, tell])
   const quit = useCallback(() => {
@@ -2914,7 +2942,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
             {area === 'dorm4' && <Dorm game={game} floor={4} />}
             {area === 'lesson' && <Lesson game={game} />}
             {area === 'canteen' && <Canteen game={game} />}
-            {area === 'front' && fight && <Front key={fightNo.current} match={fight} game={game} />}
+            {area === 'front' && (fight ? <Front key={fightNo.current} match={fight} game={game} /> : <Hall game={game} />)}
             {area === 'stadium' && <Stadium game={game} run={about === 'match' ? run : null} />}
             {about === 'match' && run && <Suspense fallback={null}><Field run={run} game={game} me={form ?? guest?.id ?? hero} mode={form ? modes[form] ?? 0 : plain} /></Suspense>}
             {area === 'library' && <Library game={game} />}
@@ -3089,11 +3117,11 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
           station={station}
           onStation={(s) => { setStation(s); if (s) setMuted(false) }}
           onMap={() => { setAbout(null); setMap(true) }}
-          onTrip={over || area === 'front' ? null : trip}
+          onTrip={over || fight ? null : trip}
           count={word.count}
           bell={word.ask && { on: word.loud, refused: word.refused, ask: () => void word.ask?.() }}
           onMenu={() => setAbout('menu')}
-          onDial={area === 'front' ? noLine : dial}
+          onDial={fight ? noLine : dial}
           onKey={(k) => sfx.key(k)}
           glow={form ? FORMS[form].hex : undefined}
           onSnap={() => snap.current()}

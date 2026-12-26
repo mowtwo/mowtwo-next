@@ -490,7 +490,7 @@ export const STARS: { id: string; go?: AreaId; /** through a door, not through t
   { id: 'lab', go: 'lab', door: true, x: 0, y: 0, color: '#8af05a', name: { en: 'Grandpa’s garage', zh: '外公的车库' }, note: { en: 'Twenty minutes, in and out', zh: '二十分钟就出来' } },
   { id: 'couch', go: 'couch', door: true, x: 0, y: 0, color: '#ffd84a', name: { en: 'The sofa for five', zh: '有五个人的沙发' }, note: { en: 'Nobody here has aged since 1989', zh: '1989 年起没人长大过' } },
   { id: 'den', go: 'den', door: true, x: 0, y: 0, color: '#9ac8f0', name: { en: 'The living room that cuts away', zh: '随时会切画面的客厅' }, note: { en: 'Mind the chicken', zh: '小心那只鸡' } },
-  { id: 'front', go: 'front', x: 13, y: 51, color: '#ffb04a', name: { en: 'The paint yard', zh: '彩弹战场' }, note: { en: 'Iron sights, four a side. Capsules turn you into somebody', zh: '机瞄枪战四对四，捡胶囊变英雄' } },
+  { id: 'front', go: 'front', x: 13, y: 51, color: '#ffb04a', name: { en: 'The paint hall', zh: '枪战大厅' }, note: { en: 'Four gates: heroes, a town battle, rounds, last one standing', zh: '四扇门：英雄突击、小镇团战、一局一命、荒野吃鸡' } },
   { id: 'stadium', go: 'stadium', x: 44, y: 68, color: '#6ab8ff', name: { en: 'The stadium', zh: '全民体育场' }, note: { en: 'Four ball games and three boards', zh: '羽毛球、乒乓球、篮球、足球，还有三张棋桌' } },
   { id: 'arena', go: 'arena', x: 87, y: 62, color: '#7fa8ff', name: { en: 'The arena', zh: '竞技场' }, note: { en: 'A storm, three worlds and a cart', zh: '风暴三界' } },
 ]

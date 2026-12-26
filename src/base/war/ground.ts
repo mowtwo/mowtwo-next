@@ -1,23 +1,24 @@
 /** The grounds people fight over: boxes, and what can be seen or walked between them. For two sides it is the same place turned half round, so nobody has the better end. */
-export type Box = { x: number; z: number; w: number; d: number; h: number; k: 'steel' | 'crate' | 'bag' | 'wall' | 'stone' | 'tree' | 'rock' }
+export type Box = { x: number; z: number; w: number; d: number; h: number; k: 'steel' | 'crate' | 'bag' | 'wall' | 'stone' | 'tree' | 'rock' | 'house' | 'cart' }
 export type P3 = { x: number; y: number; z: number }
-export type GroundId = 'yard' | 'town' | 'wild'
+export type GroundId = 'route' | 'town' | 'wild'
 type Two = [number, number]
-type Plan = { id: GroundId; half: Two; boxes: Box[]; pads?: Two[]; packs: Two[]; loot?: Two[]; drops: Two[]; /** where each of many arrives; two sides line up at their ends */ starts?: Two[] }
+type Plan = { id: GroundId; half: Two; boxes: Box[]; pads?: Two[]; packs: Two[]; loot?: Two[]; drops: Two[]; /** where each of many arrives; two sides line up at their ends */ starts?: Two[]; /** the way a cart goes, and high places to look at it from */ way?: Two[]; heights?: Two[] }
 export const R = 0.36
 export const TALL = 1.5
 const STEP = 0.55
 const over = (b: Box, x: number, z: number, pad: number) => Math.abs(x - b.x) < b.w / 2 + pad && Math.abs(z - b.z) < b.d / 2 + pad
 export class Ground {
-  readonly id: GroundId; readonly half: Two; readonly boxes: Box[]; readonly pads: Two[]; readonly packs: Two[]; readonly loot: Two[]; readonly drops: Two[]; readonly starts: Two[]
+  readonly id: GroundId; readonly half: Two; readonly boxes: Box[]; readonly pads: Two[]; readonly packs: Two[]; readonly loot: Two[]; readonly drops: Two[]; readonly starts: Two[]; readonly way: Two[]; readonly heights: Two[]
   private W: number; private D: number; private high: number[]
   constructor(p: Plan) {
-    Object.assign(this, { pads: [], loot: [], starts: [], ...p })
-    this.id = p.id; this.half = p.half; this.boxes = p.boxes; this.packs = p.packs; this.drops = p.drops; this.pads = p.pads ?? []; this.loot = p.loot ?? []; this.starts = p.starts ?? []
+    this.id = p.id; this.half = p.half; this.boxes = p.boxes; this.packs = p.packs; this.drops = p.drops; this.pads = p.pads ?? []; this.loot = p.loot ?? []; this.starts = p.starts ?? []; this.way = p.way ?? []; this.heights = p.heights ?? []
     // a map of squares a metre wide, for those who have to find their own way
     this.W = p.half[0] * 2 - 1; this.D = p.half[1] * 2 - 1
     this.high = Array.from({ length: this.W * this.D }, (_, i) => { const [x, z] = this.mid(i); return this.boxes.reduce((h, b) => (over(b, x, z, b.k === 'stone' ? 0.05 : R) ? Math.max(h, b.h) : h), 0) })
   }
+  /** the same place, with something in it that can be moved about */
+  with(extra: Box): Ground { const g = Object.create(Ground.prototype) as Ground; return Object.assign(g, this, { boxes: [...this.boxes, extra] }) }
   /** what you would stand on, coming from height y */
   floorAt(x: number, z: number, y: number) {
     let h = 0
@@ -93,19 +94,33 @@ export class Ground {
 const WAYS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const
 const twin = (b: Box[]): Box[] => [...b, ...b.map((q) => ({ ...q, x: -q.x, z: -q.z }))]
 const twins = (p: Two[]): Two[] => [...p, ...p.map(([x, z]): Two => [-x, -z])]
-/* ------------------------------------------------------------- small and quick: for those with powers */
-const west: Box[] = [
-  { x: -9.4, z: -7, w: 5, d: 2.1, h: 2.3, k: 'steel' }, { x: -6.2, z: 3.2, w: 2.1, d: 4.6, h: 2.3, k: 'steel' },
-  { x: -7.4, z: -1.2, w: 1.2, d: 1.2, h: 1, k: 'crate' }, { x: -13, z: -11, w: 1.3, d: 1.3, h: 1.1, k: 'crate' }, { x: -4.4, z: -11.6, w: 1.3, d: 1.3, h: 1.1, k: 'crate' },
-  { x: -11.2, z: 1.2, w: 0.7, d: 3.4, h: 0.85, k: 'bag' }, { x: -3.4, z: -5.4, w: 3.2, d: 0.7, h: 0.85, k: 'bag' }, { x: -12.4, z: -4, w: 0.7, d: 2.2, h: 0.85, k: 'bag' },
-  // half a house: a back wall, a door, a window you can shoot through
-  { x: -10, z: 12.2, w: 6.4, d: 0.35, h: 2.7, k: 'wall' }, { x: -13.1, z: 10, w: 0.35, d: 4.6, h: 2.7, k: 'wall' }, { x: -12, z: 7.7, w: 2.3, d: 0.35, h: 2.7, k: 'wall' }, { x: -8, z: 7.7, w: 2.2, d: 0.35, h: 0.85, k: 'wall' }, { x: -6.9, z: 11.2, w: 0.35, d: 2.2, h: 2.7, k: 'wall' },
-  // the way up to the middle
-  { x: -4, z: 0, w: 1.2, d: 2.6, h: 0.5, k: 'stone' }, { x: -2.8, z: 0, w: 1.2, d: 2.6, h: 1, k: 'stone' },
+/* ------------------------------------------------------------- one long street with two squares on it: for those with powers */
+/** four steps up from either end, and room on top; nothing under it */
+const deck = (x: number, z: number, w: number, d: number): Box[] => [
+  { x, z, w, d, h: 2, k: 'stone' },
+  ...[-1, 1].flatMap((s) => [0.5, 1, 1.5].map((h, i): Box => ({ x: x + s * (w / 2 + 3 - i * 1.2 - 0.6), z, w: 1.2, d: Math.min(d, 3), h, k: 'stone' }))),
 ]
-export const YARD = new Ground({
-  id: 'yard', half: [18, 14], boxes: [{ x: 0, z: 0, w: 4.4, d: 3.8, h: 1.5, k: 'stone' }, ...twin(west)],
-  pads: [[-9.8, 10], [9.8, -10], [0, -9.4], [0, 9.4]], packs: twins([[-14.6, 6], [-4.2, 7.4]]), drops: twins([[0, -6.8], [-14.6, -2]]),
+const block = (x: number, z: number, w: number, d: number, h: number): Box => ({ x, z, w, d, h, k: 'house' })
+/**
+ * A road wide enough for a fight, houses only where they make a side street, two open squares to fight
+ * over with a balcony on either side. What stands in the open is three things to hide behind, no more.
+ */
+export const ROUTE = new Ground({
+  id: 'route', half: [50, 21],
+  way: [[-39, 0], [-25, 0], [-15, -2.5], [-4, 2.5], [6, 0], [18, 0], [26, -2.5], [35, 0], [41, 0]],
+  boxes: [
+    // the first street, and a lane behind the houses on both sides
+    block(-28, -11, 13, 6, 5.2), block(-28, 11.4, 13, 6, 4.4),
+    // the first square
+    ...deck(-8, -15.6, 9, 4.4), ...deck(-8, 15.6, 9, 4.4), { x: -12.4, z: 5.6, w: 3.2, d: 0.7, h: 0.85, k: 'bag' }, { x: -3.4, z: -5.6, w: 3.2, d: 0.7, h: 0.85, k: 'bag' },
+    // the second street
+    block(11, -11.6, 9, 7, 4.6), block(11, 11, 9, 6, 5.6),
+    // the second square, and the end of the road
+    ...deck(27, -15.6, 9, 4.4), ...deck(27, 15.6, 9, 4.4), { x: 23, z: 5.4, w: 0.7, d: 3.2, h: 0.85, k: 'bag' }, { x: 32, z: -6.2, w: 0.7, d: 3.2, h: 0.85, k: 'bag' },
+  ],
+  heights: [[-10, -14.6], [-6, 14.6], [25, -14.6], [29, 14.6]],
+  pads: [[-20, -17.4], [17.6, 17.4]], packs: [[-20, 17.4], [1, -17.4], [1, 17.4], [17.6, -17.4], [39, 13]], drops: [[-8, 8], [27, -8]],
+  starts: [[-45, 0], [45, 0]],
 })
 /* ------------------------------------------------------------- walls with a door, or a window to shoot out of */
 type Side = 'door' | 'window' | 'solid'
@@ -165,4 +180,4 @@ const wild = (): Plan => {
   return { id: 'wild', half: [H, H], boxes, loot, packs, drops, starts }
 }
 export const WILD = new Ground(wild())
-export const GROUNDS: Record<GroundId, Ground> = { yard: YARD, town: TOWN, wild: WILD }
+export const GROUNDS: Record<GroundId, Ground> = { route: ROUTE, town: TOWN, wild: WILD }

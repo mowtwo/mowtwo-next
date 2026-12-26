@@ -199,7 +199,7 @@ export default function WarPlay({ match, touch, sfx, phone, onPhone, onAgain, on
   const mine = powers && match.who?.kit === me.kit
   const shout = match.shout && w.t - match.shout.t < 2.4 ? match.shout : null
   const low = me.dead ? 0 : Math.max(0, 1 - me.hp / (kit.hp * 0.45))
-  const time = `${Math.floor(Math.ceil(w.left) / 60)}:${String(Math.ceil(w.left) % 60).padStart(2, '0')}`
+  const time = `${Math.floor(Math.ceil(w.clock) / 60)}:${String(Math.ceil(w.clock) % 60).padStart(2, '0')}`
   const skill = (key: string, name: string, wait: number, of: number, stock?: number, use?: 'q' | 'e' | 'ult') => (
     <button key={key} className={`war-skill ${wait > 0 ? 'wait' : ''} ${use === 'ult' && wait <= 0 ? 'full' : ''}`} style={{ '--k': of ? Math.min(1, wait / of) : 0 } as React.CSSProperties} aria-label={name} tabIndex={-1} {...(touch && use ? push(use) : {})}>
       <b>{use === 'ult' && wait > 0 ? `${Math.floor((1 - wait) * 100)}%` : wait > 0 ? Math.ceil(wait) : touch ? key : ''}{wait <= 0 && !touch ? key : ''}</b><small>{name}</small>{stock !== undefined && <i>{stock}</i>}
@@ -208,8 +208,9 @@ export default function WarPlay({ match, touch, sfx, phone, onPhone, onAgain, on
   const near = w.near ? nameOf(w.near.what) : null
   const ring = w.zone
   const out = ring && !me.dead && Math.hypot(me.x - ring.x, me.z - ring.z) > ring.r
-  const p = w.point
-  const won = mode.alone ? w.place === 1 : w.score[0] > w.score[1]
+  const c = w.cart
+  const mineNow = c?.side === 0
+  const won = mode.alone ? w.place === 1 : w.faster !== null ? w.faster === 0 : w.score[0] > w.score[1]
   const rows = mode.alone ? [[...w.men].sort((a, b) => b.down - a.down).slice(0, 6), [...w.men].sort((a, b) => b.down - a.down).slice(6)] : [0, 1].map((s) => w.men.filter((m) => m.team === s).sort((a, b) => b.down - a.down))
   return (
     <div ref={box} className={`war ${touch ? 'touch' : ''} ${on ? 'on' : ''}`} {...look}>
@@ -221,17 +222,25 @@ export default function WarPlay({ match, touch, sfx, phone, onPhone, onAgain, on
           {match.from.filter((f) => w.t - f.t < 1).map((f, i) => <div key={i} className="war-from" style={{ transform: `rotate(${me.yaw - f.yaw}rad)`, opacity: 1 - (w.t - f.t) }}><i /></div>)}
         </>
       )}
-      {!mode.alone && <div className="war-top" role="status"><b>{Math.floor(w.score[0])}{powers && '%'}</b><span>{w.phase === 'count' ? t(l('准备', 'Ready')) : time}<small>{t(powers ? l('占住中间', 'Hold the middle') : mode.pay ? l(`第 ${w.round} 局，先赢 ${w.to} 局`, `Round ${w.round}, first to ${w.to}`) : l(`先到 ${w.to}`, `First to ${w.to}`))}</small></span><b>{Math.floor(w.score[1])}{powers && '%'}</b></div>}
-      {powers && w.phase === 'play' && <div className={`war-point ${p.fight ? 'fight' : ''}`} style={{ '--c': p.own < 0 ? '#e8eaf0' : p.own ? '#ff7a5a' : '#6ab8ff', '--d': p.by ? '#ff7a5a' : '#6ab8ff', '--k': p.take } as React.CSSProperties}><i /></div>}
+      {!mode.alone && <div className="war-top" role="status"><b>{Math.floor(w.score[0])}{powers && '%'}</b><span>{w.phase === 'count' ? t(l('准备', 'Ready')) : time}<small>{t(c ? w.clock <= 0 && w.phase === 'play' ? l('加时：守住车就还没完', 'Overtime: as long as somebody is at the cart') : mineNow ? l('你们推车', 'You push') : l('你们拦车', 'You stop it') : mode.pay ? l(`第 ${w.round} 局，先赢 ${w.to} 局`, `Round ${w.round}, first to ${w.to}`) : l(`先到 ${w.to}`, `First to ${w.to}`))}</small></span><b>{Math.floor(w.score[1])}{powers && '%'}</b></div>}
+      {c && (
+        <div className={`war-road ${c.fight ? 'fight' : ''}`} style={{ '--c': c.side ? '#ff7a5a' : '#6ab8ff', '--k': c.u / c.all } as React.CSSProperties} aria-label={t(l(`车走了 ${Math.floor(c.done)}%`, `Cart at ${Math.floor(c.done)}%`))}>
+          <i />{c.stops.map((u, k) => <u key={k} className={k < c.stop ? 'done' : ''} style={{ left: `${(u / c.all) * 100}%` }} />)}
+          {w.round > 1 && w.score[1 - c.side] < 100 && <s style={{ left: `${w.score[1 - c.side]}%` }} />}
+          <b>{c.fight ? '!' : c.by ? '›'.repeat(c.by) : c.idle > 9 && c.u > 0 ? '‹' : ''}</b>
+        </div>
+      )}
+      {c && on && !over && w.phase !== 'play' && <p className="war-goal">{t(w.phase === 'pause' ? l('换边！', 'Change ends!') : mineNow ? l('站到车旁边，车才会走', 'It only moves with one of you next to it') : l('站到车旁边，车就停', 'It stops with one of you next to it'))}</p>}
+      {c && on && !over && !me.dead && w.phase === 'play' && <CartSign match={match} />}
       {mode.pay && w.phase !== 'count' && <p className="war-up"><span className="s0">{'●'.repeat(w.up(0))}</span><span className="s1">{'●'.repeat(w.up(1))}</span></p>}
       {mode.alone && <div className="war-left" role="status"><b>{w.up()}</b><span>{t(l('还活着', 'left'))}</span><b>{me.down}</b><span>{t(l('你放倒', 'by you'))}</span>{ring && ring.t !== Infinity && <small>{t(ring.moving ? l('圈正在缩', 'The ring is closing') : l('下次缩圈', 'Closing in'))} {ring.moving ? '' : `${Math.floor(Math.ceil(ring.t) / 60)}:${String(Math.ceil(ring.t) % 60).padStart(2, '0')}`}</small>}</div>}
-      {on && !over && !powers && <Chart match={match} />}
+      {on && !over && <Chart match={match} />}
       {on && !over && me.sky && !['pod', 'rope'].includes(me.sky) && <div className="war-sky"><b>{me.sky === 'ride' ? t(w.phase === 'count' ? l('坐稳，马上起飞', 'Hold on, about to go') : l('看好地方，按空格跳', 'Pick a place, then Space')) : `${Math.max(0, Math.round(me.y))} m`}</b><span>{t(me.sky === 'ride' ? l('飞到头会把你踢下去', 'At the far end you get pushed') : me.sky === 'fall' ? l('往下看掉得快，WASD 换方向，空格提前开伞', 'Look down to dive, WASD to steer, Space opens early') : l('WASD 换方向，落地就去搜枪', 'WASD to steer, then go and find a gun'))}</span></div>}
       {out && !over && on && !me.sky && <p className="war-out">{t(l('你在圈外，一直掉血，看左上角地图往圈里跑', 'Outside the ring, and losing blood: the map shows where to run'))}</p>}
       <ul className="war-feed">{match.feed.filter((f) => w.t - f.t < 6).map((f) => <li key={f.id} className={f.by === 0 || f.who === 0 ? 'me' : ''}><b className={`s${Math.min(1, w.men[f.by].team)}`}>{t(w.men[f.by].name)}</b><span>{f.head ? '◎' : '›'} {t(f.how)}</span><b className={`s${Math.min(1, w.men[f.who].team)}`}>{t(w.men[f.who].name)}</b></li>)}</ul>
       {w.phase === 'count' && on && w.wait <= 3 && <p className="war-count" key={Math.ceil(w.wait)}>{Math.max(1, Math.ceil(w.wait))}</p>}
       {shop && on && <div className="war-shop" onPointerDown={(e) => e.stopPropagation()}><p><b>${me.cash}</b>{t(l('买完等开门', 'Doors open in'))} {Math.ceil(w.wait)}</p>{PRICE.map(([what, price], k) => { const has = armOf(what) ? me.bag.includes(armOf(what)) : what === 'dot' ? !!me.glass : what.startsWith('helm') ? me.helm > 1 : me.vest > 1; return <button key={what} tabIndex={-1} className={has ? 'has' : ''} disabled={has || me.cash < price} onClick={() => w.buy(what)}>{!touch && <kbd>{k + 1}</kbd>}<span>{t(nameOf(what))}</span><i>{has ? '✓' : `$${price}`}</i></button> })}</div>}
-      {shout && !over && (shout.text !== 'hero' && shout.text !== 'ult' && shout.text !== 'crate' ? <p className="war-shout" style={{ '--c': shout.text === 'closing' ? '#5ab4ff' : shout.by ? '#ff5a3a' : '#3a9aff' } as React.CSSProperties}>{t(shout.text === 'closing' ? l('圈开始缩了', 'The ring is closing') : shout.text === 'scout' ? (shout.by ? l('对面叫了侦察机', 'They have a plane up') : l('侦察机来了，九秒内看得见所有人', 'Plane up: nine seconds of seeing everybody')) : shout.text === 'point' ? (shout.by ? l('高台被抢走了', 'They have the platform') : l('高台是我们的了', 'The platform is ours')) : shout.by ? l('这一局输了', 'Round lost') : l('这一局赢了', 'Round won'))}</p> : shout.text === 'crate' ? <p className="war-shout" style={{ '--c': '#ffb02a' } as React.CSSProperties}><small>{t(l('往光柱那边跑', 'Run for the light'))}</small>{t(l('空投来了', 'A crate is coming down'))}</p> : shout.text === 'hero' ? <p className="war-shout" style={{ '--c': KITS[shout.kit].color } as React.CSSProperties}><small>{t(l('变成了', 'You are now'))}</small>{t(KITS[shout.kit].name)}</p> : <p className={`war-shout cry s${w.men[shout.by].team}`} style={{ '--c': KITS[shout.kit].color } as React.CSSProperties}><small>{t(w.men[shout.by].name)}</small>{t(KITS[shout.kit].cry)}</p>)}
+      {shout && !over && (shout.text !== 'hero' && shout.text !== 'ult' && shout.text !== 'crate' ? <p className="war-shout" style={{ '--c': shout.text === 'closing' ? '#5ab4ff' : shout.by ? '#ff5a3a' : '#3a9aff' } as React.CSSProperties}>{t(shout.text === 'closing' ? l('圈开始缩了', 'The ring is closing') : shout.text === 'scout' ? (shout.by ? l('对面叫了侦察机', 'They have a plane up') : l('侦察机来了，九秒内看得见所有人', 'Plane up: nine seconds of seeing everybody')) : shout.text === 'point' ? (shout.by ? l('车到检查点了，往后退着守', 'They reached a stop. Fall back') : l('到检查点了，加 60 秒', 'A stop! Sixty seconds more')) : c ? l(`推到 ${Math.floor(w.score[shout.by])}%，换边`, `${Math.floor(w.score[shout.by])}% of the way. Change ends`) : shout.by ? l('这一局输了', 'Round lost') : l('这一局赢了', 'Round won'))}</p> : shout.text === 'crate' ? <p className="war-shout" style={{ '--c': '#ffb02a' } as React.CSSProperties}><small>{t(l('往光柱那边跑', 'Run for the light'))}</small>{t(l('空投来了', 'A crate is coming down'))}</p> : shout.text === 'hero' ? <p className="war-shout" style={{ '--c': KITS[shout.kit].color } as React.CSSProperties}><small>{t(l('变成了', 'You are now'))}</small>{t(KITS[shout.kit].name)}</p> : <p className={`war-shout cry s${w.men[shout.by].team}`} style={{ '--c': KITS[shout.kit].color } as React.CSSProperties}><small>{t(w.men[shout.by].name)}</small>{t(KITS[shout.kit].cry)}</p>)}
       {on && !over && me.dead > 0 && <p className="war-dead">{mode.again && <b>{Math.ceil(me.dead)}</b>}{me.by >= 0 ? t(l(`被「${w.men[me.by].name.zh}」放倒了`, `${w.men[me.by].name.en} got you`)) : t(l('自己把自己放倒了', 'You got yourself'))}{mode.pay && t(l('，等下一局', '. Wait for the next round'))}</p>}
       {on && !over && (
         <>
@@ -290,8 +299,17 @@ export default function WarPlay({ match, touch, sfx, phone, onPhone, onAgain, on
     </div>
   )
 }
+/** which way the cart is, wherever you look, and how far */
+function CartSign({ match }: { match: Match }) {
+  const { me, cart: c } = match.war
+  const d = Math.hypot(c!.x - me.x, c!.z - me.z)
+  if (d < 6.5) return null
+  const a = Math.atan2(c!.x - me.x, c!.z - me.z) - me.yaw
+  const off = Math.atan2(Math.sin(a), Math.cos(a))
+  return <div className={`war-sign ${Math.abs(off) > 0.6 ? 'side' : ''}`} style={{ left: `${50 - Math.max(-1, Math.min(1, off / 0.95)) * 42}%` }} aria-hidden><Icon d="M4 8h13l-1.500 7h-10ZM8 18.500h.1M14 18.500h.1M17 8l3-3" /><span>{Math.round(d)} m</span></div>
+}
 /** where the walls are: drawn once, and only turned and moved after that */
-const Walls = memo(({ at }: { at: Ground }) => <>{at.boxes.map((b, i) => <rect key={i} x={-b.x - b.w / 2} y={-b.z - b.d / 2} width={b.w} height={b.d} fill={b.k === 'tree' ? '#3f7a3a' : b.k === 'wall' ? '#f0dcb8' : b.k === 'steel' ? '#7ab0d8' : '#b8a88a'} />)}</>)
+const Walls = memo(({ at }: { at: Ground }) => <>{at.boxes.map((b, i) => b.k === 'cart' ? null : <rect key={i} x={-b.x - b.w / 2} y={-b.z - b.d / 2} width={b.w} height={b.d} fill={b.k === 'tree' ? '#3f7a3a' : b.k === 'wall' || b.k === 'house' ? '#f0dcb8' : b.k === 'steel' ? '#7ab0d8' : '#b8a88a'} />)}</>)
 /** top left, you in the middle and looking up: walls, your own side, the ring. The other side only when a plane is up */
 function Chart({ match }: { match: Match }) {
   const w = match.war
@@ -303,6 +321,7 @@ function Chart({ match }: { match: Match }) {
       <g transform={`rotate(${(me.yaw * 180) / Math.PI}) translate(${me.x} ${me.z})`}>
         <rect x={-hx} y={-hz} width={hx * 2} height={hz * 2} fill="rgba(40, 60, 44, 0.75)" />
         <Walls at={at} />
+        {w.cart && <><polyline points={at.way.map(([x, z]) => `${-x},${-z}`).join(' ')} fill="none" stroke="rgba(255,255,255,.55)" strokeWidth="0.8" strokeDasharray="1.6 1.2" /><rect x={-w.cart.x - 1.7} y={-w.cart.z - 1.2} width="3.4" height="2.4" fill="#ffd23a" /></>}
         {z && <><circle cx={-z.x} cy={-z.z} r={z.r} fill="none" stroke="#5ab4ff" strokeWidth="1" /><circle cx={-z.next[0]} cy={-z.next[1]} r={z.next[2]} fill="none" stroke="#fff" strokeWidth="0.7" strokeDasharray="2 1.4" /></>}
         {w.ship && <><path d={`M${-w.ship.from[0]} ${-w.ship.from[1]}L${-w.ship.to[0]} ${-w.ship.to[1]}`} stroke="#c79bff" strokeWidth="0.8" strokeDasharray="2 2" /><circle cx={-w.ship.x} cy={-w.ship.z} r="2.4" fill="#c79bff" /></>}
         {w.crate && <circle cx={-w.crate.x} cy={-w.crate.z} r="1.4" fill="#ffb02a" />}

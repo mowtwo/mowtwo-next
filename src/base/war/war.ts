@@ -1,3 +1,4 @@
+import { Cart, MORE, NEAR } from './cart.ts'
 import type { L } from '../../i18n/types'
 import { type Ground, GROUNDS, type P3, R, TALL } from './ground.ts'
 import { FACES, kindOf } from './kinds.ts'
@@ -59,8 +60,6 @@ export const dirOf = (yaw: number, pitch: number): P3 => ({ x: Math.sin(yaw) * M
 
 /** how you arrive: with which powers, or which gun */
 export type Start = { kit: KitId; arm: ArmId }
-/** how far from the middle still counts */
-export const POINT = 3.6
 
 export class War {
   t = 0
@@ -73,8 +72,11 @@ export class War {
   score: [number, number] = [0, 0]
   phase: 'count' | 'play' | 'pause' | 'over' = 'count'
   men: Man[]
-  /** the platform in the middle: whose it is, and how far somebody else has got with it */
-  point: { own: -1 | 0 | 1; by: 0 | 1; take: number; fight: boolean } = { own: -1, by: 0, take: 0, fight: false }
+  /** what has to be brought to the other end, where there is one */
+  cart: Cart | null = null
+  /** both sides got it there: who was quicker, and the time the first had in hand */
+  faster: 0 | 1 | null = null
+  private spare = 0
   /** until when each side sees everybody */
   scout: [number, number] = [0, 0]
   zone: Zone | null = null
@@ -114,7 +116,8 @@ export class War {
   constructor(id: ModeId = 'hero', alone = false, start?: Partial<Start>, sharp?: number) {
     const mode = MODES[id]
     this.mode = mode
-    this.at = GROUNDS[mode.ground]
+    if (mode.cart) this.cart = new Cart(GROUNDS[mode.ground])
+    this.at = this.cart?.at ?? GROUNDS[mode.ground]
     this.sharp = sharp ?? mode.sharp
     this.left = mode.left
     this.wait = mode.wait
@@ -154,6 +157,7 @@ export class War {
       const s = m.team ? 1 : -1
       const half = this.mode.men / 2
       x = s * (this.at.half[0] - 1.4); z = first ? ((m.n % half) - (half - 1) / 2) * 2.4 : rnd() * 14 - 7; yaw = s > 0 ? -Math.PI / 2 : Math.PI / 2
+      if (this.cart) { [x] = this.cart.home(m.team); yaw = m.team === this.cart.side ? Math.PI / 2 : -Math.PI / 2 }
     }
     const kept = this.mode.pay && !first && !m.dead
     Object.assign(m, { x, y: 0, z, vx: 0, vy: 0, vz: 0, yaw, pitch: 0, sky: null, let: true, aimAt: [0, 0], dead: 0, safe: first ? 0 : 1.6, stun: 0, dash: null, was: [], foe: -1, path: [], seek: null, by: -1, hurt: 9, low: 0, side: 0, streak: 0 })
@@ -252,9 +256,10 @@ export class War {
   }
   private again() {
     this.round++
+    this.cart?.swap()
     Object.assign(this, { phase: 'count', wait: this.mode.wait, left: this.mode.left, bolts: [], rings: [], loot: [], lootNo: this.lootNo + 1 })
     for (const m of this.men) this.born(m)
-    for (const m of this.men) if (m.bot) this.shop(m)
+    if (this.mode.pay) for (const m of this.men) if (m.bot) this.shop(m)
   }
   private inside(x: number, z: number) { const q = this.zone; return !q || Math.hypot(x - q.next[0], z - q.next[1]) < q.next[2] + (q.n ? 0 : 99) }
   /* --------------------------------------------------------- the ring */
@@ -281,15 +286,30 @@ export class War {
     // paint in the air outside: nothing you wear helps
     for (const m of this.men) if (!m.dead && Math.hypot(m.x - z.x, m.z - z.z) > z.r) { if (m.n === 0 && !m.bot && this.cheat) continue; m.hp -= ZONE.burn[z.n] * dt; if (m.hp <= 0) this.fall(m, m) }
   }
-  /** the platform in the middle */
-  private hold(dt: number) {
-    const p = this.point
-    const on = [0, 0]
-    for (const m of this.men) if (!m.dead && Math.hypot(m.x, m.z) < POINT && m.y < 4) on[m.team]++
-    p.fight = !!on[0] && !!on[1]
-    const by: 0 | 1 | -1 = p.fight ? -1 : on[0] ? 0 : on[1] ? 1 : -1
-    if (by >= 0 && by !== p.own) { if (p.by !== by) { p.by = by as 0 | 1; p.take = 0 } p.take += dt * 0.22 * Math.min(3, on[by]); if (p.take >= 1) { p.own = by; p.take = 0; this.news.push({ k: 'point', team: by }) } } else if (!p.fight) p.take = Math.max(0, p.take - dt * 0.3)
-    if (p.own >= 0) { const q = p.own as 0 | 1; this.score[q] = Math.min(this.to, this.score[q] + dt * 1.05); if (this.score[q] >= this.to) this.end() }
+  /** no more time for whoever is pushing: none at all, or no more than the others needed */
+  private get late() { return this.left <= (this.round > 1 ? this.spare : 0) }
+  /** what the clock shows */
+  get clock() { return Math.max(0, this.left - (this.cart && this.round > 1 ? this.spare : 0)) }
+  /** the cart, and whoever is next to it */
+  private roll(dt: number) {
+    const c = this.cart!
+    const near: [number, number] = [0, 0]
+    for (const m of this.men) if (!m.dead && !m.sky && Math.hypot(m.x - c.x, m.z - c.z) < NEAR && m.y < 3) near[m.team]++
+    const [x, z] = [c.x, c.z]
+    const on = this.men.filter((m) => !m.dead && m.y > c.box.h - 0.2 && Math.abs(m.x - x) < c.box.w / 2 + 0.12 && Math.abs(m.z - z) < c.box.d / 2 + 0.12)
+    const n = c.step(dt, near, this.late)
+    // whoever stands on it goes along
+    for (const m of on) { m.x += c.x - x; m.z += c.z - z }
+    const [me, you] = [c.side, (1 - c.side) as 0 | 1]
+    this.score[me] = Math.max(this.score[me], Math.min(this.to, c.done))
+    if (n === 'stop') { this.left += MORE; this.news.push({ k: 'point', team: me }) }
+    // the second half is over as soon as they have it further than you had
+    if (this.round > 1 && this.score[you] < this.to && this.score[me] > this.score[you] + 0.01) return this.end()
+    if (n !== 'home' && n !== 'late') return
+    if (this.round > 1) { if (n === 'home') this.faster = me; return this.end() }
+    this.spare = n === 'home' ? Math.max(0, this.left) : 0
+    this.news.push({ k: 'round', team: me })
+    this.phase = 'pause'; this.wait = 4
   }
   /* --------------------------------------------------------- what lies about */
   private lay(i: number) { this.loot.push({ n: ++this.n, x: this.at.loot[i][0], y: 0, z: this.at.loot[i][1], what: lucky(rnd()), left: Infinity, spot: i }); this.lootNo++ }
@@ -770,7 +790,14 @@ export class War {
       const out = z && (Math.hypot(m.x - z.next[0], m.z - z.next[1]) > z.next[2] * 0.85 + 1 && (z.moving || z.t < 10 + m.n * 1.3))
       const home = out ? { x: z.next[0] + (m.off[0] * 3) * z.next[2] * 0.5, z: z.next[1] + (m.off[1] * 3) * z.next[2] * 0.5 } : undefined
       const thing = !home && !pack && m.kit === 'trooper' && (m.foe < 0 || (bare && Math.hypot(this.men[m.foe].x - m.x, this.men[m.foe].z - m.z) > 5)) ? this.loot.filter((q) => Math.hypot(q.x - m.x, q.z - m.z) < (this.mode.alone ? 30 : 9) && this.wants(m, q.what) > 0 && this.inside(q.x, q.z)).sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z))[0] : undefined
-      const to = home ?? pack ?? thing
+      const c = this.cart
+      const job = c?.job(this.men.filter((q) => q.bot && !q.dead && q.team === m.team && q.n < m.n).length, m.team, m.kit, this.men.some((q) => q !== m && !q.dead && q.team === m.team && Math.hypot(q.x - c.x, q.z - c.z) < NEAR))
+      const away = job ? Math.hypot(job.x - m.x, job.z - m.z) : 0
+      // whatever else is going on: first where you are needed
+      const to = home ?? pack ?? thing ?? (job && away > job.far ? job : undefined)
+      if (job) m.seek = null
+      if (job && !to && (m.foe < 0 || job.high)) m.path = away > 1.2 && m.foe < 0 ? this.at.route(m, job.x, job.z) : []
+      else
       if (to) m.path = this.at.route(m, to.x, to.z)
       else if (m.foe >= 0) {
         const o = this.men[m.foe]
@@ -778,11 +805,11 @@ export class War {
         const want = g.melee || (m.kit === 'blade' && m.on) ? 1.6 : m.kit === 'flash' ? 6 : m.kit === 'scope' ? 16 : m.kit === 'trooper' ? ARMS[m.bag[m.slot] ?? 'rifle'].far : 9
         m.path = d > want * 1.25 ? this.at.route(m, o.x, o.z) : []
       } else if (m.seek) { m.path = this.at.route(m, m.seek.x, m.seek.z); if (Math.hypot(m.seek.x - m.x, m.seek.z - m.z) < 1.6 || !m.path.length) m.seek = null }
-      if (!m.seek && m.foe < 0 && !to) for (let i = 0; i < 12; i++) {
+      if (!c && !m.seek && m.foe < 0 && !to) for (let i = 0; i < 12; i++) {
         const [hx, hz] = this.at.half
-        // the platform; the other end; or anywhere the ring still leaves
-        const [x, z] = this.mode.powers && (this.point.own !== m.team || rnd() < 0.6) ? [(rnd() - 0.5) * 3, (rnd() - 0.5) * 3] : this.zone ? [this.zone.next[0] + (rnd() * 2 - 1) * Math.min(hx - 3, this.zone.next[2] * 0.8), this.zone.next[1] + (rnd() * 2 - 1) * Math.min(hz - 3, this.zone.next[2] * 0.8)] : [(m.team ? -1 : 1) * (rnd() * (hx - 1) - 4), rnd() * (hz * 2 - 4) - hz + 2]
-        if (this.mode.powers || this.at.openAt(x, z)) { m.seek = { x, y: 0, z }; break }
+        // the other end; or anywhere the ring still leaves
+        const [x, z] = this.zone ? [this.zone.next[0] + (rnd() * 2 - 1) * Math.min(hx - 3, this.zone.next[2] * 0.8), this.zone.next[1] + (rnd() * 2 - 1) * Math.min(hz - 3, this.zone.next[2] * 0.8)] : [(m.team ? -1 : 1) * (rnd() * (hx - 1) - 4), rnd() * (hz * 2 - 4) - hz + 2]
+        if (this.at.openAt(x, z)) { m.seek = { x, y: 0, z }; break }
       }
     }
     const o = m.foe >= 0 ? this.men[m.foe] : null
@@ -826,6 +853,8 @@ export class War {
     } else {
       m.foe = -1
       if (n > 0.01) yaw = Math.atan2(gx, gz)
+      // standing guard: down the road, not at the wall
+      else if (this.cart) yaw = m.team === this.cart.side ? Math.PI / 2 : -Math.PI / 2
       w.load = !!g.mag && m.ammo < magOf(m) * 0.5
       w.run = true
       if (m.up) w.e = true
@@ -847,7 +876,8 @@ export class War {
       const n = Math.ceil(this.wait)
       this.wait -= dt
       if (this.wait <= 0) { this.wait = 0; if (this.phase === 'pause') this.again(); else { this.phase = 'play'; this.news.push({ k: 'tick', n: 0 }) } } else if (this.phase === 'count' && Math.ceil(this.wait) !== n && n <= 4) this.news.push({ k: 'tick', n: Math.ceil(this.wait) })
-    } else if ((this.left -= dt) <= 0) { this.left = 0; if (this.mode.pay) this.settle(); else { if (this.mode.alone) this.place = this.place || this.up(); this.end() } return }
+    } else if (this.cart) this.left = Math.max(0, this.left - dt)
+    else if ((this.left -= dt) <= 0) { this.left = 0; if (this.mode.pay) this.settle(); else { if (this.mode.alone) this.place = this.place || this.up(); this.end() } return }
     const s = this.ship
     if (s && this.phase === 'play') { s.u += (dt * KNOTS) / Math.hypot(s.to[0] - s.from[0], s.to[1] - s.from[1]); [s.x, s.z] = [0, 1].map((i) => s.from[i] + (s.to[i] - s.from[i]) * s.u); if (s.u >= 1.25) this.ship = null }
     for (const m of this.men) {
@@ -860,7 +890,7 @@ export class War {
     // alone, and down: a moment to see who it was, and that was it
     if (this.mode.alone && !this.me.bot && this.me.dead && this.t - this.me.fell > 3.5) return this.end()
     if (this.cheat && this.mode.pay) this.me.cash = 16000
-    if (this.phase === 'play') { this.things(dt); this.ring(dt); if (this.mode.powers) this.hold(dt); if (this.mode.pay) this.settle() }
+    if (this.phase === 'play') { this.things(dt); this.ring(dt); if (this.cart) this.roll(dt); if (this.mode.pay) this.settle() }
     // nobody stands inside anybody
     for (const a of this.men) for (const b of this.men) {
       if (a.n >= b.n || a.dead || b.dead || a.sky || b.sky || Math.abs(a.y - b.y) > TALL) continue

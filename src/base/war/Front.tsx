@@ -13,9 +13,10 @@ import { armOf, ARMS_IDS, TINT, levelOf, type What } from './arms'
 import { ARMOURY, GLASSES, GUNS, SWORD, WORN } from './guns'
 import { type Held, isArm, Weapon } from './Weapon'
 import { HEROES } from './kits'
+import { NEAR } from './cart'
 import { SIDE, type WarId } from './looks'
 import type { Match } from './match'
-import { dirOf, eyeOf, glassy, gunOf, magOf, type Man as Body, POINT, zoomOf } from './war'
+import { dirOf, eyeOf, glassy, gunOf, magOf, type Man as Body, zoomOf } from './war'
 
 /** The paint yard: what the match looks like from behind your own eyes. */
 const PI = Math.PI
@@ -63,7 +64,36 @@ const place = (at: Ground): G[] => {
       out.push(put(block(w, h, d, 0.025), '#e4d2b0', [x, h / 2, z]), put(block(w + 0.05, 0.3, d + 0.05, 0.02), '#a8643c', [x, 0.15, z]), put(block(w + 0.08, 0.1, d + 0.08, 0.02), '#b89468', [x, h, z]))
       // where the plaster has come off
       for (let k = 0; k < 3; k++) { const long = w > d; const a = (rnd(i * 7 + k) - 0.5) * ((long ? w : d) - 0.8); const y = 0.6 + rnd(i * 3 + k) * max(0, h - 1.2); for (const s of [-1, 1]) out.push(put(block(0.5, 0.2, 0.03, 0.006), '#b06a44', long ? [x + a, y, z + s * (d / 2 + 0.005)] : [x + s * (w / 2 + 0.005), y, z + a], 1, [0, long ? 0 : PI / 2, 0])) }
-    } else {
+    } else if (b.k === 'house') {
+      // shop fronts below, windows above, a roof that goes over the edge, and an awning on the street side
+      const [c, trim, roof, cloth] = [['#e8c8a0', '#fff4e0', '#b8583c', '#3a9ab8'], ['#a8c4c8', '#f4fafa', '#4a5c78', '#e8a03a'], ['#e0a890', '#fff0e4', '#6a4a5c', '#5aa05a'], ['#d8d0b0', '#fffbea', '#8a5a3c', '#c8483c']][i % 4]
+      const street = z < 0 ? 1 : -1
+      out.push(put(block(w, h, d, 0.05), c, [x, h / 2, z]), put(block(w + 0.1, 0.4, d + 0.1, 0.03), '#6a625c', [x, 0.2, z]), put(block(w + 0.06, 0.14, d + 0.06, 0.03), trim, [x, 2.55, z]), put(block(w + 0.7, 0.22, d + 0.7, 0.05), roof, [x, h + 0.05, z]), put(block(w - 0.8, 0.5, d - 0.8, 0.06), roof, [x, h + 0.35, z]))
+      for (const a of [-1, 1]) for (const e of [-1, 1]) out.push(put(block(0.22, h, 0.22, 0.03), trim, [x + (a * w) / 2, h / 2, z + (e * d) / 2]))
+      const n = Math.floor(w / 2.6)
+      for (const s of [-1, 1]) for (let k = 0; k < n; k++) {
+        const [a, f] = [x - w / 2 + ((k + 0.5) * w) / n, z + s * (d / 2 + 0.01)]
+        out.push(put(block(1.1, 1.15, 0.06, 0.015), trim, [a, 3.55, f]), put(block(0.88, 0.94, 0.09, 0.01), '#3a5470', [a, 3.55, f]), put(block(0.05, 0.94, 0.12, 0.01), trim, [a, 3.55, f]), put(block(1.3, 0.09, 0.26, 0.02), trim, [a, 2.96, f + s * 0.08]))
+        if (s !== street) continue
+        if (k % 3 === 1) out.push(put(block(1.1, 2.1, 0.08, 0.02), '#5a3c2a', [a, 1.05, f]), put(block(0.8, 0.8, 0.1, 0.01), '#ffd890', [a, 1.55, f]), put(ball, '#e8c050', [a + 0.4, 1, f + s * 0.08], 0.05))
+        else out.push(put(block(1.9, 1.35, 0.08, 0.02), trim, [a, 1.35, f]), put(block(1.7, 1.15, 0.11, 0.01), '#ffd890', [a, 1.35, f]), ...[-0.5, 0, 0.5].map((q, m) => put(m % 2 ? rock : ball, ['#e8584a', '#5ab8a0', '#f0b03a'][(k + m) % 3], [a + q, 1, f + s * 0.05], 0.17)))
+        for (let q = 0; q < 6; q++) out.push(put(block(0.4, 0.05, 1.1, 0.01), q % 2 ? '#fff8ea' : cloth, [a - 1 + q * 0.4, 2.28, f + s * 0.52], 1, [s * 0.42, 0, 0]))
+      }
+      // what is on the roof
+      out.push(put(block(0.8, 1.3, 0.8, 0.04), '#8a6a58', [x + w * 0.28, h + 0.9, z]), put(prism(0.9, 0.9, 1.1, 10), '#9a7a58', [x - w * 0.24, h + 1.2, z]), put(prism(0.05, 1, 0.5, 10), roof, [x - w * 0.24, h + 2, z]))
+    } else if (b.k !== 'cart') {
+      if (at.id === 'route') {
+        // a balcony of white stone with a rail on the far side, and lamps
+        out.push(put(block(w, h, d, 0.04), '#cfc4ae', [x, h / 2, z]), put(block(w + 0.06, 0.1, d + 0.06, 0.02), '#f0e8d4', [x, h - 0.02, z]))
+        if (h === 2) {
+          const back = Math.sign(z)
+          for (let k = 0; k <= 8; k++) out.push(put(block(0.09, 0.8, 0.09, 0.02), '#f0e8d4', [x - w / 2 + 0.2 + (k * (w - 0.4)) / 8, 2.4, z + back * (d / 2 - 0.12)]))
+          out.push(put(block(w, 0.1, 0.18, 0.02), '#f0e8d4', [x, 2.82, z + back * (d / 2 - 0.12)]))
+          for (let k = 0; k < 3; k++) out.push(put(plate([[-0.8, 0], [0.8, 0], [0.8, 0.9], [0.5, 1.25], [-0.5, 1.25], [-0.8, 0.9]], 0.06), '#8c8270', [x - 3 + k * 3, 0.1, z - back * (d / 2 + 0.01)]))
+          for (const a of [-1, 1]) out.push(bone('#3a4450', [x + a * (w / 2 - 0.3), 2, z + back * 1.8], [x + a * (w / 2 - 0.3), 4.4, z + back * 1.8], 0.07, 0.05), put(ball, '#ffe8b0', [x + a * (w / 2 - 0.3), 4.6, z + back * 1.8], 0.24))
+        }
+        return
+      }
       out.push(put(block(w, h, d, 0.06), '#a8a090', [x, h / 2, z]), put(block(w - 0.24, 0.03, d - 0.24, 0.01), '#c4bca8', [x, h + 0.004, z]))
       for (const s of [-1, 1]) out.push(put(block(w * 0.98, 0.07, 0.04, 0.01), '#e8b83a', [x, h - 0.05, z + (s * d) / 2]))
     }
@@ -102,6 +132,27 @@ const meadow = (at: Ground) => painted(2048, 2048, (x) => {
   x.fillStyle = 'rgba(196,170,126,.7)'
   for (const [a, b] of farms) { x.beginPath(); x.ellipse(p(a), p(b), 150, 130, 0, 0, 7); x.fill() }
 })
+/** the long street: a road down the middle with the cart's own rails in it, and paving on both squares */
+const street = (at: Ground) => painted(2048, 860, (x) => {
+  const [kx, kz] = [1024 / at.half[0], 430 / at.half[1]]
+  const [px, pz] = [(v: number) => 1024 + v * kx, (v: number) => 430 + v * kz]
+  x.fillStyle = '#b8ac94'; x.fillRect(0, 0, 2048, 860)
+  x.strokeStyle = 'rgba(90,80,64,.16)'; x.lineWidth = 2
+  for (let a = 0; a < 2048; a += 41) for (let b = 0; b < 860; b += 41) x.strokeRect(a + ((b / 41) % 2) * 20, b, 41, 41)
+  // the squares: rings of paler stone
+  for (const [cx, c] of [[-8, 'rgba(106,184,255,.5)'], [27, 'rgba(255,138,104,.5)']] as const) {
+    x.fillStyle = '#d8ccb0'; x.fillRect(px(cx - 11), 0, 22 * kx, 860)
+    for (let r = 10; r > 1; r -= 1.6) { x.strokeStyle = r > 9 ? c : 'rgba(140,122,94,.5)'; x.lineWidth = r > 9 ? 10 : 4; x.beginPath(); x.arc(px(cx), pz(0), r * kx, 0, 7); x.stroke() }
+    for (let k = 0; k < 16; k++) { x.strokeStyle = 'rgba(140,122,94,.3)'; x.lineWidth = 3; x.beginPath(); x.moveTo(px(cx) + cos((k * PI) / 8) * 2 * kx, pz(0) + sin((k * PI) / 8) * 2 * kx); x.lineTo(px(cx) + cos((k * PI) / 8) * 10 * kx, pz(0) + sin((k * PI) / 8) * 10 * kx); x.stroke() }
+  }
+  const road = (w: number, c: string, off = 0) => { x.strokeStyle = c; x.lineWidth = w; x.lineJoin = 'round'; x.lineCap = 'round'; x.beginPath(); for (const [a, b] of at.way) x.lineTo(px(a), pz(b + off)); x.stroke() }
+  road(150, 'rgba(96,90,86,.85)'); road(138, '#7c7672')
+  for (const s of [-1, 1]) { road(9, '#4c4844', s * 0.75); road(4, '#c8c4bc', s * 0.75) }
+  // where each side comes from
+  for (const [a, c] of [[-50, PAINT[0]], [46, PAINT[1]]] as const) { x.fillStyle = c; x.globalAlpha = 0.5; x.fillRect(px(a), 0, 4 * kx, 860); x.globalAlpha = 1 }
+  for (let i = 0; i < 90; i++) { x.globalAlpha = 0.3; x.fillStyle = PAINT[i % 2]; x.beginPath(); x.ellipse(rnd(i + 70) * 2048, rnd(i + 170) * 860, 4 + rnd(i + 3) * 12, 4 + rnd(i + 9) * 9, i, 0, 7); x.fill() }
+  x.globalAlpha = 1
+})
 const ground = () => painted(1440, 1120, (x) => {
   x.fillStyle = '#c4aa84'; x.fillRect(0, 0, 1440, 1120)
   for (let i = 0; i < 900; i++) { x.fillStyle = ['rgba(150,122,88,.16)', 'rgba(230,212,176,.16)', 'rgba(120,98,74,.12)'][i % 3]; x.beginPath(); x.ellipse(rnd(i) * 1440, rnd(i + 999) * 1120, 8 + rnd(i + 4) * 46, 5 + rnd(i + 6) * 22, rnd(i) * 3, 0, 7); x.fill() }
@@ -116,7 +167,7 @@ const ground = () => painted(1440, 1120, (x) => {
 })
 const heaven = () => painted(16, 256, (x) => { const g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, '#4f8fd0'); g.addColorStop(0.36, '#a4cbe6'); g.addColorStop(0.5, '#f4dcb4'); g.addColorStop(1, '#d8b88c'); x.fillStyle = g; x.fillRect(0, 0, 16, 256) })
 function Yard({ at }: { at: Ground }) {
-  const [map, sky] = useMemo(() => [at.id === 'wild' ? meadow(at) : ground(), heaven()], [at])
+  const [map, sky] = useMemo(() => [at.id === 'wild' ? meadow(at) : at.id === 'route' ? street(at) : ground(), heaven()], [at])
   const big = at.half[0] * 3.9
   return (
     <>
@@ -501,20 +552,45 @@ function Mine({ match, game }: { match: Match; game: Game }) {
     </>
   )
 }
-/** the platform that counts, and the ring that closes: both only light */
+/** a snack cart with a parasol: whoever wrote the plan wanted a tank, this is what there was */
+const wagon = (): G[] => [
+  put(block(1.7, 0.16, 3.2, 0.04), '#5a4030', [0, 0.42, 0]), put(hull([[0.84, 0.5, 1.5], [0.84, 0.5, -1.5], [0.98, 1.36, 1.62], [0.98, 1.36, -1.62]]), '#d8402e'), put(block(2.06, 0.14, 3.44, 0.04), '#f4ead0', [0, 1.43, 0]),
+  ...[-1, 1].flatMap((s) => [put(block(0.05, 0.5, 2.6, 0.02), '#ffcf4a', [s * 0.94, 0.95, 0]), ...[-1, 0, 1].map((k) => put(rock, ['#fff', '#d8402e', '#fff'][k + 1], [s * 0.99, 0.95, k * 0.8], [0.05, 0.16, 0.16])), ...[-1.05, 1.05].map((q) => put(torus(0.36, 0.08), '#2a2624', [s * 1, 0.38, q], 1, [0, PI / 2, 0])), ...[-1.05, 1.05].flatMap((q) => [0, 1, 2].map((k) => put(block(0.05, 0.66, 0.07, 0.01), '#c8a060', [s * 1, 0.38, q], 1, [(k * PI) / 3, 0, 0])))]),
+  // a pot that has been on since this morning, skewers, and the parasol on its pole
+  put(prism(0.42, 0.36, 0.34, 12), '#8a94a0', [0, 1.66, 0.8]), put(prism(0.37, 0.37, 0.04, 12), '#c8482a', [0, 1.82, 0.8]), ...[0, 1, 2, 3, 4].map((k) => bone('#d8b070', [cos(k * 1.26) * 0.2, 1.8, 0.8 + sin(k * 1.26) * 0.2], [cos(k * 1.26) * 0.42, 2.25, 0.8 + sin(k * 1.26) * 0.42], 0.018, 0.018)),
+  bone('#e8e4d8', [0, 1.5, -0.6], [0, 3.5, -0.6], 0.05, 0.05), ...Array.from({ length: 8 }, (_, k) => { const [a, b] = [(k / 8) * PI * 2, ((k + 1) / 8) * PI * 2]; return put(hull([[0, 3.62, 0], [0, 3.56, 0], [cos(a) * 1.75, 3.06, sin(a) * 1.75], [cos(b) * 1.75, 3.06, sin(b) * 1.75], [cos(a) * 1.7, 3, sin(a) * 1.7], [cos(b) * 1.7, 3, sin(b) * 1.7]]), k % 2 ? '#fff4e0' : '#d8402e', [0, 0, -0.6]) }),
+  // the bar you push it by
+  ...[-0.6, 0.6].map((q) => bone('#8a6a4a', [q, 1, -1.6], [q, 1.1, -2.2], 0.04, 0.04)), bone('#8a6a4a', [-0.75, 1.1, -2.2], [0.75, 1.1, -2.2], 0.045, 0.045),
+]
+/** the cart with the ring you have to stand in, gates at the stops, and the ring that closes: these last only light */
 function Marks({ match }: { match: Match }) {
-  const [spot, col, ring] = [useRef<THREE.Mesh>(null), useRef<THREE.Mesh>(null), useRef<THREE.Mesh>(null)]
-  const colours = useMemo(() => [new THREE.Color(1.6, 1.6, 1.6), new THREE.Color(0.4, 1.4, 3), new THREE.Color(3, 0.9, 0.4)], [])
+  const [cart, spot, col, ring] = [useRef<THREE.Group>(null), useRef<THREE.Mesh>(null), useRef<THREE.Mesh>(null), useRef<THREE.Mesh>(null)]
+  const gates = useRef<(THREE.Mesh | null)[]>([])
+  const { cart: c } = match.war
+  const colours = useMemo(() => [new THREE.Color(1.6, 1.6, 1.6), new THREE.Color(0.4, 1.4, 3), new THREE.Color(3, 0.9, 0.4), new THREE.Color(3, 2.2, 0.4)], [])
   useFrame(() => {
     const w = match.war
-    for (const o of [spot.current, col.current]) if (o) (o.material as THREE.MeshBasicMaterial).color.copy(colours[w.point.own + 1])
-    if (col.current) (col.current.material as THREE.MeshBasicMaterial).opacity = 0.1 + sin(w.t * (w.point.fight ? 9 : 2)) * 0.04
+    if (c && cart.current) {
+      cart.current.position.set(c.x, 0, c.z); cart.current.rotation.y = c.yaw; cart.current.rotation.z = c.by && !c.fight ? sin(c.u * 5) * 0.012 : 0
+      const colour = colours[c.fight ? 3 : c.by ? c.side + 1 : 0]
+      for (const o of [spot.current, col.current]) if (o) (o.material as THREE.MeshBasicMaterial).color.copy(colour)
+      if (col.current) (col.current.material as THREE.MeshBasicMaterial).opacity = 0.07 + sin(w.t * (c.fight ? 9 : 2)) * 0.03
+      gates.current.forEach((g, i) => { if (g) (g.material as THREE.MeshBasicMaterial).opacity = i < c.stop ? 0.06 : 0.3 + sin(w.t * 2) * 0.06 })
+    }
     if (ring.current && w.zone) { ring.current.position.set(w.zone.x, 10, w.zone.z); ring.current.scale.set(w.zone.r, 1, w.zone.r); (ring.current.material as THREE.MeshBasicMaterial).opacity = 0.2 + sin(w.t * 2) * 0.04 }
   })
-  if (match.war.mode.powers) return (
+  if (c) return (
     <>
-      <mesh ref={spot} rotation={flat} position={[0, 0.05, 0]}><ringGeometry args={[POINT - 0.12, POINT, 48]} /><meshBasicMaterial toneMapped={false} transparent opacity={0.9} depthWrite={false} side={THREE.DoubleSide} /></mesh>
-      <mesh ref={col} position={[0, 1.6, 0]}><cylinderGeometry args={[POINT, POINT, 3.2, 40, 1, true]} /><meshBasicMaterial toneMapped={false} transparent opacity={0.12} depthWrite={false} side={THREE.DoubleSide} blending={THREE.AdditiveBlending} /></mesh>
+      <group ref={cart}>
+        <Solid rough={0.6} build={wagon} />
+        <mesh ref={spot} rotation={flat} position={[0, 0.05, 0]}><ringGeometry args={[NEAR - 0.1, NEAR, 56]} /><meshBasicMaterial toneMapped={false} transparent opacity={0.9} depthWrite={false} side={THREE.DoubleSide} /></mesh>
+        <mesh ref={col} position={[0, 0.7, 0]}><cylinderGeometry args={[NEAR, NEAR, 1.4, 48, 1, true]} /><meshBasicMaterial toneMapped={false} transparent opacity={0.1} depthWrite={false} side={THREE.DoubleSide} blending={THREE.AdditiveBlending} /></mesh>
+      </group>
+      {c.stops.map((u, i) => { const [x, z] = c.spot(u); return (
+        <group key={i} position={[x, 0, z]}>
+          <Solid rough={0.5} build={() => [-1, 1].flatMap((s) => [bone('#3a4450', [0, 0, s * 7], [0, 4.6, s * 7], 0.14, 0.1), put(ball, '#ffe8b0', [0, 4.75, s * 7], 0.22)])} />
+          <mesh ref={(o) => void (gates.current[i] = o)} position={[0, 4.2, 0]}><boxGeometry args={[0.05, 0.5, 13.8]} /><meshBasicMaterial color={i === c.stops.length - 1 ? [3, 2, 0.4] : [0.6, 2.2, 3]} toneMapped={false} transparent opacity={0.3} depthWrite={false} /></mesh>
+        </group>) })}
     </>
   )
   return match.war.zone ? <mesh ref={ring}><cylinderGeometry args={[1, 1, 26, 72, 1, true]} /><meshBasicMaterial color={[0.4, 1.2, 3]} toneMapped={false} transparent opacity={0.22} depthWrite={false} side={THREE.DoubleSide} /></mesh> : null

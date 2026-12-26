@@ -6,6 +6,7 @@ import { FORMS } from '../forms'
 import type { FormId, Game } from '../game'
 import { Hero } from '../Hero'
 import { block, bone, hull, pair, plate, prism, rock, solid, star } from '../shape'
+import League from './League'
 import { ball, box, flat, type G, Gate, Lit, painted, put, Solid, Spin, torus, type V3 } from './shared'
 
 const PI = Math.PI
@@ -218,6 +219,7 @@ export default function CityStreets({ game, form }: { game: Game; form: FormId |
           <group position={[0, 0, 0.44]}><Spin f={(g, t) => { g.rotation.z = -t * 9 }}><Lit color={FORMS.beetle.color} build={() => [0, 1, 2].map((i) => put(plate([[-0.02, 0.03], [0.05, 0.13], [-0.06, 0.14]], 0.01, 0.002), '#fff', [0, 0, 0], 1, [0, 0, i * 2.094]))} /></Spin></group>
         </Spin>
       </group>
+      <League game={game} />
       <Fight game={game} />
       <Finale game={game} />
       <Spin f={(g, t) => { const u = (t * 0.12) % 1; g.position.set(-3.1 + u * 6.2, 0, -2.35); g.visible = u > 0.01 && u < 0.99 }}><Solid rough={0.4} build={train} /></Spin>

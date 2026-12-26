@@ -37,7 +37,9 @@ import { Phone, type Answer, type Station } from './Phone'
 import { IDLE_FPS, paceFor, POWERS, readPower, SPEC, strained, tempo, writePower } from './power'
 import { useCloud } from './cloud'
 import { bedName, buy, chore, DECOR, errands, findMoon, land, type News, rainOn, shake, stew, tend } from './life'
+import type { Folk } from './cast'
 import { FOLK } from './gold'
+import { LEAGUE } from './league'
 import { under } from './areas/sky'
 import { installSeeThrough, lookPast } from './seethrough'
 import { readSave, sameGame, type Save, writeSave } from './save'
@@ -631,6 +633,7 @@ const GUIDE: Record<AreaId, L[]> = {
   city: [
     { en: 'There is a belt on a stand in the lane on the left. Go on, nobody is looking.', zh: '左边巷子里放着一条腰带。去吧，没人在看。' },
     { en: 'Hold up the light in the middle. Twice, if you mean it.', zh: '中间那束光可以举起来。认真的话，就举两次。' },
+    { en: 'South of the station there is a square full of capes. Do not mention the last film.', zh: '往南走有个广场，全是穿披风的。别提上一部电影。' },
     { en: 'Five circles in the quarry. Quick feet.', zh: '右边采石场有五个圈，脚步要快。' },
   ],
   gold: [
@@ -742,6 +745,11 @@ function Landed({ flag }: { flag: RefObject<boolean> }) {
   return null
 }
 installSeeThrough()
+/** everybody who can be poked, by map, and what you hear once you know them all */
+const CASTS: Partial<Record<AreaId, { who: Folk[]; all: L }>> = {
+  gold: { who: FOLK, all: { en: 'You know the whole town now. You look a little yellow yourself', zh: '全镇的人你都认识了。你看着也有点黄了' } },
+  city: { who: LEAGUE, all: { en: 'You have met the whole league. They have already forgotten your name', zh: '整个联盟你都见过了。他们已经忘了你叫什么' } },
+}
 export default function Base({ onLeave }: { onLeave: () => void }) {
   const { t, locale } = useLocale()
   const [about, setAbout] = useState<'menu' | 'how' | 'save' | 'phone' | 'crew' | 'state' | 'bag' | 'pot' | 'pals' | null>(null)
@@ -1315,13 +1323,14 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       const { name } = GRADES[grade]
       tell({ life: game.life, sound: grade === 'legend' || grade === 'set' ? 'gold' : 'loot', say: { en: `${name.en} · ${find.en}`, zh: `${name.zh} · ${find.zh}` } })
     } else if ('poke' in a) {
-      const f = FOLK.find((q) => q.id === a.poke)!
+      const cast = CASTS[game.area.id]!
+      const f = cast.who.find((q) => q.id === a.poke)!
       game.poked = { id: a.poke, n: game.poked.n + 1, t: air.t }
       const fresh = !game.met.has(a.poke)
       game.met.add(a.poke)
-      const n = game.met.size
-      if (n === FOLK.length && fresh) tell({ life: game.life, sound: 'win', say: { en: 'You know the whole town now. You look a little yellow yourself', zh: '全镇的人你都认识了。你看着也有点黄了' }, big: true })
-      else tell({ life: game.life, sound: f.sound ?? 'pop', ...(fresh ? { say: { en: `${f.name.en} · ${n} of ${FOLK.length} met`, zh: `认识了${f.name.zh} · ${n}/${FOLK.length}` } } : {}) })
+      const n = cast.who.filter((q) => game.met.has(q.id)).length
+      if (n === cast.who.length && fresh) tell({ life: game.life, sound: 'win', say: cast.all, big: true })
+      else tell({ life: game.life, sound: f.sound ?? 'pop', ...(fresh ? { say: { en: `${f.name.en} · ${n} of ${cast.who.length} met`, zh: `认识了${f.name.zh} · ${n}/${cast.who.length}` } } : {}) })
     } else if ('moo' in a) {
       const n = game.arena.poke()
       tell({ life: game.life, sound: 'moo', say: n === 'moo' ? MOOS[game.arena.moos - 1] : n === 'herd' ? { en: 'You did not see this', zh: '你什么都没看见' } : { en: 'She is busy', zh: '她现在很忙' }, big: n === 'herd' })

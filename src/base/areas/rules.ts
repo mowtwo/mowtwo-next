@@ -1,5 +1,7 @@
 import { type Act, type AreaId, type AreaRules, type CardId, CREW, type HeroId, type PetId, type Spot } from '../game.ts'
-import { FRONTS, GOLD, GOLD_BLOCKS } from '../gold.ts'
+import { spotsOf } from '../cast.ts'
+import { FOLK, GOLD, GOLD_BLOCKS } from '../gold.ts'
+import { LEAGUE, LEAGUE_BLOCKS } from '../league.ts'
 import { PEOPLE } from '../people.ts'
 import type { L } from '../../i18n/types.ts'
 import { GIANTS, giantSees, MASKS, maskSees } from '../gallery.ts'
@@ -368,15 +370,17 @@ const planet: AreaRules = {
 const city: AreaRules = {
   id: 'city',
   name: { en: 'City of heroes', zh: '英雄之城' },
-  half: [13.6, 9.6],
+  half: [13.6, 23.8],
   spawn: [0, 5.9, Math.PI],
   blocks: [
+    ...LEAGUE_BLOCKS,
     { x: -9.6, z: -8, w: 6.6, d: 2.8 }, { x: -12.9, z: -5.6, r: 0.5 }, { x: -5.4, z: -7.2, r: 0.32 }, { x: -5.4, z: 0.3, r: 0.12 }, { x: -7.4, z: -2.8, r: 0.6 }, { x: -11, z: -2.6, r: 0.8 },
     { x: 0, z: -5.6, w: 9.2, d: 8.6 }, { x: 0, z: -0.75, w: 1, d: 1 },
     { x: 9, z: -8.6, w: 9.4, d: 2.2 }, { x: 9, z: -7.5, w: 3, d: 1.5 }, { x: 13.2, z: -5.6, r: 0.7 }, { x: 13.4, z: -0.2, r: 0.5 }, { x: 5.2, z: -6.6, r: 0.5 }, { x: 5.4, z: 0.1, r: 0.35 },
     { x: -6.4, z: 7.4, w: 1, d: 0.8 }, { x: 7.2, z: 7.4, w: 3, d: 0.3 }, { x: -10.8, z: 7.3, w: 1.9, d: 0.7 }, { x: -3.2, z: 5.6, r: 0.12 }, { x: 3.2, z: 5.6, r: 0.12 }, { x: 11.8, z: 5.4, r: 0.12 },
   ],
   spots: [
+    ...spotsOf(LEAGUE),
     { id: 'home', x: 0, z: 7.8, r: 0.9, h: 2.2, name: { en: 'Back to the ship', zh: '回飞船' }, act: { go: 'ship' } },
     { id: 'belt', x: -7.4, z: -1.6, r: 0.5, h: 2.2, name: { en: 'Put the belt on', zh: '系上腰带' }, act: { form: 'beetle' }, at: { x: -7.4, z: -2.8, w: 0.5, d: 0.5, h: 1.9 } },
     { id: 'light', x: 0, z: 0.35, r: 0.5, h: 1.8, name: { en: 'Hold up the light', zh: '举起那束光' }, act: { raise: true }, at: { x: 0, z: -0.55, w: 0.4, d: 0.4, h: 1.4 } },
@@ -399,7 +403,7 @@ const gold: AreaRules = {
   blocks: GOLD_BLOCKS,
   spots: [
     { id: 'home', x: 0, z: 17.6, r: 0.9, h: 2.2, name: { en: 'Back to the ship', zh: '回飞船' }, act: { go: 'ship' } },
-    ...FRONTS.map(({ f, at }): Spot => ({ id: f.id, x: at[0], z: at[1], r: 0.6, h: f.h, name: f.name, act: { poke: f.id }, at: { x: f.x, z: f.z, w: Math.max(0.6, f.r), d: Math.max(0.6, f.r), h: f.h - 0.3 } })),
+    ...spotsOf(FOLK),
   ],
 }
 export const AREAS: Record<AreaId, AreaRules> = { ship, room, isle, quay, cards, pets, arena, planet, city, gold }

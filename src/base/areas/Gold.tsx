@@ -1,13 +1,13 @@
 import { useFrame } from '@react-three/fiber'
-import { type ReactNode, useMemo, useRef } from 'react'
+import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useLocale } from '../../i18n/context'
 import { air } from '../air'
 import type { Game } from '../game'
 import { FLOWERS, FOLK, GOLD, HILL, POND, SINGERS, TREES } from '../gold'
 import { block, bone, hull, pair, prism, rock } from '../shape'
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { type G, Gate, painted, put, Spin, torus, type V3 } from './shared'
+import { Chatter, dot, hop, INK, laugh, limb, type Move, o, One as Any, orb, shake, Soft as Solid, wobble } from './cast'
 import { Falling, Open, Sky } from './sky'
 
 /**
@@ -15,30 +15,7 @@ import { Falling, Open, Sky } from './sky'
  * base they are soft and round, because that is what makes them who they are.
  */
 const PI = Math.PI
-const orb = new THREE.SphereGeometry(1, 20, 14)
-const o = (c: string, p: V3, s: V3 | number, r?: V3) => put(orb, c, p, s, r)
-/** a soft limb */
-const limb = (c: string, a: V3, b: V3, r: number): G => {
-  const [p, q] = [new THREE.Vector3(...a), new THREE.Vector3(...b)]
-  const d = q.clone().sub(p)
-  const g = new THREE.CapsuleGeometry(r, d.length(), 5, 12).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()))
-  return put(g, c, p.add(q).multiplyScalar(0.5).toArray() as V3)
-}
-/** like the base's own Solid, but plush: no metal in it, and the light goes a little way in */
-function Solid({ build, rough = 0.7 }: { build: () => G[]; rough?: number }) {
-  // oxlint-disable-next-line react/exhaustive-deps
-  const g = useMemo(() => mergeGeometries(build()), [])
-  return <mesh geometry={g} castShadow receiveShadow><meshStandardMaterial vertexColors roughness={Math.max(0.42, rough)} metalness={0} envMapIntensity={1.5} side={THREE.DoubleSide} /></mesh>
-}
-const INK = '#1d1614'
 const Y = '#ffc227'
-/** a wide open laugh: dark inside, teeth above, tongue below */
-const laugh = (p: V3, w: number, h: number, d: number, tilt = 0): G[] => {
-  const g = [o('#4a1518', [0, 0, 0], [w, h, d]), o('#fffaf0', [0, h * 0.62, d * 0.3], [w * 0.72, h * 0.2, d * 0.6]), o('#ee6a78', [0, -h * 0.5, d * 0.35], [w * 0.6, h * 0.36, d * 0.62])]
-  return g.map((q) => q.rotateX(tilt).translate(...p))
-}
-const dot = (x: number, y: number, z: number, r: number, gleam = true): G[] => pair((s) => [o(INK, [s * x, y, z], [r, r * 1.15, r * 0.5]), ...(gleam ? [o('#ffffff', [s * x + r * 0.3, y + r * 0.4, z + r * 0.4], r * 0.3)] : [])])
-
 const milk = (): G[] => [
   put(new THREE.LatheGeometry([[0, 0], [0.4, 0.03], [0.62, 0.2], [0.735, 0.48], [0.74, 0.76], [0.67, 1.08], [0.615, 1.34], [0.6, 1.58], [0.53, 1.82], [0.38, 2], [0.19, 2.09], [0, 2.11]].map(([a, b]) => new THREE.Vector2(a, b)), 28), Y, [0, 0, 0], [1, 1, 0.92]), o('#fff0b8', [0, 0.68, 0.26], [0.52, 0.54, 0.47]),
   ...pair((s) => [o(Y, [s * 0.36, 0.14, 0.14], [0.27, 0.16, 0.34]), o(INK, [s * 0.25, 1.62, 0.5], [0.105, 0.042, 0.05], [0, s * 0.45, s * 0.32]), o('#ffab3a', [s * 0.4, 1.42, 0.41], [0.1, 0.06, 0.04], [0, s * 0.7, 0])]),
@@ -297,13 +274,8 @@ function Field({ game }: { game: Game }) {
   )
 }
 
-/** t: the clock; p: seconds since somebody poked them (99 if long ago); near: how close you are, 1 … 0 */
-type Move = (g: THREE.Group, t: number, p: number, near: number, game: Game) => void
-const shake = (p: number, long = 1.4) => (p < long ? 1 - p / long : 0)
 /** laughing: the whole body goes */
 const mirth: Move = (g, t, p) => { const k = 0.35 + shake(p, 2.4); g.scale.set(1 + Math.sin(t * 22) * 0.02 * k, 1 + Math.sin(t * 22 + 1.6) * 0.035 * k, 1); g.rotation.x = Math.sin(t * 11) * 0.03 * k; g.position.y = Math.abs(Math.sin(t * 11)) * 0.05 * k }
-const wobble: Move = (g, t, p) => { const k = shake(p, 2.2); g.scale.set(1 + Math.sin(p * 17) * 0.09 * k + Math.sin(t * 1.6) * 0.008, 1 - Math.sin(p * 17) * 0.11 * k, 1 + Math.sin(p * 17) * 0.09 * k) }
-const hop: Move = (g, t, p) => { const k = shake(p, 1.5); g.position.y = Math.abs(Math.sin(p * 8)) * 0.6 * k + Math.abs(Math.sin(t * 2)) * 0.02; g.rotation.z = Math.sin(t * 1.7) * 0.03 }
 const MOVES: Record<string, Move> = {
   milk: mirth,
   frog: (g, t, p, near, game) => { mirth(g, t, p, near, game); const k = shake(p, 2.4); g.rotation.x += 0.1 * Math.sin(t * 2.2) + k * 0.25 },
@@ -321,73 +293,7 @@ const MOVES: Record<string, Move> = {
   shock: (g, t, p) => { const k = shake(p, 1); g.scale.set(1 - k * 0.12, 1 + k * 0.25, 1 - k * 0.12); g.position.y = k * 0.3; g.rotation.z = Math.sin(t * 1.5) * 0.02 },
   long: (g, t, p) => { g.scale.y = 1 + Math.sin(t * 1.2) * 0.012 + Math.sin(p * 11) * 0.12 * shake(p, 1.8) },
 }
-function One({ id, game, children }: { id: string; game: Game; children: ReactNode }) {
-  const g = useRef<THREE.Group>(null)
-  const f = FOLK.find((q) => q.id === id)!
-  useFrame(() => {
-    if (!g.current) return
-    const p = game.poked.id === id ? air.t - game.poked.t : 99
-    ;(MOVES[id] ?? hop)(g.current, air.t + f.x, p, Math.max(0, 1 - Math.hypot(game.x - f.x, game.z - f.z) / 6), game)
-  })
-  return <group position={[f.x, 0, f.z]} rotation={[0, f.yaw, 0]}><group ref={g}>{children}</group></group>
-}
-
-const bubble = (text: string) => {
-  const c = document.createElement('canvas')
-  c.width = 768
-  c.height = 150
-  const x = c.getContext('2d')!
-  let size = 52
-  do x.font = `500 ${size--}px system-ui, sans-serif`
-  while (x.measureText(text).width > 680)
-  const w = Math.min(760, x.measureText(text).width + 72)
-  x.fillStyle = 'rgba(48,30,70,0.86)'
-  x.beginPath(); x.roundRect(384 - w / 2, 4, w, 112, 34); x.fill()
-  x.beginPath(); x.moveTo(362, 114); x.lineTo(406, 114); x.lineTo(384, 144); x.fill()
-  x.fillStyle = '#ffe680'
-  x.textAlign = 'center'
-  x.textBaseline = 'middle'
-  x.fillText(text, 384, 62)
-  const t = new THREE.CanvasTexture(c)
-  t.colorSpace = THREE.SRGBColorSpace
-  return t
-}
-/** one bubble for the whole town: whoever was poked has it, otherwise whoever you are nearest to */
-function Chatter({ game }: { game: Game }) {
-  const { t: tr } = useLocale()
-  const words = useRef<THREE.Sprite>(null)
-  const maps = useMemo(() => new Map<string, THREE.CanvasTexture>(), [])
-  const s = useRef({ id: '', since: -99, poke: 0, said: {} as Record<string, number> })
-  useFrame(({ camera }) => {
-    const [q, w] = [s.current, words.current]
-    if (!w) return
-    const t = air.t
-    const start = (id: string) => { q.id = id; q.since = t; q.said[id] = (q.said[id] ?? -1) + 1 }
-    if (game.poked.n !== q.poke) { q.poke = game.poked.n; start(game.poked.id) }
-    else if (t - q.since > (q.id ? 5.5 : 0)) {
-      let [best, far] = ['', 4.2]
-      for (const f of FOLK) { const d = Math.hypot(game.x - f.x, game.z - f.z) - f.r; if (d < far) [best, far] = [f.id, d] }
-      if (best) start(best)
-      else q.id = ''
-    }
-    const f = FOLK.find((a) => a.id === q.id)
-    const age = t - q.since
-    const show = f && age < 3.8 ? Math.min(1, age * 7, (3.8 - age) * 4) : 0
-    w.visible = show > 0.01 && !game.close
-    if (!f || !w.visible) return
-    const text = tr(f.lines[q.said[f.id] % f.lines.length])
-    let m = maps.get(text)
-    if (!m) maps.set(text, (m = bubble(text)))
-    if (w.material.map !== m) { w.material.map = m; w.material.needsUpdate = true }
-    w.material.opacity = show
-    // big ones say it from where you can read it
-    const k = f.r > 2 && game.view !== 'classic' ? 0.75 : 0
-    w.position.set(f.x + (game.x - f.x) * k, f.h + 0.55 - k * 1.4, f.z + (game.z - f.z) * k)
-    const size = THREE.MathUtils.clamp(camera.position.distanceTo(w.position) * 0.32, 2.6, 7.5) * (0.8 + 0.2 * show)
-    w.scale.set(size, size * (150 / 768), 1)
-  })
-  return <sprite ref={words} visible={false} renderOrder={9}><spriteMaterial transparent depthTest={false} toneMapped={false} /></sprite>
-}
+const One = ({ id, game, children }: { id: string; game: Game; children: React.ReactNode }) => <Any who={FOLK.find((f) => f.id === id)!} game={game} move={MOVES[id]}>{children}</Any>
 const sign = (text: string) => painted(620, 190, (x) => { x.fillStyle = '#6a4c8c'; x.fillRect(0, 0, 620, 190); x.fillStyle = '#ffe27a'; x.textAlign = 'center'; x.textBaseline = 'middle'; let n = 92; do x.font = `600 ${n--}px system-ui, sans-serif`; while (x.measureText(text).width > 560); x.fillText(text, 310, 98) })
 
 export default function Gold({ game }: { game: Game }) {
@@ -475,7 +381,7 @@ export default function Gold({ game }: { game: Game }) {
       {Array.from({ length: 7 }, (_, i) => (
         <Spin key={i} f={(g) => { const a = -air.t * 0.24 - i * 0.24; g.position.set(HILL.x + Math.cos(a) * 4, Math.abs(Math.sin(air.t * 7 + i)) * 0.14, HILL.z + Math.sin(a) * 4); g.rotation.set(0, -a + PI, Math.sin(air.t * 7 + i) * 0.14) }}><Solid rough={0.4} build={bean(i % 3 === 1)} /></Spin>
       ))}
-      <Chatter game={game} />
+      <Chatter game={game} cast={FOLK} />
       <Gate at={[0, 0, 17.6]} color="#ffd84a" size={0.8} />
     </>
   )

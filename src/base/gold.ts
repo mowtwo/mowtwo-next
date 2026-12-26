@@ -1,10 +1,8 @@
-import type { L } from '../i18n/types.ts'
 import type { Block } from './game.ts'
-import type { Sound } from './life.ts'
+
+import { type Folk, l } from './cast.ts'
 
 /** Who lives in Yellow Town: where they stand, which way they face, what they come out with. */
-export type Folk = { id: string; x: number; z: number; yaw: number; /** how wide, how tall */ r: number; h: number; name: L; lines: L[]; sound?: Sound; /** where you stand to poke them, if not in front */ from?: [number, number]; /** in nobody's way */ soft?: true }
-const l = (zh: string, en: string): L => ({ zh, en })
 export const GOLD = 19.6
 export const HILL = { x: 0, z: -0.6, r: 3.3 }
 export const POND = { x: -12.6, z: 1.6, r: 3.1 }
@@ -33,8 +31,6 @@ export const FOLK: Folk[] = [
   { id: 'long', x: 0, z: 13.4, yaw: 0, r: 0, h: 3.7, name: l('拉得很长的狗', 'A dog of any length'), sound: 'boing', from: [1.7, 14.5], lines: [l('从我下面过，不收钱', 'Go on under. No charge'), l('想多长就多长，看心情', 'As long as I like, depends on the day'), l('谁帮我挠一下中间', 'Could somebody scratch the middle?')] },
   { id: 'birds', x: 7.1, z: 13.4, yaw: -0.4, r: 0, h: 3.1, name: l('电线上的三只小黄鸟', 'Three small birds on a wire'), sound: 'quack', from: [6.6, 12.3], lines: [l('大头那只：我好像看到一只猫', 'The big-headed one: I thought I saw a cat'), l('橙嘴那只：看什么看！', 'The orange beak: What are YOU looking at'), l('最小那只：||||||||', 'The smallest: ||||||||')] },
 ]
-const face = (f: Folk): [number, number] => f.from ?? [f.x + Math.sin(f.yaw) * (f.r + 0.95), f.z + Math.cos(f.yaw) * (f.r + 0.95)]
-export const FRONTS = FOLK.map((f) => ({ f, at: face(f) }))
 export const TREES: [number, number, number][] = [[-17.6, 3.6, 1.2], [-17, -3.4, 1], [-15.8, -8.6, 1.3], [-11.8, -14, 1.1], [-7.4, -16.6, 1.2], [1, -17.4, 1.3], [8.4, -15.8, 1.1], [15.4, -10.6, 1.2], [17.6, -3.6, 1], [17.8, 4.4, 1.2], [15.6, 9.6, 1.1], [11.4, 14.6, 1.2], [-6.4, 15.8, 1.1], [-12.4, 13.8, 1.2]]
 /** rows of singers on the steps, in the choir's own space */
 export const SINGERS = Array.from({ length: 11 }, (_, i) => { const row = i < 4 ? 0 : i < 8 ? 1 : 2; const n = row === 2 ? 3 : 4; const k = i - [0, 4, 8][row]; return { x: (k - (n - 1) / 2) * 1.02, y: 0.12 + row * 0.42, z: 0.9 - row * 0.95 } })

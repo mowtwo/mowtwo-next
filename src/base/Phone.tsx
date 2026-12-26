@@ -1,16 +1,16 @@
-import type { Guest } from './guests'
-import { Words } from './Words'
-import './words.css'
-import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { askWord, type Guest } from './guests'
+import { Contacts } from './Contacts'
+import { remember } from './known'
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useLocale } from '../i18n/context'
 import type { L } from '../i18n/types'
-import { type AreaId, type HeroId, HEROES, type PetId } from './game'
-import { PEOPLE } from './people'
+import type { AreaId, FormId, HeroId, PetId } from './game'
+import type { GuestId } from './guests'
+import { Everybody } from './Roster'
 import { errands, type Life, MOONS } from './life'
 import { Album } from './Kitchen'
 import { HOUSE, KITS } from './planet'
-import { FORMS } from './forms'
-import { ALL, armName, ARMS, CALLS, CLUES, found, known, TRICKS } from './numbers'
+import { ALL, found, known } from './numbers'
 import './phone.css'
 
 /**
@@ -35,10 +35,22 @@ const STATIONS: { id: Station; name: L; note: L }[] = [
 ]
 /** what the other end says; `go` is what happens once the phone has snapped shut */
 export type Answer = { say: L; go?: () => void }
-type App = 'album' | 'jobs' | 'camera' | 'radio' | 'swap' | 'dial' | 'word'
+export type App = 'album' | 'jobs' | 'camera' | 'radio' | 'swap' | 'dial'
 type Props = {
+  /** which page it opens at; the same phone, however you got there */
+  start: App | null
+  touch: boolean
   guest: Guest | null
+  /** a word was right */
   onGuest: (g: Guest | null) => void
+  onHero: (h: HeroId) => void
+  /** somebody hidden you have met before */
+  onMet: (g: Guest | null) => void
+  pic: (id: HeroId | GuestId) => string
+  /** what you can turn into, and what you are now; the same one again changes you back */
+  ways: FormId[]
+  form: FormId | null
+  onForm: (f: FormId) => void
   time: string
   life: Life
   grown: PetId[]
@@ -53,7 +65,6 @@ type Props = {
   onMenu: () => void
   /** fold it down into the watch */
   onWatch: () => void
-  onSwap: (h: HeroId) => void
   onDial: (n: string) => Answer
   onKey: (k: string) => void
   /** the colour of who you have changed into */
@@ -76,50 +87,85 @@ const APPS: { id: App | 'map' | 'menu' | 'watch' | 'cards' | 'typing'; name: L; 
   { id: 'swap', name: { en: 'Swap', zh: '换人' }, d: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM3.500 19c.500-3.500 2.500-5 5.500-5s5 1.500 5.500 5M16 5l3 3-3 3M19 8h-4' },
   { id: 'album', name: { en: 'Album', zh: '图鉴' }, d: 'M3.5 12C7 7 13 7 17 12c-4 5-10 5-13.5 0ZM17 12l4-3.5v7ZM7.500 11.500v.1' },
   { id: 'watch', name: { en: 'Watch', zh: '手表' }, d: 'M12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12ZM9 6l.500-3h5l.500 3M9 18l.500 3h5l.500-3M9.500 14v-4l2.500 2 2.500-2v4' },
-  { id: 'dial', name: { en: 'Numbers', zh: '号码簿' }, d: 'M6 4h4l1.500 5-2.500 1.500a11 11 0 0 0 4.500 4.500L15 12.500l5 1.500v4a2 2 0 0 1-2 2A14 14 0 0 1 4 6a2 2 0 0 1 2-2Z' },
-  { id: 'word', name: { en: 'The word', zh: '口令' }, d: 'M12 12a4 4 0 1 0-4-4c0 1.500.7 2.700 1.700 3.500L8 20h8l-1.700-8.500' },
+  { id: 'dial', name: { en: 'Contacts', zh: '联系人' }, d: 'M7 4h12v16H7ZM4 8h3M4 12h3M4 16h3M13 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM9.500 16.500c.4-2 1.600-3 3.500-3s3.100 1 3.500 3' },
 ]
 export function Phone(p: Props) {
   const { t } = useLocale()
-  const [app, setApp] = useState<App | null>(null)
+  /** the pages you came through; the last one is showing */
+  const [trail, setTrail] = useState<(App | null)[]>([p.start])
+  const app = trail[trail.length - 1]
+  const setApp = useCallback((a: App | null) => setTrail((l) => (a === null ? [null] : l[l.length - 1] === a ? l : [...l, a])), [])
+  const [busy, setBusy] = useState(false)
   const [shot, setShot] = useState<string | null>(null)
   const [n, setN] = useState('')
   const [say, setSay] = useState<L | null>(null)
   const [book, setBook] = useState(known)
   /** standing by, then shut */
   const [shut, setShut] = useState<'ready' | 'shut' | null>(null)
-  const { onSnap, onClose, onDial, onKey } = p
+  const { onSnap, onClose, onDial, onKey, start, touch } = p
+  // another shortcut while it is open: the same phone turns to that page
+  useEffect(() => setTrail([start]), [start])
+  /** one step: out of the page, or into the pocket */
+  const back = useCallback(() => { if (trail.length < 2) onClose(); else setTrail((l) => l.slice(0, -1)) }, [trail, onClose])
   const snap = useCallback(() => setShot(onSnap()), [onSnap])
-  const press = useCallback((k: string) => {
-    if (shut) return
-    onKey(k)
-    setApp('dial')
-    if (k === 'del') return setN((v) => v.slice(0, -1))
-    if (k !== 'call') {
-      setSay(null)
-      return setN((v) => (v + k).slice(0, 11))
+  const { onGuest } = p
+  /** a number does what that number does; anything else is a word, and somebody may answer to it */
+  const call = useCallback(async (what = n) => {
+    const w = what.trim()
+    if (!w || shut || busy) return
+    onKey('call')
+    if (!Object.hasOwn(ALL, w)) {
+      setBusy(true)
+      const r = await askWord(w)
+      setBusy(false)
+      if (typeof r === 'object') { remember(r, w); return onGuest(r) }
+      if (r === 'no' && /^\d+$/.test(w)) { setSay(onDial(w).say); return setN('') }
+      return setSay({ no: { en: 'Nobody answers to that', zh: '没有人应声' }, wait: { en: 'Too many guesses. Give it a minute', zh: '猜得太快了，过一分钟再来' }, off: { en: 'No signal. Try again in a moment', zh: '没信号，等会儿再试' } }[r])
     }
-    if (!n) return
-    const { say, go } = onDial(n)
-    if (n in ALL) setBook(found(n))
+    setN(w)
+    const { say, go } = onDial(w)
+    setBook(found(w))
     setSay(say)
     if (!go) return setN('')
     setShut('ready')
     window.setTimeout(() => setShut('shut'), 900)
     window.setTimeout(go, 1250)
-  }, [n, onDial, onKey, shut])
+  }, [n, shut, busy, onKey, onDial, onGuest])
+  const press = useCallback((k: string) => {
+    if (shut) return
+    if (k === 'call') return void call()
+    onKey(k)
+    setApp('dial')
+    if (k === 'del') return setN((v) => v.slice(0, -1))
+    setSay(null)
+    setN((v) => (v + k).slice(0, 40))
+  }, [call, onKey, setApp, shut])
+  const keys = useRef<(e: KeyboardEvent) => void>(() => {})
   useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      const digit = /^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1]
+    keys.current = (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return
+      // while it is out it has all the keys: nobody walks off, nobody shoots
+      const writing = e.target instanceof HTMLInputElement
+      const used = () => { e.preventDefault(); e.stopImmediatePropagation() }
+      if (e.isComposing) return e.stopImmediatePropagation()
+      if (e.code === 'Escape') { used(); if (!e.repeat) back(); return }
+      if (writing) return e.stopImmediatePropagation()
+      const digit = /^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1]
+      const to: App | null | undefined = e.code === 'BracketLeft' || e.code === 'KeyJ' ? 'swap' : e.code === 'BracketRight' || e.code === 'KeyK' ? 'dial' : undefined
+      if (!['Tab', 'Enter', 'Space', 'NumpadEnter'].includes(e.code) && !e.code.startsWith('Arrow')) used()
       if (digit) press(digit)
       else if (e.code === 'KeyP') onClose()
-      else if (e.code === 'Backspace') { if (app === 'dial' && n) press('del'); else setApp(null) }
-      else if ((e.code === 'Enter' || e.code === 'NumpadEnter') && app === 'dial' && n) { e.preventDefault(); press('call') }
+      else if (to && !e.repeat) { if (app === to) onClose(); else setApp(to) }
+      else if (e.code === 'Backspace') { if (app === 'dial' && n) press('del'); else back() }
+      else if ((e.code === 'Enter' || e.code === 'NumpadEnter') && app === 'dial' && n) { used(); press('call') }
+      else if (e.code === 'Space' || e.code === 'Enter') e.stopImmediatePropagation()
     }
-    window.addEventListener('keydown', key)
-    return () => window.removeEventListener('keydown', key)
-  }, [app, n, onClose, press])
+  })
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => keys.current(e)
+    window.addEventListener('keydown', key, true)
+    return () => window.removeEventListener('keydown', key, true)
+  }, [])
   const open = (id: (typeof APPS)[number]['id']) => {
     if (id === 'map') p.onMap()
     else if (id === 'menu') p.onMenu()
@@ -134,7 +180,7 @@ export function Phone(p: Props) {
   const title = APPS.find((a) => a.id === app)?.name
   return (
     <div className="phone-room" onClick={(e) => e.target === e.currentTarget && p.onClose()}>
-      <div className={`phone ${shut ?? ''}`} style={p.glow ? ({ '--lit': p.glow } as CSSProperties) : undefined} role="dialog" aria-label={t({ en: 'Pocket phone', zh: '口袋手机' })}>
+      <div className={`phone ${shut ?? ''} ${app === 'swap' ? 'wide' : ''}`} style={p.glow ? ({ '--lit': p.glow } as CSSProperties) : undefined} role="dialog" aria-label={t({ en: 'Pocket phone', zh: '口袋手机' })}>
         <div className="phone-lid"><div className="phone-screen">
           <header>
             <span>{t({ en: 'Base signal', zh: '基地信号' })}</span>
@@ -166,16 +212,9 @@ export function Phone(p: Props) {
                   ))}
                 </Rows>
               )}
-              {app === 'swap' && (
-                <Rows>
-                  {HEROES.map((h) => (
-                    <button key={h} className={p.hero === h ? 'on' : ''} disabled={p.hero === h} onClick={() => p.onSwap(h)}><b>{t(PEOPLE[h].name)}</b><small>{p.hero === h ? t({ en: 'This is you', zh: '就是你' }) : t({ en: 'Somewhere else, busy', zh: '在别的地方忙着' })}</small></button>
-                  ))}
-                </Rows>
-              )}
-              {app === 'word' && <><Words guest={p.guest} onGuest={p.onGuest} />{p.guest && <button className="words-back" onClick={() => p.onGuest(null)}>{t({ en: 'Be yourself again', zh: '变回自己' })}</button>}</>}
+              {app === 'swap' && <Everybody hero={p.hero} guest={p.guest} pic={p.pic} onHero={p.onHero} onGuest={p.onMet} onSay={() => setApp('dial')} onSame={onClose} />}
               {app === 'album' && <Album life={p.life} />}
-              {app === 'dial' && <Numbers n={n} say={say} book={book} ready={!!shut} />}
+              {app === 'dial' && <Contacts text={n} onText={(v) => { setN(v); setSay(null) }} onCall={(k) => void call(k)} say={say} busy={busy} ready={!!shut} book={book} guest={p.guest} now={start === 'dial' || !touch} pic={p.pic} onMet={p.onMet} ways={p.ways} form={p.form} onForm={p.onForm} />}
               {app === 'camera' && (
                 <div className="phone-photo">
                   {shot ? <img key={shot.length} src={shot} alt={t({ en: 'What you were looking at', zh: '刚才看到的画面' })} /> : <p>{t({ en: 'The picture did not come out.', zh: '这张没拍出来。' })}</p>}
@@ -191,9 +230,9 @@ export function Phone(p: Props) {
         <div className="phone-hinge" aria-hidden><i /><i /><i /></div>
         <div className="phone-deck">
           <nav>
-            <button aria-label={t({ en: 'Back', zh: '返回' })} onClick={() => (app ? setApp(null) : p.onClose())}><Glyph d="M15 6 9 12l6 6" /></button>
+            <button aria-label={t({ en: 'Back', zh: '返回' })} onClick={back}><Glyph d="M15 6 9 12l6 6" />{!touch && <kbd>Esc</kbd>}</button>
             <button className="pad" aria-label={t({ en: 'Phone home', zh: '手机桌面' })} onClick={() => setApp(null)}><i /></button>
-            <button aria-label={t({ en: 'Put it away', zh: '收起手机' })} onClick={p.onClose}><Glyph d="M7 7l10 10M17 7 7 17" /></button>
+            <button aria-label={t({ en: 'Put it away', zh: '收起手机' })} onClick={p.onClose}><Glyph d="M7 7l10 10M17 7 7 17" />{!touch && <kbd>P</kbd>}</button>
           </nav>
           <div className="phone-keys">
             {KEYS.map(([k, sub]) => (
@@ -230,20 +269,4 @@ function Jobs({ life, grown }: { life: Life; grown: PetId[] }) {
     { where: { en: 'The square house', zh: '方块屋' }, what: life.cubes >= HOUSE.length ? { en: 'Finished', zh: '盖好了' } : { en: `${Math.round((life.cubes / HOUSE.length) * 100)}% up`, zh: `盖了 ${Math.round((life.cubes / HOUSE.length) * 100)}%` }, done: life.cubes >= HOUSE.length },
   ]
   return <ul className="phone-jobs">{list.map((j) => <li key={j.where.en} className={j.done ? 'done' : ''}><b>{t(j.where)}</b>{t(j.what)}</li>)}</ul>
-}
-function Numbers({ n, say, book, ready }: { n: string; say: L | null; book: string[]; ready: boolean }) {
-  const { t } = useLocale()
-  const [hint] = useState(() => (CLUES.find(([k]) => !book.includes(k)) ?? CLUES[0])[1])
-  return (
-    <div className={`phone-dial ${ready ? 'ready' : ''}`}>
-      <output>{n || '—'}</output>
-      <p aria-live="polite">{t(say ?? hint)}</p>
-      {!ready && (
-        <ul>
-          {book.map((k) => <li key={k}><b>{k}</b><span>{t(k in CALLS ? FORMS[CALLS[k]].name : k in ARMS ? armName(k) : TRICKS[k].name)}</span></li>)}
-          <li className="rest">{t({ en: `${Object.keys(ALL).length - book.length} numbers still unknown`, zh: `还有 ${Object.keys(ALL).length - book.length} 个号码没找到` })}</li>
-        </ul>
-      )}
-    </div>
-  )
 }

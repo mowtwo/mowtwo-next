@@ -1,16 +1,19 @@
-/* top right: where you are, with the buttons beside it. bottom left: who you are, and what is at work on you. bottom right: what you can press. */
+/* top left: where you are. top right: the buttons. bottom left: who you are, and what is at work on you. bottom right: what you can press. */
 .base { --mini: 148px }
 .base:has(.mini.big) { --mini: 268px }
-.mini { position: absolute; top: calc(14px + env(safe-area-inset-top)); right: calc(16px + env(safe-area-inset-right)); display: grid; justify-items: center; width: var(--mini) }
+.mini { position: absolute; z-index: 1; top: calc(14px + env(safe-area-inset-top)); left: calc(16px + env(safe-area-inset-left)); display: grid; justify-items: center; width: var(--mini) }
 .mini canvas { display: block; width: var(--mini); height: var(--mini); border-radius: 50%; box-shadow: 0 0 0 1px rgba(190, 235, 255, 0.55), 0 0 0 4px rgba(8, 16, 34, 0.35), 0 0 18px rgba(0, 0, 0, 0.35); cursor: pointer; touch-action: manipulation }
 /* laid over everything, and in nobody's way */
-.mini.over { top: calc(58px + env(safe-area-inset-top)); width: auto; justify-items: end } .mini.over canvas { position: fixed; inset: 0; width: 100%; height: 100%; border-radius: 0; box-shadow: none; opacity: 0.72; pointer-events: none }
-.base:has(.mini:not(.over)) .base-bar { right: calc(var(--mini) + 26px + env(safe-area-inset-right)) }
+.mini.over { width: auto; justify-items: start } .mini.over canvas { position: fixed; inset: 0; width: 100%; height: 100%; border-radius: 0; box-shadow: none; opacity: 0.72; pointer-events: none }
+/* whatever else wants that corner starts to the right of the glass */
+.base:has(.mini:not(.over)) :is(.base-place, .sea-top) { left: calc(var(--mini) + 40px + env(safe-area-inset-left)) }
+.base:has(.mini.over) .base-place { top: calc(62px + env(safe-area-inset-top)) }
+.base-bar kbd { position: absolute; right: 4px; bottom: 3px; min-width: 13px; padding: 0 3px; font: 500 10px/14px inherit; font-family: inherit; text-align: center; color: #fff; background: rgba(8, 16, 34, 0.75); border-radius: 3px }
 .mini-foot { position: relative; display: flex; align-items: center; gap: 2px }
 .base .mini button { display: flex; align-items: center; justify-content: center; gap: 6px; max-width: 170px; min-height: 40px; padding: 4px 6px 0; font-size: 14px; letter-spacing: 0.06em; text-shadow: 0 1px 5px rgba(0, 0, 0, 0.75) }
 .mini button b { font-weight: 400; line-height: 1.3; text-wrap: balance } .mini button svg { flex: none; width: 15px; height: 15px; fill: none; stroke: #ffd76a; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round }
 /* the switch sits on the rim of the glass; with no glass, beside the name */
-.mini:not(.over) .mini-foot { position: static } .base .mini:not(.over) .mini-size { position: absolute; top: calc(var(--mini) - 38px); left: -14px; width: 44px; height: 44px; min-height: 0; padding: 0; flex-direction: column; gap: 1px; background: rgba(8, 16, 34, 0.72); border-radius: 50% } .mini:not(.over) .mini-size kbd { font-size: 9px; line-height: 10px; padding: 0 3px }
+.mini:not(.over) .mini-foot { position: static } .base .mini:not(.over) .mini-size { position: absolute; top: calc(var(--mini) - 38px); right: -14px; width: 44px; height: 44px; min-height: 0; padding: 0; flex-direction: column; gap: 1px; background: rgba(8, 16, 34, 0.72); border-radius: 50% } .mini:not(.over) .mini-size kbd { font-size: 9px; line-height: 10px; padding: 0 3px }
 .mini button b { white-space: nowrap }
 .base:has(.mini.over) .base-hint { display: none }
 .base .mini.over .mini-size { gap: 5px } .mini .mini-size svg { width: 17px; height: 17px; stroke: #bfefff } .mini-size kbd { padding: 1px 4px; font: 400 11px/14px inherit; font-family: inherit; border: 0.5px solid rgba(255, 255, 255, 0.6); border-radius: 3px }
@@ -37,22 +40,23 @@
 /* two thumbs: the left one has the bottom corner */
 .base.by-touch .base-pocket { bottom: calc(236px + env(safe-area-inset-bottom)); max-width: 230px } .base.by-touch .base-pocket button { border-radius: 50% }
 .base.by-touch .base-hint { top: calc(64px + env(safe-area-inset-top)); bottom: auto }
-.base.by-touch .effects { top: calc(16px + env(safe-area-inset-top)); bottom: auto; max-width: 170px } .base.by-touch:has(.sea-top) .effects { top: calc(56px + env(safe-area-inset-top)) }
+.base.by-touch .effects { top: calc(66px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right)); bottom: auto; left: auto; max-width: 170px }
 @media (max-width: 640px) {
   .base { --mini: 104px } .base:has(.mini.big) { --mini: 190px }
-  .mini { right: calc(12px + env(safe-area-inset-right)) } .base .mini button { max-width: none; min-height: 40px; padding: 2px 0 0; font-size: 13px; letter-spacing: 0 } .mini-foot button:not(.mini-size) svg { display: none } .base .mini.over .mini-size { min-width: 44px }
-  .base:has(.mini:not(.over)) .base-bar { right: calc(var(--mini) + 18px + env(safe-area-inset-right)) } .base:has(.mini:not(.over)) .base-bar button:not(.base-clock) { width: 44px } .base:has(.mini.big) .base-clock span { display: none }
+  .mini { left: calc(12px + env(safe-area-inset-left)) } .base .mini button { max-width: none; min-height: 40px; padding: 2px 0 0; font-size: 13px; letter-spacing: 0 } .mini-foot button:not(.mini-size) svg { display: none } .base .mini.over .mini-size { min-width: 44px }
+  .base-bar button:not(.base-clock) { width: 44px } .base .base-bar .base-clock span, .base:has(.mini.big) .base-clock, .base-bar .to-word { display: none }
+  .base:has(.mini:not(.over)) :is(.base-place, .sea-top) { left: calc(var(--mini) + 34px + env(safe-area-inset-left)); max-width: calc(100vw - var(--mini) - 50px) }
   .base.by-touch .base-hint { top: calc(262px + env(safe-area-inset-top)); left: 16px; right: 16px; text-align: center }
   .base.by-touch .base-pocket { bottom: calc(196px + env(safe-area-inset-bottom)); max-width: 210px }
   .base-me .face { width: 56px; height: 56px } .base-me .face.small { width: 32px; height: 32px } .base .base-me { gap: 9px; bottom: calc(9px + env(safe-area-inset-bottom)) } .base-me span b { font-size: 14px } .base-me span small { font-size: 12px }
-  .base:has(.mini) .sea-top { top: calc(64px + env(safe-area-inset-top)) } .base.by-touch .effects { top: calc(64px + env(safe-area-inset-top)) } .base.by-touch:has(.sea-top) .effects { top: calc(100px + env(safe-area-inset-top)) }
+  .base:has(.mini) .sea-top { top: calc(64px + env(safe-area-inset-top)) } .base.by-touch:has(.sea-top) .effects { top: calc(100px + env(safe-area-inset-top)) }
   .base:has(.side-list) .side-list { left: 50% }
 }
 @media (max-height: 480px) {
   .base { --mini: 88px } .base:has(.mini.big) { --mini: 138px }
-  .mini { top: 8px } .mini.over { top: 50px } .base .mini button { min-height: 36px; font-size: 12px; max-width: 120px }
+  .mini { top: 8px } .base .mini button { min-height: 36px; font-size: 12px; max-width: 120px }
   .base-me .face { width: 54px; height: 54px } .base-me .face.small { width: 30px; height: 30px } .base .base-me { gap: 9px; bottom: calc(8px + env(safe-area-inset-bottom)) } .base-me span b { font-size: 14px } .base-me span small { font-size: 12px }
   .base .effects { bottom: 76px } .base:has(.side-list) .base-pocket { bottom: 76px }
   .base.by-touch .base-me { left: calc(160px + env(safe-area-inset-left)) } .base.by-touch .base-pocket { bottom: 100px; max-width: 330px } .base.by-touch .base-hint { top: 52px; left: 200px; right: 200px }
-  .base.by-touch .effects { top: 10px; bottom: auto } .base:has(.mini) .sea-top { top: 12px } .base.by-touch:has(.sea-top) .effects { top: 44px }
+  .base.by-touch .effects { top: 60px } .base:has(.mini) .sea-top { top: 12px }
 }

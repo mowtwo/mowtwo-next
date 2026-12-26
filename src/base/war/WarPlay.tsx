@@ -23,7 +23,7 @@ const SIGNS = {
 }
 const Icon = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" aria-hidden><path d={d} /></svg>
 
-export default function WarPlay({ match, touch, sfx, onAgain, onLeave, onCheat }: { match: Match; touch: boolean; sfx: Sfx; onAgain: () => void; onLeave: () => void; onCheat: () => void }) {
+export default function WarPlay({ match, touch, sfx, phone, onPhone, onAgain, onLeave, onCheat }: { match: Match; touch: boolean; sfx: Sfx; /** the phone is out, and has the keys */ phone: boolean; onPhone: (page: 'swap' | 'dial') => void; onAgain: () => void; onLeave: () => void; onCheat: () => void }) {
   const { t } = useLocale()
   const [, tick] = useState(0)
   const [on, setOn] = useState(false)
@@ -37,7 +37,7 @@ export default function WarPlay({ match, touch, sfx, onAgain, onLeave, onCheat }
   /** the box for the eight keys is open */
   const [coding, setCoding] = useState(false)
   const typing = useRef(false)
-  typing.current = coding
+  typing.current = coding || phone
   const over = w.phase === 'over'
 
   // what you hear, from where it is
@@ -92,6 +92,7 @@ export default function WarPlay({ match, touch, sfx, onAgain, onLeave, onCheat }
       const was = e.type === 'keydown'
       // everything else on the board belongs to the base, and the base is not here
       const mine = e.code in MOVES || e.code in HOLD || e.code === 'Tab'
+      if (e.code === 'BracketLeft' || e.code === 'BracketRight') { e.preventDefault(); e.stopImmediatePropagation(); if (was && !e.repeat && w.phase !== 'over') { pause(); if (document.pointerLockElement) document.exitPointerLock(); onPhone(e.code === 'BracketLeft' ? 'swap' : 'dial') } return }
       if (!match.live && e.code !== 'Escape' && !(e.code in MOVES)) { if (e.code !== 'Enter' && e.code !== 'Space' && e.code !== 'Tab') e.stopImmediatePropagation(); return }
       if (mine || e.code === 'Escape') e.preventDefault()
       e.stopImmediatePropagation()
@@ -126,7 +127,7 @@ export default function WarPlay({ match, touch, sfx, onAgain, onLeave, onCheat }
       document.removeEventListener('pointerlockchange', lock)
       if (document.pointerLockElement) document.exitPointerLock()
     }
-  }, [match, me, touch, w, pause])
+  }, [match, me, touch, w, pause, onPhone])
 
   // two thumbs: the left one walks from wherever it lands, the right one looks, and may do so from the trigger
   const thumbs = useRef(new Map<number, { x: number; y: number; ox: number; oy: number; walk: boolean }>())
@@ -222,13 +223,14 @@ export default function WarPlay({ match, touch, sfx, onAgain, onLeave, onCheat }
         </>
       )}
       {coding && <div onPointerDown={(e) => e.stopPropagation()}><Cheat ding={(s) => sfx.ding(s)} onClose={() => setCoding(false)} onRight={() => { w.cheat = true; onCheat(); setCoding(false); sfx.ding('win') }} /></div>}
-      {!on && !over && !coding && (
+      {!on && !over && !coding && !phone && (
         <div className="war-card">
           <h2>{t(l('彩弹战场', 'The paint yard'))}</h2>
           <p>{t(l('四对四，先放倒 25 个的一边赢。地上的枪、头盔、护甲走过去就捡，胶囊能变英雄，光柱下面是空投。', 'Four a side, first to 25. Walk over guns and armour to take them, a capsule makes you a hero, the light marks a crate.'))}</p>
           <button className="go" autoFocus onClick={start}>{t(w.t > 0 ? l('继续', 'Carry on') : l('开始', 'Start'))}</button>
           {!touch && <dl>{([['WASD', '走', 'Move'], ['Shift', '跑', 'Run'], ['Space', '跳', 'Jump'], ['L', '开火', 'Fire', 1], ['R', '机瞄', 'Sights', 1], ['R', '换弹', 'Reload'], ['Q E', '技能', 'Skills'], ['X', '大招', 'The big one'], ['F', '换枪', 'Take'], ['Z', '另一把', 'Other gun'], ['Esc', '暂停', 'Pause']] as [string, string, string, 1?][]).map(([k, zh, en, m], i) => <div key={i}><dt>{m ? <svg viewBox="0 0 24 24" aria-hidden><path d="M7 9a5 5 0 0 1 10 0v6a5 5 0 0 1-10 0ZM12 4v6M7 10h10" /><path className="f" d={k === 'L' ? 'M12 4a5 5 0 0 0-5 5v1h5Z' : 'M12 4a5 5 0 0 1 5 5v1h-5Z'} /></svg> : k}</dt><dd>{t({ zh, en })}</dd></div>)}</dl>}
           {w.cheat ? <Anybody match={match} touch full /> : <button onClick={() => setCoding(true)}>{t(l('特殊指令', 'Special command'))}{!touch && <kbd>⌘K</kbd>}</button>}
+          <div className="war-who"><button onClick={() => onPhone('swap')}>{t(l('选人', 'Be somebody else'))}{!touch && <kbd>[</kbd>}</button><button onClick={() => onPhone('dial')}>{t(l('输口令', 'Say the word'))}{!touch && <kbd>]</kbd>}</button></div>
           <button onClick={onLeave}>{t(l('不打了，回去', 'Leave'))}</button>
         </div>
       )}

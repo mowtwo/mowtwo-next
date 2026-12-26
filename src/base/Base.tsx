@@ -21,7 +21,7 @@ import { ROPE_PRIZES } from './beat'
 import { Conduct, RopeHud } from './Conduct'
 import { PEOPLE } from './people'
 import { CrewPanel } from './CrewPanel'
-import { StatePanel, Status, waysOf } from './Status'
+import { Status, waysOf, WHERE } from './Status'
 import { Light } from './areas/light'
 import Ship from './areas/Ship'
 import Arcade from './arcade/Arcade'
@@ -69,7 +69,7 @@ import { Capped } from './areas/Life'
 import { FORMS } from './forms'
 import { Morph } from './Morph'
 import { Pet } from './Pet'
-import { Phone, type Answer, type Station } from './Phone'
+import { type App, Phone, type Answer, type Station } from './Phone'
 import { fitDpr, IDLE_FPS, paceFor, POWERS, readPower, SPEC, strained, tempo, writePower } from './power'
 import { useCloud } from './cloud'
 import { buy, chore, DECOR, errands, farmed, findMoon, land, type News, rainOn, shake, stew } from './life'
@@ -83,7 +83,6 @@ import { PJ } from './friends3d'
 import type { Folk } from './cast'
 import { type Find, ten, WAKE } from './fall'
 import { known as met, refresh, remember } from './known'
-import { Roster, Say } from './Roster'
 import { mug, shot } from './things'
 import { Match } from './war/match'
 import { type Sky, Wish, WishSky } from './Wish'
@@ -1058,6 +1057,9 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   /** where you were when you reached for the rifle */
   const warFrom = useRef<AreaId>('ship')
   /** what you arrive as, and whether the eight keys have been pressed */
+  /** the phone, laid over a match that waits */
+  const [over, setOver] = useState<App | null>(null)
+  const fightNow = useRef<Match | null>(null)
   const warStart = useRef<{ kit?: KitId; arm?: ArmId }>({})
   const warCheat = useRef(false)
   const [arm, setArm] = useState<ArmId | null>(null)
@@ -1082,7 +1084,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     sfx.ding('standby')
     window.setTimeout(begin, WAKE * 1000)
   }
-  const [about, setAbout] = useState<'menu' | 'how' | 'save' | 'phone' | 'crew' | 'state' | 'bag' | 'bench' | 'pot' | 'pals' | 'pack' | 'wish' | 'war' | 'people' | 'say' | 'moves' | 'gate' | 'trio' | 'xiangqi' | 'go' | 'gomoku' | 'typing' | 'agent' | 'code' | 'match' | 'farm' | null>(null)
+  const [about, setAbout] = useState<'menu' | 'how' | 'save' | 'phone' | 'crew' | 'bag' | 'bench' | 'pot' | 'pals' | 'pack' | 'wish' | 'war' | 'people' | 'say' | 'moves' | 'gate' | 'trio' | 'xiangqi' | 'go' | 'gomoku' | 'typing' | 'agent' | 'code' | 'match' | 'farm' | null>(null)
   const [field, setField] = useState<{ tab: FarmTab; plot: number | null }>({ tab: 'seeds', plot: null })
   const [seed, setSeed] = useState<SeedId | null>(null)
   const [crawl, setCrawl] = useState(false)
@@ -1155,12 +1157,10 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const [morphing, setMorphing] = useState(false)
   /** in the middle of the long way of eating one: how red, and whether it is time to ask */
   const [feasting, setFeasting] = useState<{ red: number; fresh: boolean; ask: boolean } | null>(null)
-  /** up in the sky between two people */
-  const [between, setBetween] = useState(false)
   const [flying, setFlying] = useState(false)
   /** watching the five machines */
   const [watching, setWatching] = useState(false)
-  const changing = !!feasting || morphing || between || watching || flying
+  const changing = !!feasting || morphing || watching || flying
   const [station, setStation] = useState<Station | null>(null)
   const snap = useRef<() => string | null>(() => null)
   const [toast, setToast] = useState<{ id: number; say: L; big?: boolean } | null>(null)
@@ -1395,24 +1395,6 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     old.current = false
     sfx.crawl(null)
   }, [game, sfx])
-  /** up in three jumps, across, and down on somebody else */
-  const swap = useCallback((to: HeroId) => {
-    setAbout(null)
-    setBetween(true)
-    const { x, z } = game
-    const jump = (y: number) => {
-      game.close = { look: [x, 0, z], eye: [x, y, z + y * 0.02], you: true }
-      sfx.ding('pick')
-    }
-    ;[8, 17, 34].forEach((y, i) => window.setTimeout(() => jump(y), 120 + i * 520))
-    window.setTimeout(() => {
-      anew()
-      setGuest(null)
-      setWho((w) => ({ ...w, hero: to }))
-    }, 1750)
-    ;[17, 8].forEach((y, i) => window.setTimeout(() => jump(y), 2150 + i * 520))
-    window.setTimeout(() => setBetween(false), 3200)
-  }, [game, sfx, anew])
   const onCue = useCallback((c: Cue) => {
     // in a hurry there is no time for the words
     if (c.ding) sfx.ding(c.ding)
@@ -1459,12 +1441,15 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     } else tell({ life: game.life, sound: watch ? 'slap' : rite ? 'pick' : 'morph' })
   }, [game, tell])
   /** somebody only a word can call; clothes and changes wait until they have gone */
+  /** put the phone away. In the paint yard it lies over the match, and the match is still there */
+  const away = useCallback(() => { setOver(null); setAbout((w) => (w === 'war' ? w : null)) }, [])
   const invite = useCallback((g: Guest | null) => {
-    setAbout(null)
+    away()
+    if (g?.gear.includes('roll')) fightNow.current?.war.become('ball')
     anew()
     setGuest(g)
     tell({ life: game.life, sound: g ? 'morph' : 'back', big: !!g, say: g ? (g.say.zh ? { en: `${g.name.en}: ${g.say.en}`, zh: `${g.name.zh}：${g.say.zh}` } : g.name) : { en: 'Yourself again', zh: '变回自己了' } })
-  }, [game, tell, anew])
+  }, [game, tell, anew, away])
   // whoever a word has called once is on the list from then on, on this device
   useEffect(() => { if (guest && !met().some((k) => k.guest.id === guest.id)) remember(guest) }, [guest])
   /** picked from the list: at once, and whatever is new about them follows */
@@ -1473,12 +1458,12 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     if (g) void refresh(g.id).then((now) => now && setGuest((was) => (was?.id === now.id ? now : was)))
   }, [invite])
   const pickHero = useCallback((h: HeroId) => {
-    setAbout(null)
+    away()
     anew()
     setGuest(null)
     setWho((w) => ({ ...w, hero: h }))
     tell({ life: game.life, sound: 'pop', say: PEOPLE[h].say })
-  }, [anew, game, tell])
+  }, [anew, away, game, tell])
   const face = useCallback((id: HeroId | GuestId) => (lens.current ? mug(lens.current, id) : ''), [])
   const give = useCallback((id: ItemId, wait = 0) => {
     const got = take(game.life, id)
@@ -2296,6 +2281,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   /** what happens when somebody picks up */
   const rich = useRef(false)
   const lastCall = useRef({ n: '', at: 0 })
+  const noLine = (): Answer => ({ say: { en: 'No line out of the paint yard. Only people can be called here', zh: '战场上打不出去，这里只能叫人' } })
   const dial = (n: string): Answer => {
     const later = (a: Spot['act']) => () => {
       setAbout(null)
@@ -2484,10 +2470,10 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const ding = useCallback((s: Sound) => sfx.ding(s), [sfx])
   const clack = useCallback((...a: Parameters<Sfx['clack']>) => sfx.clack(...a), [sfx])
   // the paint yard: you are in a match for as long as you are there
-  const newFight = useCallback(() => { fightNo.current++; const m = new Match(warStart.current); m.war.cheat = warCheat.current; setFight(m) }, [])
+  const newFight = useCallback(() => { fightNo.current++; const m = new Match(warStart.current); m.war.cheat = warCheat.current; fightNow.current = m; setFight(m) }, [])
   const leaveFight = useCallback(() => { const to = warFrom.current; warFrom.current = 'ship'; warStart.current = {}; game.close = null; setAbout(null); go(to === 'front' ? 'ship' : to) }, [game, go])
   useEffect(() => {
-    if (area !== 'front') { setFight(null); return }
+    if (area !== 'front') { setFight(null); setOver(null); fightNow.current = null; return }
     if (!ready || warp) return
     newFight()
     setAbout('war')
@@ -2669,6 +2655,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         return steer()
       }
       if (e.key === 'Shift') game.run = true
+      // the same two keys wherever you are: in a fight J and K are fists
+      if ((e.code === 'BracketLeft' || e.code === 'BracketRight') && !game.busy) { e.preventDefault(); if (!e.repeat) setAbout(e.code === 'BracketLeft' ? 'people' : 'say'); return }
       if (game.area.drive && !game.busy) {
         if (/^Digit[1-7]$/.test(e.code)) return tools[Number(e.code[5]) - 1]?.use()
         if (e.code === 'Space') { e.preventDefault(); game.leap = true; return }
@@ -2701,7 +2689,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         const ways = waysOf(hero, forms)
         if (game.form) change(null)
         else if (ways.length) change(PEOPLE[hero].form ?? ways[ways.length - 1])
-        else setAbout('state')
+        else { const f = CHANGES.find((x) => !forms.includes(x)) ?? 'flame'; tell({ life: game.life, sound: 'miss', say: { en: `Nothing to change into yet. Try: ${WHERE[f].en}`, zh: `还不会变身。可以去：${WHERE[f].zh}` } }) }
       }
       else if (e.code === 'KeyX' && !game.busy) shift()
       else if (e.code === 'KeyG' && flies) toggleFly()
@@ -2721,7 +2709,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         if (id) wield(id)
         else if (e.code === 'KeyR' && flies) toggleFly()
       }
-      else if (e.code === 'KeyJ' && (about === 'people' || !game.busy)) setAbout(about ? null : 'people')
+      else if (e.code === 'KeyJ' && !game.busy) setAbout('people')
       else if (e.code === 'KeyK' && !game.busy) { e.preventDefault(); setAbout('say') }
       else if (e.code === 'KeyP' && !game.busy) setAbout('phone')
       else if (e.code === 'Tab' && !game.busy && !e.shiftKey && !['side', 'road'].includes(game.area.id)) { e.preventDefault(); if (!e.repeat) nextMini() }
@@ -2934,8 +2922,15 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
               <span>{sky.time}</span>
             </button>
           )}
+          <button aria-label={t({ en: 'Be somebody else', zh: '选人' })} data-name={t({ en: 'Be somebody else', zh: '选人' })} onClick={(e) => { e.currentTarget.blur(); setAbout('people') }}>
+            <Icon d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM3.500 19c.500-3.500 2.500-5 5.500-5s5 1.500 5.500 5M16 5l3 3-3 3M19 8h-4" />{!touch && <kbd>[</kbd>}
+          </button>
+          <button className="to-word" aria-label={t({ en: 'Say the word', zh: '输口令' })} data-name={t({ en: 'Say the word', zh: '输口令' })} onClick={(e) => { e.currentTarget.blur(); setAbout('say') }}>
+            <Icon d="M8 11a4 4 0 1 0 0 5.500L10 14.500h9.500v-3H10L8 11ZM5.500 13.500h.1M16 14.500v2.500" />{!touch && <kbd>]</kbd>}
+          </button>
           <button aria-label={t({ en: 'Phone', zh: '手机' })} data-name={t({ en: 'Phone', zh: '手机' })} onClick={(e) => { e.currentTarget.blur(); setAbout('phone') }}>
             <Icon d="M8 3.500h8a1.200 1.200 0 0 1 1.200 1.200v14.600a1.200 1.200 0 0 1-1.200 1.200H8a1.200 1.200 0 0 1-1.200-1.200V4.700A1.200 1.200 0 0 1 8 3.500ZM10.800 18h2.400" />
+            {!touch && <kbd>P</kbd>}
           </button>
           <button aria-label={t({ en: 'Change the view', zh: '切换视角' })} data-name={t(VIEWS.find((v) => v.id === view)!.name)} onClick={(e) => { e.currentTarget.blur(); turnView() }}>
             <Icon d={VIEWS.find((v) => v.id === view)!.d} />
@@ -2945,7 +2940,6 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
           </button>
         </div>
       )}
-      {between && <i className="base-over" aria-hidden />}
       {duel && (
         <Duel key={'duel-' + duel} game={game} id={duel} pals={pals} grown={grown} fox={fox} touch={touch} ding={(s) => sfx.ding(s)} onFight={setBout} onClose={() => setDuel(null)} onEnd={(won) => {
           const first = won && !game.life.wins[duel]
@@ -3031,8 +3025,16 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         />
       )}
       {about === 'phone' && wrist && <Watch form={form} onChange={(f) => change(f, true)} onPhone={() => { wear(false); setWrist(false) }} onClose={() => setAbout(null)} onTick={() => sfx.key('1')} onSlap={() => sfx.ding('mark')} />}
-      {about === 'phone' && !wrist && (
+      {(over || about === 'people' || about === 'say' || (about === 'phone' && !wrist)) && (
         <Phone
+          start={over ?? (about === 'people' ? 'swap' : about === 'say' ? 'dial' : null)}
+          touch={touch}
+          pic={face}
+          onHero={pickHero}
+          onMet={pickGuest}
+          ways={over || area === 'side' ? [] : waysOf(hero, forms)}
+          form={form}
+          onForm={(f) => change(f === form ? null : f)}
           guest={guest}
           onGuest={invite}
           onWatch={() => { wear(true); setWrist(true) }}
@@ -3046,12 +3048,11 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
           onCards={() => { sfx.ding('standby'); setAbout('trio') }}
           onTyping={() => setAbout('typing')}
           onMenu={() => setAbout('menu')}
-          onSwap={swap}
-          onDial={dial}
+          onDial={area === 'front' ? noLine : dial}
           onKey={(k) => sfx.key(k)}
           glow={form ? FORMS[form].hex : undefined}
           onSnap={() => snap.current()}
-          onClose={() => setAbout(null)}
+          onClose={() => (over ? setOver(null) : setAbout(null))}
         />
       )}
       {about === 'menu' && (
@@ -3106,7 +3107,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         </>
       )}
 
-      {ready && !map && !talk && !about && !warp && !playing && !changing && <Status guest={guest} hero={hero} form={form} modes={modes} touch={touch} onOpen={() => setAbout('state')} />}
+      {ready && !map && !talk && !about && !warp && !playing && !changing && <Status guest={guest} hero={hero} form={form} modes={modes} touch={touch} onOpen={() => setAbout('people')} />}
       {ready && !map && !talk && !about && !warp && !playing && !changing && !climbing && <Pocket onJump={['side', 'road', 'deep'].includes(area) || aloft || mounted ? null : jump} cash={cash} tools={tools} onMoves={() => setAbout('moves')} life={life} touch={touch} flies={flies} up={aloft} mount={saddle ? mounted : null} shape={form && SHAPES[form].length > 1 ? t(shapeOf(form, nextShape(form, modes)).name) : null} onShape={() => shift()} onPals={() => setAbout('pals')} onRide={() => mount()} onUse={wield} onFly={toggleFly} onOpen={() => setAbout('bag')} />}
       {about === 'code' && <Suspense fallback={null}><Cheat ding={ding} onClose={() => setAbout(null)} onRight={() => {
         const on = (game.side.cheat = !game.side.cheat)
@@ -3120,7 +3121,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       {about === 'moves' && <Moves touch={touch} onPick={perform} onClose={() => setAbout(null)} />}
       {about === 'gate' && <Anywhere area={area} onClose={() => setAbout(null)} onGo={(id) => { setAbout(null); sfx.ding('rift'); go(id) }} />}
       {about === 'wish' && falling && lens.current && <Wish key={falling.n} n={falling.n} all={falling.all} sky={falling.sky} pic={(id) => shot(lens.current!, id)} ding={(s) => sfx.ding(s)} onMore={wish} onClose={() => setAbout(null)} />}
-      {about === 'war' && fight && <Suspense fallback={null}><WarPlay key={fightNo.current} match={fight} touch={touch} sfx={sfx} onAgain={newFight} onLeave={leaveFight} onCheat={() => { warCheat.current = true }} /></Suspense>}
+      {about === 'war' && fight && <Suspense fallback={null}><WarPlay key={fightNo.current} match={fight} touch={touch} sfx={sfx} phone={!!over} onPhone={setOver} onAgain={newFight} onLeave={leaveFight} onCheat={() => { warCheat.current = true }} /></Suspense>}
       {about === 'pack' && <Pack ding={(s) => sfx.ding(s)} onClose={() => setAbout(null)} />}
       {about === 'pals' && <PalsPanel pals={pals} pet={pet} grown={grown} fox={fox} riding={mounted} onClose={() => setAbout(null)} onLeave={release} onCall={(id) => { setAbout(null); callPal(id) }} onRide={(id) => { setAbout(null); mount(id) }} />}
       {(about === 'bag' || about === 'bench') && <BagPanel cash={cash} onBasket={() => { setField({ tab: 'bins', plot: null }); setAbout('farm') }} key={'bag-' + about} open={about === 'bench'} life={life} onMake={(laid) => { const b = build(game.life, laid); if (b) tell({ life: b.life, sound: b.got ? 'gold' : 'coin', say: b.got ? { en: `Made it: ${ITEMS[b.got].name.en}`, zh: `做好了：${ITEMS[b.got].name.zh}` } : { en: 'Swapped for shells', zh: '换成贝壳了' } }) }} onHold={(i) => { const h = hold(game.life, i); tell({ life: h }); sfx.ding(h.hands.includes(i) ? 'pick' : 'back') }} onUse={wield} onClose={() => setAbout(null)} />}
@@ -3179,9 +3180,6 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         </div>
       )}
 
-      {about === 'state' && <StatePanel onSwap={() => setAbout('people')} modes={modes} onShape={shift} guest={guest} hero={hero} form={form} forms={forms} onClose={() => setAbout(null)} onChange={change} />}
-      {about === 'people' && <Roster hero={hero} guest={guest} touch={touch} pic={face} onHero={pickHero} onGuest={pickGuest} onClose={() => setAbout(null)} />}
-      {about === 'say' && <Say onGuest={invite} onClose={() => setAbout(null)} />}
       {about === 'crew' && <CrewPanel crew={crew} onClose={() => setAbout(null)} onCrew={(c) => { setCrew(c); setTeam(c); sfx.ding('pick') }} />}
 
       {map && <StarMap area={area} room={room} onGo={go} onClose={() => setMap(false)} />}

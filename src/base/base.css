@@ -393,18 +393,6 @@
   height: 46px;
 }
 /* who you are right now, and whether you have changed */
-.state-now {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 0;
-  border-bottom: 0.5px solid color-mix(in srgb, currentColor, transparent 70%);
-}
-.state-now span {
-  font-size: 13px;
-  opacity: 0.75;
-}
 /* who waits by the door */
 .crew-pods {
   display: grid;

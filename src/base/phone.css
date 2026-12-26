@@ -2,6 +2,7 @@
 .phone-room {
   position: absolute;
   inset: 0;
+  z-index: 40;
   display: flex;
   align-items: flex-end;
   justify-content: flex-end;
@@ -21,6 +22,7 @@
   transform: rotateX(4deg) rotateY(-7deg);
   transform-style: preserve-3d;
   animation: phone-up 0.4s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+  transition: width 0.32s cubic-bezier(0.2, 0.9, 0.3, 1), transform 0.32s;
 }
 @keyframes phone-up {
   from {
@@ -40,6 +42,7 @@
     linear-gradient(180deg, #4b545f, #262c35 55%, #1a1f27);
 }
 .phone-lid {
+  min-width: 0;
   flex: 1;
   min-height: 0;
   clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%, 0 var(--cut));
@@ -217,48 +220,19 @@
 .phone-jobs .done b::after {
   content: ' ✓';
 }
-/* the numbers: large, thin, lit */
-.phone-app.dial h2 {
-  display: none;
-}
-.phone-dial output {
-  display: block;
-  height: 52px;
-  font-size: 42px;
-  font-weight: 200;
-  line-height: 52px;
-  letter-spacing: 0.04em;
-  text-align: right;
-  white-space: nowrap;
-  color: var(--lit);
-  text-shadow: 0 0 16px color-mix(in srgb, var(--lit) 70%, transparent);
-}
-.phone-dial p {
-  min-height: 40px;
-  margin: 4px 0 8px;
-  font-size: 13px;
-  line-height: 1.55;
-  text-align: right;
-}
-.phone-dial ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 12.500px;
-}
-.phone-dial li {
-  display: flex;
-  justify-content: space-between;
-  padding: 6px 0;
-  border-top: 0.5px solid rgba(255, 255, 255, 0.16);
-}
-.phone-dial li b {
-  font-weight: 400;
-  color: var(--lit);
-}
-.phone-dial .rest {
-  opacity: 0.65;
-}
+/* numbers and words on one line, everybody who ever answered below it */
+.phone-app.dial h2 { display: none }
+.phone-dial form { display: flex; align-items: flex-end; gap: 8px; border-bottom: 0.5px solid color-mix(in srgb, var(--lit) 70%, transparent) }
+.phone-dial input { flex: 1; min-width: 0; height: 48px; padding: 0; color: var(--lit); font: inherit; font-size: 28px; font-weight: 200; letter-spacing: 0.03em; background: none; border: 0; outline: 0; user-select: text; -webkit-user-select: text; text-shadow: 0 0 16px color-mix(in srgb, var(--lit) 70%, transparent) }
+.phone-dial input::placeholder { font-size: 18px; color: rgba(255, 255, 255, 0.55); text-shadow: none }
+.base .phone-dial form button { flex: none; height: 44px; padding: 0 4px; font-size: 15px } .phone-dial form button:disabled { opacity: 0.45 }
+.phone-dial p { min-height: 40px; margin: 8px 0; font-size: 13px; line-height: 1.55 }
+.phone-dial ul { margin: 0; padding: 0; list-style: none }
+.phone-dial li { border-top: 0.5px solid rgba(255, 255, 255, 0.16) }
+.base .phone-dial li button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 3px 0; font-size: 14px; text-align: left }
+.phone-dial li i { display: grid; flex: none; place-items: center; width: 36px; height: 36px; overflow: hidden; background: rgba(255, 255, 255, 0.07) } .phone-dial li i svg { width: 20px; height: 20px } .phone-dial li img { display: block; width: 100% }
+.phone-dial li span { flex: 1 } .phone-dial li b { font-weight: 300; opacity: 0.75 } .phone-dial li.on span { color: var(--lit) }
+.phone-dial .rest { padding: 9px 0; font-size: 13px; opacity: 0.7 }
 .phone-dial.ready {
   animation: phone-ready 0.22s steps(2, jump-none) infinite alternate;
 }
@@ -402,14 +376,12 @@
   border-bottom: 0.5px solid var(--lit);
   font-size: 14px;
 }
-/* looking down from very high up while somebody else picks up where you left off */
-.base-over {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  backdrop-filter: grayscale(1) contrast(1.15);
-  background: radial-gradient(circle, transparent 40%, rgba(var(--deep), 0.6));
-}
+.phone nav button { position: relative }
+.phone nav kbd { position: absolute; left: calc(50% + 14px); top: 13px; padding: 0 4px; font: 400 10px/14px inherit; font-family: inherit; border: 0.5px solid rgba(255, 255, 255, 0.5); border-radius: 3px; opacity: 0.8 }
+/* a page with everybody on it: the same phone, opened out. The keys fold away, the screen gets the room */
+.phone.wide { width: min(700px, calc(100vw - 116px)); transform: none }
+.phone.wide .phone-keys, .phone.wide .phone-charm { display: none }
+.phone.wide .phone-deck { padding-bottom: 6px }
 @media (max-width: 640px) {
   .phone-room {
     justify-content: center;
@@ -419,6 +391,9 @@
     width: 286px;
     transform: rotateX(3deg);
   }
+  .phone.wide { width: calc(100vw - 20px) }
+  .phone.wide .phone-app { padding: 12px 14px }
+  .phone.wide .roster-all { grid-template-columns: repeat(4, 1fr) }
 }
 /* lying down it opens like a book: screen on the left, keys on the right */
 @media (max-height: 520px) {
@@ -461,6 +436,12 @@
   .phone-charm {
     display: none !important;
   }
+}
+@media (max-height: 520px) {
+  .phone.wide { width: calc(100vw - 80px) }
+  .phone.wide .phone-deck { width: 56px; padding: 4px }
+  .phone.wide nav { grid-template-columns: 1fr; height: 100% }
+  .phone.wide nav kbd { left: 50%; top: 34px; transform: translateX(-50%) }
 }
 @keyframes phone-book {
   from {

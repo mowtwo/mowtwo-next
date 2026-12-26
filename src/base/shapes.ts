@@ -11,6 +11,11 @@ export const SHAPES: Record<FormId, Shape[]> = {
   sun: [plain, { name: { en: 'Machine shape', zh: '机械形' }, hex: '#ff8a2c', quick: 1.1 }, { name: { en: 'Water shape', zh: '流水形' }, hex: '#4a90f0', quick: 1.8, swims: true }],
   giant: [{ ...plain, name: { en: 'Mixed type', zh: '复合型' }, flies: true }, { name: { en: 'Power type', zh: '强力型' }, hex: '#ff5a4a', quick: 1.2, flies: true }, { name: { en: 'Sky type', zh: '空中型' }, hex: '#8a8cff', quick: 2, flies: true }],
   horn: [{ ...plain, flies: true }],
+  armor: [
+    { name: { en: 'Fire dragon', zh: '火龙' }, quick: 1.4 }, { name: { en: 'Wind eagle', zh: '飞鹰' }, hex: '#5a9aff', quick: 1.8, flies: true }, { name: { en: 'Black rhino', zh: '铁犀' }, hex: '#b4c0d0', quick: 1.15, swims: true },
+    { name: { en: 'Earth tiger', zh: '猛虎' }, hex: '#f0a83a', quick: 1.6 }, { name: { en: 'Snow hound', zh: '雪犬' }, hex: '#bfe8ff', quick: 1.7 }, { name: { en: 'The Emperor', zh: '帝王' }, hex: '#ffd84a', quick: 2, flies: true, swims: true },
+  ],
+  asura: [{ name: { en: 'Fire', zh: '火相' }, hex: '#ff6a3a', quick: 1.5 }, { name: { en: 'Wind', zh: '风相' }, hex: '#5ae0b0', quick: 2.1 }, { name: { en: 'Thunder', zh: '雷相' }, hex: '#b08aff', quick: 1.7, flies: true }],
   gold: [{ ...plain, name: { en: 'Golden hair', zh: '金发' }, flies: true }, { name: { en: 'Hair to the waist', zh: '长发' }, quick: 1.6, flies: true }, { name: { en: 'Blue hair', zh: '蓝发' }, hex: '#4fd0ff', quick: 1.9, flies: true }],
 }
 export type Modes = Partial<Record<FormId, number>>

@@ -5,7 +5,7 @@ import type { FormId } from './game.ts'
  * What the phone's keys can do. Every change has a number; a few numbers in a row do more than
  * either would alone. Found numbers are kept in the address book on this device.
  */
-export const CALLS: Record<string, FormId> = { 119: 'flame', 2002: 'light', 555: 'beetle', 78: 'giant', 1010: 'sun', 1971: 'horn', 9000: 'gold' }
+export const CALLS: Record<string, FormId> = { 119: 'flame', 2002: 'light', 555: 'beetle', 78: 'giant', 1010: 'sun', 1971: 'horn', 9000: 'gold', 2009: 'armor', 369: 'asura' }
 export type Trick = 'random' | 'back' | 'cap' | 'coins' | 'night' | 'love' | 'tip' | 'five'
 export const TRICKS: Record<string, { trick: Trick; name: L }> = {
   321: { trick: 'random', name: { en: 'Any change will do', zh: '随便变一个' } },
@@ -33,6 +33,8 @@ export const CLUES: [string, L][] = [
   ['9000', { en: 'How high is the reading? Over 9000', zh: '战斗力是多少？超过 9000 了' }],
   ['78', { en: 'Somebody very tall lives at number 78, far away', zh: '很远很远的 78 号，住着一个高个子' }],
   ['1010', { en: 'Ten past ten, the sun is up: 1010', zh: '十点十分，太阳正好：1010' }],
+  ['2009', { en: 'Dragon, eagle, rhino, tiger, hound: the summer of 2009', zh: '龙、鹰、犀、虎、犬，在 2009 年的暑假里集合' }],
+  ['369', { en: 'Fire, then wind, then thunder, then call. Look closely at the keys', zh: '先火，再风，后雷，最后接通。仔细看按键' }],
   ['1971', { en: 'A pair of horns, first seen in 1971', zh: '有一对角，1971 年就有人见过' }],
   ['12345', { en: 'Count to five without stopping', zh: '一口气从一数到五' }],
   ['000', { en: 'Three noughts and you are yourself again', zh: '三个零，变回自己' }],

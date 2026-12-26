@@ -23,11 +23,11 @@ export const isBase = (path: string) => /^(\/zh)?\/secret-base\/?$/.test(path)
 /** the page's words: used in <head>, in the plain-HTML copy and in the panel behind "?" */
 export const BASE_SEO: Record<Locale, { title: string; description: string; h1: string; intro: string[]; how: string[] }> = {
   en: {
-    title: "M2's Secret Base — free 3D browser game, no download",
-    description: 'A free 3D browser game on phone and computer: board a teleport ship, pick a character and explore an island with a castle and a card table where monsters stand up.',
+    title: "M2's Secret Base — a playable 3D pile of in-jokes",
+    description: 'A 3D playground of in-jokes from old web games, cartoons and card games. Not a game site, but you can play it: walk about, change into heroes, catch the references.',
     h1: "M2's Secret Base",
     intro: [
-      'A free little 3D game that runs in the browser, on phones and computers, with nothing to install and no sign-up. It is a thank-you to the web games, card games and cartoons its maker grew up with.',
+      'A 3D pile of in-jokes you can walk around in. It is not really a game site: it is here for the references, to the web games, card games and cartoons its maker grew up with. But you can play it, on a phone or a computer, with nothing to install.',
       'Start on the teleport deck of a ship, pick who you want to be, open the star map and go. A flying robot helper shows you around.',
     ],
     how: [
@@ -45,11 +45,11 @@ export const BASE_SEO: Record<Locale, { title: string; description: string; h1: 
     ],
   },
   zh: {
-    title: 'M2 的秘密基地 — 免费网页 3D 小游戏，不用下载打开就玩',
-    description: '免费的网页 3D 小游戏，不用下载，手机电脑都能玩。登上传送飞船，选个角色，去城堡小岛逛逛，再到牌桌世界翻开大牌，让武将和怪兽站起来。',
+    title: 'M2 的秘密基地 — 能玩的 3D 玩梗小游戏',
+    description: '一个用来玩梗的 3D 小游戏：老网页游戏、动画、特摄和卡牌的梗都藏在里面。打开就能逛，能拨号变身、翻牌召唤、带伙伴进化，看你认得出几个。',
     h1: 'M2 的秘密基地',
     intro: [
-      '一个打开网页就能玩的 3D 小游戏，免费，不用下载也不用注册，手机和电脑都能玩。它致敬的是作者小时候玩过的网页游戏、卡牌，还有看过的动画。',
+      '这里不是游戏网站，是一个用来玩梗的 3D 小世界，只不过真的能玩。梗都来自作者小时候玩过的网页游戏、卡牌，还有看过的动画。手机和电脑打开就能逛，不用下载。',
       '从飞船的传送舱出发，选一个角色，打开星图就能传送。身边还有一个会飞的机器人助手带路。',
     ],
     how: [

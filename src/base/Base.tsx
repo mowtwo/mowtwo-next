@@ -1484,7 +1484,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         if (id) wield(id)
         else if (e.code === 'KeyR' && flies) toggleFly()
       }
-      else if (e.code === 'KeyP' && !about) setAbout('phone')
+      else if (e.code === 'KeyP' && !game.busy) setAbout('phone')
       else if (e.code === 'KeyM') setMap((m) => !m && !talk && !about)
       else if (e.code === 'KeyH') chat()
       else if (e.code === 'Escape') {

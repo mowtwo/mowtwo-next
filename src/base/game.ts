@@ -13,7 +13,7 @@ export type HeroId = (typeof HEROES)[number]
 /** the four who wait by the door until you say otherwise */
 export const CREW: HeroId[] = ['tin', 'mole', 'elf', 'nova']
 /** what you can turn into yourself */
-export const CHANGES = ['flame', 'light', 'beetle', 'giant', 'sun', 'horn', 'gold'] as const
+export const CHANGES = ['flame', 'light', 'beetle', 'giant', 'sun', 'horn', 'gold', 'armor', 'asura'] as const
 export type FormId = (typeof CHANGES)[number]
 /** how long that takes, in seconds */
 export const MORPH = 3.4

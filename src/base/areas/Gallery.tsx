@@ -3,8 +3,11 @@ import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { giantAt, maskAt, WALL } from '../gallery'
+import { ARMOUR, ASURA } from '../armour3d'
 import type { Game } from '../game'
+import type { Look } from '../Hero'
 import { block, bone, hull, pair, plate, prism, solid, star } from '../shape'
+import { TOYS } from './rules'
 import { box, type G, put, Solid, torus, type V3 } from './shared'
 
 const PI = Math.PI
@@ -157,6 +160,43 @@ function Five({ game }: { game: Game }) {
   )
 }
 
+/** a whole person out of the parts that usually move, arms a little away from the sides */
+const toy = (l: Look): Made => {
+  const at = (g: G, x: number, y: number, tilt = 0) => g.rotateZ(tilt).translate(x, y, 0)
+  const [r, g, b] = l.glowColor.map((c) => Math.min(1, c / 3))
+  const lit = `#${new THREE.Color(r, g, b).getHexString()}`
+  return {
+    body: [...l.body, ...l.head.map((q) => at(q, 0, l.headY)), ...([1, -1] as const).flatMap((s) => [...l.arm(s).map((q) => at(q, l.armAt[0] * s, l.armAt[1], s * 0.2)), ...l.leg(s).map((q) => at(q, l.legX * s, 0.36))])],
+    glow: l.glow.map((q) => put(at(q, 0, l.headY), lit)),
+  }
+}
+const turn: (o: THREE.Group | null, t: number) => void = (o, t) => o && (o.rotation.y = t * 0.16)
+/** eight round the edge and one in the middle, turning so that everybody gets a look */
+function Suits() {
+  const table = useRef<THREE.Group>(null)
+  const made = useMemo(() => {
+    const body: G[] = []
+    const glow: G[] = []
+    const add = (l: Look, p: V3, s: number, a = 0) => { const m = toy(l); body.push(...move(m.body, p, s, a)); glow.push(...move(m.glow, p, s, a)) }
+    const round = [...ARMOUR.slice(0, 5), ...ASURA]
+    round.forEach((f, i) => { const a = (i / round.length) * PI * 2; add(f(), [Math.sin(a) * 0.72, 0.8, Math.cos(a) * 0.72], 0.36, a) })
+    add(ARMOUR[5](), [0, 1.12, 0], 0.46)
+    return { body, glow }
+  }, [])
+  useFrame(({ clock }) => turn(table.current, clock.elapsedTime))
+  return (
+    <group position={[TOYS.x, 0, TOYS.z]}>
+      <Solid rough={0.4} metal={0.3} build={() => [put(prism(0.62, 0.8, 0.12, 12), '#8e8778', [0, 0.06, 0]), put(prism(0.3, 0.42, 0.56, 10), '#39465e', [0, 0.4, 0])]} />
+      <group ref={table}>
+        <Solid rough={0.4} metal={0.3} build={() => [put(prism(1, 0.94, 0.1, 16), '#d9d2bf', [0, 0.72, 0]), put(prism(0.94, 0.94, 0.03, 16), '#1d2436', [0, 0.78, 0]), put(prism(0.27, 0.33, 0.34, 10), '#d9d2bf', [0, 0.94, 0])]} />
+        <Solid rough={0.32} metal={0.3} build={() => made.body} />
+        <Glow gain={1.8} build={() => made.glow} />
+      </group>
+      <mesh rotation={[-PI / 2, 0, 0]} position={[0, 0.8, 0]}><ringGeometry args={[0.95, 0.98, 32]} /><meshBasicMaterial color={[1.6, 1.3, 0.7]} toneMapped={false} /></mesh>
+    </group>
+  )
+}
+
 /** the wall itself: tall people below, faces above */
 export default function Gallery({ game }: { game: Game }) {
   const made = useMemo(() => {
@@ -185,6 +225,7 @@ export default function Gallery({ game }: { game: Game }) {
       </group>
       <pointLight position={[7.9, 2.3, 2.7]} color="#ffe6c4" intensity={11} distance={5} />
       <Five game={game} />
+      <Suits />
     </>
   )
 }

@@ -186,7 +186,7 @@ export function Phone(p: Props) {
     </div>
   )
 }
-const KEYS: [string, string][] = [['1', ''], ['2', 'ABC'], ['3', 'DEF'], ['4', 'GHI'], ['5', 'JKL'], ['6', 'MNO'], ['7', 'PQRS'], ['8', 'TUV'], ['9', 'WXYZ'], ['del', ''], ['0', '+'], ['call', '']]
+const KEYS: [string, string][] = [['1', ''], ['2', 'ABC'], ['3', 'FIRE 火'], ['4', 'GHI'], ['5', 'JKL'], ['6', 'WIND 风'], ['7', 'PQRS'], ['8', 'TUV'], ['9', 'BOLT 雷'], ['del', ''], ['0', '+'], ['call', '']]
 /** a small armoured figure on a strap: its chest is lit in the colour of whoever you are now */
 const Charm = () => (
   <svg className="phone-charm" viewBox="0 0 40 96" aria-hidden>

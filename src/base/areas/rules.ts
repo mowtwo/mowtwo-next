@@ -21,6 +21,8 @@ export const STANDS: { hero: HeroId; x: number; z: number; turn: number }[] = [
   ...(['doc', 'boy'] as const).map((hero, i) => ({ hero, x: 5 + i * 1.9, z: 5.75, turn: Math.PI })),
 ]
 const become = (hero: HeroId): Pick<Spot, 'name' | 'act'> => ({ name: { en: `Dress as: ${PEOPLE[hero].name.en}`, zh: `换成${PEOPLE[hero].name.zh}` }, act: { hero } })
+/** the round table of toys, slowly turning */
+export const TOYS = { x: -4.3, z: 4.5 }
 const ship: AreaRules = {
   id: 'ship',
   name: { en: 'Teleport deck', zh: '传送舱' },
@@ -38,6 +40,7 @@ const ship: AreaRules = {
     { x: 7.4, z: 5.4, r: 1.05 },
     { x: -5, z: -5.8, r: 0.75 },
     { x: 2.6, z: -6.1, r: 0.35 },
+    { x: TOYS.x, z: TOYS.z, r: 1.05 },
   ],
   spots: [
     { id: 'gate', x: 0, z: -0.6, r: 1.5, h: 2.7, name: { en: 'Teleporter', zh: '传送门' }, act: { map: true } },
@@ -52,6 +55,11 @@ const ship: AreaRules = {
     { id: 'masks', x: 8.2, z: 3.7, r: 0.5, h: 2.7, name: { en: 'Wall of masks', zh: '面具墙' }, act: { tour: MASKS, sees: maskSees }, at: { x: 9.2, z: 3.7, w: 0.4, d: 1, h: 2.8 } },
     { id: 'five', x: 5.95, z: 5.2, r: 0.5, h: 2.1, name: { en: 'Combine!', zh: '五机合体' }, act: { combine: true }, at: { x: 7.4, z: 5.4, w: 0.8, d: 0.8, h: 1.9 } },
     say('heroes', 5.2, -4.8, 0.7, 2.9, { en: 'Hero cabinet', zh: '英雄柜' }, { en: 'A belt that spins, a light you hold up to the sky, and five insects with one crown.', zh: '一条会转的腰带，一支举向天空的光，还有五只虫子和一顶王冠。' }, { en: 'Everyone has shouted “henshin” at a mirror at least once.', zh: '谁小时候没对着镜子喊过一次「变身」。' }),
+    { ...say('suits', TOYS.x + 1.5, TOYS.z - 0.5, 0.55, 1.9, { en: 'Suits of armour', zh: '铠甲玩具' },
+      { en: 'Five elements, five beasts, and one in the middle who is all of them. Somebody had the full set. It was never you.', zh: '五行五兽，中间那位是五个合起来的。班上总有一个人集齐了全套，可惜不是你。' },
+      { en: 'The batteries ran out years ago. The belts still light up if you press hard enough.', zh: '电池早就没电了，腰带用力按还是会亮。' },
+      { en: 'The black ones with the spare arms have three tempers: fire, wind, thunder. In that order, or nothing happens.', zh: '后面长着备用手臂的那几位有三种脾气：火、风、雷。顺序按错了可不出来。' },
+      { en: 'There is a phone number on the bottom of the box: the year they came out, 2009.', zh: '盒子底下印着一个电话号码：他们出道的那年，2009。' }), at: { x: TOYS.x, z: TOYS.z, w: 0.9, d: 0.9, h: 1.5 } },
     say('drill', -5, -4.55, 0.6, 2.7, { en: 'Spiral core', zh: '螺旋核心' }, { en: 'The ship runs on this. Nobody knows why it works. It works better when you believe in it.', zh: '飞船靠它启动。没人说得清原理，只知道你越相信，它转得越快。' }, { en: 'It has gone through the ceiling twice.', zh: '它已经把天花板钻穿两次了。' }),
     { ...say('books', -2.9, -5.9, 0.6, 3.6, { en: 'Posters', zh: '海报墙' }, { en: 'A village behind leaves, a sword with a moon in it, a clover with one leaf too many, a flame on a glove, a guild that never pays for its tables.', zh: '树叶后面的村子，藏着月亮的刀，多一片叶子的三叶草，手套上的火，还有一个从来不赔桌子的公会。' }), at: { x: -7.8, z: -6.5, w: 1.45, d: 0.1, h: 4.3 }, see: { look: [-7.8, 3.75, -6.6], eye: [-7.3, 3.3, -3.6] } },
   ],

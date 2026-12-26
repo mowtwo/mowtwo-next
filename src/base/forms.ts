@@ -1,6 +1,7 @@
 import type { L } from '../i18n/types'
 import type { Look } from './Hero'
 import type { FormId } from './game'
+import { ARMOUR, ASURA } from './armour3d'
 import { GOLD, SUN } from './people3d'
 import { block, bone, eye, type G, hull, pair, plate, prism, put, repaint, solid, star, type V3 } from './shape'
 
@@ -137,4 +138,6 @@ export const FORMS: Record<FormId, { name: L; color: V3; hex: string; look: () =
     },
   },
   gold: { name: { en: 'Super golden-haired fighter', zh: '超级金发战士' }, color: [3, 2.2, 0.5], hex: '#ffd23d', look: GOLD },
+  armor: { name: { en: 'Armour of the five', zh: '五行铠甲' }, color: [3, 1.6, 0.4], hex: '#ff5a3a', look: ARMOUR[0] },
+  asura: { name: { en: 'Three-tempered Asura', zh: '三相修罗' }, color: [1.9, 1, 3], hex: '#b08aff', look: ASURA[0] },
 }

@@ -1,3 +1,4 @@
+import { ARMOUR, ASURA } from './armour3d'
 import { FORMS } from './forms'
 import type { FormId } from './game'
 import type { Look } from './Hero'
@@ -61,6 +62,8 @@ const wolf = (): Look => {
 const GREENS = ['#2f7a52', '#3f9a68', '#245c3f']
 const greens = (a: string, b: string, c: string) => Object.fromEntries(GREENS.map((g, i) => [g, [a, b, c][i]]))
 const MADE: Partial<Record<FormId, (() => Look)[]>> = {
+  armor: ARMOUR.slice(1),
+  asura: ASURA.slice(1),
   flame: [dragon],
   light: [wolf],
   beetle: [

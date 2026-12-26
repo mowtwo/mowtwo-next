@@ -65,7 +65,7 @@ export default function Dock({ onEgg, onBase }: { onEgg: (egg: Egg) => void; onB
           e.preventDefault()
           onBase()
         }}
-        aria-label={t({ en: 'Secret base: a small 3D game', zh: '秘密基地：3D 小游戏' })}
+        aria-label={t({ en: 'Secret base: 3D in-jokes you can play', zh: '秘密基地：3D 玩梗小游戏' })}
       >
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M12 2.5c3 2.2 4.200 5.300 4.200 8.500L15 16.500H9L7.800 11c0-3.200 1.200-6.300 4.200-8.500Z" />

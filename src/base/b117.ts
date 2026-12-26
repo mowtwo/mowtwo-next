@@ -7,10 +7,10 @@ export const B = { x: 3.5, z: 5.4, h: 3.1 }
 export const BEDS: { id: string; s: 1 | -1; z: number; food?: true; mine?: true; name: Spot['name']; say: Spot['name'][] }[] = [
   { id: 'left1', s: -1, z: 2.9, name: l('左边靠门的床位', 'Left, by the door'), say: [l('他曾经不怎么出现在宿舍里。', 'He was hardly ever in.'), l('现在他应该还在努力地工作吧。', 'He is probably still hard at work.')] },
   { id: 'left2', s: -1, z: 0, name: l('左边中间的床位', 'Left, in the middle'), say: [l('他曾经努力过，现在也还在为了梦想努力中。', 'He worked for it then. He is still working for the dream now.')] },
-  { id: 'left3', s: -1, z: -2.9, name: l('左边最里面的床位', 'Left, at the back'), say: [l('他回到了自己老家最繁华的地方，', 'He went back to the busiest part of his home town,'), l('但是他并不知道自己接下来应该做一些什么。', 'but he does not know what he ought to do next.')] },
+  { id: 'left3', s: -1, z: -2.9, name: l('左边最里面的床位', 'Left, at the back'), say: [l('也许 505 宿舍的那个人曾经睡在这里。', 'Maybe that somebody from 505 used to sleep here.'), l('他很喜欢玩游戏。', 'He was very fond of games.')] },
   { id: 'right1', s: 1, z: 2.9, food: true, name: l('右边第一个床位', 'Right, the first one'), say: [l('他现在正在自己的家乡维护着交通秩序。', 'He keeps the traffic in order now, back in his home town.')] },
   { id: 'right2', s: 1, z: 0, food: true, mine: true, name: l('右边中间的床位', 'Right, in the middle'), say: [l('这个床位的主人，好像是这个网站的主人。', 'Whoever had this bed seems to be whoever owns this website.')] },
-  { id: 'right3', s: 1, z: -2.9, food: true, name: l('右边最后面的床位', 'Right, at the back'), say: [l('也许 505 宿舍的那个人曾经睡在这里。', 'Maybe that somebody from 505 used to sleep here.'), l('他很喜欢玩游戏。', 'He was very fond of games.')] },
+  { id: 'right3', s: 1, z: -2.9, food: true, name: l('右边最后面的床位', 'Right, at the back'), say: [l('他回到了自己老家最繁华的地方，', 'He went back to the busiest part of his home town,'), l('但是他并不知道自己接下来应该做一些什么。', 'but he does not know what he ought to do next.')] },
 ]
 export const FOOD_AT = 0.72
 export const b117: AreaRules = {

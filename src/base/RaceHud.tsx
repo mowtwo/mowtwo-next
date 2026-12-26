@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocale } from '../i18n/context'
 import type { Game } from './game'
+import { GEAR } from './gear'
 import { type Call, CAR, COURSES, LAPS, PLACES, RACERS } from './race'
 import './race.css'
 
@@ -58,7 +59,7 @@ export function RaceHud({ game, touch, near, owned, onUse, onAnswer }: { game: G
         </g>
         <path className="you" d="M0-6L4.500 5 0 2.500-4.500 5Z" />
       </svg>
-      <p className="race-dash"><b ref={kmh}>0</b><small>km/h</small><i aria-hidden><i ref={tank} /></i><span>{t(CAR[s.car as keyof typeof CAR].name)}{owned > 1 && s.mode === 'free' ? ` · ${owned}/${RACERS.length + 1}` : ''}</span></p>
+      <p className="race-dash"><b ref={kmh}>0</b><small>km/h</small><i aria-hidden><i ref={tank} /></i><span>{t(game.own ? GEAR[game.own].name : CAR[s.car as keyof typeof CAR].name)}{owned > 1 && s.mode === 'free' ? ` · ${owned}/${RACERS.length + 1}` : ''}</span></p>
       {(s.mode === 'race' || s.mode === 'count') && <p className="race-lap"><b>{s.first ? 1 : 2}</b><small>/2</small><span>{t({ en: `Lap ${s.lap} of ${LAPS}`, zh: `第 ${s.lap} 圈，共 ${LAPS} 圈` })}</span></p>}
       {s.mode === 'meet' && who && <div className="race-meet" role="status"><b aria-hidden>!</b><p>{t(who.name)}</p><h2>{t(who.meet)}</h2></div>}
       {s.count > 0 && <p key={s.count} className="race-count" role="status">{s.count}</p>}

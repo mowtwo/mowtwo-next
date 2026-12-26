@@ -814,7 +814,7 @@ const GUIDE: Record<AreaId, L[]> = {
   den: [{ en: 'Everything here reminds them of something. Do not mention the coupon.', zh: '什么事都能让他们想起另一件事。别提优惠券。' }],
   cafe: [{ en: 'Sit anywhere. The sofa is always free when it should not be.', zh: '随便坐，那张沙发总是刚好空着。' }],
   b117: [{ en: 'Six beds, six desks. Go up to each one.', zh: '六个床位，六张桌子，走近看看每一个。' }],
-  stadium: [{ en: 'Walk up to a court and somebody will play you. The two stone tables are for chess and Go.', zh: '走到球场边就能开打，对手都等着呢。两张石桌是象棋和围棋。' }, { en: 'A smash needs a high ball. A bank shot needs luck.', zh: '羽毛球趁球还高的时候打就是扣杀；投篮要在亮格里松手。' }],
+  stadium: [{ en: 'Walk up to a court and somebody will play you. The stone tables: chess, five in a row, and Go.', zh: '走到球场边就能开打，对手都等着呢。三张石桌是象棋、五子棋和围棋。' }, { en: 'A smash needs a high ball. A bank shot needs luck.', zh: '羽毛球趁球还高的时候打就是扣杀；投篮要在亮格里松手。' }],
   canteen: [{ en: 'Windows along the back. Ask the small chef to lift the lid.', zh: '打菜窗口在最里面。去找小厨师，让他掀开盖子。' }],
   library: [{ en: 'Keep your voice down. One of the books is on a chain.', zh: '小声一点。左边角落锁着一本会动的书。' }],
   lesson: [{ en: 'Room 101 on the left, computers on the right. Mind the back window.', zh: '左边是 101 教室，右边是机房。小心后门那块玻璃。' }],
@@ -989,10 +989,13 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const { t, locale } = useLocale()
   const [wrist, setWrist] = useState(worn)
   const [calling, setCalling] = useState(false)
-  const [about, setAbout] = useState<'menu' | 'how' | 'save' | 'phone' | 'crew' | 'state' | 'bag' | 'bench' | 'pot' | 'pals' | 'pack' | 'moves' | 'gate' | 'trio' | 'xiangqi' | 'go' | 'match' | 'farm' | null>(null)
+  const [about, setAbout] = useState<'menu' | 'how' | 'save' | 'phone' | 'crew' | 'state' | 'bag' | 'bench' | 'pot' | 'pals' | 'pack' | 'moves' | 'gate' | 'trio' | 'xiangqi' | 'go' | 'gomoku' | 'match' | 'farm' | null>(null)
   const [field, setField] = useState<{ tab: FarmTab; plot: number | null }>({ tab: 'seeds', plot: null })
   const [seed, setSeed] = useState<SeedId | null>(null)
   const [springy, setSpringy] = useState(false)
+  const [crawl, setCrawl] = useState(false)
+  /** sitting in the blue one */
+  const [wheel, setWheel] = useState(false)
   const [run, setRun] = useState<Run | null>(null)
   // an address that asks for a place wins over where you left off
   const [link] = useState(() => readLink(window.location.search))
@@ -1440,6 +1443,22 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   }, [game, sfx, tell])
   /** what a guest has brought along */
   const cans = useRef(false)
+  const keysDown = useRef(new Set<string>())
+  /** the music stays down until then */
+  const croak = useRef(0)
+  /** out, key over the shoulder, and the car says goodbye in its own way */
+  const lockUp = useCallback(() => {
+    if (!game.getOut()) return
+    sfx.ding('door')
+    const here = game.area.id
+    window.setTimeout(() => {
+      if (game.area.id !== here || !game.parked) return
+      croak.current = performance.now() + 1600
+      music.current?.hush(true)
+      sfx.frog()
+      tell({ life: game.life, big: true, say: { en: 'Ribbit. Ribbit-ribbit. (It is locked)', zh: '呱——呱呱！（车已锁好）' } })
+    }, 950)
+  }, [game, sfx, tell])
   const wieldGear = useCallback((id: GearId) => {
     const { name, say } = GEAR[id]
     const no = (say: L) => tell({ life: game.life, sound: 'miss', say })
@@ -1461,7 +1480,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     if (id === 'rifle') return tell({ life: game.life, sound: 'clang', say })
     if (game.shroom || game.morph || game.trek.riding || game.hook || game.jet > 0) return
     if (isVehicle(id)) {
-      if (game.car === id) { game.ride = 0; game.car = null; return sfx.ding('back') }
+      if (game.car === id) { if (id === 'navy') return lockUp(); game.ride = 0; game.car = null; return sfx.ding('back') }
       if (game.area.roof) return no({ en: 'Not indoors!', zh: '屋里不能开车！' })
       if (game.area.deep || game.swim) return no({ en: 'It does not float', zh: '它不会游泳' })
       if (game.up || (game.ride && !game.car)) return no({ en: 'Get down first', zh: '先下来再说' })
@@ -1645,6 +1664,21 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     setAloft(false)
   }, [flies, game])
   useEffect(() => setAloft(false), [area])
+  const blue = guest?.gear.includes('navy') ?? false
+  useEffect(() => {
+    if (!blue) return
+    let on = false
+    const id = window.setInterval(() => {
+      const road = game.area.drive
+      setWheel(game.car === 'navy' && game.ride > 0)
+      const now = game.crawl && !game.away && (road ? game.own === 'navy' : game.car === 'navy' && game.ride > 0)
+      if (now) sfx.crawl(Math.min(1, road ? Math.abs(game.race.speed) / 14 : game.pace))
+      else if (on) sfx.crawl(null)
+      on = now
+      music.current?.hush(on || performance.now() < croak.current)
+    }, 110)
+    return () => { window.clearInterval(id); sfx.crawl(null); music.current?.hush(false) }
+  }, [blue, game, sfx, area])
   /* ------------------------------------------------------------ the farm */
   const did = useCallback((d: Did) => tell(farmed(game.life, d, Date.now())), [game, tell])
   /** one tap on a bed: whatever it needs, and a closer look if it needs nothing */
@@ -1733,6 +1767,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   useEffect(() => { const id = window.setInterval(() => setSpringy(game.spring > 0), 300); return () => window.clearInterval(id) }, [game])
   const tools = useMemo<Tool[]>(() => [
     ...(area === 'side' || area === 'road' ? [] : (guest?.gear ?? []).map((id) => ({ id, name: GEAR[id].name, d: GEAR[id].d, color: GEAR[id].color, on: false, use: () => wieldGear(id) }))),
+    ...(blue && (wheel || area === 'road') ? [{ id: 'gear', name: crawl ? { en: 'Quick gear', zh: '切到加速模式' } : { en: 'Idle gear', zh: '切到怠速模式' }, d: crawl ? 'M4 17a8 8 0 1 1 16 0M12 17 7 12' : 'M4 17a8 8 0 1 1 16 0M12 17l5-5', color: crawl ? '#c79bff' : '#5a8aff', on: crawl, use: () => { game.crawl = !game.crawl; setCrawl(game.crawl); tell({ life: game.life, sound: game.crawl ? 'back' : 'launch', say: game.crawl ? { en: 'Idle. It has started to sing', zh: '怠速模式：它开始自己哼歌了，路人都在回头' } : { en: 'Quick gear. Hold on', zh: '加速模式：坐稳了' } }) } }] : []),
+    ...(blue && wheel && area !== 'road' ? [{ id: 'lock', name: { en: 'Out, and lock it', zh: '下车锁车' }, d: 'M6 11h12v9H6ZM8.500 11V8a3.500 3.500 0 0 1 7 0v3M12 14.500v2.500', color: '#9dffb8', on: false, use: lockUp }] : []),
     // whatever else is going on, this one can always change
     ...(fond ? [{ id: 'pyjamas', name: life.pyjamas ? { en: 'Out of the pyjamas', zh: '换回常规形态' } : { en: 'Into pyjamas', zh: '换成睡衣形态' }, d: 'M8 4 4 7l2 4 2-1v10h8V10l2 1 2-4-4-3c-1 2-7 2-8 0ZM12 9v11M10 13h.1M10 16h.1', color: '#8fb4f4', on: life.pyjamas, use: () => tell({ life: { ...game.life, pyjamas: !game.life.pyjamas }, sound: 'pop', say: game.life.pyjamas ? { en: 'Dressed again', zh: '常规形态' } : { en: 'Pyjamas. The day is over when you say so', zh: '睡衣形态，几点下班自己说了算' } }) }] : []),
     ...(fond && life.red ? [{ id: 'wipe', name: { en: `Wipe your mouth (${life.red}/5)`, zh: `擦嘴（红 ${life.red}/5）` }, d: 'M5 5h14v9c-3 4-6 1-9 4-2 2-4 1-5-1ZM8 9h8M8 12h5', color: '#ff7a9a', on: false, use: () => tell({ life: { ...game.life, red: 0 }, sound: 'water', say: { en: 'Clean. Nobody will ever know', zh: '擦干净了，没人知道你吃过几颗' } }) }] : []),
@@ -1741,7 +1777,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       { id: 'tidy', name: { en: 'See to every bed', zh: '一键打理' }, d: 'M4 20 14 10M14 10l3-6 3 3-6 3ZM4 6h6M4 10h4M14 20h6', color: '#9dffb8', on: false, use: tidy },
       { id: 'barn', name: { en: 'Seeds and barn', zh: '种子和仓库' }, d: 'M4 11 12 4l8 7v9H4ZM9 20v-6h6v6', color: '#ffb46a', on: false, use: () => { setField({ tab: 'seeds', plot: null }); setAbout('farm') } },
     ] : []),
-  ], [area, guest, wieldGear, fond, life.pyjamas, life.red, springy, game, tell, sfx, tidy])
+  ], [area, guest, wieldGear, fond, life.pyjamas, life.red, springy, game, tell, sfx, tidy, blue, wheel, crawl, lockUp])
   const act = useCallback((s: Spot | null) => {
     if (!s || game.busy) return
     const a = s.act
@@ -2308,7 +2344,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
 
   // keys
   useEffect(() => {
-    const held = new Set<string>()
+    // kept from one listener to the next: a key that is down stays down when a button changes
+    const held = keysDown.current
     const steer = () => {
       let [x, y] = [0, 0]
       for (const k of held) [x, y] = [x + MOVES[k][0], y + MOVES[k][1]]
@@ -2323,6 +2360,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       }
       if (e.key === 'Shift') game.run = true
       if (game.area.drive && !game.busy) {
+        if (/^Digit[1-7]$/.test(e.code)) return tools[Number(e.code[5]) - 1]?.use()
         if (e.code === 'Space') { e.preventDefault(); game.leap = true; return }
         if (e.repeat) return
         if (e.code === 'KeyR') return game.race.rescue()
@@ -2387,7 +2425,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       held.clear()
       steer()
     }
-    if (playing || reel || duel || singing || about === 'match') return // the console, or the line, has the keys
+    if (playing || reel || duel || singing || about === 'match') return held.clear() // the console, or the line, has the keys
+    steer()
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
     window.addEventListener('blur', blur)
@@ -2733,7 +2772,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
 
       {ready && !map && !talk && !about && !warp && !playing && !changing && <Status guest={guest} hero={hero} form={form} modes={modes} touch={touch} onOpen={() => setAbout('state')} />}
       {ready && !map && !talk && !about && !warp && !playing && !changing && <Pocket tools={tools} onMoves={() => setAbout('moves')} life={life} touch={touch} flies={flies} up={aloft} mount={saddle ? mounted : null} shape={form && SHAPES[form].length > 1 ? t(shapeOf(form, nextShape(form, modes)).name) : null} onShape={() => shift()} onPals={() => setAbout('pals')} onRide={() => mount()} onUse={wield} onFly={toggleFly} onOpen={() => setAbout('bag')} />}
-      {(about === 'trio' || about === 'xiangqi' || about === 'go') && <Suspense fallback={null}><Table id={about} ding={ding} onClose={leaveTable} onWin={wonTable} /></Suspense>}
+      {(about === 'trio' || about === 'xiangqi' || about === 'go' || about === 'gomoku') && <Suspense fallback={null}><Table id={about} ding={ding} onClose={leaveTable} onWin={wonTable} /></Suspense>}
       {about === 'match' && run && <Suspense fallback={null}><Score run={run} touch={touch} onClose={leaveTable} onWin={wonTable} /></Suspense>}
       {about === 'moves' && <Moves touch={touch} onPick={perform} onClose={() => setAbout(null)} />}
       {about === 'gate' && <Anywhere area={area} onClose={() => setAbout(null)} onGo={(id) => { setAbout(null); sfx.ding('rift'); go(id) }} />}

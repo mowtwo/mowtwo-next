@@ -262,13 +262,70 @@ export class Sfx {
       o.type = type
       o.frequency.setValueAtTime(a, at)
       o.frequency.exponentialRampToValueAtTime(b, at + len)
-      g.gain.setValueAtTime(type === 'triangle' ? 0.12 : 0.045, at)
+      g.gain.setValueAtTime(type === 'triangle' ? 0.19 : 0.07, at)
       g.gain.exponentialRampToValueAtTime(0.0006, at + len)
       o.connect(g).connect(c.destination)
       o.start(at)
       o.stop(at + len)
       at += len * 0.9
     }
+  }
+  /** guà — guà guà: a rattle in the throat, and two mouths to shape it */
+  frog() {
+    const c = this.live
+    if (!c) return
+    for (const [after, len, pitch] of [[0, 0.34, 1], [0.46, 0.2, 1.1], [0.7, 0.3, 1.04]] as const) {
+      const at = c.currentTime + after
+      const [o, am, amp, out] = [c.createOscillator(), c.createOscillator(), c.createGain(), c.createGain()]
+      o.type = 'sawtooth'
+      o.frequency.setValueAtTime(150 * pitch, at)
+      o.frequency.linearRampToValueAtTime(215 * pitch, at + len * 0.4)
+      o.frequency.linearRampToValueAtTime(130 * pitch, at + len)
+      am.type = 'square'
+      am.frequency.value = 34
+      const depth = c.createGain()
+      depth.gain.value = 0.5
+      amp.gain.value = 0.5
+      am.connect(depth).connect(amp.gain)
+      out.gain.setValueAtTime(0.0001, at)
+      out.gain.exponentialRampToValueAtTime(1.5, at + 0.025)
+      out.gain.setValueAtTime(1.5, at + len * 0.7)
+      out.gain.exponentialRampToValueAtTime(0.0005, at + len)
+      o.connect(amp)
+      for (const f of [760, 1500]) { const b = c.createBiquadFilter(); b.type = 'bandpass'; b.Q.value = 4; b.frequency.setValueAtTime(f * 0.7, at); b.frequency.linearRampToValueAtTime(f * 1.25, at + len * 0.35); b.frequency.linearRampToValueAtTime(f * 0.8, at + len); amp.connect(b).connect(out) }
+      out.connect(c.destination)
+      for (const q of [o, am]) { q.start(at); q.stop(at + len + 0.02) }
+    }
+  }
+  private hover: { out: GainNode; tones: OscillatorNode[]; wob: OscillatorNode; band: BiquadFilterNode } | null = null
+  /** what an electric car sings to people crossing the road, only it has been left out in the rain. `v` 0 … 1; null: off */
+  crawl(v: number | null) {
+    const c = this.ctx
+    if (!c || c.state !== 'running') return
+    if (!this.hover) {
+      if (v === null || this.muted) return
+      const out = c.createGain()
+      out.gain.value = 0
+      const band = c.createBiquadFilter()
+      band.type = 'lowpass'
+      band.Q.value = 5
+      const wob = c.createOscillator()
+      const bend = c.createGain()
+      wob.frequency.value = 1.3
+      bend.gain.value = 90
+      wob.connect(bend)
+      const tones = [1, 1.26, 1.89].map((_, i) => { const o = c.createOscillator(); o.type = i ? 'triangle' : 'sawtooth'; const g = c.createGain(); g.gain.value = [0.3, 0.55, 0.4][i]; bend.connect(o.detune); o.connect(g).connect(band); o.start(); return o })
+      wob.start()
+      band.connect(out).connect(c.destination)
+      this.hover = { out, tones, wob, band }
+    }
+    const [h, at] = [this.hover, c.currentTime]
+    h.out.gain.setTargetAtTime(v === null || this.muted ? 0 : 0.2 + v * 0.14, at, 0.12)
+    if (v === null) return
+    const f = 165 + v * 190
+    h.tones.forEach((o, i) => o.frequency.setTargetAtTime(f * [1, 1.26, 1.89][i], at, 0.15))
+    h.wob.frequency.setTargetAtTime(1.3 + v * 4, at, 0.2)
+    h.band.frequency.setTargetAtTime(700 + v * 1700, at, 0.2)
   }
   private winds: { rain: GainNode; wind: GainNode; tone: BiquadFilterNode } | null = null
   /** the noise the weather makes; both 0 … 1 */

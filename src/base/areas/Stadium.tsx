@@ -42,11 +42,11 @@ const stand = (): G[] => [
   ...pair((s) => [put(block(0.3, 0.8, HZ * 2 + 1, 0.05), '#3a4a68', [s * (HX + 0.35), 0.4, 0]), put(block(HX - 1.6, 0.8, 0.3, 0.05), '#3a4a68', [s * (HX / 2 + 1.1), 0.4, HZ + 0.35]), put(block(0.6, 2.7, 0.6, 0.06), '#d8402e', [s * 2, 1.35, HZ + 0.35]), put(block(0.8, 0.2, 0.8, 0.04), '#f4f6f8', [s * 2, 2.8, HZ + 0.35])]),
 ]
 const lamps = (): G[] => pair((s) => [-1, 1].flatMap((q) => [-0.8, 0, 0.8].flatMap((dx) => [-0.3, 0.3].map((dy) => put(new THREE.CircleGeometry(0.24, 10), '#fff', [s * (HX + 0.9) - s * 0.3 + dx * Math.cos(s * -0.5) + (q > 0 ? -0.02 : 0.02), 9.5 + dy, q * (HZ + 0.4) - q * 0.38 - dx * Math.sin(s * -0.5)], 1, [0, q > 0 ? PI : 0, 0])))))
-/** two stone tables with a game on each, and stools nobody has ever managed to move */
+/** three stone tables with a game on each, and stools nobody has ever managed to move */
 const tables = (): G[] => BOARDS.flatMap(({ id, x, z }) => [
-  put(prism(0.62, 0.58, 0.12, 12), '#b8b4aa', [x, 0.76, z]), put(prism(0.2, 0.3, 0.72, 8), '#8f8b82', [x, 0.36, z]), put(block(0.72, 0.03, 0.72, 0.008), id === 'go' ? '#dcb066' : '#e6cf9c', [x, 0.835, z]),
+  put(prism(0.62, 0.58, 0.12, 12), '#b8b4aa', [x, 0.76, z]), put(prism(0.2, 0.3, 0.72, 8), '#8f8b82', [x, 0.36, z]), put(block(0.72, 0.03, 0.72, 0.008), id !== 'xiangqi' ? '#dcb066' : '#e6cf9c', [x, 0.835, z]),
   ...Array.from({ length: 9 }, (_, i) => -0.3 + i * 0.075).flatMap((d) => [put(box, '#4a3420', [x + d, 0.852, z], [0.005, 0.002, 0.6]), put(box, '#4a3420', [x, 0.852, z + d], [0.6, 0.002, 0.005])]),
-  ...Array.from({ length: 15 }, (_, i) => { const [a, b] = [Math.floor(rnd(i + (id === 'go' ? 40 : 3)) * 9) - 4, Math.floor(rnd(i + 77) * 9) - 4]; return put(prism(0.03, 0.034, id === 'go' ? 0.018 : 0.03, 10), id === 'go' ? (i % 2 ? '#1c1c22' : '#f8f8f4') : i % 2 ? '#c8402c' : '#2a5a3a', [x + a * 0.075, 0.866, z + b * 0.075]) }),
+  ...Array.from({ length: 15 }, (_, i) => { const [a, b] = [Math.floor(rnd(i + { go: 40, gomoku: 21, xiangqi: 3 }[id]) * 9) - 4, Math.floor(rnd(i + 77) * 9) - 4]; return put(prism(0.03, 0.034, id !== 'xiangqi' ? 0.018 : 0.03, 10), id !== 'xiangqi' ? (i % 2 ? '#1c1c22' : '#f8f8f4') : i % 2 ? '#c8402c' : '#2a5a3a', [x + a * 0.075, 0.866, z + b * 0.075]) }),
   ...[0, 1, 2, 3].map((i) => put(prism(0.21, 0.24, 0.42, 9), '#a29e94', [x + Math.sin((i * PI) / 2) * 1, 0.21, z + Math.cos((i * PI) / 2) * 1])),
 ])
 const extras = (): G[] => [

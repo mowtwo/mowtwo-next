@@ -2,11 +2,11 @@ import type { AreaRules, Block, Spot } from './game.ts'
 import type { Sport } from './play/sports.ts'
 import { type Folk, l, spotsOf } from './cast.ts'
 
-/** The stadium: four courts side by side, two stone chess tables, and a crowd that came for free. */
+/** The stadium: four courts side by side, three stone tables, and a crowd that came for free. */
 export const GROUND: [number, number] = [20, 11]
 /** the middle of each court, in the order they stand */
 export const COURTS: Record<Sport, [number, number, number]> = { hoops: [-13.6, 0, -2.4], badminton: [-3.6, 0, -2.2], pong: [4.2, 0, -2.6], kick: [13.4, 0, -1.6] }
-export const BOARDS: { id: 'xiangqi' | 'go'; x: number; z: number }[] = [{ id: 'xiangqi', x: -6.2, z: 7 }, { id: 'go', x: 6.2, z: 7 }]
+export const BOARDS: { id: 'xiangqi' | 'go' | 'gomoku'; x: number; z: number }[] = [{ id: 'xiangqi', x: -6.2, z: 7 }, { id: 'gomoku', x: 3, z: 7 }, { id: 'go', x: 6.2, z: 7 }]
 export const FANS: Folk[] = [
   { id: 'whistle', x: 0.9, z: 1.2, yaw: 0.2, r: 0.42, h: 2.1, name: l('口哨不离嘴的裁判', 'The referee with a whistle for a mouth'), sound: 'whirr', lines: [l('哔！你站着也犯规！', 'PEEP! You are standing in a foul manner!'), l('哔哔哔！（翻译：晚饭吃什么）', 'Peep peep peep! (translation: what is for dinner?)'), l('黄牌？那是我的饭卡，拿错了', 'A yellow card? No, that is my lunch card')] },
   { id: 'cheer', x: 8.2, z: 3.4, yaw: -0.5, r: 0.45, h: 2.1, name: l('谁进球都欢呼的啦啦队长', 'The cheerleader who cheers for everybody'), sound: 'giggle', lines: [l('加油加油！（你俩都加油）', 'Go, go! (both of you)'), l('输了也没关系，姿势赢了！', 'You lost, but in what style!'), l('我不懂球，我懂气氛', 'I know nothing about sport. I know about atmosphere')] },
@@ -27,7 +27,7 @@ export const stadium: AreaRules = {
     { id: 'home', x: 0, z: 9.7, r: 0.9, h: 2.2, name: l('回飞船', 'Back to the ship'), act: { go: 'ship' } },
     court('badminton', 5.4, l('打一局羽毛球', 'A game of badminton'), 1.7, 1), court('pong', 2.6, l('打一局乒乓球', 'A game of table tennis'), 1.8, 0.8),
     court('hoops', 4.9, l('单挑篮球', 'Basketball, one on one'), 1.7, 1), { ...court('kick', 5.7, l('踢一场足球', 'A game of football'), 1.7, 1), x: K[0] - 5.2, z: K[2] + 5 },
-    ...BOARDS.map(({ id, x, z }): Spot => ({ id, x, z: z + 1.25, r: 0.75, h: 1.8, name: id === 'go' ? l('下一盘围棋', 'A game of Go') : l('下一盘象棋', 'A game of Chinese chess'), at: { x, z, w: 0.65, d: 0.65, h: 0.95 }, act: { table: id } })),
+    ...BOARDS.map(({ id, x, z }): Spot => ({ id, x, z: z + 1.25, r: 0.75, h: 1.8, name: id === 'go' ? l('下一盘围棋', 'A game of Go') : id === 'gomoku' ? l('下一盘五子棋', 'Five in a row') : l('下一盘象棋', 'A game of Chinese chess'), at: { x, z, w: 0.65, d: 0.65, h: 0.95 }, act: { table: id } })),
     ...spotsOf(FANS),
     { ...say('stand', 0, -8.6, 2.6, l('看台上的观众', 'The stands'), l('前排卖票，后排也卖票。大家坐的是中间那排。', 'They sell the front row and the back row. Everybody sits in the middle.'), l('有一位观众从开馆坐到现在。大家以为他很热情，其实他睡着了。', 'One of them has been here since the doors opened. People call it devotion. He is asleep.')), at: { x: 0, z: -11.2, w: 5, d: 1, h: 2.4 } },
     { ...say('cup', 11.2, 7.2, 2, l('奖杯柜', 'The trophy case'), l('第一名：全体。第二名：也是全体。', 'First place: everybody. Second place: also everybody.'), l('中间那个空位写着你的名字，铅笔写的。', 'The empty space in the middle has your name on it. In pencil.')), at: { x: 12.3, z: 7.4, w: 0.8, d: 0.4, h: 1.7 } },

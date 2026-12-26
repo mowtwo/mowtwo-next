@@ -3,10 +3,11 @@ import type { L } from '../../i18n/types'
 import { useLocale } from '../../i18n/context'
 import type { Sound } from '../life'
 import * as Go from './go'
+import * as Five from './gomoku'
 import type { Answer, Ask } from './mind'
 import * as Xq from './xiangqi'
 
-/** The two boards: Chinese chess and Go. Choose how hard and which side, and play. */
+/** The boards: Chinese chess, Go and five in a row. Choose how hard and which side, and play. */
 const l = (zh: string, en: string): L => ({ zh, en })
 type Without<T> = T extends unknown ? Omit<T, 'n'> : never
 /** somebody to ask, in the background; only the latest question gets an answer */
@@ -172,6 +173,65 @@ export function Weiqi({ ding, onClose, onWin }: Props) {
         <p>{sum ? t(l(`黑 ${sum.black}，白 ${half(sum.white)}（含贴目 ${Go.KOMI}）`, `Black ${sum.black}, white ${half(sum.white)} (with ${Go.KOMI} for going second)`)) : note ? t(note) : aim >= 0 ? t(l('再点一下，落子', 'Tap again to place it')) : t(l(`提子：黑 ${g.took[0]}，白 ${g.took[1]}`, `Taken by black ${g.took[0]}, by white ${g.took[1]}`))}</p>
         <div className="board-do">{over ? <button className="big" onClick={() => { setG(null); setSum(null); setQuit(0) }}>{t(l('再来一局', 'Again'))}</button> : <><button disabled={theirs} onClick={() => go(g, Go.PASS, true)}>{t(l('停一手', 'Pass'))}</button><button onClick={() => { forget(); setQuit(side); ding('doh') }}>{t(l('认输', 'Resign'))}</button></>}<button disabled={g.past.length < (side > 0 ? 1 : 2)} onClick={undo}>{t(l('悔棋', 'Take back'))}</button></div>
         {!over && <small>{t(l('下完了就停一手，双方都停就数子', 'When nothing is left to play for, pass. Two passes and it is counted'))}</small>}
+      </>
+    )}><X onClose={onClose} label={t(l('不下了', 'Leave the board'))} /></Frame>
+  )
+}
+
+export function Gomoku({ ding, onClose, onWin }: Props) {
+  const { t } = useLocale()
+  const [level, setLevel] = useState<'easy' | 'mid'>('easy')
+  const [side, setSide] = useState<1 | -1>(1)
+  const [g, setG] = useState<Five.Play | null>(null)
+  const [quit, setQuit] = useState(false)
+  /** on a small screen the first tap only shows where */
+  const [aim, setAim] = useState(-1)
+  const row = g ? Five.line(g) : null
+  const over = !!g && (quit || !!row || Five.full(g))
+  const won = !quit && !!row && g!.board[row[0]] === side
+  const go = useCallback((q: Five.Play, at: number) => {
+    const next = Five.move(q, at)
+    if (!next) return
+    setAim(-1)
+    setG(next)
+    const mine = q.side === side
+    ding(Five.line(next) ? (mine ? 'win' : 'doh') : 'plant')
+    if (mine && Five.line(next)) onWin()
+  }, [ding, onWin, side])
+  const { ask, forget } = useMind((a) => { if (a.five !== undefined && g) go(g, a.five) })
+  const theirs = !!g && !over && g.side !== side
+  useEffect(() => { if (theirs && g) { const id = window.setTimeout(() => ask({ game: 'gomoku', g, level }), 320); return () => window.clearTimeout(id) } }, [theirs, g, ask, level])
+  useEscape(onClose)
+  const undo = () => { if (!g) return; forget(); setQuit(false); setAim(-1); let q = Five.start(); for (const at of g.past.slice(0, Math.max(0, g.past.length - (g.side === side ? 2 : 1)))) q = Five.move(q, at)!; setG(q) }
+  const fine = window.matchMedia('(pointer: fine)').matches
+  const tap = (i: number) => { if (!g || over || theirs) return; if (fine || aim === i) go(g, i); else { setAim(i); ding('pick') } }
+  const [n, m] = [Five.N, Five.N - 1]
+  const last = g?.past.at(-1) ?? -1
+  const board = (
+    <svg className={`go ${theirs || over || !g ? '' : 'mine'}`} viewBox={`-0.75 -0.75 ${m + 1.5} ${m + 1.5}`} role="img" aria-label={t(l('五子棋棋盘', 'Five in a row board'))}>
+      <defs><radialGradient id="black5" cx=".35" cy=".3"><stop stopColor="#6a7084" /><stop offset=".7" stopColor="#14161e" /></radialGradient><radialGradient id="white5" cx=".35" cy=".3"><stop stopColor="#fff" /><stop offset="1" stopColor="#c4c8d4" /></radialGradient></defs>
+      <rect x="-0.75" y="-0.75" width={m + 1.5} height={m + 1.5} fill="#e0b46c" />
+      <path d={Array.from({ length: n }, (_, i) => `M0 ${i}H${m}M${i} 0V${m}`).join('')} stroke="#4a2a12" strokeWidth=".03" />
+      {[[3, 3], [11, 3], [7, 7], [3, 11], [11, 11]].map(([a, b]) => <circle key={`${a}-${b}`} cx={a} cy={b} r=".1" fill="#4a2a12" />)}
+      {g?.board.map((c, i) => (c ? <g key={i}><circle cx={i % n + 0.04} cy={Math.floor(i / n) + 0.07} r=".45" fill="#3a2008" opacity=".4" /><circle cx={i % n} cy={Math.floor(i / n)} r=".45" fill={c > 0 ? 'url(#black5)' : 'url(#white5)'} />{(row ? row.includes(i) : i === last) && <circle cx={i % n} cy={Math.floor(i / n)} r={row ? 0.3 : 0.14} fill={row ? 'none' : '#e8402c'} stroke="#e8402c" strokeWidth=".1" />}</g> : null))}
+      {aim >= 0 && g && !over && <circle cx={aim % n} cy={Math.floor(aim / n)} r=".43" className="aim" fill={side > 0 ? '#14161e' : '#fff'} />}
+      {g?.board.map((c, i) => (c ? null : <rect key={i} x={i % n - 0.5} y={Math.floor(i / n) - 0.5} width="1" height="1" className={`at ${side > 0 ? 'b' : 'w'}`} onClick={() => tap(i)} />))}
+    </svg>
+  )
+  return (
+    <Frame board={board} side={!g ? (
+      <>
+        <h2>{t(l('五子棋', 'Five in a row'))}</h2>
+        <p>{t(l('先连成五个就赢，没有禁手', 'First to five in a row wins. Nothing is forbidden'))}</p>
+        <Choice name={t(l('对手', 'Against'))} of={LEVELS.map((v) => ({ id: v.id, name: t(v.name) }))} is={level} on={setLevel} />
+        <Choice name={t(l('执子', 'You are'))} of={[{ id: 1 as const, name: t(l('黑先', 'Black, first')) }, { id: -1 as const, name: t(l('白后', 'White')) }]} is={side} on={setSide} />
+        <button className="big" onClick={() => { setQuit(false); setG(Five.start()); ding('standby') }}>{t(l('开始', 'Begin'))}</button>
+      </>
+    ) : (
+      <>
+        <h2>{over ? t(won ? l('你赢了', 'You win') : quit || row ? l('你输了', 'You lose') : l('和棋', 'A draw')) : theirs ? t(l('对手在想…', 'Thinking…')) : t(l('轮到你', 'Your move'))}</h2>
+        <p>{over ? t(l(`一共下了 ${g.past.length} 手`, `${g.past.length} stones played`)) : aim >= 0 ? t(l('再点一下，落子', 'Tap again to place it')) : t(l(`第 ${g.past.length + 1} 手`, `Stone ${g.past.length + 1}`))}</p>
+        <div className="board-do">{over ? <button className="big" onClick={() => { setG(null); setQuit(false) }}>{t(l('再来一局', 'Again'))}</button> : <button onClick={() => { forget(); setQuit(true); ding('doh') }}>{t(l('认输', 'Resign'))}</button>}<button disabled={g.past.length < (side > 0 ? 1 : 2)} onClick={undo}>{t(l('悔棋', 'Take back'))}</button></div>
       </>
     )}><X onClose={onClose} label={t(l('不下了', 'Leave the board'))} /></Frame>
   )

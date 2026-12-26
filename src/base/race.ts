@@ -96,6 +96,8 @@ export class Race {
   car: CarId = 'granny'
   /** 0 … 1; sliding fills it */
   nitro = 0.4
+  /** which gear your own car is in: a share of what it could do */
+  tune = 1
   slide = false
   fast = false
   racers: Racer[] = RACERS.map((r, i) => ({ id: r.id, x: 0, z: 0, yaw: 0, v: 7, at: COURSES[r.course].length * (0.24 + i * 0.17), dir: -1, cool: 0 }))
@@ -184,7 +186,7 @@ export class Race {
     if (go && !this.fast) news.push('boost')
     this.fast = go
     this.nitro = Math.max(0, Math.min(1, this.nitro - (go ? dt * 0.38 : 0) + (slide && Math.abs(s) > 1.5 && road ? dt * 0.34 : 0) + (this.mode === 'race' ? dt * 0.012 : 0)))
-    const top = c.top * (road ? 1 : 0.52) * (go ? 1.32 : 1)
+    const top = c.top * this.tune * (road ? 1 : 0.52) * (go ? 1.32 : 1)
     if (gas > 0) f += c.acc * (go ? 1.7 : 1) * gas * Math.max(-1.2, 1 - f / top) * dt
     else if (gas < 0) f = f > 0.5 ? f - 24 * dt : Math.max(-6, f - 8 * dt)
     if (!gas || still) f *= Math.exp(-dt * (still ? 4 : 0.9))

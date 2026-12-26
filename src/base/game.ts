@@ -27,6 +27,8 @@ export const CREW: HeroId[] = ['tin', 'mole', 'elf', 'nova']
 /** what you can turn into yourself */
 export const CHANGES = ['flame', 'light', 'beetle', 'giant', 'sun', 'horn', 'gold', 'armor', 'asura', 'fairy'] as const
 export type FormId = (typeof CHANGES)[number]
+/** how long a car stands where you locked it */
+export const LEFT = 9
 /** how long that takes, in seconds */
 export const MORPH = 3.4
 export type PetId = 'leaf' | 'ember' | 'drop' | 'fox' | 'dino' | 'volt' | 'lumi' | 'tiger' | 'orbit' | 'wyrm' | 'mage'
@@ -34,7 +36,7 @@ export const PETS: PetId[] = ['leaf', 'ember', 'drop', 'fox', 'dino', 'volt', 'l
 export type AreaId = 'farm' | 'foot' | 'stadium' | 'ship' | 'room' | 'isle' | 'quay' | 'cards' | 'pets' | 'arena' | 'planet' | 'city' | 'gold' | 'peak' | 'dorm' | 'dorm4' | 'lesson' | 'canteen' | 'library' | 'b117' | 'castle' | 'hat' | 'tent' | 'cafe' | 'lab' | 'couch' | 'den' | 'dark' | 'street' | 'side' | 'road' | 'deep' | 'toys' | 'fairy'
 /** the big cards you can turn over */
 export type CardId = 'crescent' | 'plumes' | 'wyrm' | 'mage'
-export type Act = { map: true } | { match: import('./play/sports.ts').Sport } | { /** conduct whoever stands there */ sing: true } | { hero: HeroId } | { say: L[]; then?: AreaId } | { draw: L[]; /** one of the cards you can carry, while there are any left */ pack?: true } | { summon: CardId } | { grow: L[] } | { go: AreaId } | { fly: AreaId } | { pet: PetId } | { href: string; /** what it is, before you go */ about?: L } | { play: true } | { weather: true } | { plot: number } | { /** the shed: everything about the farm */ barn: 'seeds' | 'bins' | 'mates' } | { errands: L[] } | { fish: true } | { pot: true } | { shake: L[] } | { shop: L[] } | { moon: string } | { cap: true } | { form: FormId } | { loot: true } | { moo: true } | { poke: string } | { ore: number } | { kit: L[] } | { ride: true } | { launch: true } | { reel: true } | { suit: true } | { bench: true } | { duel: string } | { swap: true } | { build: L[] } | { raise: true } | { tour: L[]; sees: Close[] } | { combine: true } | { crew: true } | { gift: L[] } | { charm: L[] } | { clash: true } | { meteor: true } | { same: true } | { /** sit down to a game: see play/Table */ table: 'trio' | 'xiangqi' | 'go' }
+export type Act = { map: true } | { match: import('./play/sports.ts').Sport } | { /** conduct whoever stands there */ sing: true } | { hero: HeroId } | { say: L[]; then?: AreaId } | { draw: L[]; /** one of the cards you can carry, while there are any left */ pack?: true } | { summon: CardId } | { grow: L[] } | { go: AreaId } | { fly: AreaId } | { pet: PetId } | { href: string; /** what it is, before you go */ about?: L } | { play: true } | { weather: true } | { plot: number } | { /** the shed: everything about the farm */ barn: 'seeds' | 'bins' | 'mates' } | { errands: L[] } | { fish: true } | { pot: true } | { shake: L[] } | { shop: L[] } | { moon: string } | { cap: true } | { form: FormId } | { loot: true } | { moo: true } | { poke: string } | { ore: number } | { kit: L[] } | { ride: true } | { launch: true } | { reel: true } | { suit: true } | { bench: true } | { duel: string } | { swap: true } | { build: L[] } | { raise: true } | { tour: L[]; sees: Close[] } | { combine: true } | { crew: true } | { gift: L[] } | { charm: L[] } | { clash: true } | { meteor: true } | { same: true } | { /** sit down to a game: see play/Table */ table: 'trio' | 'xiangqi' | 'go' | 'gomoku' }
 /** something to use; `h` is how high its marker floats */
 export type Spot = { id: string; x: number; z: number; r: number; h: number; name: L; act: Act; at?: Box; see?: Close; /** no marker: you have to come across it */ quiet?: boolean; /** how high up it is, where you can only go sideways */ y?: number }
 /** the thing itself, as a box to click on and to look at: middle, half size, height */
@@ -160,6 +162,24 @@ export class Game {
   bite: { id: SeedId; t: number } | null = null
   /** and by whom: half of it at a time */
   gulps = false
+  /** the blue one has two gears; and stays behind for a while when it has been locked */
+  crawl = false
+  parked: { x: number; z: number; yaw: number; t: number } | null = null
+  /** out of the car, on whichever side has room */
+  getOut() {
+    if (!this.ride || !this.car) return false
+    const { x, z, yaw } = this
+    this.ride = 0
+    this.car = null
+    const side = [1, -1].flatMap((s) => [1.15, 1.5].map((d) => [x + Math.cos(yaw) * s * d, z - Math.sin(yaw) * s * d] as const)).find(([a, b]) => this.free(a, b)) ?? [x - Math.sin(yaw) * 1.9, z - Math.cos(yaw) * 1.9]
+    if (this.free(side[0], side[1])) [this.x, this.z] = [side[0], side[1]]
+    this.parked = { x, z, yaw, t: 0 }
+    // walk off without looking back
+    this.yaw = Math.atan2(this.x - x, this.z - z)
+    this.path = []
+    this.act = { id: 'lock', t: 0 }
+    return true
+  }
   /** off the ground by your own legs */
   hop = { y: 0, v: 0 }
   /** the fruit that turns up for one person only */
@@ -203,6 +223,8 @@ export class Game {
     b.now += ((b.left ? b.to : 1) - b.now) * Math.min(1, dt * 6)
     if (!b.left && Math.abs(b.now - 1) < 0.004) b.now = 1
     if (this.bite) this.bite.t += dt
+    if (this.parked && ((this.parked.t += dt) > LEFT || this.car === 'navy')) this.parked = null
+    this.race.tune = this.own === 'navy' ? (this.crawl ? 0.3 : 1.12) : 1
     if (this.stray) this.stray.t += dt
     const h = this.hop
     if (h.y > 0) {
@@ -248,7 +270,7 @@ export class Game {
   /** something is moving that you are steering, whether or not your hands are */
   get going() {
     const { drive, side, deep } = this.area
-    if (this.pace > 0.05 || this.morph || this.choir || (this.area.id === 'street' && this.rope.inside) || this.away || this.glide || this.mate.since < 2 || this.act || this.hop.y > 0 || this.bulk.now !== 1 || this.stray || this.jet > 0 || this.hook || this.still % 7 < 2.4 || this.rod.phase === 'reel' || this.stick.x || this.stick.y || this.leaping) return true
+    if (this.pace > 0.05 || this.morph || this.choir || (this.area.id === 'street' && this.rope.inside) || this.away || this.glide || this.mate.since < 2 || this.act || this.hop.y > 0 || this.bulk.now !== 1 || this.stray || this.parked || this.jet > 0 || this.hook || this.still % 7 < 2.4 || this.rod.phase === 'reel' || this.stick.x || this.stick.y || this.leaping) return true
     if (this.flight) return true
     return drive ? this.race.mode !== 'free' || Math.abs(this.race.speed) > 0.5 : side ? this.side.fighting : !!deep && (this.sea.swims || this.sea.out || this.sea.jumped < 14)
   }
@@ -348,7 +370,7 @@ export class Game {
     if (area.deep) this.sea = new Deep()
     if (area.drive) this.race = Object.assign(new Race(), { car: this.race.car, beaten: this.race.beaten })
     // from above you arrive facing the viewer
-    Object.assign(this, { flight: null, x, z, yaw: this.view === 'classic' ? yaw + Math.PI : yaw, pace: 0, path: [], goal: null, fresh: true, close: null, hidden: false, hover: null, shroom: false, ride: 0, extra: [], fly: false, alt: 0, act: null, still: 0, car: null, jet: 0, hook: null, bed: null, glide: null, props: [], stray: null, bite: null, hop: { y: 0, v: 0 } })
+    Object.assign(this, { flight: null, x, z, yaw: this.view === 'classic' ? yaw + Math.PI : yaw, pace: 0, path: [], goal: null, fresh: true, close: null, hidden: false, hover: null, shroom: false, ride: 0, extra: [], fly: false, alt: 0, act: null, still: 0, car: null, jet: 0, hook: null, bed: null, glide: null, props: [], stray: null, bite: null, parked: null, hop: { y: 0, v: 0 } })
     this.rod.phase = 'idle'
     this.look.yaw = yaw
     this.setNear(null)
@@ -685,7 +707,7 @@ export class Game {
     if (v > 0.2 && Math.floor(this.stride / Math.PI) !== was && !this.trek.riding && (this.area.deep ? !this.sea.swims : !this.up) && !this.car && !hop) this.onFoot()
     if (v > 0.01) {
       this.fresh = false
-      const speed = SPEED * (this.run && !this.trek.riding ? 1.55 : 1) * (hop ? 0.52 : 1) * (this.trek.riding ? 2 : this.car ? RIDE[this.car].quick : this.ride ? 1.8 : this.form ? (this.shape?.quick ?? 1.35) : 1) * (this.up ? 1.5 : this.swim && !(this.form && this.shape?.swims) ? 0.62 : 1) * (this.rush > 0 ? this.boost : 1) * (this.bulk.left && this.bulk.to < 1 ? 1.3 : 1) * (this.hop.y > 0 ? 1.4 : 1)
+      const speed = SPEED * (this.run && !this.trek.riding ? 1.55 : 1) * (hop ? 0.52 : 1) * (this.trek.riding ? 2 : this.car ? RIDE[this.car].quick * (this.car === 'navy' ? (this.crawl ? 0.42 : 1.35) : 1) : this.ride ? 1.8 : this.form ? (this.shape?.quick ?? 1.35) : 1) * (this.up ? 1.5 : this.swim && !(this.form && this.shape?.swims) ? 0.62 : 1) * (this.rush > 0 ? this.boost : 1) * (this.bulk.left && this.bulk.to < 1 ? 1.3 : 1) * (this.hop.y > 0 ? 1.4 : 1)
       let [nx, nz] = [this.x, this.z]
       // small steps: fast enough, you would be past a wall before anybody looked
       const steps = Math.max(1, Math.ceil((speed * dt) / 0.24))

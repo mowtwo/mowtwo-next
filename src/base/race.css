@@ -43,7 +43,10 @@
 .race-job b { min-width: 1.6em; font-weight: 400; font-variant-numeric: tabular-nums; }
 .base .race-ask { position: absolute; bottom: calc(112px + env(safe-area-inset-bottom)); left: 50%; min-height: 46px; padding: 0 20px; color: #fff; font-size: 16px; white-space: nowrap; background: rgba(10, 16, 30, 0.6); border: 0.5px solid rgba(255, 255, 255, 0.55); transform: translateX(-50%); }
 .race-ask kbd { margin: 0 10px 0 0; }
-.base:has(.race-map) :is(.base-hint, .base-pocket, .base-status, .base-use, .base-tip, .base-act) { display: none; }
+.base:has(.race-map) :is(.base-hint, .base-pocket button:not(.tool), .base-status, .base-use, .base-tip, .base-act) { display: none; }
+.base.base:has(.race-map) .base-pocket button::after { right: auto; left: 0; transform: none; }
+/* of the round buttons only those that belong to who is driving, out of the way of the pedals */
+.base.base:has(.race-map) .base-pocket { top: calc(150px + env(safe-area-inset-top)); right: auto; bottom: auto; left: calc(22px + env(safe-area-inset-left)); }
 .base:has(.race-map).by-touch .race-map { top: calc(134px + env(safe-area-inset-top)); bottom: auto; width: 116px; height: 116px; }
 .base:has(.race-map).by-touch .race-dash { top: calc(168px + env(safe-area-inset-top)); bottom: auto; }
 .base:has(.race-call, .race-job, .race-lap, .race-meet) .base-place { display: none; }

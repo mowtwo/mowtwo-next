@@ -138,9 +138,16 @@ export class Band {
     this.timer = 0
     if (this.ctx instanceof AudioContext) void this.ctx.suspend().catch(() => {})
   }
+  private low = false
+  /** step back while something else has to be heard */
+  hush(on: boolean) {
+    if (this.low === on || !this.ctx) return
+    this.low = on
+    if (!this.muted) this.out.gain.setTargetAtTime(this.level * (on ? 0.22 : 1), this.ctx.currentTime, on ? 0.08 : 0.5)
+  }
   setMuted(m: boolean) {
     this.muted = m
-    if (this.ctx) this.out.gain.setTargetAtTime(m ? 0 : this.level, this.ctx.currentTime, 0.12)
+    if (this.ctx) this.out.gain.setTargetAtTime(m ? 0 : this.level * (this.low ? 0.22 : 1), this.ctx.currentTime, 0.12)
   }
   stop() {
     this.over = true

@@ -2,7 +2,7 @@ import { useFrame } from '@react-three/fiber'
 import { useRef } from 'react'
 import * as THREE from 'three'
 import { Lit, Solid, Spin, type V3 } from './areas/shared'
-import type { Game } from './game'
+import { type Game, LEFT } from './game'
 import { RIDE, type Vehicle, VEHICLES } from './gear'
 import { block, bone, type G, hull, pair, prism, put, solid, torus } from './shape'
 
@@ -55,10 +55,18 @@ const MODEL: Record<Vehicle, { body: () => G[]; lit: () => G[]; color: V3 }> = {
     put(block(0.36, 0.3, 0.32, 0.05), '#f4f0f4', [0, 0.9, -0.88]), put(block(0.38, 0.05, 0.34, 0.015), '#ff9ac0', [0, 1.06, -0.88]), ...[[-0.05, 0], [0.05, 0], [0, 0.045], [0, -0.03]].map(([x, y]) => put(prism(0.045, 0.045, 0.012, 8), '#c8d4f0', [x, 0.9 + y, -1.045], 1, [PI / 2, 0, 0])), put(prism(0.028, 0.028, 0.014, 8), '#3a3e4a', [0.09, 0.9, -1.05], 1, [PI / 2, 0, 0]),
   ] },
   // blue as far down as you can see, lights like two pairs of closed eyes
-  navy: { color: [1.6, 2.2, 3.2], lit: () => [...pair((s) => [put(block(0.44, 0.03, 0.05, 0.008), '#fff', [s * 0.56, 0.75, 1.84], 1, [0, s * 0.28, s * 0.08]), put(block(0.3, 0.025, 0.05, 0.008), '#fff', [s * 0.62, 0.66, 1.86], 1, [0, s * 0.28, s * 0.08])]), put(block(1.4, 0.03, 0.04, 0.008), '#fff', [0, 0.86, -1.93])], body: () => [
-    ...tub('#1f3f9a', '#101a34', 0.84, 1, 1.36), ...wheels(1.24, 0.38, 0.86, '#b8c8e8'), put(hull([[0.6, 0.5, 1.95], [0.52, 0.34, 1.98], [0.6, 0.5, 1.8], [0.52, 0.34, 1.82]]), '#101a34'), ...pair((s) => [bone('#1f3f9a', [s * 0.62, 1.34, 0.3], [s * 0.68, 1.3, -0.8], 0.04, 0.04), bone('#1f3f9a', [s * 0.68, 1.3, -0.8], [s * 0.74, 1, -1.75], 0.045, 0.05), put(block(0.04, 0.05, 2.9, 0.01), '#5a8aff', [s * 0.945, 0.44, 0])]), put(block(1.5, 0.045, 0.3, 0.015), '#1f3f9a', [0, 1.1, -1.86], 1, [0.16, 0, 0]),
-    // two cans in the cup holder
-    ...[['#e8b83a', -0.1], ['#2f6ad8', 0.1]].map(([c, x]) => put(prism(0.05, 0.05, 0.17, 10), c as string, [x as number, 1.06, 0.1])),
+  // a long low fastback: shut nose, eyes like two cuts, and one line of light across the tail
+  navy: { color: [1.8, 2.4, 3.2], lit: () => [...pair((s) => [put(solid([[s * 0.34, 0.66, 1.98], [s * 0.86, 0.75, 1.62], [s * 0.86, 0.72, 1.64], [s * 0.36, 0.635, 1.99], [s * 0.36, 0.65, 1.94]]), '#fff'), put(solid([[s * 0.8, 0.62, 1.8], [s * 0.86, 0.62, 1.7], [s * 0.76, 0.42, 1.88], [s * 0.72, 0.42, 1.92]]), '#fff')])], body: () => [
+    // sill to shoulder, then a bonnet that falls away, then the tail
+    put(hull([[0.88, 0.24, 1.7], [0.9, 0.24, -1.8], [0.95, 0.5, 1.35], [0.96, 0.56, -1.5], [0.78, 0.4, 2.02], [0.84, 0.44, -2.02], [0.92, 0.74, 0.9], [0.8, 0.66, 1.85], [0.94, 0.84, -1.2], [0.84, 0.86, -1.98]]), '#234bb4'),
+    put(hull([[0.3, 0.83, 0.95], [0.62, 0.8, 0.95], [0.5, 0.7, 1.8], [0.2, 0.72, 1.86], [0.3, 0.7, 0.95]]), '#2c58c8'), put(hull([[0.62, 0.42, 2.03], [0.5, 0.3, 2.03], [0.62, 0.42, 1.8], [0.5, 0.3, 1.8]]), '#0c1222'), ...pair((s) => [put(solid([[s * 0.84, 0.64, 1.74], [s * 0.9, 0.62, 1.58], [s * 0.72, 0.36, 1.98], [s * 0.84, 0.34, 1.84], [s * 0.7, 0.4, 1.8]]), '#0c1222')]),
+    // the windscreen, and the one long curve from there to the tail
+    put(solid([[-0.76, 0.84, 0.98], [0.76, 0.84, 0.98], [-0.62, 1.3, 0.3], [0.62, 1.3, 0.3], [-0.76, 0.8, 0.9], [0.76, 0.8, 0.9]]), '#4a6a8a'),
+    ...pair((s) => [bone('#1b3a90', [s * 0.77, 0.82, 0.98], [s * 0.63, 1.32, 0.3], 0.04, 0.035), bone('#1b3a90', [s * 0.63, 1.32, 0.3], [s * 0.64, 1.38, -0.35], 0.035, 0.04), bone('#1b3a90', [s * 0.64, 1.38, -0.35], [s * 0.68, 1.27, -1], 0.04, 0.045), bone('#1b3a90', [s * 0.68, 1.27, -1], [s * 0.78, 0.92, -1.92], 0.045, 0.05),
+      put(solid([[s * 0.67, 1.24, -1], [s * 0.68, 1.3, -0.72], [s * 0.86, 0.86, -0.8], [s * 0.84, 0.88, -1.7], [s * 0.8, 0.86, -1.6]]), '#16203c'), put(block(0.02, 0.022, 0.26, 0.005), '#8aa8f0', [s * 0.955, 0.68, 0.12]), put(block(0.02, 0.022, 0.26, 0.005), '#8aa8f0', [s * 0.955, 0.7, -0.72]), bone('#3a68d8', [s * 0.94, 0.62, 1.3], [s * 0.955, 0.76, -1.5], 0.016, 0.016), put(block(0.14, 0.09, 0.17, 0.02), '#1b3a90', [s * 1, 0.96, 0.66]), put(block(0.05, 0.09, 2.5, 0.01), '#0c1222', [s * 0.94, 0.28, 0])]),
+    put(solid([[-0.64, 1.31, -0.92], [0.64, 1.31, -0.92], [-0.76, 0.9, -1.86], [0.76, 0.9, -1.86], [-0.64, 1.26, -0.94], [0.64, 1.26, -0.94]]), '#2c3f60'), put(block(1.56, 0.035, 0.2, 0.012), '#1b3a90', [0, 0.95, -1.98], 1, [-0.25, 0, 0]), put(block(1.5, 0.08, 0.03, 0.01), '#0c1222', [0, 0.78, -2]), put(block(1.1, 0.14, 0.06, 0.01), '#0c1222', [0, 0.4, -2.02]),
+    ...wheels(1.28, 0.37, 0.88, '#c8d4ec'), put(block(1.1, 0.18, 0.7, 0.05), '#d8dce8', [0, 0.86, -0.4]), put(block(1.05, 0.42, 0.15, 0.05), '#d8dce8', [0, 1.02, -0.78], 1, [-0.15, 0, 0]), put(block(0.7, 0.24, 0.03, 0.01), '#0c1222', [0, 0.94, 0.72], 1, [-0.2, 0, 0]),
+    ...[['#e8b83a', -0.1], ['#2f6ad8', 0.1]].map(([c, x]) => put(prism(0.05, 0.05, 0.17, 10), c as string, [x as number, 1.02, 0.2])),
   ] },
   // two thin wheels, a basket nobody has emptied, and a lock that talks
   share: { color: [0.6, 2.4, 1.2], lit: () => [put(block(0.07, 0.03, 0.05, 0.01), '#fff', [0.06, 0.52, -0.42])], body: () => [
@@ -73,6 +81,7 @@ export const Vehicle3D = ({ id }: { id: Vehicle }) => (
   <>
     <Solid key={id} rough={0.35} metal={0.15} build={MODEL[id].body} />
     <Lit key={`${id}l`} color={MODEL[id].color} build={MODEL[id].lit} />
+    {id === 'navy' && <Lit color={[3, 0.35, 0.3]} build={() => [put(block(1.52, 0.028, 0.04, 0.008), '#fff', [0, 0.79, -2.01]), ...pair((q) => [put(block(0.03, 0.12, 0.04, 0.008), '#fff', [q * 0.74, 0.74, -2.005], 1, [0, 0, q * 0.5])])]} />}
     {(id === 'bike') && [1, -1].map((s) => <Spin key={s} f={(g, t) => { g.visible = Math.sin(t * 9) * s > 0 }}><Lit color={s > 0 ? [3, 0.3, 0.3] : [0.3, 0.6, 3]} build={() => [put(block(0.11, 0.08, 0.1, 0.02), '#fff', [s * 0.07, 1.23, -0.96])]} /></Spin>)}
   </>
 )
@@ -81,6 +90,7 @@ export const Vehicle3D = ({ id }: { id: Vehicle }) => (
 export function GearInUse({ game }: { game: Game }) {
   const cars = useRef<(THREE.Group | null)[]>([])
   const [rope, claw, fire, bed, zs] = [useRef<THREE.Mesh>(null), useRef<THREE.Group>(null), useRef<THREE.Group>(null), useRef<THREE.Group>(null), useRef<THREE.Group>(null)]
+  const blink = useRef<THREE.Group>(null)
   const v = useRef([new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(0, 1, 0)])
   useFrame(({ clock }) => {
     const t = clock.elapsedTime
@@ -89,11 +99,26 @@ export function GearInUse({ game }: { game: Game }) {
     VEHICLES.forEach((id, i) => {
       const g = cars.current[i]
       if (!g) return
+      const left = id === 'navy' && game.car !== id ? game.parked : null
+      if (left && seen) {
+        // stands where you left it, blinks when it hears the key, and has somewhere to be after a while
+        g.visible = true
+        g.position.set(ox + left.x, oy + (left.t > 0.95 && left.t < 1.7 ? Math.abs(Math.sin(left.t * 22)) * 0.035 : 0), oz + left.z)
+        g.rotation.set(0, left.yaw, 0)
+        g.scale.setScalar(RIDE[id].size * Math.min(1, (LEFT - left.t) * 3))
+        return
+      }
+      g.scale.setScalar(RIDE[id].size)
       g.visible = seen && game.car === id && !!game.ride && game.view !== 'first'
       if (!g.visible) return
       g.position.set(ox + game.x, oy + game.height - game.ride + Math.abs(Math.sin(t * 15)) * 0.012 * game.pace, oz + game.z)
       g.rotation.set(0, game.yaw, 0)
     })
+    if (blink.current) {
+      const p = game.parked
+      blink.current.visible = !!p && seen && ((p.t > 0.95 && p.t < 1.15) || (p.t > 1.4 && p.t < 1.6))
+      if (p) { blink.current.position.set(ox + p.x, oy, oz + p.z); blink.current.rotation.y = p.yaw }
+    }
     const h = game.hook
     if (rope.current && claw.current) {
       rope.current.visible = claw.current.visible = !!h && seen
@@ -130,6 +155,7 @@ export function GearInUse({ game }: { game: Game }) {
   return (
     <>
       {VEHICLES.map((id, i) => <group key={id} ref={(o) => void (cars.current[i] = o)} visible={false} scale={RIDE[id].size}>{<Vehicle3D id={id} />}</group>)}
+      <group ref={blink} visible={false} scale={RIDE.navy.size}><Lit color={[4, 2.2, 0.4]} build={() => pair((s) => [put(block(0.3, 0.13, 0.12, 0.02), '#fff', [s * 0.72, 0.68, 1.86]), put(block(0.3, 0.13, 0.1, 0.02), '#fff', [s * 0.66, 0.79, -2.02])])} /></group>
       <mesh ref={rope} visible={false}><cylinderGeometry args={[0.018, 0.018, 1, 5]} /><meshStandardMaterial color="#e8d8b8" roughness={0.9} /></mesh>
       <group ref={claw} visible={false}><Solid build={() => [put(prism(0.09, 0.09, 0.1, 8), '#e8954a', [0, 0, 0], 1, [PI / 2, 0, 0]), ...[-1, 0, 1].map((i) => bone('#fff6e0', [i * 0.06, 0.02, 0.05], [i * 0.1, -0.07, 0.17], 0.032, 0.008))]} /></group>
       <group ref={fire} visible={false}>

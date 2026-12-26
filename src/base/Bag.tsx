@@ -21,7 +21,7 @@ export function Pocket({ tools, onMoves, life, touch, flies, up, mount, shape, o
         </button>
       )}
       {tools.map((g, k) => (
-        <button key={g.id} className={g.on ? 'on' : ''} aria-label={t(g.name)} data-name={t(g.name)} style={{ '--c': g.color } as React.CSSProperties} onClick={tap(g.use)}>
+        <button key={g.id} className={g.on ? 'tool on' : 'tool'} aria-label={t(g.name)} data-name={t(g.name)} style={{ '--c': g.color } as React.CSSProperties} onClick={tap(g.use)}>
           <svg viewBox="0 0 24 24" aria-hidden><path d={g.d} /></svg>
           {key(String(k + 1))}
         </button>

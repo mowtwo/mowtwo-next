@@ -5,6 +5,7 @@ import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { air } from '../air'
+import { seeThrough } from '../seethrough'
 import { type G, put, type V3 } from '../shape'
 
 /** Everything the weather does to a place: sun and moon, sky, wind in the leaves, rain, snow, fog. */
@@ -18,6 +19,7 @@ const SWAY = /* glsl */ `
 /** teaches a material about wind and snow */
 export function outdoors(m: THREE.Material, sway: boolean, most = 1) {
   m.onBeforeCompile = (s) => {
+    seeThrough(s)
     Object.assign(s.uniforms, U)
     s.vertexShader = `uniform float uT; uniform float uWind; varying float vUp;${sway ? 'attribute float aSway;' : ''}\n` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n vUp = normalize(mat3(modelMatrix) * normal).y;${sway ? SWAY : ''}`)
     s.fragmentShader = 'uniform float uSnow; uniform float uWet; varying float vUp;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n diffuseColor.rgb *= 1. - uWet * .22; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86, .91, 1.), uSnow * ${most.toFixed(2)} * smoothstep(.3, .75, vUp));`)
@@ -60,6 +62,7 @@ export function Flags({ list }: { list: { at: V3; w: number; h: number; color: s
     })
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide })
     m.onBeforeCompile = (s) => {
+      seeThrough(s)
       Object.assign(s.uniforms, U)
       s.vertexShader = 'uniform float uT; uniform float uWind; attribute float aFree; attribute float aLong;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         { float k = .3 + uWind; float w = sin(aFree * 6. - uT * (4. + uWind * 5.) + position.x) * aFree;

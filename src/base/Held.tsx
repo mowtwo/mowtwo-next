@@ -54,8 +54,16 @@ function model(id: ItemId) {
   }
   return m
 }
-export function Thing({ id }: { id: ItemId }) {
+/** for what you hold right in front of your own eyes: never thinned out (see seethrough.ts) */
+const close = [paint, new THREE.MeshBasicMaterial({ toneMapped: false })].map((m) => { const c = m.clone(); c.onBeforeCompile = () => { /* as it comes */ }; return c })
+export function Thing({ id, near }: { id: ItemId; near?: boolean }) {
   const m = model(id)
+  if (near) return (
+    <>
+      <mesh geometry={m.solid} material={close[0]} />
+      {m.glow && <mesh geometry={m.glow} material={close[1]} />}
+    </>
+  )
   return (
     <>
       <mesh geometry={m.solid} material={paint} castShadow />

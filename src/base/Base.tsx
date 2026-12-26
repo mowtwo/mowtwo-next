@@ -26,7 +26,7 @@ import { Machine } from './arcade/machine'
 import { air, blow, clockText, mine, WEATHER_NAME, type Weather, WEATHERS } from './air'
 import { type AreaId, type Block, boxOf, CHANGES, type CardId, type Close, closeOf, type FormId, Game, type HeroId, MORPH, type PetId, HEROES, type Prop, type Spot, type View } from './game'
 import { Helper } from './Helper'
-import { Hero, skin } from './Hero'
+import { Hero, OwnArms, skin } from './Hero'
 import { drop, GRADES, MOOS } from './arena'
 import { craft, HOUSE, KITS, lay, mined, ORES } from './planet'
 import { Capped } from './areas/Life'
@@ -39,6 +39,7 @@ import { useCloud } from './cloud'
 import { bedName, buy, chore, DECOR, errands, findMoon, land, type News, rainOn, shake, stew, tend } from './life'
 import { FOLK } from './gold'
 import { under } from './areas/sky'
+import { installSeeThrough, lookPast } from './seethrough'
 import { readSave, sameGame, type Save, writeSave } from './save'
 import SavePanel from './SavePanel'
 import { floorAt, Sfx } from './sfx'
@@ -107,7 +108,7 @@ function Rig({ game, world, landed }: { game: Game; world: RefObject<THREE.Group
   const v = useMemo(() => ({ at: new THREE.Vector3(), eye: new THREE.Vector3(), want: new THREE.Vector3(), look: new THREE.Vector3(), aim: new THREE.Vector3() }), [])
   const last = useRef<unknown>(null)
   const was = useRef(false)
-  useFrame(({ camera, size }, dt) => {
+  useFrame(({ camera, size, gl }, dt) => {
     const cam = camera as THREE.PerspectiveCamera
     game.step(Math.min(dt, 0.05))
     const { area, view, look } = game
@@ -155,7 +156,9 @@ function Rig({ game, world, landed }: { game: Game; world: RefObject<THREE.Group
       v.eye.copy(v.at)
       v.eye.y += HEAD
       if (view === 'first') {
-        fov = slim ? 78 : 68
+        // a person's own height, and a step you can feel
+        v.eye.y += 0.2 + (Math.abs(Math.sin(game.stride)) - 0.5) * 0.045 * game.pace
+        fov = (slim ? 80 : 74) + (game.run ? 6 * game.pace : 0)
         v.want.copy(v.eye)
         v.look.copy(v.eye).add(v.aim)
       } else {
@@ -187,6 +190,8 @@ function Rig({ game, world, landed }: { game: Game; world: RefObject<THREE.Group
       cam.fov += (fov - cam.fov) * (jump ? 1 : 1 - Math.exp(-dt * 8))
       cam.updateProjectionMatrix()
     }
+    v.eye.set(v.at.x, v.at.y + 0.95, v.at.z)
+    lookPast(cam, gl, v.eye, v.at.y, !near && !game.hidden && !game.away && view !== 'first', near ? 0 : view === 'first' ? 0.42 : view === 'third' ? Math.min(1.7, cam.position.distanceTo(v.eye) * 0.72) : 0, dt)
   }, -1)
   return null
 }
@@ -305,6 +310,7 @@ function You({ game, hero, mode, fox, pet, saddle, onMount, grown, capped, form,
           return { pace: game.ride ? 0 : game.pace, sit: !!game.ride, glide: game.ride ? 0 : glideOf(game), show: (!!game.morph || game.view !== 'first') && !game.hidden && !game.shroom && (game.morph ? u < 0.46 : !form) }
         }}
       />
+      <OwnArms id={worn ?? hero} mode={mode} held={inHand} game={game} />
       {worn && (
         <Hero
           id={worn}
@@ -387,6 +393,7 @@ function Hands({ game, onUse, pal, onPal, stick, onTouch, onHover }: HandsProps)
     const box = new THREE.Box3()
     type Press = { id: number; x: number; y: number; lx: number; ly: number; moved: boolean; on?: ReturnType<typeof pick> }
     let press: Press | null = null
+    let looked = 0
     let walk: Press | null = null
     const show = (x: number, y: number) => {
       const s = stick.current
@@ -425,6 +432,7 @@ function Hands({ game, onUse, pal, onPal, stick, onTouch, onHover }: HandsProps)
       ;(s.firstElementChild as HTMLElement).style.transform = ''
     }
     const turn = (dx: number, dy: number, k: number) => {
+      game.face = null
       game.look.yaw -= dx * k
       game.look.pitch = THREE.MathUtils.clamp(game.look.pitch + dy * k, game.view === 'first' ? -1.2 : -0.25, 1.2)
     }
@@ -486,7 +494,18 @@ function Hands({ game, onUse, pal, onPal, stick, onTouch, onHover }: HandsProps)
       press = { id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, moved: false, on: pick(e.clientX, e.clientY) }
     }
     const move = (e: PointerEvent) => {
-      if (document.pointerLockElement === el) return void (!game.busy && turn(e.movementX, e.movementY, 0.0024))
+      if (document.pointerLockElement === el) {
+        if (game.busy) return
+        turn(e.movementX, e.movementY, 0.0024)
+        // the dot in the middle names what it is on
+        if (e.timeStamp - looked > 90) {
+          looked = e.timeStamp
+          const r = el.getBoundingClientRect()
+          const over = pick(r.left + r.width / 2, r.top + r.height / 2).spot
+          if (over !== game.hover) st.current.onHover((game.hover = over))
+        }
+        return
+      }
       if (walk?.id === e.pointerId) return steer(e)
       if (!press || press.id !== e.pointerId) {
         if (e.pointerType === 'mouse') {
@@ -722,6 +741,7 @@ function Landed({ flag }: { flag: RefObject<boolean> }) {
   useEffect(() => { flag.current = true }, [flag])
   return null
 }
+installSeeThrough()
 export default function Base({ onLeave }: { onLeave: () => void }) {
   const { t, locale } = useLocale()
   const [about, setAbout] = useState<'menu' | 'how' | 'save' | 'phone' | 'crew' | 'state' | 'bag' | 'pot' | 'pals' | null>(null)
@@ -1178,6 +1198,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const act = useCallback((s: Spot | null) => {
     if (!s || game.busy) return
     const a = s.act
+    game.reached = performance.now()
     if ('say' in a || 'draw' in a || 'href' in a || 'play' in a || ('grow' in a && !pet)) game.close = closeOf(game.area, s)
     if ('play' in a) {
       machine.start()
@@ -1508,6 +1529,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         held.add(e.code)
         return steer()
       }
+      if (e.key === 'Shift') game.run = true
       if (e.repeat) return
       const onButton = e.target instanceof HTMLElement && !!e.target.closest('a, button')
       if (e.code === 'KeyE' || ((e.code === 'Space' || e.code === 'Enter') && !onButton)) {
@@ -1543,9 +1565,11 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       }
     }
     const up = (e: KeyboardEvent) => {
+      if (e.key === 'Shift') game.run = false
       if (held.delete(e.code)) steer()
     }
     const blur = () => {
+      game.run = false
       held.clear()
       steer()
     }
@@ -1639,7 +1663,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
 
   const tips: Record<View, L> = touch
     ? { classic: { en: 'Drag to walk, or tap a place', zh: '按住拖动走路，也可以点一下过去' }, third: { en: 'Left thumb walks, right thumb looks', zh: '左手拖动走路，右手拖动转视角' }, first: { en: 'Left thumb walks, right thumb looks', zh: '左手拖动走路，右手拖动转视角' } }
-    : { classic: { en: 'Click to walk · V changes the view', zh: '点地面走过去 · 按 V 换视角' }, third: { en: 'WASD to walk · drag to look · E to use', zh: 'WASD 走路 · 拖动转视角 · E 互动' }, first: { en: 'Click to look with the mouse · WASD · E · Esc frees the mouse', zh: '点一下画面用鼠标看 · WASD 走路 · E 互动 · Esc 放开鼠标' } }
+    : { classic: { en: 'Click to walk · V changes the view', zh: '点地面走过去 · 按 V 换视角' }, third: { en: 'WASD to walk, Shift to run · drag to look · E to use', zh: 'WASD 走路，Shift 快跑 · 拖动转视角 · E 互动' }, first: { en: 'Click to look · WASD, Shift to run · E', zh: '点画面转头 · WASD 走，Shift 跑 · E 互动' } }
 
   return (
     <div className={`base at-${area} ${ready ? 'ready' : ''} ${touch ? 'by-touch' : ''}`} role="dialog" aria-label={t({ en: 'Secret base', zh: '秘密基地' })} data-no-drag>

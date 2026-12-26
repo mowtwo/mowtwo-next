@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { block, eye, type G, hull, pair, plate, prism, put, solid, star, type V3 } from './shape'
 import { FORMS } from './forms'
 import { lookOf } from './shapes3d'
-import type { FormId, HeroId } from './game'
+import type { FormId, Game, HeroId } from './game'
 import { MORE } from './people3d'
 import { isBig, Thing } from './Held'
 import type { ItemId } from './items'
@@ -209,6 +209,54 @@ export function Hero({ id, mode = 0, held = NONE, whirl = false, pose }: { id: H
           <mesh geometry={g} material={skin} castShadow />
         </group>
       ))}
+    </group>
+  )
+}
+
+const bare = skin.clone()
+bare.onBeforeCompile = () => { /* these are your own: never thinned out */ }
+/** Your own two arms, in first person. Drawn small and close, so that they never go into a wall. */
+export function OwnArms({ id, mode = 0, held = NONE, game }: { id: HeroId | FormId; mode?: number; held?: ItemId[]; game: Game }) {
+  const root = useRef<THREE.Group>(null)
+  const arms = useRef<(THREE.Group | null)[]>([])
+  const p = useMemo(() => parts(id, mode), [id, mode])
+  const lag = useRef({ yaw: 0, pitch: 0 })
+  useFrame(({ camera, clock }, dt) => {
+    const g = root.current
+    if (!g) return
+    g.visible = game.view === 'first' && !game.close && !game.hidden && !game.away && !game.morph && !game.shroom && !p.look.four && !game.ride
+    if (!g.visible) return
+    g.position.copy(camera.position)
+    g.quaternion.copy(camera.quaternion)
+    // they come round a little after the eyes do
+    const l = lag.current
+    const turn = Math.atan2(Math.sin(game.look.yaw - l.yaw), Math.cos(game.look.yaw - l.yaw))
+    l.yaw += turn * Math.min(1, dt * 14)
+    l.pitch += (game.look.pitch - l.pitch) * Math.min(1, dt * 14)
+    const t = clock.elapsedTime
+    const w = game.stride
+    const reach = Math.max(0, 1 - (performance.now() - game.reached) / 420)
+    const push = Math.sin(reach * Math.PI)
+    const lift = held.length > 0 && isBig(held[0])
+    arms.current.forEach((a, i) => {
+      if (!a) return
+      const s = i ? -1 : 1
+      const full = !!held[i ? 0 : 1] || lift
+      a.position.set(s * 0.42 - turn * 0.25, -0.25 + Math.sin(w + i * Math.PI) * 0.035 * game.pace + Math.sin(t * 1.9) * 0.008 + (full ? 0.03 : -0.05) + (i ? push * 0.12 : 0), 0.3 + (i ? push * 0.28 : 0) + Math.sin(w + i * Math.PI) * 0.05 * game.pace)
+      a.rotation.set((full ? -1.3 : -1.12) + (game.look.pitch - l.pitch) * 0.3 - (i ? push * 0.25 : 0) - game.pace * 0.06, s * -0.12, s * -0.1)
+    })
+  })
+  return (
+    <group ref={root} visible={false}>
+      <group rotation={[0, Math.PI, 0]} scale={0.3}>
+        {p.arms.map((g, i) => (
+          <group key={i} ref={(o) => void (arms.current[i] = o)}>
+            <mesh geometry={g} material={bare} frustumCulled={false} />
+            {held[i ? 0 : 1] && !isBig(held[0]) && <group position={[i ? -0.07 : 0.07, -0.33, 0.05]} rotation={[0.75, 0, 0]}><Thing id={held[i ? 0 : 1]} near /></group>}
+          </group>
+        ))}
+        {held[0] && isBig(held[0]) && <group position={[0, -0.5, 1.1]}><Thing id={held[0]} near /></group>}
+      </group>
     </group>
   )
 }

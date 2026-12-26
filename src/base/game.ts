@@ -155,6 +155,12 @@ export class Game {
   /** who in Yellow Town was last poked, how many times that makes, and when */
   poked = { id: '', n: 0, t: -99 }
   met = new Set<string>()
+  /** when a hand last went out to something */
+  reached = -9999
+  /** running, with a key held */
+  run = false
+  /** what first person should turn to, once there */
+  face: [number, number] | null = null
   /** how high up you sit on your partner; 0 = on your own feet */
   ride = 0
   /** where the partner is, and how long since it was called out */
@@ -170,7 +176,7 @@ export class Game {
   wall = { x: 0, z: 0, yaw: 0, t: 9 }
   /** portals, doors and blocks you have put down here */
   props: Prop[] = []
-  private stride = 0
+  stride = 0
   onFoot: () => void = () => {}
   /** not moved yet since arriving */
   private fresh = true
@@ -314,6 +320,7 @@ export class Game {
   private arrive() {
     const g = this.goal
     this.goal = null
+    if (g && this.view === 'first') { const b = boxOf(this.area, g); if (Math.hypot(b.x - this.x, b.z - this.z) > 0.4) this.face = [b.x, b.z] }
     if (g && Math.hypot(this.x - g.x, this.z - g.z) < g.r + 0.5) this.onArrive(g)
   }
   private setNear(s: Spot | null) {
@@ -365,6 +372,18 @@ export class Game {
       } else [vx, vz] = [(px - this.x) / d, (pz - this.z) / d]
     }
     const v = Math.hypot(vx, vz)
+    // eyes front: walking somewhere by itself, first person looks where it goes, and then at what it came for
+    if (this.view === 'first' && !this.busy) {
+      if (sx || sy) this.face = null
+      const [ax, az] = this.path.length ? [vx, vz] : this.face ? [this.face[0] - this.x, this.face[1] - this.z] : [0, 0]
+      if (ax || az) {
+        const d = Math.atan2(ax, az) - this.look.yaw
+        const turn = Math.atan2(Math.sin(d), Math.cos(d))
+        this.look.yaw += turn * Math.min(1, dt * 5)
+        this.look.pitch += (0.06 - this.look.pitch) * Math.min(1, dt * 3)
+        if (!this.path.length && Math.abs(turn) < 0.03) this.face = null
+      }
+    }
     if (this.rush > 0) this.rush = Math.max(0, this.rush - dt)
     this.pace += (v - this.pace) * Math.min(1, dt * 12)
     // the same beat the legs move to (see Hero)
@@ -373,7 +392,7 @@ export class Game {
     if (v > 0.2 && Math.floor(this.stride / Math.PI) !== was && !this.trek.riding && !this.up) this.onFoot()
     if (v > 0.01) {
       this.fresh = false
-      const speed = SPEED * (this.trek.riding ? 2 : this.ride ? 1.8 : this.form ? (this.shape?.quick ?? 1.35) : 1) * (this.up ? 1.5 : this.swim && !(this.form && this.shape?.swims) ? 0.62 : 1) * (this.rush > 0 ? 1.9 : 1)
+      const speed = SPEED * (this.run && !this.trek.riding ? 1.55 : 1) * (this.trek.riding ? 2 : this.ride ? 1.8 : this.form ? (this.shape?.quick ?? 1.35) : 1) * (this.up ? 1.5 : this.swim && !(this.form && this.shape?.swims) ? 0.62 : 1) * (this.rush > 0 ? 1.9 : 1)
       const nx = this.x + vx * speed * dt
       const nz = this.z + vz * speed * dt
       // slide along whatever is in the way

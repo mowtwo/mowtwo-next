@@ -41,6 +41,8 @@ import type { Folk } from './cast'
 import { DONE, draw as drawFall, LAND, OPEN as CRACK, WAKE } from './fall'
 import { FOLK } from './gold'
 import { Pack } from './Pack'
+import { Watch } from './Watch'
+import { wear, worn } from './wrist'
 import { MATES } from './dorm'
 import { LEAGUE } from './league'
 import { under } from './areas/sky'
@@ -69,6 +71,7 @@ const Planet = lazy(() => import('./areas/Planet'))
 const Gold = lazy(() => import('./areas/Gold'))
 const Peak = lazy(() => import('./areas/Peak'))
 const Dorm = lazy(() => import('./areas/Dorm'))
+const B117 = lazy(() => import('./areas/B117'))
 const ArenaGround = lazy(() => import('./areas/Arena'))
 const Partners = lazy(() => import('./areas/Partners'))
 
@@ -647,9 +650,10 @@ const GUIDE: Record<AreaId, L[]> = {
     { en: 'Do not take the big belly personally.', zh: '中间那座山是个肚子，别问是谁的。' },
   ],
   dorm: [
-    { en: 'Eight doors. The third on the left opens for you.', zh: '一共八扇门，左手边第三扇会自己开。' },
+    { en: 'Eight doors. The one to 505 opens for you.', zh: '一共八扇门，505 的门会自己开。' },
     { en: 'You could go up to six. No, you could not.', zh: '你可以去六楼看看。不，你不可以。' },
   ],
+  b117: [{ en: 'Six beds, six desks. Go up to each one.', zh: '六个床位，六张桌子，走近看看每一个。' }],
   dorm4: [{ en: 'Nothing to see here but water. Back up you go.', zh: '四楼除了水什么都没有，回楼上吧。' }],
   peak: [
     { en: 'You found it. It is not on the star map, and it is not finished.', zh: '居然被你找到了。它不在星图上，而且还没装修完。' },
@@ -763,11 +767,12 @@ installSeeThrough()
 /** everybody who can be poked, by map, and what you hear once you know them all */
 const CASTS: Partial<Record<AreaId, { who: Folk[]; all: L }>> = {
   gold: { who: FOLK, all: { en: 'You know the whole town now. You look a little yellow yourself', zh: '全镇的人你都认识了。你看着也有点黄了' } },
-  dorm: { who: MATES, all: { en: 'Everybody in 505 has said hello. Lights out at eleven', zh: '505 的人都打过招呼了。十一点熄灯' } },
+  dorm: { who: MATES, all: { en: 'Hello said. Asleep again', zh: '打过招呼了。他又睡着了' } },
   city: { who: LEAGUE, all: { en: 'You have met the whole league. They have already forgotten your name', zh: '整个联盟你都见过了。他们已经忘了你叫什么' } },
 }
 export default function Base({ onLeave }: { onLeave: () => void }) {
   const { t, locale } = useLocale()
+  const [wrist, setWrist] = useState(worn)
   const [calling, setCalling] = useState(false)
   const [about, setAbout] = useState<'menu' | 'how' | 'save' | 'phone' | 'crew' | 'state' | 'bag' | 'pot' | 'pals' | 'pack' | null>(null)
   // an address that asks for a place wins over where you left off
@@ -981,7 +986,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     window.setTimeout(() => setBetween(false), 3200)
   }, [game, sfx])
   /** into a change, or out of it: a state of its own, kept until you say so */
-  const change = useCallback((to: FormId | null) => {
+  const change = useCallback((to: FormId | null, watch = false) => {
     setAbout(null)
     game.path = []
     if (!to) {
@@ -994,12 +999,12 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     }
     game.form = to
     if (game.view === 'classic') game.yaw = 0
-    game.morph = { form: to, t: 0 }
+    game.morph = { form: to, t: 0, watch }
     game.close = { look: [game.x, 0.85, game.z], eye: [game.x, 1.9, game.z + 3.5], you: true }
     setForm(to)
     setForms((f) => (f.includes(to) ? f : [...f, to]))
     setMorphing(true)
-    tell({ life: game.life, sound: 'morph' })
+    tell({ life: game.life, sound: watch ? 'slap' : 'morph' })
     window.setTimeout(() => setToast((was) => ({ id: (was?.id ?? 0) + 1, say: FORMS[to].name, big: true })), MORPH * 880)
   }, [game, tell])
   const give = useCallback((id: ItemId, wait = 0) => {
@@ -1737,6 +1742,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
             {area === 'peak' && <Peak game={game} />}
             {area === 'dorm' && <Dorm game={game} />}
             {area === 'dorm4' && <Dorm game={game} floor={4} />}
+            {area === 'b117' && <B117 />}
             {area === 'arena' && <ArenaGround game={game} />}
             {area === 'pets' && <Partners game={game} pals={pals} form={form} />}
             <Landed key={'at' + area} flag={landed} />
@@ -1812,8 +1818,10 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
           }}
         />
       )}
-      {about === 'phone' && (
+      {about === 'phone' && wrist && <Watch form={form} onChange={(f) => change(f, true)} onPhone={() => { wear(false); setWrist(false) }} onClose={() => setAbout(null)} onTick={() => sfx.key('1')} onSlap={() => sfx.ding('mark')} />}
+      {about === 'phone' && !wrist && (
         <Phone
+          onWatch={() => { wear(true); setWrist(true) }}
           time={sky.time}
           life={life}
           grown={grown}

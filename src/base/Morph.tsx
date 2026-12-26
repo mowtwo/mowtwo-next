@@ -3,6 +3,7 @@ import { type RefObject, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { FORMS } from './forms'
 import { MORPH, type Game } from './game'
+import { HIT, Slap } from './Slap'
 
 /**
  * The change happens nowhere: the place you were in goes dark and code streams past.
@@ -13,6 +14,7 @@ const RAIN = 220
 export function Morph({ game, world }: { game: Game; world: RefObject<THREE.Group | null> }) {
   const sky = useRef<THREE.Mesh>(null)
   const lamps = useRef<THREE.Group>(null)
+  const hex = useRef<THREE.Mesh>(null)
   const [rain, dark, bits, pillar, ring, root] = [useRef<THREE.InstancedMesh>(null), useRef<THREE.MeshBasicMaterial>(null), useRef<THREE.InstancedMesh>(null), useRef<THREE.Mesh>(null), useRef<THREE.Mesh>(null), useRef<THREE.Group>(null)]
   const { d, box, c } = useMemo(() => ({ d: new THREE.Object3D(), box: new THREE.BoxGeometry(1, 1, 1), c: new THREE.Color() }), [])
   useFrame((_, dt) => {
@@ -30,7 +32,16 @@ export function Morph({ game, world }: { game: Game; world: RefObject<THREE.Grou
     const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
     g.position.set(ox + game.x, oy + game.height, oz + game.z)
     // the picture swings round to the front and ends a little low, looking up
-    if (game.close?.eye) {
+    if (m.watch && game.close?.eye) {
+      // on the watch first; when it is slapped down the picture falls back, straight in front, low
+      const back = THREE.MathUtils.smoothstep(u, HIT, HIT + 0.09)
+      const [r, side] = [2.35 + back * 2.15 - u * 0.5 * back, Math.sin(u * 5) * 0.1 * back]
+      game.close.eye[0] = game.x + Math.sin(game.yaw + side) * r
+      game.close.eye[1] = 1.95 - back * 1.3
+      game.close.eye[2] = game.z + Math.cos(game.yaw + side) * r
+      const near = 1.5 * (1 - back)
+      game.close.look = [game.x + Math.sin(game.yaw) * near, 1.42 - back * 0.22, game.z + Math.cos(game.yaw) * near]
+    } else if (game.close?.eye) {
       const a = game.yaw + (1 - u) * (1 - u) * 2.4 + 0.25
       const r = 3.5 - Math.sin(u * Math.PI) * 0.8
       game.close.eye[0] = game.x + Math.sin(a) * r
@@ -55,7 +66,9 @@ export function Morph({ game, world }: { game: Game; world: RefObject<THREE.Grou
     }
     bits.current.instanceMatrix.needsUpdate = true
     ;(bits.current.material as THREE.MeshBasicMaterial).color.copy(c)
-    rain.current.visible = game.away
+    rain.current.visible = game.away && !m.watch
+    bits.current.visible = pillar.current.visible = !m.watch
+    if (hex.current) hex.current.visible = !m.watch
     dark.current.color.setRGB(cr * 0.012, cg * 0.012, cb * 0.02)
     for (let i = 0; i < RAIN; i++) {
       const a = i * 2.39996
@@ -94,7 +107,7 @@ export function Morph({ game, world }: { game: Game; world: RefObject<THREE.Grou
         <hemisphereLight args={['#dfe8ff', '#4a3a60', 1.6]} />
         <directionalLight position={[3, 5, 4]} intensity={2.4} />
       </group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]}>
+      <mesh ref={hex} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]}>
         <ringGeometry args={[1.18, 1.22, 6]} />
         <meshBasicMaterial color={[1.4, 1.6, 2]} toneMapped={false} />
       </mesh>
@@ -109,6 +122,7 @@ export function Morph({ game, world }: { game: Game; world: RefObject<THREE.Grou
         <ringGeometry args={[0.86, 1, 28]} />
         <meshBasicMaterial toneMapped={false} transparent depthWrite={false} side={THREE.DoubleSide} />
       </mesh>
+      <Slap game={game} />
     </group>
   )
 }

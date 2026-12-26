@@ -41,6 +41,18 @@ export function Light({ area }: { area: AreaId }) {
         </Environment>
       </>
     )
+  if (area === 'b117')
+    return (
+      <>
+        {/* the last hour of an afternoon, straight in off the sea */}
+        <hemisphereLight args={['#ffe4c0', '#8a7060', 1.15]} />
+        <Sun at={[2.5, 6.5, -11]} power={2.6} color="#ffc27a" reach={9} />
+        <pointLight position={[2.4, 1.3, -0.3]} color="#6fe0ff" intensity={3} distance={3.5} />
+        <Environment key="b117" resolution={128} frames={1} environmentIntensity={0.5}>
+          <Lightformer form="rect" intensity={2.6} color="#ffd0a0" position={[0, 1, -5]} scale={[7, 3, 1]} target={[0, 0, 0]} />
+        </Environment>
+      </>
+    )
   if (area === 'dorm' || area === 'dorm4')
     return (
       <>

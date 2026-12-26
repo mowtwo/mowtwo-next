@@ -6,9 +6,10 @@ import { air } from '../air'
 import { DOORS, HALL, MATES, OURS } from '../dorm'
 import type { Game } from '../game'
 import { bone, block, hull, pair, prism, rock } from '../shape'
-import { Chatter, type Move, One, shake } from './cast'
-import { b, INK, mop, person } from './person'
-import { box, flat, type G, Gate, Lit, painted, put, Solid, Spin, torus, type V3 } from './shared'
+import { Chatter, type Move, One } from './cast'
+import { b, INK } from './person'
+import { gaming, sofa } from './seats'
+import { box, flat, type G, Gate, Lit, painted, put, Solid, Spin, torus } from './shared'
 
 const PI = Math.PI
 const { x: HX, z: HZ, h: H } = HALL
@@ -67,39 +68,16 @@ const bunk = (x: number, z: number, s: 1 | -1, sheet: string, wood = '#c89a62'):
 ]
 const room = (): G[] => [
   ...bunk(0.68, -3.1, 1, '#4ab0c0'), ...bunk(0.68, -6.2, 1, '#e8a04a'), ...bunk(5.72, -3.1, -1, '#8a94a8'), ...bunk(5.72, -6.2, -1, '#c8dc4a'),
+  // what each of them leaves lying about, and what they sit on
+  ...gaming('#e8782a', 1.5, -3.1, 1), ...sofa(1.62, -6.2, 1), ...gaming('#3a6ac8', 4.9, -3.1, -1), ...gaming('#8ac83a', 4.9, -6.2, -1),
+  ...pair((s) => [put(hull([[0, 0.09, 0], [0.05, 0, 0.02], [0.05, 0, -0.02]]), '#e8954a', [0.72, 0.98, -2.5 + s * 0.09])]), put(torus(0.11, 0.022, PI), '#e8954a', [0.72, 0.87, -2.5], 1, [0, PI / 2, 0]), b('#2a2d38', [0.72, 0.83, -2.39], [0.05, 0.06, 0.03]), b('#2a2d38', [0.72, 0.83, -2.61], [0.05, 0.06, 0.03]),
+  put(block(0.13, 0.05, 0.22, 0.02), '#2a2d38', [0.86, 0.8, -5.55]), b('#e8783a', [0.88, 0.835, -5.49], 0.018), b('#5fe6ff', [0.88, 0.835, -5.6], 0.018), put(prism(0.1, 0.08, 0.13, 10), '#d8362a', [0.6, 0.84, -5.4]), bone('#c89a5a', [0.6, 0.9, -5.4], [0.7, 1.06, -5.3], 0.007, 0.006),
+  bone('#c8ccd6', [4.62, 0.11, -2.25], [5.2, 0.11, -2.25], 0.025, 0.025), ...[4.6, 4.7, 5.12, 5.22].map((x, i) => put(prism(0.11, 0.11, 0.06, 6), i % 2 ? '#2a2d38' : '#e8b83a', [x, 0.11, -2.25], 1, [0, 0, PI / 2])), put(prism(0.09, 0.09, 0.24, 10), '#f4f0e6', [5.62, 0.9, -2.45]), put(prism(0.05, 0.05, 0.05, 8), '#d8362a', [5.62, 1.04, -2.45]),
+  put(hull([[0.09, 0.09, 0.16], [0.09, 0.09, -0.16], [0.1, 0.03, 0.2], [0.1, 0.03, -0.2]]), '#6f7f4a', [5.62, 0.79, -5.5]), ...pair((s) => [put(block(0.05, 0.08, 0.4, 0.02), '#33352c', [5.62 + s * 0.11, 0.81, -5.5])]), put(prism(0.07, 0.085, 0.07, 8), '#7d8e54', [5.62, 0.92, -5.52]), bone('#59663c', [5.62, 0.93, -5.46], [5.62, 0.95, -5.22], 0.014, 0.012), put(prism(0.15, 0.12, 0.07, 12), '#ffffff', [5.66, 0.86, -6.95]), put(prism(0.125, 0.125, 0.035, 12), '#26304a', [5.66, 0.81, -6.95]),
   // balcony doors, washing, a fan, a bin that is nobody's turn
   ...[L + 0.6, 2.1, 4.3, R - 0.6].map((x) => put(box, '#c8ccd4', [x, 1.3, OURS.back + 0.06], [0.07, 2.6, 0.1])), put(box, '#c8ccd4', [OURS.x, 2.6, OURS.back + 0.06], [OURS.w, 0.08, 0.1]), put(box, '#c8ccd4', [OURS.x, 1.05, OURS.back + 0.06], [OURS.w, 0.06, 0.08]),
   put(prism(0.16, 0.13, 0.34, 8), '#5a6a7a', [4.4, 0.17, -1.95]), ...[0, 1, 2].map((i) => put(rock, '#f0ece0', [4.4 + (i - 1) * 0.07, 0.36 + (i % 2) * 0.05, -1.95], 0.07)),
   bone('#a8794a', [2.35, 0.3, -1.72], [2.3, 1.6, -1.68], 0.022, 0.022), put(hull([[0.05, 0.34, 0.03], [0.05, 0.34, -0.03], [0.17, 0, 0.05], [0.17, 0, -0.05]]), '#e0b04a', [2.36, 0, -1.72]),
-]
-const MOUSE = '#8f8a92'
-const lifter = (): G[] => person({ skin: MOUSE, top: '#3a5fae', legs: '#2a2d38', boots: '#e8e4da', gloves: MOUSE, wide: 1.3, arms: ['up', 'up'], eyes: 'none', brow: INK, mouth: 'none', nose: false, ears: false, head: [0.21, 0.22, 0.2], extra: [
-  // round ears, long nose, two front teeth: a mouse, but nobody's in particular
-  ...pair((s) => [put(prism(0.15, 0.15, 0.05, 12), MOUSE, [s * 0.24, 1.86, -0.03], 1, [PI / 2, 0, s * -0.4]), put(prism(0.1, 0.1, 0.055, 12), '#e0a8a4', [s * 0.24, 1.86, -0.02], 1, [PI / 2, 0, s * -0.4]), b('#ffffff', [s * 0.085, 1.7, 0.17], [0.045, 0.05, 0.03]), b(INK, [s * 0.08, 1.7, 0.2], 0.022), ...[0, 1].map((i) => bone('#e8e4da', [s * 0.07, 1.57 - i * 0.03, 0.27], [s * 0.26, 1.59 - i * 0.07, 0.24], 0.006, 0.003)), bone(MOUSE, [s * 0.38, 1.33, 0], [s * 0.5, 1.5, 0.03], 0.12, 0.1), put(box, '#fbf6e8', [s * 0.02, 1.46, 0.25], [0.036, 0.075, 0.02])]),
-  bone('#a8a2aa', [0, 1.6, 0.12], [0, 1.58, 0.31], 0.12, 0.05), b('#d87a80', [0, 1.6, 0.34], 0.036), put(prism(0.215, 0.215, 0.07, 12), '#e8b83a', [0, 1.79, 0.0], [1, 1, 0.98]), put(box, '#f4f0e6', [0, 1.24, 0.17], [0.2, 0.12, 0.02]), ...[0, 1, 2, 3].map((i) => bone('#c08a8a', [Math.sin(i * 0.8) * 0.12, 0.72 - i * 0.14, -0.16 - i * 0.11], [Math.sin((i + 1) * 0.8) * 0.12, 0.58 - i * 0.14, -0.27 - i * 0.11], 0.026, 0.022)),
-  bone('#c8ccd6', [-0.95, 1.93, 0.08], [0.95, 1.93, 0.08], 0.025, 0.025), ...pair((s) => [0, 1].map((i) => put(prism(0.3 - i * 0.07, 0.3 - i * 0.07, 0.07, 14), i ? '#e8b83a' : '#2a2d38', [s * (0.72 + i * 0.09), 1.93, 0.08], 1, [0, 0, PI / 2]))),
-] })
-const FUR = '#e8954a'
-const coder = (): G[] => person({ skin: FUR, top: '#33405a', legs: '#33405a', boots: '#f6ead8', gloves: '#f6ead8', wide: 0.86, arms: ['hold', 'hold'], eyes: 'none', brow: null, mouth: 'none', nose: false, ears: false, head: [0.25, 0.22, 0.22], extra: [
-  ...pair((s) => [put(hull([[0, 0.17, 0], [0.09, 0, 0.04], [0.09, 0, -0.04]]), FUR, [s * 0.15, 1.8, 0], 1, [0, 0, s * -0.22]), b('#fff6e0', [s * 0.07, 1.57, 0.18], [0.075, 0.05, 0.06]), put(torus(0.085, 0.014), '#1b1a20', [s * 0.105, 1.68, 0.215]), b('#8fe0a8', [s * 0.105, 1.68, 0.2], [0.075, 0.08, 0.02]), b(INK, [s * 0.1, 1.68, 0.222], [0.02, 0.055, 0.01]), ...[0, 1].map((i) => bone('#fff6e0', [s * 0.12, 1.57 - i * 0.03, 0.22], [s * 0.33, 1.6 - i * 0.07, 0.17], 0.006, 0.003))]), b('#d87a80', [0, 1.61, 0.24], [0.026, 0.02, 0.02]), ...[-0.08, 0, 0.08].map((x) => put(box, '#b8622a', [x, 1.85, 0.06], [0.03, 0.04, 0.16])),
-  // hoodie strings, a tail that is a question mark
-  ...pair((s) => [bone('#e8e4da', [s * 0.06, 1.38, 0.14], [s * 0.07, 1.2, 0.16], 0.01, 0.01)]), ...Array.from({ length: 8 }, (_, i): G => { const p = (k: number): V3 => [0, 0.8 + k * 0.12, -0.2 - Math.sin(k * 0.55) * 0.22]; return bone(FUR, p(i), p(i + 1), 0.045, 0.045) }),
-  put(box, '#c8ccd6', [0, 1.04, 0.46], [0.46, 0.03, 0.32]), put(box, '#c8ccd6', [0, 1.19, 0.63], [0.46, 0.3, 0.025], [0.25, 0, 0]),
-] })
-const me = (): G[] => person({ skin: '#ecc09a', top: '#2f9aa8', legs: '#3a4258', boots: '#e8e4da', arms: ['hold', 'hold'], mouth: 'smile', brow: '#1f1a1c', extra: [
-  ...mop('#1f1a1c', 1.65, [0.2, 0.25, 0.21], 1.12), ...[-0.11, -0.03, 0.06, 0.13].map((x, i) => bone('#1f1a1c', [x, 1.87, 0.1], [x + 0.03, 1.74 + (i % 2) * 0.02, 0.22], 0.045, 0.012)), b('#287f8c', [0, 1.42, -0.12], [0.21, 0.13, 0.12]),
-  // an M on the chest, headphones, a controller
-  ...pair((s) => [bone('#fff4d8', [s * 0.1, 1.14, 0.16], [s * 0.085, 1.31, 0.165], 0.014, 0.014), bone('#fff4d8', [s * 0.085, 1.31, 0.165], [0, 1.2, 0.175], 0.014, 0.014), b('#e8783a', [s * 0.22, 1.64, 0], [0.05, 0.085, 0.075])]), put(torus(0.225, 0.02, PI), '#2a2d38', [0, 1.68, 0]),
-  put(hull([[0.17, 1.02, 0.42], [0.2, 1.0, 0.5], [0.12, 1.08, 0.46], [0.14, 1.08, 0.38], [0.18, 0.94, 0.52]]), '#2a2d38'), b('#e8783a', [0.09, 1.095, 0.42], 0.018), b('#5fe6ff', [-0.09, 1.095, 0.42], 0.018),
-] })
-const TANK = '#6f7f4a'
-const cop = (): G[] => [
-  // only the size of a desk, but it does have right of way
-  put(hull([[0.42, 0.5, 0.62], [0.42, 0.5, -0.6], [0.46, 0.24, 0.78], [0.46, 0.24, -0.72], [0.4, 0.16, 0.6]]), TANK), ...pair((s) => [put(block(0.2, 0.34, 1.5, 0.1), '#33352c', [s * 0.5, 0.2, 0]), ...[-0.5, -0.17, 0.17, 0.5].map((z) => put(prism(0.12, 0.12, 0.22, 10), '#8a9a5e', [s * 0.5, 0.17, z], 1, [0, 0, PI / 2]))]), put(prism(0.32, 0.4, 0.26, 8), '#7d8e54', [0, 0.62, -0.05]), bone('#59663c', [0, 0.66, 0.24], [0, 0.72, 1], 0.055, 0.045), put(prism(0.075, 0.075, 0.12, 8), '#59663c', [0, 0.72, 1], 1, [PI / 2, 0, 0]), put(box, '#f4f0e6', [0, 0.38, 0.75], [0.4, 0.12, 0.02]),
-  ...person({ skin: '#dca888', top: '#c8e03a', legs: '#26304a', gloves: '#ffffff', arms: [[[0.4, 1.1, 0.12], [0.36, 1.34, 0.34]], 'up'], mouth: 'smile', brow: '#241c18', extra: [
-    ...[1.02, 1.2].map((y) => put(prism(0.24, 0.23, 0.05, 10), '#f0f4f6', [0, y, 0], [1.08, 1, 0.76])), ...mop('#241c18', 1.62), put(prism(0.27, 0.22, 0.13, 12), '#ffffff', [0, 1.87, 0]), put(prism(0.225, 0.225, 0.06, 12), '#26304a', [0, 1.79, 0.01]), put(hull([[0.17, 1.77, 0.18], [0.12, 1.74, 0.33], [0.17, 1.79, 0.17]]), '#17181f'), b('#e8b83a', [0, 1.86, 0.25], [0.04, 0.045, 0.02]),
-    bone('#f4f0e6', [-0.42, 1.8, 0.08], [-0.42, 2.02, 0.08], 0.02, 0.02), put(prism(0.17, 0.17, 0.035, 8), '#d8362a', [-0.42, 2.16, 0.08], 1, [PI / 2, 0, 0]), put(box, '#ffffff', [-0.42, 2.16, 0.1], [0.2, 0.05, 0.02]),
-  ] }).map((g) => g.translate(0, 0.12, -0.05)),
 ]
 const CLOTH = '#2c2540'
 const upstairs = (): G[] => [
@@ -109,9 +87,6 @@ const upstairs = (): G[] => [
 ]
 const owl = (): G[] => [b('#a87a50', [0, 0.2, 0], [0.15, 0.2, 0.14]), b('#e8d4b0', [0, 0.17, 0.07], [0.1, 0.14, 0.09]), b('#a87a50', [0, 0.43, 0.01], [0.14, 0.12, 0.12]), ...pair((s) => [b('#fff6e0', [s * 0.055, 0.45, 0.09], [0.055, 0.06, 0.04]), b(INK, [s * 0.05, 0.45, 0.125], 0.022), bone('#8a5f3a', [s * 0.09, 0.52, 0.02], [s * 0.13, 0.62, 0], 0.035, 0.006), bone('#8a5f3a', [s * 0.14, 0.3, 0], [s * 0.15, 0.04, -0.06], 0.06, 0.02)]), bone('#f0a04a', [0, 0.42, 0.12], [0, 0.38, 0.17], 0.022, 0.005), put(block(0.28, 0.2, 0.2, 0.03), '#f4f0e6', [0, -0.26, 0.04]), put(box, '#e8532a', [0, -0.25, 0.145], [0.16, 0.08, 0.01]), bone('#f4f0e6', [-0.08, -0.16, 0.04], [0, -0.02, 0.03], 0.01, 0.01), bone('#f4f0e6', [0.08, -0.16, 0.04], [0, -0.02, 0.03], 0.01, 0.01)]
 
-const lift: Move = (g, t, p) => { const k = Math.max(0, Math.sin(t * 1.7)); g.position.y = -0.07 * k; g.scale.y = 1 - k * 0.05 + Math.abs(Math.sin(p * 7)) * 0.08 * shake(p) }
-const type: Move = (g, t, p) => { g.position.y = Math.abs(Math.sin(t * 9)) * 0.012 + Math.abs(Math.sin(p * 8)) * 0.16 * shake(p); g.rotation.y = Math.sin(t * 0.7) * 0.08 }
-const drive: Move = (g, t, p) => { const k = shake(p, 1.8); g.position.x = Math.sin(t * 30) * 0.004 + Math.sin(p * 40) * 0.012 * k; g.position.z = Math.sin(p * 3.5) * 0.14 * k; g.rotation.y = Math.sin(t * 0.4) * 0.1 }
 /** nods off, further and further, and catches it at the last moment */
 const doze: Move = (g, t, p) => { const u = (t * 0.22) % 1; const nod = p < 3 ? 0 : u < 0.85 ? (u / 0.85) ** 2 : 1 - (u - 0.85) / 0.15; g.position.y = 0.06 + Math.sin(t * 1.1) * 0.03 + (p < 0.35 ? Math.sin((p / 0.35) * PI) * 0.22 : 0); g.rotation.x = nod * 0.24; g.rotation.z = nod * 0.1 }
 const who = (id: string) => MATES.find((f) => f.id === id)!
@@ -164,14 +139,11 @@ export default function Dorm({ game, floor = 5 }: { game: Game; floor?: 4 | 5 })
           <Lit color={[0.5, 1.5, 1.9]} build={() => [[0.64, -3.1, 1], [0.64, -6.2, 1], [5.76, -3.1, -1], [5.76, -6.2, -1]].map(([x, z, s]) => put(box, '#fff', [x, 0.95, z], [0.012, 0.26, 0.4], [0, 0, s * 0.2]))} />
           <Spin f={(g, t) => { g.position.set(OURS.x, 2.72, -4.6); g.rotation.y = t * 5 }}><Solid build={() => [put(prism(0.1, 0.1, 0.16, 8), '#e8e4da'), ...[0, 1, 2].map((i) => put(box, '#e8e4da', [Math.cos(i * 2.094) * 0.42, 0, Math.sin(i * 2.094) * 0.42], [0.66, 0.02, 0.15], [0.12, -i * 2.094, 0]))]} /></Spin>
           <Spin f={(g, t) => { g.position.set(4.3, 1.42 + Math.abs(Math.sin(t * 5)) * 0.03, OURS.back + 0.35); g.rotation.y = Math.sin(t * 0.8) > 0.7 ? 0.9 : Math.sin(t * 0.8) < -0.7 ? -0.9 : 0 }}><Solid rough={0.8} build={owl} /></Spin>
-          <One who={who('me')} game={game} move={type}><Solid rough={0.7} build={me} /></One>
-          <One who={who('coder')} game={game} move={type}><Solid rough={0.75} build={coder} /><Lit color={[0.4, 1.9, 0.8]} build={() => [0, 1, 2, 3].map((i) => put(box, '#fff', [-0.06 + (i % 2) * 0.05, 1.28 - i * 0.05, 0.612 + i * -0.012], [0.14 + (i % 3) * 0.07, 0.016, 0.006], [0.25, 0, 0]))} /></One>
-          <One who={who('lifter')} game={game} move={lift}><Solid rough={0.7} build={lifter} /></One>
-          <One who={who('cop')} game={game} move={drive}><Solid rough={0.6} build={cop} /></One>
           <One who={who('upstairs')} game={game} move={doze}><Solid rough={0.9} build={upstairs} /><Lit color={[0.5, 1.8, 2.2]} build={() => [put(box, '#fff', [0, 1.115, 0.452], [0.2, 0.13, 0.01], [-0.5, 0, 0])]} />
             <Spin f={(g) => { const p = game.poked.id === 'upstairs' ? air.t - game.poked.t : 9; g.position.set(0, 1.7, 0.18); g.scale.y = p < 3 ? 1 : 0.16 }}><Lit color={[2.2, 1.2, 3]} build={() => pair((s) => [b('#fff', [s * 0.065, 0, 0], [0.03, 0.034, 0.01])])} /></Spin>
             {[0, 1, 2].map((i) => <Spin key={i} f={(g, t) => { const p = game.poked.id === 'upstairs' ? air.t - game.poked.t : 9; const u = (t * 0.35 + i / 3) % 1; g.visible = p > 3; g.position.set(0.24 + u * 0.35 + Math.sin(t * 2 + i) * 0.04, 1.9 + u * 0.6, 0.1); g.scale.setScalar(0.4 + u * 0.8) }}><Lit color={[1.2, 1.4, 2]} build={() => [put(box, '#fff', [0, 0.07, 0], [0.15, 0.025, 0.02]), put(box, '#fff', [0, -0.07, 0], [0.15, 0.025, 0.02]), put(box, '#fff', [0, 0, 0], [0.19, 0.025, 0.02], [0, 0, 0.75])]} /></Spin>)}</One>
-          <Spin f={(g) => { const p = game.poked.id === 'cop' ? air.t - game.poked.t : 9; const a = 0.12 + p * 0.5; g.visible = p < 0.8; g.position.set(4.6 - Math.sin(0.75) * 1.15, 0.75, -6.15 + Math.cos(0.75) * 1.15); g.scale.setScalar(a) }}><mesh geometry={rock}><meshBasicMaterial color={[1.6, 1.5, 1.3]} transparent opacity={0.4} toneMapped={false} /></mesh></Spin>
+          {/* under the tiles: two rings and six marks, one for each bed at the other end */}
+          <Spin f={(g, t) => { g.position.set(OURS.x, 0.025, -4.7); g.rotation.y = t * 0.3; g.scale.setScalar(1 + Math.sin(t * 1.4) * 0.03) }}><Lit color={[0.5, 1.3, 1.9]} build={() => [put(torus(0.72, 0.014), '#fff', [0, 0, 0], 1, flat), put(torus(0.52, 0.01), '#fff', [0, 0, 0], 1, flat), ...[0, 1, 2].map((i) => put(box, '#fff', [Math.sin(i * 2.094) * 0.26, 0, Math.cos(i * 2.094) * 0.26], [0.9, 0.006, 0.014], [0, i * 2.094, 0])), ...[0, 1, 2, 3, 4, 5].map((i) => put(box, '#fff', [Math.sin(i * 1.047) * 0.62, 0, Math.cos(i * 1.047) * 0.62], [0.09, 0.006, 0.05], [0, i * 1.047, 0]))]} /></Spin>
           <Chatter game={game} cast={MATES} />
           <Gate at={[12, 0, 0]} color="#ffb86a" size={0.62} />
         </>

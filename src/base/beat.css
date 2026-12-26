@@ -1,0 +1,32 @@
+/* the choir's three rings; the rope's count */
+.choir { position: absolute; inset: auto 0 0; z-index: 20; display: grid; justify-items: center; padding-bottom: calc(26px + env(safe-area-inset-bottom)); color: var(--hud, #dff6ff); user-select: none; -webkit-user-select: none; touch-action: manipulation; background: linear-gradient(transparent, rgba(20, 14, 6, 0.55)); pointer-events: none; }
+.choir button { pointer-events: auto; }
+.choir p { position: absolute; bottom: 100%; margin: 0; padding: 0 20px; font-size: 16px; text-align: center; text-shadow: 0 1px 6px #000; }
+.choir .choir-run b { font-size: 44px; font-weight: 200; }
+.base .choir svg { width: 330px; height: 220px; margin-bottom: -71px; overflow: visible; fill: none; stroke: rgba(255, 255, 255, 0.3); stroke-width: 1; }
+.base .choir svg circle { fill: #ffe066; stroke: none; }
+.choir > div { display: flex; gap: 38px; }
+.base .choir .ring { box-sizing: border-box; width: 72px; height: 72px; color: #fff; font-size: 17px; font-weight: 300; background: rgba(20, 14, 6, 0.2); border: 1.5px solid #fff; border-radius: 50%; touch-action: none; }
+.base .choir .ring.good { animation: ring-good 0.32s ease-out; }
+.base .choir .ring.off { animation: ring-off 0.25s ease-out; }
+@keyframes ring-good { from { background: #ffe066; box-shadow: 0 0 34px #ffe066; transform: scale(1.16); } }
+@keyframes ring-off { from { border-color: #ff7a6a; transform: translateX(7px); } 50% { transform: translateX(-6px); } }
+.base .choir .choir-off { position: fixed; top: calc(12px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right)); min-height: 44px; padding: 0 16px; color: inherit; font-size: 15px; text-shadow: 0 1px 6px #000; border: 0.5px solid rgba(255, 255, 255, 0.45); }
+.base:has(.choir) :is(.base-use, .base-act, .base-stick, .base-pocket, .base-status, .base-place, .base-tip, .base-hint, .base-bar) { display: none; }
+.rope-count { position: absolute; top: calc(18% + env(safe-area-inset-top)); left: 50%; display: grid; justify-items: center; width: max-content; margin: 0; color: #fff; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.75); transform: translateX(-50%); pointer-events: none; }
+.rope-count b { font-size: 76px; font-weight: 200; line-height: 1; animation: ring-count 0.2s ease-out; }
+.rope-count span { margin-top: 6px; font-size: 17px; }
+@keyframes ring-count { from { transform: scale(1.25); } }
+.base .rope-go { position: absolute; right: calc(24px + env(safe-area-inset-right)); bottom: calc(40px + env(safe-area-inset-bottom)); width: 92px; height: 92px; color: #fff; font-size: 20px; font-weight: 300; background: rgba(10, 16, 36, 0.3); border: 0.5px solid; border-radius: 50%; touch-action: none; user-select: none; -webkit-user-select: none; }
+.base .rope-go:active { background: rgba(255, 255, 255, 0.35); }
+.base:has(.rope-go) .base-toast { top: auto; bottom: calc(148px + env(safe-area-inset-bottom)); }
+.base:has(.rope-go) :is(.base-pocket, .base-status, .base-hint) { display: none; }
+@media (max-height: 460px) {
+  .choir { padding-bottom: 12px; }
+  .base .choir svg { width: 270px; height: 180px; margin-bottom: -59px; }
+  .choir > div { gap: 30px; }
+  .base .choir .ring { width: 60px; height: 60px; }
+  .rope-count { top: 8%; }
+  .base:has(.rope-go) .base-toast { bottom: 14px; }
+  .rope-count b { font-size: 54px; }
+}

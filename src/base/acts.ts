@@ -143,6 +143,7 @@ export function frameOf(g: Game, t: number): Frame | null {
   }
   if (g.area.deep ? g.sea.swims : g.swim) return swimming(t, min(1, 0.25 + g.pace))
   if (g.up) return null
+  if (g.area.id === 'street' && g.rope.air >= 0) { const u = g.rope.height; return { y: u, arms: [[-0.4 - u, 0.5 + u], [-0.4 - u, 0.5 + u]], legs: [[-u * 1.5, 0.05], [u * 0.9, 0.05]] } }
   const h = hopOf(g.area.hops, g.x, g.z)
   if (h && (g.pace > 0.1 || h.feet === 1)) return hopping(h.n, h.u, h.feet, min(1, g.pace), t)
   // nobody stands quite still for long

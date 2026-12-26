@@ -194,6 +194,59 @@ export class Sfx {
     o.start(at)
     o.stop(at + 0.45)
   }
+  /** a wooden bar, struck */
+  tone(hz: number, len = 0.5, loud = 1) {
+    const c = this.live
+    if (!c) return
+    const at = c.currentTime
+    for (const [k, v, l] of [[1, 0.2, 1], [3.98, 0.05, 0.3]]) {
+      const [o, g] = [c.createOscillator(), c.createGain()]
+      o.frequency.value = hz * k
+      g.gain.setValueAtTime(0.0001, at)
+      g.gain.exponentialRampToValueAtTime(v * loud, at + 0.005)
+      g.gain.exponentialRampToValueAtTime(0.0005, at + len * l)
+      o.connect(g).connect(c.destination)
+      o.start(at)
+      o.stop(at + len * l + 0.02)
+    }
+  }
+  /** “ha!”, sung: some breath, then an open mouth. Sour: not that one, not now */
+  ha(hz: number, long: number, sour = false) {
+    const c = this.live
+    if (!c || !this.hiss) return
+    const at = c.currentTime
+    const len = Math.min(0.8, 0.16 + long * 0.5)
+    const [src, h] = [c.createBufferSource(), c.createGain()]
+    src.buffer = this.hiss
+    h.gain.setValueAtTime(0.09, at)
+    h.gain.exponentialRampToValueAtTime(0.0005, at + 0.09)
+    const out = c.createGain()
+    out.gain.setValueAtTime(0.0001, at)
+    out.gain.linearRampToValueAtTime(sour ? 0.16 : 0.3, at + 0.05)
+    out.gain.setValueAtTime(sour ? 0.16 : 0.3, at + len * 0.6)
+    out.gain.exponentialRampToValueAtTime(0.0005, at + len)
+    out.connect(c.destination)
+    // the two notes that make it an “a”
+    for (const [f, q] of [[820, 5], [1250, 7]]) {
+      const band = c.createBiquadFilter()
+      band.type = 'bandpass'
+      band.frequency.value = f
+      band.Q.value = q
+      band.connect(out)
+      src.connect(h).connect(band)
+      // three of them, none quite in tune
+      for (const off of sour ? [0.94, 1.03] : [0.996, 1, 1.005]) {
+        const o = c.createOscillator()
+        o.type = 'sawtooth'
+        o.frequency.setValueAtTime(hz * off, at)
+        if (sour) o.frequency.linearRampToValueAtTime(hz * off * 0.8, at + len)
+        o.connect(band)
+        o.start(at)
+        o.stop(at + len + 0.02)
+      }
+    }
+    src.start(at, Math.random() * 0.3, 0.12)
+  }
   ding(n: Sound) {
     this.play(DINGS[n])
   }

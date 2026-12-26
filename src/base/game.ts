@@ -1,5 +1,6 @@
 import { aloft, type Flight, IN, SEAT, watch } from './flight.ts'
 import { type ActId, ACTS, type Hop, hopOf } from './acts.ts'
+import { type Choir, Planks, Rope, type RopeNews } from './beat.ts'
 import { RIDE, type Vehicle } from './gear.ts'
 import type { FindId } from './fall.ts'
 import type { L } from '../i18n/types.ts'
@@ -32,7 +33,7 @@ export const PETS: PetId[] = ['leaf', 'ember', 'drop', 'fox', 'dino', 'volt', 'l
 export type AreaId = 'ship' | 'room' | 'isle' | 'quay' | 'cards' | 'pets' | 'arena' | 'planet' | 'city' | 'gold' | 'peak' | 'dorm' | 'dorm4' | 'lesson' | 'b117' | 'castle' | 'hat' | 'tent' | 'cafe' | 'lab' | 'couch' | 'den' | 'dark' | 'street' | 'side' | 'road' | 'deep' | 'toys' | 'fairy'
 /** the big cards you can turn over */
 export type CardId = 'crescent' | 'plumes' | 'wyrm' | 'mage'
-export type Act = { map: true } | { hero: HeroId } | { say: L[]; then?: AreaId } | { draw: L[]; /** one of the cards you can carry, while there are any left */ pack?: true } | { summon: CardId } | { grow: L[] } | { go: AreaId } | { fly: AreaId } | { pet: PetId } | { href: string; /** what it is, before you go */ about?: L } | { play: true } | { weather: true } | { bed: number } | { errands: L[] } | { fish: true } | { pot: true } | { shake: L[] } | { shop: L[] } | { moon: string } | { cap: true } | { form: FormId } | { loot: true } | { moo: true } | { poke: string } | { ore: number } | { kit: L[] } | { ride: true } | { launch: true } | { reel: true } | { suit: true } | { bench: true } | { duel: string } | { swap: true } | { build: L[] } | { raise: true } | { tour: L[]; sees: Close[] } | { combine: true } | { crew: true } | { gift: L[] } | { charm: L[] } | { clash: true } | { meteor: true } | { same: true }
+export type Act = { map: true } | { /** conduct whoever stands there */ sing: true } | { hero: HeroId } | { say: L[]; then?: AreaId } | { draw: L[]; /** one of the cards you can carry, while there are any left */ pack?: true } | { summon: CardId } | { grow: L[] } | { go: AreaId } | { fly: AreaId } | { pet: PetId } | { href: string; /** what it is, before you go */ about?: L } | { play: true } | { weather: true } | { bed: number } | { errands: L[] } | { fish: true } | { pot: true } | { shake: L[] } | { shop: L[] } | { moon: string } | { cap: true } | { form: FormId } | { loot: true } | { moo: true } | { poke: string } | { ore: number } | { kit: L[] } | { ride: true } | { launch: true } | { reel: true } | { suit: true } | { bench: true } | { duel: string } | { swap: true } | { build: L[] } | { raise: true } | { tour: L[]; sees: Close[] } | { combine: true } | { crew: true } | { gift: L[] } | { charm: L[] } | { clash: true } | { meteor: true } | { same: true }
 /** something to use; `h` is how high its marker floats */
 export type Spot = { id: string; x: number; z: number; r: number; h: number; name: L; act: Act; at?: Box; see?: Close; /** no marker: you have to come across it */ quiet?: boolean; /** how high up it is, where you can only go sideways */ y?: number }
 /** the thing itself, as a box to click on and to look at: middle, half size, height */
@@ -182,7 +183,7 @@ export class Game {
   /** something is moving that you are steering, whether or not your hands are */
   get going() {
     const { drive, side, deep } = this.area
-    if (this.pace > 0.05 || this.morph || this.away || this.glide || this.mate.since < 2 || this.act || this.jet > 0 || this.hook || this.still % 7 < 2.4 || this.rod.phase === 'reel' || this.stick.x || this.stick.y || this.leaping) return true
+    if (this.pace > 0.05 || this.morph || this.choir || (this.area.id === 'street' && this.rope.inside) || this.away || this.glide || this.mate.since < 2 || this.act || this.jet > 0 || this.hook || this.still % 7 < 2.4 || this.rod.phase === 'reel' || this.stick.x || this.stick.y || this.leaping) return true
     if (this.flight) return true
     return drive ? this.race.mode !== 'free' || Math.abs(this.race.speed) > 0.5 : side ? this.side.fighting : !!deep && (this.sea.swims || this.sea.out || this.sea.jumped < 14)
   }
@@ -230,6 +231,12 @@ export class Game {
   fall: { id: FindId; t: number } | null = null
   /** words with the black slacker: seconds since they began */
   clash = { t: 999 }
+  rope = new Rope()
+  planks = new Planks()
+  /** while you are conducting */
+  choir: Choir | null = null
+  onRope: (n: RopeNews) => void = () => {}
+  onPlank: (n: { hz: number; low: number; done: boolean }) => void = () => {}
   calls = { n: 0, dry: 0 }
   met = new Set<string>()
   /** when a hand last went out to something */
@@ -602,6 +609,8 @@ export class Game {
     this.stride += dt * 10 * this.pace
     const hop = this.ride || this.up ? null : hopOf(this.area.hops, this.x, this.z)
     if (hop && hop.n !== this.hopped && v > 0.2) this.onHop(hop.n)
+    if (this.area.id === 'street') { const n = this.rope.step(dt, this.up || this.ride ? 99 : this.x, this.z); if (n) this.onRope(n) }
+    if (this.area.id === 'quay') { const n = this.planks.step(dt, this.up ? 99 : this.x, this.z); if (n) this.onPlank(n) }
     this.hopped = hop?.n ?? -1
     if (v > 0.2 && Math.floor(this.stride / Math.PI) !== was && !this.trek.riding && (this.area.deep ? !this.sea.swims : !this.up) && !this.car && !hop) this.onFoot()
     if (v > 0.01) {

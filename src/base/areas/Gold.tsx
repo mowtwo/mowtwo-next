@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { useLocale } from '../../i18n/context'
 import { air } from '../air'
 import type { Game } from '../game'
+import { thirdOf } from '../beat'
 import { FLOWERS, FOLK, GOLD, HILL, POND, SINGERS, TREES, VILLAS } from '../gold'
 import { block, bone, hull, pair, prism, rock } from '../shape'
 import { type G, Gate, painted, put, Spin, torus, type V3 } from './shared'
@@ -367,6 +368,17 @@ export default function Gold({ game }: { game: Game }) {
           <Spin key={i} f={(g) => {
             const p = game.poked.id === 'choir' ? air.t - game.poked.t : 99
             // conducted, they come in one after another; left alone, somebody is always giggling
+            const c = game.choir
+            const lane = thirdOf(s.x)
+            if (c) {
+              // a breath in, a jump out; or a shake of the head
+              const [ha, no, up] = [Math.max(0, 1 - (c.t - c.sang[lane]) / 0.36), Math.max(0, 1 - (c.t - c.sour[lane]) / 0.4), c.breath(lane)]
+              g.position.set(s.x, s.y + Math.sin(ha * PI) * 0.3, s.z)
+              g.scale.set(1 + up * 0.1 - ha * 0.05, 1 + up * 0.06 + ha * 0.14, 1 + up * 0.1)
+              g.rotation.set(-ha * 0.22, Math.sin(no * 22) * 0.35 * no, Math.sin(c.t * 6.4 + lane) * 0.03)
+              return
+            }
+            g.scale.setScalar(1)
             const k = Math.max(shake(Math.max(0, p - i * 0.12), 3.2) * +(p > i * 0.12), Math.sin(air.t * 0.7 + i * 1.9) > 0.55 ? 0.35 : 0.05)
             g.position.set(s.x, s.y + Math.abs(Math.sin(air.t * 10 + i)) * 0.16 * k, s.z)
             g.rotation.set(Math.sin(air.t * 10 + i) * 0.12 * k, 0, Math.sin(air.t * 5 + i * 2) * 0.14 * k)

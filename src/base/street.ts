@@ -1,4 +1,5 @@
 import { type Folk, l, spotsOf } from './cast.ts'
+import { ROPE } from './beat.ts'
 import { FOES } from './clash.ts'
 import type { AreaRules, Block, Spot } from './game.ts'
 
@@ -14,6 +15,8 @@ export const PLAYERS: Folk[] = [
   { id: 'string', x: 9.4, z: 3, yaw: -1.1, r: 0.4, h: 2.3, name: l('火力全开的悠悠球少年', 'The yo-yo boy at full power'), sound: 'swing', lines: [l('火力，全开！', 'FULL! POWER!'), l('这一招叫「月光天鹅」，绳子已经打结了', 'This one is Moonlight Swan. The string is knotted'), l('我们全校都在练，老师收了一箱子', 'The whole school has one. The teacher has a box of them')] },
   { id: 'square', x: 11.8, z: -1.6, yaw: -1.1, r: 0.4, h: 2.2, name: l('挖了一夜矿的方块勇者', 'The square hero who mined all night'), sound: 'drill', lines: [l('（十九个悠悠球合成一个）', '(nineteen yo-yos into one)'), l('（他只要按住就行，线有三十格长）', '(just hold the button; the string is thirty tiles long)'), l('（他家没有门，只有一块木板）', '(his house has no door. A platform)')] },
   { id: 'stare', x: -5.4, z: 5.8, yaw: 0.8, r: 0.4, h: 2.1, name: l('等着跟你对视的短裤小子', 'The boy in shorts, waiting for eye contact'), sound: 'shout', lines: [l('（！）', '(!)'), l('短裤，穿着又舒服又方便！', 'I like shorts! They are comfy and easy to wear!'), l('我每天都站在这里，只走这三步', 'I stand here every day. I only know these three steps')] },
+  { id: 'turn', x: ROPE.x - ROPE.reach, z: ROPE.z, yaw: Math.PI / 2, r: 0.3, h: 2, name: l('甩长绳的小胖', 'The boy turning the rope'), sound: 'pop', from: [ROPE.x - ROPE.reach - 0.3, ROPE.z + 1.3], lines: [l('进来啊！站中间！', 'Come on in! In the middle!'), l('我负责甩，我从来不跳', 'I turn it. I never jump'), l('体育老师说这个中考要考', 'The PE teacher says it is in the exam')] },
+  { id: 'turner', x: ROPE.x + ROPE.reach, z: ROPE.z, yaw: -Math.PI / 2, r: 0.3, h: 2, name: l('数数的马尾辫', 'The girl who does the counting'), sound: 'pick', from: [ROPE.x + ROPE.reach + 0.3, ROPE.z + 1.3], lines: [l('小皮球，香蕉梨，马兰开花二十一！', 'Little ball, banana, pear, flowers open, twenty-one!'), l('我数到一百零八过，然后上课了', 'I got to a hundred and eight once. Then the bell went'), l('越跳越快的，不怪我', 'It gets faster. Not my fault')] },
   { id: 'aunt', x: 3.1, z: -7.1, yaw: 0, r: 0, h: 2.4, name: l('小卖部阿姨', 'The lady from the corner shop'), sound: 'coin', from: [3.1, -5.2], lines: [l('五毛一包，不许挑', 'Fifty cents a pack, no choosing'), l('要「再来一个」的瓶盖自己找', 'Winning bottle tops? Look for yourself'), l('放学了还不回家？你妈来过了', 'School is out. Your mother was here')] },
 ]
 const blocks: Block[] = [

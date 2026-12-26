@@ -6,6 +6,7 @@ import type { Clash, Piece } from '../clash'
 import type { Game, PetId } from '../game'
 import { Pet } from '../Pet'
 import { rock, solid, star } from '../shape'
+import { ROPE } from '../beat'
 import { DISH, PLAYERS } from '../street'
 import { Chatter, hop, type Move, One, shake } from './cast'
 import { b, block, bone, hull, INK, mop, pair, person, plate, prism, put, spikes, torus } from './person'
@@ -191,12 +192,33 @@ const stare = (): G[] => person({ top: '#f0d84a', legs: '#e8b890', boots: '#e8e8
   put(block(0.4, 0.26, 0.27, 0.04), '#3a6ac8', [0, 0.76, 0]), ...pair((s) => [bone('#3a6ac8', [s * 0.1, 0.72, 0], [s * 0.125, 0.56, 0.02], 0.115, 0.115)]), ...mop('#5a3a22', 1.67), b('#e0402a', [0, 1.79, 0], [0.225, 0.14, 0.225]), put(block(0.26, 0.03, 0.2, 0.012), '#e0402a', [0, 1.76, 0.27], 1, [0.15, 0, 0]), b('#ffffff', [0, 1.8, 0.19], [0.09, 0.08, 0.05]), bone('#e8e8ec', [0.05, 0.98, -0.2], [0.05, 1.32, -0.2], 0.17, 0.15),
 ] })
 const aunt = (): G[] => person({ skin: '#e8b48e', top: '#c84a7a', legs: '#4a3a5a', wide: 1.12, belly: 0.3, arms: ['hold', 'hips'], mouth: 'smile', brow: '#2a1a1a', extra: [...mop('#2a1a1a', 1.7, undefined, 1.16), ...Array.from({ length: 9 }, (_, i) => b('#2a1a1a', [Math.sin(i * 0.7) * 0.2, 1.84 + (i % 2) * 0.07, -0.05 + Math.cos(i * 0.7) * 0.15], 0.085)), put(hull([[0.17, 1.3, 0.2], [0.24, 0.8, 0.3], [0, 0.8, 0.36], [0, 1.3, 0.22]]), '#f4e8c8')] })
+/** one arm out along the rope; the arm goes round with it */
+const turner = (girl: boolean): G[] => person({ top: girl ? '#ff9ab0' : '#4aa86a', legs: girl ? '#3a5a9a' : '#5a5e6a', boots: '#f4f4f0', wide: girl ? 0.92 : 1.12, belly: girl ? 0 : 0.4, arms: [girl ? 'hips' : 'down', [[0.34, 1.12, 0.2], [0.12, 1.2, 0.42]]], mouth: 'open', brow: '#2a1a1a', extra: [
+  ...mop(girl ? '#2a1a14' : '#1e1a1c', 1.7, undefined, 1.14), put(block(0.26, 0.2, 0.05, 0.02), '#e0402a', [0, 1.36, 0.17]),
+  ...(girl ? [b('#e0402a', [0, 1.86, -0.18], 0.06), bone('#2a1a14', [0, 1.88, -0.2], [0, 1.4, -0.36], 0.09, 0.03)] : []),
+] })
+/** a stiff arc that goes round its own ends: near enough what a rope does */
+function LongRope({ game }: { game: Game }) {
+  const g = useRef<THREE.Group>(null)
+  const line = useMemo(() => {
+    const at = Array.from({ length: 25 }, (_, i) => { const u = i / 24; return new THREE.Vector3((u - 0.5) * 2 * (ROPE.reach - 0.42), -ROPE.r * Math.sin(u * PI) ** 0.62, 0) })
+    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(at), 48, 0.026, 6)
+  }, [])
+  useFrame(() => {
+    if (!g.current) return
+    const r = game.rope
+    // tripped over: it lies on the ground and shivers
+    g.current.rotation.x = r.still ? Math.sin(r.phase * 60) * 0.05 + 0.12 : r.phase * PI * 2
+  })
+  return <group position={[ROPE.x, ROPE.y, ROPE.z]}><group ref={g}><mesh geometry={line} castShadow><meshStandardMaterial color="#ffd23a" roughness={0.6} /></mesh></group></group>
+}
+const swing: Move = (g, _t, _p, _near, game) => { const a = game.rope.phase * PI * 2; g.position.y = game.rope.still ? 0 : -Math.cos(a) * 0.025 + 0.025; g.rotation.x = game.rope.still ? 0.14 : Math.sin(a) * 0.04 }
 const bob: Move = (g, t, p) => { g.rotation.x = Math.sin(t * 0.9) * 0.02 + Math.abs(Math.sin(p * 6)) * 0.12 * shake(p); g.position.y = Math.abs(Math.sin(p * 8)) * 0.08 * shake(p) }
 const ACTS: Record<string, [() => G[], Move]> = {
   capkid: [capkid, hop], whirl: [whirl, (g, t, p) => { g.position.y = shake(p, 2) * 0.35; g.rotation.y = p < 1.2 ? (p / 1.2) * PI * 4 : 0; g.rotation.z = Math.sin(t) * 0.01 }], grandpa: [grandpa, (g, t) => { g.rotation.y = Math.max(0, Math.sin(t * 2.2)) * 0.35; g.rotation.x = Math.max(0, Math.sin(t * 2.2)) * 0.1 }],
   marble: [marble, hop], mask: [mask, bob], string: [stringboy, (g, t, p) => { g.rotation.z = Math.sin(t * 1.6) * 0.04; g.position.y = Math.abs(Math.sin(p * 8)) * 0.3 * shake(p) }], square: [square, (g, t, p) => { g.position.y = Math.max(0, Math.sin(p * 7)) * 0.5 * shake(p); g.rotation.y = Math.round(Math.sin(t * 0.7)) * 0.3 }],
   // three steps this way, three steps that
-  stare: [stare, (g, t, p) => { g.position.y = p < 0.5 ? Math.sin(p * 2 * PI) * 0.35 : 0; g.rotation.y = p < 6 ? 0 : [0, 0.6, 0, -0.6][Math.floor(t / 1.6) % 4] }], aunt: [aunt, bob],
+  stare: [stare, (g, t, p) => { g.position.y = p < 0.5 ? Math.sin(p * 2 * PI) * 0.35 : 0; g.rotation.y = p < 6 ? 0 : [0, 0.6, 0, -0.6][Math.floor(t / 1.6) % 4] }], aunt: [aunt, bob], turn: [() => turner(false), swing], turner: [() => turner(true), swing],
 }
 
 /* ---------- the street ---------- */
@@ -227,6 +249,8 @@ const road = () => painted(2048, 1640, (x) => {
   const patch = (u: number, v: number, r: number, c: string) => { x.fillStyle = c; x.beginPath(); x.ellipse(...at(u, v), r * 68, r * 68, 0, 0, 7); x.fill() }
   patch(-8.2, -0.4, 4.1, 'rgba(58,120,200,.34)'); patch(8.4, -0.6, 4.1, 'rgba(216,58,50,.3)'); patch(9.6, 4.6, 2.6, 'rgba(255,176,40,.42)'); patch(-5.4, 6.2, 2.2, 'rgba(80,170,90,.42)')
   x.strokeStyle = 'rgba(255,255,255,.8)'; x.lineWidth = 7; x.setLineDash([22, 14]); x.beginPath(); x.ellipse(...at(0, DISH.z), 3.6 * 68, 3.6 * 68, 0, 0, 7); x.stroke(); x.setLineDash([])
+  // where to stand in the long rope
+  x.lineWidth = 5; x.strokeStyle = 'rgba(255,255,255,.7)'; { const [u, v] = at(ROPE.x, ROPE.z); x.strokeRect(u - 70, v - 36, 140, 72) }
   // hopscotch, a chalk sun, a line for the queue
   x.lineWidth = 6; for (let i = 0; i < 6; i++) { const [u, v] = at(2.9, 9.7 - i * 0.82); for (const k of i % 3 === 2 ? [-1, 0] : [-0.5]) x.strokeRect(u + k * 58, v, 56, 54) }
   x.strokeStyle = 'rgba(255,232,120,.85)'; x.beginPath(); x.arc(...at(-3.2, 9), 44, 0, 7); x.stroke(); for (let i = 0; i < 9; i++) { const [u, v] = at(-3.2, 9); x.beginPath(); x.moveTo(u + Math.cos(i * 0.7) * 58, v + Math.sin(i * 0.7) * 58); x.lineTo(u + Math.cos(i * 0.7) * 88, v + Math.sin(i * 0.7) * 88); x.stroke() }
@@ -259,6 +283,7 @@ export default function Street({ game, duel }: { game: Game; /** the fight in th
       <Spin f={(g, t) => { g.position.set(-9.4 + Math.sin(t * 0.5) * 0.1, 0.02, 4 + Math.cos(t * 0.5) * 0.1); g.rotation.set(Math.sin(t * 5) * 0.03, 0, 0) }}><Spin f={(g, t) => { g.rotation.y = t * 15 }}><group scale={0.7}><Solid rough={0.6} build={() => topOf({ ...BIG, id: 'wooden', color: '#b8804a', trim: '#e8402a' })} /></group></Spin></Spin>
       {duel && <group key={duel.id}><Fighter c={duel} side="me" s={-1} /><Fighter c={duel} side="foe" s={1} /></group>}
       <Bang game={game} />
+      <LongRope game={game} />
       {PLAYERS.map((f) => <One key={f.id} who={f} game={game} move={ACTS[f.id][1]}><Solid rough={0.65} build={ACTS[f.id][0]} /></One>)}
       <Chatter game={game} cast={PLAYERS} />
     </>

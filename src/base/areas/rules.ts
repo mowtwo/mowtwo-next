@@ -437,7 +437,7 @@ const gold: AreaRules = {
   blocks: GOLD_BLOCKS,
   spots: [
     { id: 'home', x: 0, z: 17.6, r: 0.9, h: 2.2, name: { en: 'Back to the ship', zh: '回飞船' }, act: { go: 'ship' } },
-    ...spotsOf(FOLK),
+    ...spotsOf(FOLK).map((s): Spot => (s.id === 'choir' ? { ...s, act: { sing: true } } : s)),
     enter(say('home5', VILLAS[0].x, -0.3, 0.55, 2.8, { en: 'The house with the brown garage', zh: '有棕色车库门的房子' }, { en: 'Five people live here, and none of them has had a birthday since 1989.', zh: '这家住着五口人，从 1989 年到现在谁也没长大过。' }), 'couch'),
     enter(say('home6', VILLAS[1].x, -0.3, 0.55, 2.8, { en: 'The house next door', zh: '隔壁那家' }, { en: 'Also five people and a sofa. They say it is a coincidence. There is a chicken in the hall.', zh: '也是一家人加一张沙发，他们说纯属巧合。玄关里站着一只公鸡。' }), 'den'),
   ],

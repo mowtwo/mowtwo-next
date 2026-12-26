@@ -55,7 +55,7 @@ export default function Quay({ time, game }: { time: Time; game: Game }) {
             put(box, '#b98a54', [-2.9, 0.3, -1.6], [0.6, 0.6, 0.6], [0, 0.3, 0]), put(box, '#a87a48', [-2.8, 0.8, -1.62], [0.45, 0.42, 0.45], [0, 0.7, 0]), ...[-2.4, 2.4, 7.6].map((x) => put(cyl, '#5a5048', [x, 0.22, 3.9], [0.16, 0.44, 0.16])),
           ]}
         />
-        <Pier glow={glow} />
+        <Pier glow={glow} game={game} />
         <Plane game={game} dock={DOCKS.quay!} />
         <Lit color={[0.6, 2.4, 1.6]} build={() => [0, 1, 2].map((i) => put(ball, '#fff', [5.56 + i * 0.05, 1.28 + i * 0.13, 0.6], 0.035 + i * 0.008))} />
         <Actor id={skin} time={time} beat={0.7} move={(g, t) => { g.visible = true; g.position.set(0, 1.35 + Math.sin(t * 1.2) * 0.06, -2.4); g.rotation.y = Math.sin(t * 0.5) * 0.35; g.scale.setScalar(0.62) }} />

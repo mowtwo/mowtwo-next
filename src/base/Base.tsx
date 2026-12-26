@@ -17,6 +17,8 @@ import { PalsPanel } from './PalsPanel'
 import { DISHES, type FishId, hooked, sizeOf } from './fishing'
 import { Kitchen } from './Kitchen'
 import { Reeling } from './Reeling'
+import { ROPE_PRIZES } from './beat'
+import { Conduct, RopeHud } from './Conduct'
 import { PEOPLE } from './people'
 import { CrewPanel } from './CrewPanel'
 import { StatePanel, Status, waysOf } from './Status'
@@ -751,6 +753,7 @@ const GUIDE: Record<AreaId, L[]> = {
   gold: [
     { en: 'Everybody here is yellow. You get used to it.', zh: '这个镇上所有人都是黄的，看久了就习惯了。' },
     { en: 'Poke anybody. They all have something to say, and each says more than one thing.', zh: '谁都可以戳一下，每个人都不止一句台词。' },
+    { en: 'The choir on the steps is looking for a conductor.', zh: '台阶上的合唱团在找人指挥，曲子你肯定听过。' },
     { en: 'Do not take the big belly personally.', zh: '中间那座山是个肚子，别问是谁的。' },
   ],
   dorm: [
@@ -778,6 +781,7 @@ const GUIDE: Record<AreaId, L[]> = {
   ],
   street: [
     { en: 'Talk to anybody holding something round. Blue corner: tops. Red: marbles. Orange: yo-yos. Green: partners.', zh: '找手里拿着玩具的人比一场。蓝色那边是陀螺，红色是爆丸，橙色是悠悠球，绿色是伙伴。' },
+    { en: 'Two children are turning a long rope by the wall. Stand in it and press space.', zh: '墙边有两个小孩在甩长绳，站进去，按空格跳。' },
     { en: 'They run at each other by themselves. You press once, when the two rings meet.', zh: '它们会自己冲过去撞。你只要在两个圈重合的时候按一下。' },
   ],
   dark: [
@@ -826,6 +830,7 @@ const GUIDE: Record<AreaId, L[]> = {
   quay: [
     { en: 'I live here. That big mask on the plinth is me, on my serious days.', zh: '这里是我家。台子上那个大面具也是我，上班时的样子。' },
     { en: 'The letterbox goes to the blog, the flasks go to the Giggle Lab. Or fly there: the yellow plane is halfway down the pier.', zh: '信箱通向博客，那排瓶子通向 Giggle Lab。想飞过去的话，栈桥半路停着一架黄飞机。' },
+    { en: 'The painted planks on the pier are out of tune only if you dawdle. Walk to and fro.', zh: '栈桥上刷了颜色的木板会响，来回走几趟，能走出一首曲子。' },
     { en: 'Follow the pier out to sea. The festivals are kept at the end of it.', zh: '沿着栈桥一直往海里走，节日的东西都收在尽头。' },
   ],
 }
@@ -979,6 +984,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   /** what is on the line right now */
   const [reel, setReel] = useState<FishId | null>(null)
   const [duel, setDuel] = useState<string | null>(null)
+  const [singing, setSinging] = useState(false)
   const [bout, setBout] = useState<Clash | null>(null)
   // nobody takes a fight along to another place
   const [duelAt, setDuelAt] = useState(area)
@@ -1052,12 +1058,22 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const time = useRef(0)
   const music = useRef<ReturnType<typeof tuneFor> | null>(null)
   const pal = useRef(new THREE.Vector3())
+  /** the place's own music waits while something else is being played */
+  const hushed = useRef(false)
+  const hushing = useRef(0)
+  const hush = useCallback((sec: number | null) => {
+    window.clearTimeout(hushing.current)
+    if (sec !== 0) { hushed.current = true; music.current?.rest() }
+    const back = () => { hushed.current = false; if (document.visibilityState === 'visible') void music.current?.resume() }
+    if (sec === 0) back()
+    else if (sec) hushing.current = window.setTimeout(back, sec * 1000)
+  }, [])
 
   useEffect(() => {
-    game.busy = map || warp || !!about || !!talk || playing || changing || !!reel || !!duel
-    if (!talk && !playing && !changing && !reel && !duel) game.close = null
+    game.busy = map || warp || !!about || !!talk || playing || changing || !!reel || !!duel || singing
+    if (!talk && !playing && !changing && !reel && !duel && !singing) game.close = null
     if (game.busy && document.pointerLockElement) document.exitPointerLock()
-  }, [game, map, warp, about, talk, playing, changing, reel, duel])
+  }, [game, map, warp, about, talk, playing, changing, reel, duel, singing])
   useEffect(() => {
     if (!morphing) return
     // whoever has seen it once may ask for it to go faster; it cannot be left out
@@ -1580,6 +1596,10 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         game.close = closeOf(game.area, s)
         setTalk({ name: s.name, lines: a.shop, i: 0 })
       }
+    } else if ('sing' in a) {
+      game.close = { look: [-9.7, 0.55, -8.7], fit: { w: 5, h: 5.2, from: [0.71, 0.18, 0.68] } }
+      hush(null)
+      setSinging(true)
     } else if ('fish' in a) {
       if (game.rod.phase === 'idle') {
         game.rod.cast(air.t, Math.random())
@@ -1907,6 +1927,23 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       }
     }
     game.onCart = (n) => tell(n === 'won' ? { life: game.life, sound: 'win', say: { en: 'Delivered!', zh: '护送成功！' }, big: true } : { life: game.life, sound: 'horn', say: { en: 'Stay by the cart and it moves', zh: '待在车旁边，它就会往前走' } })
+    game.onRope = (n) => {
+      const r = game.rope
+      if (n === 'trip') return tell({ life: game.life, sound: 'boing', say: r.best > 4 ? { en: `Tripped. Your best so far: ${r.best}`, zh: `绊到了！目前最多 ${r.best} 个` } : { en: 'Tripped! Jump just before it reaches your feet', zh: '绊到了！绳子快到脚边时再跳' } })
+      sfx.tone([523, 587, 659, 784, 880][r.n % 5], 0.25, 0.6)
+      const i = ROPE_PRIZES.findIndex(([at]) => at === r.n)
+      if (i < 0 || (game.life.wins.rope ?? 0) > i) return
+      const got = ROPE_PRIZES[i][1]
+      tell({ life: { ...game.life, shells: game.life.shells + got, wins: { ...game.life.wins, rope: i + 1 } }, sound: 'coin', say: { en: `${r.n} in a row! +${got} shells`, zh: `连跳 ${r.n} 个！+${got} 贝壳` } })
+    }
+    game.onPlank = ({ hz, low, done }) => {
+      hush(3)
+      if (hz) sfx.tone(hz, 0.7, 1.3)
+      if (low) sfx.tone(low, 0.9, 0.9)
+      if (!done) return
+      const first = !game.life.wins.planks
+      tell({ life: { ...game.life, shells: game.life.shells + (first ? 30 : 3), wins: { ...game.life.wins, planks: (game.life.wins.planks ?? 0) + 1 } }, sound: 'win', big: true, say: { en: `You walked the whole tune · +${first ? 30 : 3} shells`, zh: `你把一整首曲子走完了 +${first ? 30 : 3} 贝壳` } })
+    }
     game.onHop = (n) => {
       const last = (game.area.hops?.length ?? 0) - 1
       sfx.ding(n === last ? 'win' : 'pick')
@@ -1914,7 +1951,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     }
     game.onFoot = () => sfx.foot(floorAt(game.area.id, game.x, game.z), game.form)
     machine.onNoise = (n) => sfx.beep(n)
-  }, [game, act, machine, sfx, tell])
+  }, [game, act, machine, sfx, tell, hush])
   useEffect(() => {
     // oxlint-disable-next-line react/immutability
     sfx.muted = muted
@@ -2106,6 +2143,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         if (!e.repeat && (e.code === 'KeyK' || e.code === 'KeyL')) return fist(e.code === 'KeyK' ? 'K' : 'L')
       }
       if (e.code === 'KeyR' && hosed()) return suck(true)
+      if (e.code === 'Space' && game.area.id === 'street' && game.rope.inside && !game.busy) { e.preventDefault(); if (!e.repeat) game.rope.jump(); return }
       if (e.repeat) return
       const onButton = e.target instanceof HTMLElement && !!e.target.closest('a, button')
       if (e.code === 'KeyE' || ((e.code === 'Space' || e.code === 'Enter') && !onButton)) {
@@ -2154,7 +2192,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       held.clear()
       steer()
     }
-    if (playing || reel || duel) return // the console, or the line, has the keys
+    if (playing || reel || duel || singing) return // the console, or the line, has the keys
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
     window.addEventListener('blur', blur)
@@ -2164,7 +2202,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       window.removeEventListener('blur', blur)
       game.stick = { x: 0, y: 0 }
     }
-  }, [game, act, chat, next, turnView, about, talk, map, playing, reel, duel, hero, forms, change, flies, toggleFly, wield, life.hands, saddle, mount, shift, hosed, suck, fist, sfx, drive, tools, moving])
+  }, [game, act, chat, next, turnView, about, talk, map, playing, reel, duel, singing, hero, forms, change, flies, toggleFly, wield, life.hands, saddle, mount, shift, hosed, suck, fist, sfx, drive, tools, moving])
 
   // music: a song per place and one for the console, started by the first click or key
   const song = playing ? 'arcade' : (station ?? area)
@@ -2176,7 +2214,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   }, [muted])
   useEffect(() => {
     const wake = () => {
-      if (jig.current) return
+      if (jig.current || hushed.current) return
       music.current ??= tuneFor(song)
       music.current.setMuted(quiet.current)
       void music.current.resume()
@@ -2338,6 +2376,25 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
           const n = won ? prize(FOES[duel], first) : 0
           tell({ life: won ? { ...game.life, shells: game.life.shells + n, wins: { ...game.life.wins, [duel]: (game.life.wins[duel] ?? 0) + 1 } } : game.life, sound: won ? 'win' : 'miss', say: won ? { en: `+${n} shells${first ? ' · first win' : ''}`, zh: `+${n} 贝壳${first ? ' · 第一次赢' : ''}` } : undefined })
         }} />
+      )}
+      {area === 'street' && !duel && !map && !talk && !about && !warp && <RopeHud game={game} touch={touch} onJump={() => game.rope.jump()} />}
+      {singing && (
+        <Conduct
+          game={game}
+          sfx={sfx}
+          touch={touch}
+          onDone={(share) => {
+            setSinging(false)
+            game.close = null
+            hush(share === null ? 0 : 3)
+            if (share === null) return
+            const well = share >= 0.6
+            const first = well && !game.life.wins.choir
+            const n = first ? 30 : well ? 6 : 0
+            const pc = Math.round(share * 100)
+            tell({ life: well ? { ...game.life, shells: game.life.shells + n, wins: { ...game.life.wins, choir: (game.life.wins.choir ?? 0) + 1 } } : game.life, sound: well ? 'win' : 'giggle', big: true, say: share === 1 ? { en: `Not one “ha” out of place · +${n}`, zh: `一声“哈”都没错 +${n} 贝壳` } : well ? { en: `${pc}% in time. Beethoven heard none of it · +${n}`, zh: `对上了 ${pc}%，贝多芬听了都说没听见 +${n} 贝壳` } : { en: `${pc}% in time. They laughed anyway`, zh: `对上了 ${pc}%，他们还是笑得很开心` } })
+          }}
+        />
       )}
       {reel && (
         <Reeling

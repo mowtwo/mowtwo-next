@@ -4,6 +4,8 @@ import * as THREE from 'three'
 import { useLocale } from '../../i18n/context'
 import { GROUND, SEA } from '../../spring/set'
 import { air } from '../air'
+import { KEYS } from '../beat'
+import type { Game } from '../game'
 import { PIER } from '../pier'
 import { ball, block, bone, half, hull, pair, plate, prism, star } from '../shape'
 import { box, type G, Lit, painted, put, Solid, Spin, torus } from './shared'
@@ -23,6 +25,20 @@ const planks = (): G[] => [
   // lobster pots, a coil
   ...[[5.7, 16.2, 0.2], [5.1, 16.4, -0.1]].flatMap(([x, z, r]) => [put(block(0.55, 0.4, 0.45, 0.06), '#8a7a58', [x, 0.2, z], 1, [0, r, 0]), put(box, '#5a4c34', [x, 0.2, z], [0.57, 0.03, 0.47], [0, r, 0])]), ...[0, 1, 2].map((i) => put(torus(0.26 - i * 0.02, 0.035), '#d8c49a', [2.9, 0.04 + i * 0.06, 16.3], 1, [PI / 2, 0, 0])),
 ]
+/** eight painted planks, a little proud of the others; each gives when you tread on it */
+const PAINT = ['#c8584a', '#d88a4a', '#d8b84a', '#7aa85a', '#4a9a94', '#4a7ab0', '#7a62a8', '#b0608a']
+function Notes({ game }: { game: Game }) {
+  const g = useRef<THREE.Group>(null)
+  useFrame(() => {
+    g.current?.children.forEach((c, i) => {
+      const m = c as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>
+      const k = Math.max(0, 1 - (game.planks.now - game.planks.lit[i]) / 0.7)
+      m.position.y = 0.012 - k * 0.03
+      m.material.emissiveIntensity = k * 1.5
+    })
+  })
+  return <group ref={g}>{KEYS.map((z, i) => <mesh key={z} position={[0, 0.012, z]} receiveShadow><boxGeometry args={[2.5 - i * 0.07, 0.05, 0.42]} /><meshStandardMaterial color={PAINT[i]} emissive={PAINT[i]} emissiveIntensity={0} roughness={0.75} /></mesh>)}</group>
+}
 const tower = (): G[] => [
   put(prism(0.85, 1, 0.5, 10), '#8d857a', [0, 0.25, 0]), ...[0, 1, 2, 3, 4].map((i) => put(prism(0.66 - i * 0.055 - 0.055, 0.66 - i * 0.055, 0.8, 12), i % 2 ? '#d8483a' : '#f4f0e6', [0, 0.9 + i * 0.8, 0])), put(prism(0.62, 0.55, 0.12, 12), '#3a4654', [0, 4.55, 0]), ...Array.from({ length: 8 }, (_, i) => bone('#3a4654', [Math.sin(i * 0.785) * 0.55, 4.6, Math.cos(i * 0.785) * 0.55], [Math.sin(i * 0.785) * 0.55, 4.88, Math.cos(i * 0.785) * 0.55], 0.015, 0.015)), put(torus(0.55, 0.018), '#3a4654', [0, 4.88, 0], 1, [PI / 2, 0, 0]),
   put(prism(0.04, 0.44, 0.4, 10), '#d8483a', [0, 5.5, 0]), put(ball, '#e8b83a', [0, 5.74, 0], 0.07), put(box, '#6f4a2e', [0.72, 0.95, 0.35], [0.1, 0.95, 0.5], [0, -0.45, 0]),
@@ -41,7 +57,7 @@ const trawler = (): G[] => [
 ]
 const FEASTS = { zh: ['春节', '元宵', '情人节', '愚人节', '端午', '七夕', '中秋', '国庆', '1024', '万圣节', '冬至', '圣诞', '元旦'], en: ['Spring', 'Lanterns', 'Valentine', 'April 1', 'Dragon boats', 'Qixi', 'Mid-autumn', 'Oct 1', '1024', 'Halloween', 'Solstice', 'Christmas', 'New Year'] }
 
-export default function Pier({ glow }: { glow: THREE.Material }) {
+export default function Pier({ glow, game }: { glow: THREE.Material; game: Game }) {
   const { locale } = useLocale()
   const m = useMemo(() => {
     const zh = locale === 'zh'
@@ -57,6 +73,7 @@ export default function Pier({ glow }: { glow: THREE.Material }) {
   return (
     <>
       <Solid rough={0.8} build={planks} />
+      <Notes game={game} />
       <mesh position={[2.3, 1.42, 12.13]}><planeGeometry args={[1.38, 1.18]} /><meshStandardMaterial map={m.board} roughness={0.8} /></mesh>
       {[1, -1].map((s) => <mesh key={s} position={[0, 2.62, 11.8 + s * 0.11]} rotation={[0, s > 0 ? 0 : PI, 0]}><planeGeometry args={[0.72, 0.72]} /><meshStandardMaterial map={m.fu} transparent roughness={0.8} /></mesh>)}
       {[-1.15, 1.15].map((x) => <Spin key={x} f={(g, t) => { g.position.set(x, 2.5, 11.8); g.rotation.z = Math.sin(t * 1.4 + x) * 0.06 }}><mesh position={[0, -0.26, 0]} scale={[0.2, 0.17, 0.2]} geometry={ball}><meshStandardMaterial color="#e0342a" emissive="#ff4a20" emissiveIntensity={0.7} roughness={0.7} /></mesh><Solid build={() => [put(prism(0.1, 0.1, 0.05, 8), '#e8b83a', [0, -0.09, 0]), put(prism(0.1, 0.1, 0.05, 8), '#e8b83a', [0, -0.42, 0]), bone('#e8b83a', [0, -0.44, 0], [0, -0.68, 0], 0.03, 0.045)]} /></Spin>)}

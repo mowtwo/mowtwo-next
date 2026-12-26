@@ -81,6 +81,7 @@ import { buy, chore, DECOR, errands, farmed, findMoon, land, type News, rainOn, 
 import { BOONS, type Did, DOG, feed, levelOf, nextPlot, reclaim, ripeAt, SEED, type SeedId, sell, sow, span, spent, pluck, tend, tendAll, visit, woesOf } from './farm'
 import { FarmPanel, type FarmTab } from './FarmPanel'
 import { Mouthful, Stray } from './Eating'
+import { TRICK } from './trick'
 import { type Cash, FULL_PURSE, lasts, Storm, WORTH } from './cash'
 import { HURRY, LONG, SAID } from './climb'
 import { Money } from './Money'
@@ -475,7 +476,7 @@ function You({ arm, sfx, plain, guest, game, hero, mode, fox, pet, saddle, onMou
           const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
           g.position.set(ox + game.x, THREE.MathUtils.lerp(g.position.y, oy + game.height, game.flight ? 1 : 0.35), oz + game.z)
           g.rotation.y = game.yaw
-          if (game.car === 'volt') tumble(g, game, oy + game.height - game.ride, game.ride); else roll(g, game)
+          if (game.car === 'volt' || game.trick) tumble(g, game, oy + game.height - game.ride, game.ride); else roll(g, game)
           g.scale.setScalar(game.bulk.now)
           // white all over by the middle; then you are the other one
           const k = game.morph ? stageOf(game.morph, MORPH) : null
@@ -497,7 +498,7 @@ function You({ arm, sfx, plain, guest, game, hero, mode, fox, pet, saddle, onMou
             const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
             g.position.set(ox + game.x, oy + game.height, oz + game.z)
             g.rotation.y = game.yaw
-            if (game.car === 'volt') tumble(g, game, oy + game.height - game.ride, game.ride); else roll(g, game)
+            if (game.car === 'volt' || game.trick) tumble(g, game, oy + game.height - game.ride, game.ride); else roll(g, game)
             const k = game.morph ? stageOf(game.morph, MORPH) : null
             g.scale.setScalar((k?.size ?? 1) * game.bulk.now)
             return { frame: frameOf(game, t), pace: game.ride ? 0 : game.pace, sit: !!game.ride || !!game.area.drive || !!game.flight, glide: game.ride ? 0 : glideOf(game), built: k ? Math.max(0, k.after) : Math.min(4, game.shifted * 9), show: (!!game.morph || !!game.feast || game.view !== 'first') && !game.hidden && !game.shroom && !inside(game) && (!k || k.after >= 0) }
@@ -2295,6 +2296,15 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const unleash = useCallback(() => {
     if (game.cast || game.busy || game.stuck) return
     const no = (say: L) => tell({ life: game.life, sound: 'miss', say })
+    // at the wheel it is the car's turn
+    if (game.car && game.ride && game.car !== 'roll') {
+      if (game.car === 'volt') return wieldGear('wingkit')
+      const k = TRICK[game.car]
+      if (!k || !game.show(range.on ? range.nearest(game.x, game.z) : null)) return
+      sfx.blow(MOTOR[game.car].horn)
+      if (k.way === 'shell') window.setTimeout(() => sfx.ding('boom'), 350)
+      return tell({ life: game.life, sound: k.way === 'launch' || k.way === 'last' ? 'launch' : k.way === 'drift' || k.way === 'spin' ? 'swing' : k.way === 'words' || k.way === 'screen' ? 'hum' : 'pop', big: true, say: k.say })
+    }
     if (game.ride || game.up || game.swim || game.hook || game.jet > 0 || game.bed || game.shroom || game.hop.y > 0) return no({ en: 'Both feet on the ground first', zh: '先站稳，再放大招' })
     // by touch it finds somebody for itself
     if (range.on && touch) { game.yaw = range.aimFor(game.x, game.z, game.yaw); if (game.view !== 'classic') game.look.yaw = game.yaw }
@@ -2391,6 +2401,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   useEffect(() => { game.trigger = toy || jabs ? (on) => { range.hold = on; if (on) range.until = range.t + 0.05 } : null }, [toy, jabs, game, range])
   // walk out of the hall and it is empty hands again
   useEffect(() => { if (area !== 'arena' || fight) { range.drop(); setToy(null) } }, [area, fight, range])
+  /** at the wheel the big button belongs to the car */
+  const show = wheel && drives ? (drives === 'volt' ? { zh: '喷气空翻', en: 'Over it goes' } : TRICK[drives]?.name ?? null) : null
   const tools = useMemo<Tool[]>(() => [
     ...(toy ? [
       { id: 'fire', key: 'J', name: { en: `${TOYS[toy].name.en} (hold; or the mouse)`, zh: `${TOYS[toy].name.zh}（按住连发，或按住鼠标左键）` }, d: 'M12 3v5M12 16v5M3 12h5M16 12h5M12 11.500v1', color: TOYS[toy].color, on: false, use: () => {}, hold: (on: boolean) => { range.hold = on; if (on) range.until = range.t + 0.05 } },
@@ -2420,8 +2432,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       { id: 'tidy', name: { en: 'See to every bed', zh: '一键打理' }, d: 'M4 20 14 10M14 10l3-6 3 3-6 3ZM4 6h6M4 10h4M14 20h6', color: '#9dffb8', on: false, use: tidy },
       { id: 'barn', name: { en: 'Seeds and barn', zh: '种子和仓库' }, d: 'M4 11 12 4l8 7v9H4ZM9 20v-6h6v6', color: '#ffb46a', on: false, use: () => { setField({ tab: 'seeds', plot: null }); setAbout('farm') } },
     ] : []),
-    ...(['side', 'road', 'farm'].includes(area) || game.area.deep ? [] : [{ id: 'ult', key: 'Q', name: { en: `${big.name!.en} (Q)`, zh: `大招：${big.name!.zh}` }, d: 'M12 2.500 14.300 9 21 9.300 15.700 13.400 17.600 20 12 16.200 6.400 20 8.300 13.400 3 9.300 9.700 9Z', color: '#ffe27a', on: false, use: unleash, aim: aimer(styleOf(big) === 'beam' ? 'full' : goes(styleOf(big)) ? 'no' : 'yes') }]),
-  ], [big, unleash, aimer, area, guest, wieldGear, fond, life.pyjamas, life.red, game, tell, tidy, blue, wheel, crawl, lockUp, fish, swapCar, arm, nextArm, toWar, drives, honk, lamps, shine, toy, jabs, range, sfx])
+    ...(['side', 'road', 'farm'].includes(area) || game.area.deep ? [] : [{ id: 'ult', key: 'Q', name: show ? { en: `${show.en} (Q)`, zh: `座驾绝活：${show.zh}` } : { en: `${big.name!.en} (Q)`, zh: `大招：${big.name!.zh}` }, d: 'M12 2.500 14.300 9 21 9.300 15.700 13.400 17.600 20 12 16.200 6.400 20 8.300 13.400 3 9.300 9.700 9Z', color: '#ffe27a', on: false, use: unleash, aim: show ? undefined : aimer(styleOf(big) === 'beam' ? 'full' : goes(styleOf(big)) ? 'no' : 'yes') }]),
+  ], [big, show, unleash, aimer, area, guest, wieldGear, fond, life.pyjamas, life.red, game, tell, tidy, blue, wheel, crawl, lockUp, fish, swapCar, arm, nextArm, toWar, drives, honk, lamps, shine, toy, jabs, range, sfx])
   const blocked = useCallback((x: number, y: number, z: number) => within(game, x, y, z), [game])
   const act = useCallback((s: Spot | null) => {
     if (game.stuck) return

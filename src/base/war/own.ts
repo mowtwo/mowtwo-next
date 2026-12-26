@@ -1,5 +1,7 @@
 import type { Move } from '../kits.ts'
 import { type Cast, partAt, TIMES } from '../sign.ts'
+import type { Vehicle } from '../gear.ts'
+import { SHELL, TRICK } from '../trick.ts'
 import type { Range, Toy } from './toys.ts'
 
 /** What you brought with you into the hall: your own blow, your own big one, and whatever your pockets do. The monsters mind all of it. */
@@ -12,7 +14,7 @@ export function ownOf(m: Move): Toy {
   return m.shot ? { ...base, every: 0.34, dmg: (9 + m.dmg * 2.4) / (n > 1 ? 1.7 : 1), v: 12, life: 0.95, size: 0.24, n, wide: n > 1 ? 0.26 : 0.02 } : { ...base, every: 0.36, dmg: 12 + m.dmg * 3, v: 9.5, life: 0.24, size: 0.42, grows: 0.5, through: true }
 }
 type Prop = { id?: string; kind: string; x: number; z: number; yaw: number; t: number }
-export type Me = { x: number; z: number; yaw: number; cast: Cast | null; props: Prop[]; hook: { t: number } | null; car: string | null; pace: number; storm?: { x: number; z: number; t: number; on: boolean } | null }
+export type Me = { x: number; z: number; yaw: number; cast: Cast | null; props: Prop[]; hook: { t: number } | null; car: string | null; pace: number; storm?: { x: number; z: number; t: number; on: boolean } | null; trick?: { car: Vehicle; t: number; yaw: number; far: number } | null }
 export class Own {
   private seen = new WeakMap<object, Set<number>>()
   private done = new WeakMap<object, number>()
@@ -53,6 +55,16 @@ export class Own {
         range.touch(hx + sx * k * 5 + sz * w, hz + sz * k * 5 - sx * w, 0.7, 34, this.hits(p), '#dff0ff')
       } else if (p.kind === 'slam' && p.t > 0.62 && this.once(p)) range.blow(p.x + sx * 2.4, p.z + sz * 2.4, 2, 75, '#ffd23a')
       else if (p.kind === 'drop' && p.t > 0.42 && this.once(p)) range.blow(p.x, p.z, 1.7, 55, '#ffd23a')
+    }
+    // the car showing off
+    const w = me.trick
+    if (w) {
+      const way = TRICK[w.car]?.way
+      const [sx, sz] = [Math.sin(w.yaw), Math.cos(w.yaw)]
+      if (way === 'spin' || way === 'drift' || way === 'launch' || way === 'wheelie') { range.safe = Math.max(range.safe, 0.3); range.touch(me.x, me.z, way === 'spin' || way === 'drift' ? 2.2 : 1.5, 55, this.hits(w), '#ffd23a') }
+      else if (way === 'words' && w.t > 0.7 && this.once(w)) range.touch(me.x + Math.sin(me.yaw) * 2.6, me.z + Math.cos(me.yaw) * 2.6, 3, 40, this.hits(w), '#a8dcff')
+      else if (way === 'siren' && this.once(w, Math.floor(w.t) + 1)) range.touch(me.x, me.z, 2.4, 24, new Set(), Math.floor(w.t) % 2 ? '#ff5a5a' : '#5a8aff')
+      else if (way === 'shell' && w.t > SHELL.go + SHELL.fly && this.once(w)) range.blow(me.x + sx * w.far, me.z + sz * w.far, SHELL.wide, SHELL.hurt, '#ff9a3a')
     }
     // something heavy at speed: a ball, a car, or you on the end of a rope
     this.bump -= dt

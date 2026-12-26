@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocale } from '../i18n/context'
 import type { L } from '../i18n/types'
 import type { AreaRules, Game, Spot } from './game'
+import { loopsOf, smooth, thin } from './outline'
 
 /**
  * Turned the way you look: where you can walk, what there is, and where you are. Three ways to have it:
@@ -19,26 +20,21 @@ const SIGN = '#8ff0ff'
 const WAY = '#ffd76a'
 const STAR = '#ff9df0'
 const HOME = '#9dffb8'
-type Plan = { pic: HTMLCanvasElement; rim: HTMLCanvasElement; x: number; z: number; step: number }
+type Plan = { ground: Path2D; x: number; z: number; step: number }
 /** the ground itself, asked square by square whether you can stand there */
 function survey(game: Game): Plan {
   const { half, north, south } = game.area
   const [w, up, down] = [half[0] + 1, (north ?? half[1]) + 1, (south ?? half[1]) + 1]
   const step = Math.max(0.25, Math.sqrt((w * 2 * (up + down)) / 40_000))
-  const pic = document.createElement('canvas')
-  pic.width = Math.ceil((w * 2) / step); pic.height = Math.ceil((up + down) / step)
-  const c = pic.getContext('2d')!
-  const img = c.createImageData(pic.width, pic.height)
-  for (let j = 0; j < pic.height; j++) for (let i = 0; i < pic.width; i++) if (game.free(-w + (i + 0.5) * step, -up + (j + 0.5) * step, 0.15, false)) img.data.set([176, 226, 244, 105], (j * pic.width + i) * 4)
-  c.putImageData(img, 0, 0)
-  // the same place as a line drawing: only where the ground stops
-  const rim = document.createElement('canvas')
-  rim.width = pic.width; rim.height = pic.height
-  const line = c.createImageData(pic.width, pic.height)
-  const on = (i: number, j: number) => i >= 0 && j >= 0 && i < pic.width && j < pic.height && img.data[(j * pic.width + i) * 4 + 3] > 0
-  for (let j = 0; j < pic.height; j++) for (let i = 0; i < pic.width; i++) if (on(i, j)) line.data.set(on(i - 1, j) && on(i + 1, j) && on(i, j - 1) && on(i, j + 1) ? [150, 210, 240, 26] : [190, 240, 255, 235], (j * pic.width + i) * 4)
-  rim.getContext('2d')!.putImageData(line, 0, 0)
-  return { pic, rim, x: -w, z: -up, step }
+  const [wide, high] = [Math.ceil((w * 2) / step), Math.ceil((up + down) / step)]
+  const on = new Uint8Array(wide * high)
+  for (let j = 0; j < high; j++) for (let i = 0; i < wide; i++) if (game.free(-w + (i + 0.5) * step, -up + (j + 0.5) * step, 0.15, false)) on[j * wide + i] = 1
+  const ground = new Path2D()
+  for (const loop of loopsOf((i, j) => i >= 0 && j >= 0 && i < wide && j < high && on[j * wide + i] > 0, wide, high)) {
+    thin(smooth(loop)).forEach(([x, y], i) => (i ? ground.lineTo(x, y) : ground.moveTo(x, y)))
+    ground.closePath()
+  }
+  return { ground, x: -w, z: -up, step }
 }
 const seen = (game: Game, s: Spot) => !s.quiet && !game.gone.has(s.id) && !(game.area.deep && !!s.y !== game.sea.out)
 const toneOf = (s: Spot) => (s.mark ? STAR : s.id === 'home' ? HOME : 'go' in s.act || 'map' in s.act || ('then' in s.act && s.act.then) ? WAY : SIGN)
@@ -53,6 +49,7 @@ export function MiniMap({ game, area, name, size, touch, onSize, onMap }: { game
   useEffect(() => {
     plan.current = null
     let id = 0
+    let last = ''
     const draw = () => {
       const el = ref.current
       if (!el || document.hidden || game.area !== area) return
@@ -61,6 +58,10 @@ export function MiniMap({ game, area, name, size, touch, onSize, onMap }: { game
       const [w, h] = [Math.round(el.clientWidth * dpr), Math.round(el.clientHeight * dpr)]
       if (!w || !h) return
       if (el.width !== w || el.height !== h) { el.width = w; el.height = h }
+      // nothing has moved: what is there will do
+      const now = [w, h, game.x, game.z, game.yaw, turn(), game.near?.id, game.gone.size, game.path.length, game.sea?.out].join()
+      if (now === last && plan.current) return
+      last = now
       const c = el.getContext('2d')!
       const over = size === 'over'
       const [mx, my, rad] = [w / 2, h / 2, Math.min(w, h) / 2]
@@ -74,7 +75,13 @@ export function MiniMap({ game, area, name, size, touch, onSize, onMap }: { game
       const p = plan.current
       const [ox, oy] = at(p.x, p.z)
       c.setTransform(-ca * k * p.step, -sa * k * p.step, sa * k * p.step, -ca * k * p.step, ox, oy)
-      c.drawImage(over ? p.rim : p.pic, 0, 0)
+      // lines, not a picture blown up: as sharp on the whole screen as in the corner
+      const thick = dpr / (k * p.step)
+      c.lineJoin = 'round'
+      c.fillStyle = over ? 'rgba(150,210,240,.1)' : 'rgba(176,226,244,.41)'
+      c.fill(p.ground, 'evenodd')
+      if (over) { c.strokeStyle = 'rgba(120,200,240,.16)'; c.lineWidth = 7 * thick; c.stroke(p.ground) }
+      c.strokeStyle = over ? 'rgba(205,244,255,.95)' : 'rgba(200,240,255,.5)'; c.lineWidth = (over ? 1.6 : 0.8) * thick; c.stroke(p.ground)
       c.setTransform(1, 0, 0, 1, 0, 0)
       // the way there
       if (game.path.length) {

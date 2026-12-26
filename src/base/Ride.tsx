@@ -1,11 +1,12 @@
 import { Wrecker } from './Wrecker'
 import { useFrame } from '@react-three/fiber'
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { Lit, Solid, Spin, type V3 } from './areas/shared'
 import { type Game, LEFT } from './game'
 import { RIDE, type Vehicle, VEHICLES } from './gear'
 import { MOTOR } from './motor'
+import { SHELL, TRICK, WORDS } from './trick'
 import { block, bone, type G, hull, pair, prism, put, solid, torus, rock } from './shape'
 
 /** The cars, the bike, the tank; the claw, the flames and the bed. All looking along +Z, open at the top. */
@@ -212,6 +213,79 @@ export const Vehicle3D = ({ id, game }: { id: Vehicle; /** the one you are in mo
   </>
 )
 
+/** the strip of light that writes, the screen from side to side, the lights on the bike, fire out of the back, and what the tank sends off */
+function Showing({ game }: { game: Game }) {
+  const [all, sky, red, blue, shell, bang, flame] = [useRef<THREE.Group>(null), useRef<THREE.Mesh>(null), useRef<THREE.Mesh>(null), useRef<THREE.Mesh>(null), useRef<THREE.Mesh>(null), useRef<THREE.Mesh>(null), useRef<THREE.Group>(null)]
+  const [pen] = useState(() => {
+    const c = document.createElement('canvas'); c.width = 768; c.height = 128
+    const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace
+    const d = document.createElement('canvas'); d.width = d.height = 64
+    const q = d.getContext('2d')!; const soft = q.createRadialGradient(32, 32, 0, 32, 32, 32); soft.addColorStop(0, '#fff'); soft.addColorStop(1, 'rgba(255,255,255,0)'); q.fillStyle = soft; q.fillRect(0, 0, 64, 64)
+    return { x: c.getContext('2d')!, map, glow: new THREE.CanvasTexture(d), said: '' }
+  })
+  useEffect(() => () => { pen.map.dispose(); pen.glow.dispose() }, [pen])
+  const write = (parts: string[], fill: string, back: string | null) => {
+    const key = parts.join('|') + fill
+    if (pen.said === key) return
+    pen.said = key
+    const { x } = pen
+    x.clearRect(0, 0, 768, 128)
+    if (back) { x.fillStyle = back; x.beginPath(); x.roundRect(4, 14, 760, 100, 26); x.fill() }
+    x.fillStyle = fill; x.textBaseline = 'middle'; x.textAlign = 'center'
+    x.font = `${back ? 400 : 700} ${back ? 46 : 92}px system-ui, "PingFang SC", sans-serif`
+    parts.forEach((p, i) => x.fillText(p, (768 * (i + 0.5)) / parts.length, 66, 768 / parts.length - 20))
+    pen.map.needsUpdate = true
+  }
+  useFrame(({ clock, camera }) => {
+    const [g, q] = [all.current, game.trick]
+    if (!g) return
+    g.visible = !!q && !game.hidden && !game.away
+    if (!q || !g.visible) return
+    const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
+    const { way, len } = TRICK[q.car]!
+    const [t, zh] = [q.t, document.documentElement.lang.startsWith('zh')]
+    g.position.set(ox + game.x, oy + game.height - game.ride, oz + game.z)
+    g.rotation.y = game.yaw
+    for (const m of [sky.current, red.current, blue.current, shell.current, bang.current, flame.current]) if (m) m.visible = false
+    const fade = Math.min(1, t * 3, (len - t) * 3)
+    // big, over the roof: on the nose of the car nobody behind it could read a word
+    if (way === 'words' && sky.current && t > 0.4) {
+      const w = WORDS[Math.floor((t - 0.4) / 1.4) % WORDS.length]
+      write([zh ? w.zh : w.en], '#dff2ff', null)
+      sky.current.visible = true
+      sky.current.scale.setScalar(1.3)
+      sky.current.quaternion.copy(g.quaternion).invert().multiply(camera.quaternion)
+      ;(sky.current.material as THREE.MeshBasicMaterial).opacity = fade * (0.85 + Math.sin(clock.elapsedTime * 9) * 0.15)
+    }
+    if (way === 'screen' && sky.current) {
+      const now = new Date()
+      write([`${Math.round(game.pace * (game.run ? 100 : 60))} km/h`, `${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`, zh ? game.area.name.zh : game.area.name.en], '#eafff4', 'rgba(8,14,22,.88)')
+      sky.current.visible = true
+      sky.current.scale.set(Math.min(1, t * 2.2), 1, 1)
+      sky.current.quaternion.copy(g.quaternion).invert().multiply(camera.quaternion)
+      ;(sky.current.material as THREE.MeshBasicMaterial).opacity = fade
+    }
+    if (way === 'siren') { const on = Math.sin(t * 16) > 0; if (red.current) red.current.visible = on; if (blue.current) blue.current.visible = !on }
+    if (way === 'shell') {
+      const u = (t - SHELL.go) / SHELL.fly
+      if (shell.current && u > 0 && u < 1) { shell.current.visible = true; shell.current.position.set(0, 0.75 + Math.sin(u * PI) * 1.1 - u * 0.5, 1.1 + (q.far - 1.1) * u) }
+      const b = (t - SHELL.go - SHELL.fly) / 0.45
+      if (bang.current && b > 0 && b < 1) { bang.current.visible = true; bang.current.position.set(0, 0.4, q.far); bang.current.scale.setScalar(0.5 + b * 2.5); (bang.current.material as THREE.MeshBasicMaterial).opacity = (1 - b) * 0.9 }
+    }
+    if (way === 'launch' && flame.current && t > 0.3) { flame.current.visible = true; flame.current.scale.set(1, 1, (t > 0.6 ? 1.5 : 0.6) * (0.8 + Math.abs(Math.sin(t * 47)) * 0.5) * Math.min(1, (len - t) * 3)) }
+  })
+  const lit = (color: string, opacity = 1, map: THREE.Texture | null = null) => <meshBasicMaterial color={color} map={map} transparent opacity={opacity} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+  return (
+    <group ref={all} visible={false}>
+      <mesh ref={sky} position={[0, 2.05, 0]} renderOrder={5}><planeGeometry args={[3.3, 0.55]} /><meshBasicMaterial map={pen.map} transparent depthTest={false} depthWrite={false} toneMapped={false} /></mesh>
+      <mesh ref={red} position={[-0.9, 0.05, 0]} rotation={[-PI / 2, 0, 0]}><circleGeometry args={[3.2, 28]} />{lit('#ff2a3a', 0.9, pen.glow)}</mesh>
+      <mesh ref={blue} position={[0.9, 0.05, 0]} rotation={[-PI / 2, 0, 0]}><circleGeometry args={[3.2, 28]} />{lit('#2a5aff', 1, pen.glow)}</mesh>
+      <mesh ref={shell}><icosahedronGeometry args={[0.16, 1]} /><meshStandardMaterial color="#3a3a44" /></mesh>
+      <mesh ref={bang}><icosahedronGeometry args={[1, 1]} />{lit('#ff8a2a')}</mesh>
+      <group ref={flame} position={[0, 0.24, -1.4]}>{[-0.4, 0.4].map((x) => <mesh key={x} position={[x, 0, -0.35]} rotation={[-PI / 2, 0, 0]}><coneGeometry args={[0.1, 0.7, 7]} />{lit('#ff9a3a')}</mesh>)}</group>
+    </group>
+  )
+}
 const CLOUDS = 70
 /** whatever of it is in use, drawn where you are */
 export function GearInUse({ game }: { game: Game }) {
@@ -246,6 +320,7 @@ export function GearInUse({ game }: { game: Game }) {
       if (!g.visible) return
       g.position.set(ox + game.x, oy + game.height - game.ride + Math.abs(Math.sin(t * 15)) * 0.012 * game.pace, oz + game.z)
       g.rotation.set(0, game.yaw, 0)
+      if (game.trick) tumble(g, game, oy + game.height - game.ride, 0)
       if (id === 'volt') {
         tumble(g, game, oy + game.height - game.ride, 0)
         const k = game.winged ? Math.min(1, Math.max(0, ((game.tuned ?? 9) - 0.3) / 0.6)) : 0
@@ -272,6 +347,9 @@ export function GearInUse({ game }: { game: Game }) {
       const down = Math.max(front, back) * Math.max(0, 1 - high / 5)
       if (Math.random() < down * dt * 70) { const a = Math.random() * 6.28; const v = 3 + Math.random() * 4 * down; say(ox + game.x + Math.cos(a) * 0.7, oy + 0.12, oz + game.z + Math.sin(a) * 0.9, Math.cos(a) * v, 0.5, Math.sin(a) * v, 0.24 + Math.random() * 0.24) }
       if (Math.random() < behind * dt * 45) say(ox + game.x - sin * 2, oy + high + 0.35, oz + game.z - cos * 2, -sin * 6 + (Math.random() - 0.5) * 3, 0.7, -cos * 6 + (Math.random() - 0.5) * 3, 0.24 + Math.random() * 0.2)
+      // tyres that turn faster than the road goes by
+      const way = game.trick && seen ? TRICK[game.trick.car]?.way : null
+      if ((way === 'spin' || way === 'drift' || (way === 'launch' && game.trick!.t < 0.9)) && Math.random() < dt * 34) { const [s, b] = [Math.random() < 0.5 ? 0.6 : -0.6, way === 'spin' && Math.random() < 0.5 ? 0.9 : -0.9]; say(ox + game.x + cos * s + sin * b, oy + 0.15, oz + game.z - sin * s + cos * b, -sin * 2 + (Math.random() - 0.5) * 2, 0.8, -cos * 2 + (Math.random() - 0.5) * 2, 0.13 + Math.random() * 0.11) }
       const { o } = tmp
       let n = 0
       for (const c of list) {
@@ -352,6 +430,7 @@ export function GearInUse({ game }: { game: Game }) {
       {VEHICLES.map((id, i) => <group key={id} ref={(o) => void (cars.current[i] = o)} visible={false} scale={RIDE[id].size}><Vehicle3D id={id} game={game} />{id === 'volt' && <group ref={wings} visible={false}><Kit />{[...CORNERS.map(([x, y, z]) => [x, y - 0.1, z] as const), ...REAR.map((x) => [x, 0.42, -2.18] as const)].map((p, n) => <group key={n} ref={(g) => void (jets.current[n] = g)} position={[p[0], p[1], p[2]]} rotation={[n < 4 ? 0 : PI / 2, 0, 0]} visible={false}><Jet /></group>)}</group>}</group>)}
       <instancedMesh ref={mist} args={[rock, undefined, CLOUDS]} frustumCulled={false}><meshBasicMaterial color="#eef4fc" transparent opacity={0.5} depthWrite={false} /></instancedMesh>
       <mesh ref={halo} rotation={[-PI / 2, 0, 0]} visible={false}><ringGeometry args={[0.9, 1, 40]} /><meshBasicMaterial color={[3, 2.2, 0.8]} toneMapped={false} transparent depthWrite={false} side={THREE.DoubleSide} /></mesh>
+      <Showing game={game} />
       <group ref={blink} visible={false}>{[0, 1, 2, 3].map((i) => <group key={i}><Lit color={[4, 2.2, 0.4]} build={() => [put(block(0.3, 0.13, 0.12, 0.02), '#fff')]} /></group>)}</group>
       <mesh ref={rope} visible={false}><cylinderGeometry args={[0.018, 0.018, 1, 5]} /><meshStandardMaterial color="#e8d8b8" roughness={0.9} /></mesh>
       <group ref={claw} visible={false}><Solid build={() => [put(prism(0.09, 0.09, 0.1, 8), '#e8954a', [0, 0, 0], 1, [PI / 2, 0, 0]), ...[-1, 0, 1].map((i) => bone('#fff6e0', [i * 0.06, 0.02, 0.05], [i * 0.1, -0.07, 0.17], 0.032, 0.008))]} /></group>

@@ -1,3 +1,4 @@
+import { AGAIN, busyWith, poseOf, SHELL, STILL, TRICK } from './trick.ts'
 import type { SeedId } from './farm.ts'
 import { aloft, type Flight, IN, SEAT, watch } from './flight.ts'
 import { Cash, type Storm } from './cash.ts'
@@ -182,12 +183,47 @@ export class Game {
   tuned: number | null = null
   flip: number | null = null
   surge = 0
+  /** what the car is showing off: which, since when, and which way it faced */
+  trick: { car: Vehicle; t: number; yaw: number; /** what it is shooting at */ far: number } | null = null
+  private rested = 0
+  /** true if it is off */
+  show(at?: { x: number; z: number } | null) {
+    const car = this.car
+    if (!car || !this.ride || !TRICK[car] || this.trick || this.rested > 0 || this.flip !== null || this.surge) return false
+    let far = SHELL.far
+    // the gun finds whoever is nearest
+    if (at && TRICK[car].way === 'shell') { this.yaw = Math.atan2(at.x - this.x, at.z - this.z); far = Math.max(1.6, Math.min(SHELL.most, Math.hypot(at.x - this.x, at.z - this.z))) }
+    this.trick = { car, t: 0, yaw: this.yaw, far }
+    this.path = []
+    return true
+  }
+  private get pose() { return this.trick ? poseOf(this.trick.car, this.trick.t) : STILL }
+  private showing(dt: number) {
+    this.rested = Math.max(0, this.rested - dt)
+    const q = this.trick
+    if (!q) return
+    const k = TRICK[q.car]!
+    if (this.car !== q.car) { this.trick = null; return }
+    const was = q.t
+    q.t += dt
+    const at = (s: number) => was < s && q.t >= s
+    if (k.way === 'launch' && at(0.6)) { this.surge = 0.8; this.rush = Math.max(this.rush, 3.2); this.boost = Math.max(1.9, this.boost) }
+    if (k.way === 'wheelie' && at(0.4)) { this.rush = Math.max(this.rush, 2.4); this.boost = Math.max(1.7, this.boost) }
+    if ((k.way === 'siren' || k.way === 'last') && at(0.02)) { this.rush = Math.max(this.rush, 5); this.boost = Math.max(k.way === 'last' ? 2 : 1.7, this.boost) }
+    if (k.way === 'spin' || k.way === 'drift') {
+      this.yaw = q.yaw + poseOf(q.car, Math.min(q.t, k.len)).turn
+      // the tail goes wide: a circle on the ground, as far as there is room
+      if (k.way === 'drift') { const a = this.yaw - 0.7; const v = 4.6 * Math.sin(Math.min(1, q.t / k.len) * Math.PI); const [nx, nz] = [this.x + Math.sin(a) * v * dt, this.z + Math.cos(a) * v * dt]; if (this.free(nx, nz)) [this.x, this.z] = [nx, nz] }
+      if (this.view !== 'classic' && q.t >= k.len) this.look.yaw = this.yaw
+    }
+    if (q.t >= k.len) { this.trick = null; this.rested = AGAIN }
+  }
   /** once, backwards, at the top, and in no hurry */
-  get flipTurn() { const u = Math.min(1, Math.max(0, ((this.flip ?? 0) - 0.95) / 1.4)); return u && u < 1 ? -u * u * (3 - 2 * u) * Math.PI * 2 : 0 }
+  get flipTurn() { if (this.trick) return this.pose.pitch; const u = Math.min(1, Math.max(0, ((this.flip ?? 0) - 0.95) / 1.4)); return u && u < 1 ? -u * u * (3 - 2 * u) * Math.PI * 2 : 0 }
   /** it squats, goes up on its own air, hangs there, and is let down gently */
   get flipUp() {
     const t = this.flip
-    if (t === null) return 0
+    if (t === null) return this.pose.up
     const ease = (u: number) => u * u * (3 - 2 * u)
     if (t < 0.5) return -0.07 * Math.sin((t / 0.5) * Math.PI * 0.5)
     if (t < 1.3) return 5.4 * (1 - (1 - (t - 0.5) / 0.8) ** 2.4)
@@ -216,6 +252,7 @@ export class Game {
     if (!this.ride || !this.car) return false
     const { x, z, yaw, car } = this
     if (this.flip !== null) return false
+    this.trick = null
     this.ride = 0
     this.car = null
     const side = [1, -1].flatMap((s) => [1.15, 1.5].map((d) => [x + Math.cos(yaw) * s * d, z - Math.sin(yaw) * s * d] as const)).find(([a, b]) => this.free(a, b)) ?? [x - Math.sin(yaw) * 1.9, z - Math.cos(yaw) * 1.9]
@@ -293,7 +330,8 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
       const go = 17 * Math.min(1, this.surge * 2.2) * dt
       for (let i = 0; i < 3; i++) { const [nx, nz] = [this.x + (Math.sin(this.yaw) * go) / 3, this.z + (Math.cos(this.yaw) * go) / 3]; if (this.free(nx, nz)) [this.x, this.z] = [nx, nz]; else this.surge = 0 }
     }
-    if (this.car !== 'volt' && (this.winged || this.flip !== null)) { this.winged = false; this.surge = 0; this.flip = this.tuned = null }
+    this.showing(dt)
+    if (this.car !== 'volt' && (this.winged || this.flip !== null)) { this.winged = false; if (!this.trick) this.surge = 0; this.flip = this.tuned = null }
     const h = this.hop
     h.spin = Math.min(1, h.spin + dt / 0.46)
     if (h.y > 0) {
@@ -449,7 +487,7 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
     if (area.deep) this.sea = new Deep()
     if (area.drive) this.race = Object.assign(new Race(), { car: this.race.car, beaten: this.race.beaten })
     // from above you arrive facing the viewer
-    Object.assign(this, { flight: null, climb: null, x, z, yaw: this.view === 'classic' ? yaw + Math.PI : yaw, pace: 0, path: [], goal: null, fresh: true, close: null, hidden: false, hover: null, shroom: false, ride: 0, extra: [], fly: false, alt: 0, act: null, still: 0, car: null, jet: 0, hook: null, aiming: null, cast: null, bed: null, glide: null, props: [], stray: null, cash: null, bite: null, feast: null, winged: false, tuned: null, flip: null, surge: 0, parked: null, hop: { y: 0, v: 0, twice: false, spin: 1 } })
+    Object.assign(this, { flight: null, climb: null, x, z, yaw: this.view === 'classic' ? yaw + Math.PI : yaw, pace: 0, path: [], goal: null, fresh: true, close: null, hidden: false, hover: null, shroom: false, ride: 0, extra: [], fly: false, alt: 0, act: null, still: 0, car: null, jet: 0, hook: null, aiming: null, cast: null, bed: null, glide: null, props: [], stray: null, cash: null, bite: null, feast: null, winged: false, tuned: null, flip: null, trick: null, surge: 0, parked: null, hop: { y: 0, v: 0, twice: false, spin: 1 } })
     this.rod.phase = 'idle'
     this.look.yaw = yaw
     this.tip = { yaw: 0, up: area.disc ? 0.5 : 0.6, zoom: 1 }
@@ -911,7 +949,7 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
     if (this.area.id === 'quay') { const n = this.planks.step(dt, this.up ? 99 : this.x, this.z); if (n) this.onPlank(n) }
     this.hopped = hop?.n ?? -1
     if (v > 0.2 && Math.floor(this.stride / Math.PI) !== was && !this.trek.riding && (this.area.deep ? !this.sea.swims : !this.up) && !this.car && !hop) this.onFoot()
-    if (v > 0.01 && this.flip === null && !this.surge) {
+    if (v > 0.01 && this.flip === null && !this.surge && !(this.trick && busyWith(this.trick.car, this.trick.t))) {
       this.fresh = false
       const speed = SPEED * (this.run && !this.trek.riding ? 1.55 : 1) * (hop ? 0.52 : 1) * (this.trek.riding ? 2 : this.car ? RIDE[this.car].quick * (this.car === 'navy' ? (this.crawl ? 0.42 : 1.35) : 1) : this.ride ? 1.8 : this.form ? (this.shape?.quick ?? 1.35) : 1) * (this.up ? 1.5 : this.swim && !(this.form && this.shape?.swims) ? 0.62 : 1) * (this.rush > 0 ? this.boost : 1) * (this.bulk.left && this.bulk.to < 1 ? 1.3 : 1) * (this.hop.y > 0 ? 1.4 : 1)
       let [nx, nz] = [this.x, this.z]

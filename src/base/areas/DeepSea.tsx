@@ -1,19 +1,20 @@
 import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { CORAL, FISHES, GATE, JELLIES, MEADOW, SCALES } from '../deep'
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { FISHES, GATE, JELLIES, SCALES } from '../deep'
 import type { Game } from '../game'
 import { rock, solid, star } from '../shape'
-import { Chatter, dot, laugh, limb, type Move, o, One, shake, Soft } from './cast'
+import { Chatter, dot, laugh, type Move, One, shake, Soft } from './cast'
 import { block, bone, hull, INK, pair, plate, prism, put, torus } from './person'
+import { limb, net, o, Reef, type Tide } from './Reef'
+import { SeaTop } from './SeaTop'
 import { box, flat, type G, Lit, painted, Solid, Spin, type V3 } from './shared'
 
 /** Blue all the way up. On the left a lake with a gate in it, on the right a street of fruit. */
 const PI = Math.PI
 const rnd = (i: number) => { const v = Math.sin(i * 91.7 + 47.3) * 24634.63; return v - Math.floor(v) }
 /** a turned shape: radius and height, from the bottom up */
-const lathe = (pts: [number, number][], c: string, p: V3, s: V3 | number = 1, r?: V3) => put(new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), 26), c, p, s, r)
+const lathe = (pts: [number, number][], c: string, p: V3, s: V3 | number = 1, r?: V3) => put(new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), 20), c, p, s, r)
 /** a chain of soft beads along a line */
 const chain = (c: string, pts: V3[], r0: number, r1: number) => pts.slice(1).map((p, i) => limb(c, pts[i], p, r0 + ((r1 - r0) * i) / (pts.length - 1)))
 const fin = (pts: V3[], c: string, p: V3 = [0, 0, 0], s: V3 | number = 1, r?: V3) => put(solid(pts), c, p, s, r)
@@ -137,152 +138,60 @@ const lake = (): G[] => [
   // lotus leaves on tall stems: a lake remembers
   ...Array.from({ length: 16 }, (_, i) => { const [x, z, h] = [-7 - rnd(i) * 30, 14 + rnd(i + 0.5) * 5, 2.5 + rnd(i + 0.2) * 2.6]; return [bone('#4a9a5a', [x, 0, z], [x + 0.3, h, z], 0.05, 0.04), put(prism(0.95, 0.2, 0.22, 12), i % 3 ? '#4aa862' : '#62bc70', [x + 0.3, h + 0.1, z], 1, [rnd(i + 0.9) * 0.4 - 0.2, 0, 0.12]), ...(i % 4 === 0 ? [0, 1, 2, 3, 4].map((k) => bone('#ffa8c8', [x + 0.9, h - 0.5, z], [x + 0.9 + Math.cos(k * 1.26) * 0.42, h + 0.1, z + Math.sin(k * 1.26) * 0.42], 0.05, 0.13)) : [])] }).flat(),
 ]
-/** coral, stones, tall weed, all round the edge and wherever it is in nobody's way */
-const garden = (): G[] => {
-  const out: G[] = []
-  CORAL.forEach(({ x, z }, i) => {
-    const c = ['#ff7a8a', '#ffb04a', '#b07af0', '#4ad0c0'][i % 4]
-    out.push(put(rock, '#7a8a94', [x, 0.2, z], [0.95, 0.5, 0.85]))
-    if (i % 3 === 0) for (let k = 0; k < 9; k++) { const a = k * 2.4; const r = 0.12 + rnd(i + k) * 0.5; out.push(bone(c, [x + Math.cos(a) * r, 0.3, z + Math.sin(a) * r], [x + Math.cos(a) * r * 2, 1 + rnd(k + i * 3) * 1.1, z + Math.sin(a) * r * 2], 0.13, 0.16)) }
-    else if (i % 3 === 1) out.push(o(c, [x, 0.75, z], [0.75, 0.62, 0.7]), ...Array.from({ length: 12 }, (_, k) => put(torus(0.12, 0.035), '#ffffff', [x + Math.sin(k * 2.4) * 0.6, 0.6 + (k % 4) * 0.18, z + Math.cos(k * 2.4) * 0.58], 1, [0, k * 2.4, 0])))
-    else for (let k = 0; k < 5; k++) out.push(put(prism(0.9 - k * 0.13, 0.5 - k * 0.07, 0.12, 12), c, [x + (rnd(k + i) - 0.5) * 0.3, 0.5 + k * 0.34, z]))
-  })
-  for (let i = 0; i < 90; i++) { const [x, z] = [-44 + i, (i % 2 ? -19 : -21.5) - rnd(i) * 3]; const s = 1 + rnd(i + 0.3) * 2.4; out.push(put(rock, ['#4a7a94', '#3f6c88', '#5a8aa0'][i % 3], [x, s * 0.25, z], [s, s * (0.7 + rnd(i + 0.6)), s])) }
-  // both ends of the sea
-  for (let i = 0; i < 44; i++) { const x = (i % 2 ? 1 : -1) * (43.4 + rnd(i) * 3); const s = 1.2 + rnd(i + 0.3) * 1.8; out.push(put(rock, ['#4a7a94', '#3f6c88', '#5a8aa0'][i % 3], [x, s * 0.25, -20 + i], [s, s * (0.7 + rnd(i + 0.6) * 0.6), s])) }
-  return out
-}
-const weeds = () => { const g = new THREE.PlaneGeometry(0.34, 1, 1, 7); g.translate(0, 0.5, 0); return g }
-const floor = () => painted(1680, 860, (x) => {
-  const at = (u: number, v: number): [number, number] => [((u + 42) / 84) * 1680, ((v + 21.5) / 43) * 860]
-  const g = x.createLinearGradient(0, 0, 1680, 0); g.addColorStop(0, '#7aa89a'); g.addColorStop(0.44, '#a8c0a0'); g.addColorStop(0.56, '#d8c890'); g.addColorStop(1, '#dcc890'); x.fillStyle = g; x.fillRect(0, 0, 1680, 860)
-  for (let i = 0; i < 5000; i++) { x.fillStyle = `rgba(${rnd(i) > 0.5 ? '255,255,240' : '40,70,80'},${0.04 + rnd(i + 0.3) * 0.07})`; const s = 1 + rnd(i + 0.7) * 3; x.fillRect(rnd(i + 0.1) * 1680, rnd(i + 0.6) * 860, s, s) }
-  x.strokeStyle = 'rgba(90,110,110,.13)'; x.lineWidth = 2; for (let j = 0; j < 60; j++) { x.beginPath(); const v = j * 15; for (let u = 0; u <= 1680; u += 24) x.lineTo(u, v + Math.sin(u * 0.013 + j) * 7); x.stroke() }
-  // the road through the town, and the meadow behind it
-  x.strokeStyle = '#8a94a0'; x.lineWidth = 62; x.lineCap = 'round'; x.beginPath(); x.moveTo(...at(4, -1.4)); x.lineTo(...at(46, -1.4)); x.stroke(); x.strokeStyle = '#f4e8a0'; x.lineWidth = 4; x.setLineDash([26, 20]); x.beginPath(); x.moveTo(...at(4, -1.4)); x.lineTo(...at(46, -1.4)); x.stroke(); x.setLineDash([])
-  const [mx, mz] = at(MEADOW.x, MEADOW.z); const m = x.createRadialGradient(mx, mz, 60, mx, mz, 200); m.addColorStop(0, '#8ad06a'); m.addColorStop(0.8, '#8ad06a'); m.addColorStop(1, 'rgba(138,208,106,0)'); x.fillStyle = m; x.beginPath(); x.arc(mx, mz, 200, 0, 7); x.fill()
-  // the bed of the lake: a ring of pale stones and a whirl
-  const [lx, lz] = at(-20, 0); x.strokeStyle = 'rgba(230,250,240,.34)'; x.lineWidth = 7; for (let r = 40; r < 190; r += 36) { x.beginPath(); x.ellipse(lx, lz, r * 1.5, r, 0, r * 0.03, 5 + r * 0.03); x.stroke() }
-})
-const water = () => painted(64, 512, (x) => { const g = x.createLinearGradient(0, 0, 0, 512); g.addColorStop(0, '#c8fff4'); g.addColorStop(0.16, '#5ad8e0'); g.addColorStop(0.42, '#2a9ac0'); g.addColorStop(0.56, '#2486ae'); g.addColorStop(1, '#1f6e96'); x.fillStyle = g; x.fillRect(0, 0, 64, 512) })
-/** light through the top of the water, falling on the sand */
-const net = () => painted(512, 512, (x) => { x.fillStyle = '#000'; x.fillRect(0, 0, 512, 512); x.strokeStyle = 'rgba(255,255,255,.55)'; for (let i = 0; i < 46; i++) { const [u, v, r] = [rnd(i) * 512, rnd(i + 0.4) * 512, 34 + rnd(i + 0.8) * 34]; x.lineWidth = 2 + rnd(i + 0.2) * 3; for (const [a, b] of [[0, 0], [512, 0], [-512, 0], [0, 512], [0, -512]]) { x.beginPath(); for (let k = 0; k <= 12; k++) { const t = (k / 12) * PI * 2; const q = r * (0.8 + 0.25 * Math.sin(t * 3 + i)); x.lineTo(u + a + Math.cos(t) * q, v + b + Math.sin(t) * q) } x.stroke() } } })
-
-const BUBBLES = 60
-const FISH = 44
-const WEED = 130
+const water = () => painted(64, 512, (x) => { const g = x.createLinearGradient(0, 0, 0, 512); g.addColorStop(0, '#7aeae8'); g.addColorStop(0.3, '#38b4cc'); g.addColorStop(0.47, '#1f86ac'); g.addColorStop(1, '#1f86ac'); x.fillStyle = g; x.fillRect(0, 0, 64, 512) })
 export default function DeepSea({ game }: { game: Game }) {
-  const m = useMemo(() => { const n = net(); n.wrapS = n.wrapT = THREE.RepeatWrapping; n.repeat.set(9, 5); return { floor: floor(), water: water(), net: n, fish: mergeGeometries([new THREE.SphereGeometry(0.2, 9, 7).scale(0.42, 0.8, 1.35), new THREE.ConeGeometry(0.17, 0.24, 4).rotateX(PI / 2).scale(0.3, 1, 1).translate(0, 0, -0.34)]), bell: new THREE.SphereGeometry(0.42, 14, 8, 0, PI * 2, 0, PI / 1.8), legs: new THREE.ConeGeometry(0.26, 0.8, 6, 1, true).rotateX(PI).translate(0, -0.36, 0), weed: weeds(), o: new THREE.Object3D(), c: new THREE.Color() } }, [])
-  const [bubbles, fish, bells, legs] = [useRef<THREE.InstancedMesh>(null), useRef<THREE.InstancedMesh>(null), useRef<THREE.InstancedMesh>(null), useRef<THREE.InstancedMesh>(null)]
-  const sway = useMemo(() => ({ value: 0 }), [])
+  const m = useMemo(() => ({ water: water(), bell: new THREE.SphereGeometry(0.42, 12, 6, 0, PI * 2, 0, PI / 1.8), legs: new THREE.ConeGeometry(0.26, 0.8, 6, 1, true).rotateX(PI).translate(0, -0.36, 0), o: new THREE.Object3D(), c: new THREE.Color() }), [])
+  const tide = useMemo<Tide>(() => ({ uT: { value: 0 }, uNet: { value: net() } }), [])
+  const [bells, legs, depths] = [useRef<THREE.InstancedMesh>(null), useRef<THREE.InstancedMesh>(null), useRef<THREE.Group>(null)]
   useFrame(({ clock }) => {
     const t = clock.elapsedTime
     const { o: q, c } = m
-    sway.value = t
-    m.net.offset.set(t * 0.012, Math.sin(t * 0.2) * 0.06)
-    if (bubbles.current) {
-      for (let i = 0; i < BUBBLES; i++) {
-        // a third of them come out of the smoker, the rest from anywhere
-        const u = (t * (0.07 + rnd(i) * 0.06) + rnd(i + 0.5)) % 1
-        const [x, z] = i % 3 ? [-41 + rnd(i + 0.1) * 82, -17 + rnd(i + 0.2) * 34] : [1 + (rnd(i + 0.1) - 0.5) * 0.8, -16.4 + (rnd(i + 0.2) - 0.5) * 0.8]
-        q.position.set(x + Math.sin(t * 1.6 + i) * 0.25, (i % 3 ? 0 : 3.2) + u * 10, z)
-        q.rotation.set(0, 0, 0)
-        q.scale.setScalar((0.05 + rnd(i + 0.7) * 0.13) * Math.min(1, u * 8) * Math.min(1, (1 - u) * 8))
-        q.updateMatrix()
-        bubbles.current.setMatrixAt(i, q.matrix)
-      }
-      bubbles.current.instanceMatrix.needsUpdate = true
-    }
-    if (fish.current) {
-      for (let i = 0; i < FISH; i++) {
-        const school = i % 4
-        const a = t * (0.1 + school * 0.03) * (school % 2 ? 1 : -1) + school * 1.7 + (i >> 2) * 0.05
-        const [rx, rz] = [30 - school * 4 + (rnd(i) - 0.5) * 3, 13 - school + (rnd(i + 0.3) - 0.5) * 3]
-        q.position.set(Math.cos(a) * rx, 4.2 + school * 0.8 + Math.sin(t * 0.8 + i) * 0.4 + rnd(i + 0.8), Math.sin(a) * rz)
-        q.rotation.set(0, Math.atan2(-Math.sin(a) * rx, Math.cos(a) * rz) + (school % 2 ? 0 : PI) + Math.sin(t * 9 + i) * 0.16, 0)
-        q.scale.setScalar(0.8 + rnd(i + 0.6) * 0.8)
-        q.updateMatrix()
-        fish.current.setMatrixAt(i, q.matrix)
-      }
-      fish.current.instanceMatrix.needsUpdate = true
-    }
-    if (bells.current && legs.current) {
-      game.sea.jellies.forEach((j, i) => {
-        const beat = Math.sin(t * 3 + i * 1.9) * 0.12
-        const k = j.gone > 0.5 ? 0.0001 : 1 - j.gone * 2
-        q.position.set(j.x, j.y, j.z)
-        q.rotation.set(Math.sin(t + i) * 0.16, i, Math.cos(t * 0.8 + i) * 0.16)
-        q.scale.set((1 + beat) * k, (1 - beat) * k, (1 + beat) * k)
-        q.updateMatrix()
-        bells.current!.setMatrixAt(i, q.matrix)
-        legs.current!.setMatrixAt(i, q.matrix)
-        // one that crackles is yellow, and flickers
-        if (j.hot) c.setRGB(2.6, 2.2, 0.5).multiplyScalar(0.8 + Math.abs(Math.sin(t * 21 + i)) * 0.8)
-        else c.setRGB(1.5, 0.5, 1.1)
-        bells.current!.setColorAt(i, c)
-        legs.current!.setColorAt(i, c)
-      })
-      for (const x of [bells.current, legs.current]) { x.instanceMatrix.needsUpdate = true; if (x.instanceColor) x.instanceColor.needsUpdate = true }
-    }
+    tide.uT.value = t
+    if (!bells.current || !legs.current || !depths.current?.visible) return
+    game.sea.jellies.forEach((j, i) => {
+      const beat = Math.sin(t * 3 + i * 1.9) * 0.12
+      const k = j.gone > 0.5 ? 0.0001 : 1 - j.gone * 2
+      q.position.set(j.x, j.y, j.z)
+      q.rotation.set(Math.sin(t + i) * 0.16, i, Math.cos(t * 0.8 + i) * 0.16)
+      q.scale.set((1 + beat) * k, (1 - beat) * k, (1 + beat) * k)
+      q.updateMatrix()
+      bells.current!.setMatrixAt(i, q.matrix)
+      legs.current!.setMatrixAt(i, q.matrix)
+      // one that crackles is yellow, and flickers
+      if (j.hot) c.setRGB(2.6, 2.2, 0.5).multiplyScalar(0.8 + Math.abs(Math.sin(t * 21 + i)) * 0.8)
+      else c.setRGB(1.5, 0.5, 1.1)
+      bells.current!.setColorAt(i, c)
+      legs.current!.setColorAt(i, c)
+    })
+    for (const x of [bells.current, legs.current]) { x.instanceMatrix.needsUpdate = true; if (x.instanceColor) x.instanceColor.needsUpdate = true }
   })
   return (
     <>
-      <color attach="background" args={['#2a96bc']} />
-      <fog attach="fog" args={['#2f9cc0', 22, 74]} />
-      <mesh><sphereGeometry args={[76, 28, 16]} /><meshBasicMaterial map={m.water} side={THREE.BackSide} depthWrite={false} toneMapped={false} fog={false} /></mesh>
-      <mesh rotation={flat} receiveShadow><planeGeometry args={[84, 43]} /><meshStandardMaterial map={m.floor} roughness={1} /></mesh>
-      <mesh rotation={flat} position={[0, -0.06, 0]}><planeGeometry args={[200, 160]} /><meshStandardMaterial color="#8ab0a4" roughness={1} /></mesh>
-      <mesh rotation={flat} position={[0, 0.03, 0]}><planeGeometry args={[84, 43]} /><meshBasicMaterial map={m.net} color={[0.2, 0.27, 0.25]} transparent blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} /></mesh>
-      <Solid rough={0.7} build={town} /><Solid rough={0.7} build={lake} /><Solid rough={0.85} build={garden} />
-      <Weeds geometry={m.weed} clock={sway} />
-      {/* a dome of air, with a view */}
-      <mesh position={[8, 0, 11]}><sphereGeometry args={[4, 30, 14, 0, PI * 2, 0, PI / 2]} /><meshStandardMaterial color="#d8f8ff" transparent opacity={0.17} roughness={0.08} metalness={0.1} depthWrite={false} envMapIntensity={2} /></mesh>
-      <mesh position={[7.4, 1.62, 10.4]}><sphereGeometry args={[0.44, 20, 14]} /><meshStandardMaterial color="#d8f8ff" transparent opacity={0.25} roughness={0.05} depthWrite={false} envMapIntensity={2.4} /></mesh>
-      {/* flowers instead of clouds, over the town only */}
-      {[[8, 11.5, -36, 3], [22, 14, -40, 3.6], [36, 11, -36, 2.6], [30, 17, -44, 3], [48, 15, -30, 3.2]].map(([x, y, z, s], i) => <mesh key={i} position={[x, y, z]} rotation={[0, 0, i]} scale={s}><shapeGeometry args={[flower(i)]} /><meshBasicMaterial color={['#8af0d0', '#6ad8e8', '#a8f0b8'][i % 3]} transparent opacity={0.42} fog={false} depthWrite={false} /></mesh>)}
-      {/* light coming down */}
-      {[-30, -17, -3, 13, 29].map((x, i) => <Spin key={x} f={(g, t) => { g.position.set(x + Math.sin(t * 0.2 + i) * 1.5, 8, -9 + (i % 2) * 9); g.rotation.z = 0.24 + Math.sin(t * 0.17 + i) * 0.04 }}><mesh><cylinderGeometry args={[0.9, 3, 18, 12, 1, true]} /><meshBasicMaterial color="#d8fff0" transparent opacity={0.055} side={THREE.DoubleSide} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} fog={false} /></mesh></Spin>)}
-      <instancedMesh ref={bubbles} args={[undefined, undefined, BUBBLES]} frustumCulled={false}><sphereGeometry args={[1, 10, 8]} /><meshStandardMaterial color="#e8ffff" transparent opacity={0.42} roughness={0.08} envMapIntensity={2} depthWrite={false} /></instancedMesh>
-      <instancedMesh ref={fish} args={[m.fish, undefined, FISH]} frustumCulled={false}><meshStandardMaterial color="#ffc85a" roughness={0.5} /></instancedMesh>
-      <instancedMesh ref={bells} args={[m.bell, undefined, JELLIES]} frustumCulled={false}><meshBasicMaterial transparent opacity={0.75} side={THREE.DoubleSide} toneMapped={false} /></instancedMesh>
-      <instancedMesh ref={legs} args={[m.legs, undefined, JELLIES]} frustumCulled={false}><meshBasicMaterial transparent opacity={0.4} side={THREE.DoubleSide} depthWrite={false} toneMapped={false} /></instancedMesh>
-      {SCALES.map((s, i) => <Scale key={s.id} game={game} i={i} />)}
-      <Gate game={game} />
-      <Dragon game={game} />
-      {FISHES.map((f) => <One key={f.id} who={f} game={game} move={DOES[f.id][1]}><Soft build={DOES[f.id][0]} /></One>)}
-      <Chatter game={game} cast={FISHES} />
+      <color attach="background" args={['#1f86ac']} />
+      <fog attach="fog" args={['#1f86ac', 13, 58]} />
+      <SeaTop game={game} tide={tide} depths={depths} />
+      {/* all of this is out of sight, and not drawn, once your head is above water */}
+      <group ref={depths}>
+        <mesh renderOrder={-2}><sphereGeometry args={[90, 24, 14]} /><meshBasicMaterial map={m.water} side={THREE.BackSide} depthWrite={false} toneMapped={false} fog={false} /></mesh>
+        <Reef tide={tide} />
+        <Solid rough={0.7} build={town} /><Solid rough={0.7} build={lake} />
+        {/* a dome of air, with a view */}
+        <mesh position={[8, 0, 11]}><sphereGeometry args={[4, 26, 10, 0, PI * 2, 0, PI / 2]} /><meshStandardMaterial color="#d8f8ff" transparent opacity={0.17} roughness={0.08} metalness={0.1} depthWrite={false} envMapIntensity={2} /></mesh>
+        <mesh position={[7.4, 1.62, 10.4]}><sphereGeometry args={[0.44, 16, 11]} /><meshStandardMaterial color="#d8f8ff" transparent opacity={0.25} roughness={0.05} depthWrite={false} envMapIntensity={2.4} /></mesh>
+        {/* flowers instead of clouds, over the town only */}
+        {[[8, 10.5, -31, 2.6], [22, 13, -34, 3.1], [36, 11, -31, 2.4], [30, 14.4, -37, 2.2]].map(([x, y, z, s], i) => <mesh key={i} position={[x, y, z]} rotation={[0, 0, i]} scale={s}><shapeGeometry args={[flower(i)]} /><meshBasicMaterial color={['#8af0d0', '#6ad8e8', '#a8f0b8'][i % 3]} transparent opacity={0.36} fog={false} depthWrite={false} /></mesh>)}
+        <instancedMesh ref={bells} args={[m.bell, undefined, JELLIES]} frustumCulled={false}><meshBasicMaterial transparent opacity={0.75} side={THREE.DoubleSide} toneMapped={false} /></instancedMesh>
+        <instancedMesh ref={legs} args={[m.legs, undefined, JELLIES]} frustumCulled={false}><meshBasicMaterial transparent opacity={0.4} side={THREE.DoubleSide} depthWrite={false} toneMapped={false} /></instancedMesh>
+        {SCALES.map((s, i) => <Scale key={s.id} game={game} i={i} />)}
+        <Gate game={game} />
+        <Dragon game={game} />
+        {FISHES.map((f) => <One key={f.id} who={f} game={game} move={DOES[f.id][1]}><Soft build={DOES[f.id][0]} /></One>)}
+        <Chatter game={game} cast={FISHES} />
+      </group>
     </>
   )
 }
 const flower = (k: number) => { const s = new THREE.Shape(); for (let i = 0; i <= 60; i++) { const a = (i / 60) * PI * 2; const r = 0.62 + 0.38 * Math.abs(Math.cos(a * (2.5 + (k % 2) * 0.5))); s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r) } return s }
-/** ribbons that lean with the current; all in one draw */
-function Weeds({ geometry, clock }: { geometry: THREE.BufferGeometry; clock: { value: number } }) {
-  const set = (mesh: THREE.InstancedMesh | null) => {
-    if (!mesh) return
-    const [q, c] = [new THREE.Object3D(), new THREE.Color()]
-    for (let i = 0; i < WEED; i++) {
-      // a forest on the left, a fringe along the back
-      const wood = i < 62
-      const [x, z] = wood ? [-38 + rnd(i) * 5, 5.5 + rnd(i + 0.4) * 7] : [-41 + rnd(i) * 82, i % 2 ? -18.2 - rnd(i + 0.4) * 1.5 : 18 + rnd(i + 0.4) * 1.6]
-      q.position.set(x, 0, z)
-      q.rotation.set(0, rnd(i + 0.8) * PI, 0)
-      q.scale.set(1, wood ? 3 + rnd(i + 0.6) * 3 : 1.2 + rnd(i + 0.6) * 2, 1)
-      q.updateMatrix()
-      mesh.setMatrixAt(i, q.matrix)
-      mesh.setColorAt(i, c.set(['#3a9a5a', '#5ab84a', '#2f8a6a', '#8ac04a'][i % 4]))
-    }
-    mesh.instanceMatrix.needsUpdate = true
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
-  }
-  return (
-    <instancedMesh ref={set} args={[geometry, undefined, WEED]} frustumCulled={false}>
-      <meshStandardMaterial side={THREE.DoubleSide} roughness={0.8} onBeforeCompile={(s) => {
-        s.uniforms.uT = clock
-        s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat w = instanceMatrix[3][0] * 0.7 + instanceMatrix[3][2];\ntransformed.x += (sin(uT * 1.4 + w + position.y * 3.0) * 0.55) * position.y;\ntransformed.z += (cos(uT * 1.1 + w) * 0.4) * position.y;')
-      }} />
-    </instancedMesh>
-  )
-}
 function Scale({ game, i }: { game: Game; i: number }) {
   const s = SCALES[i]
   const c = useMemo(() => new THREE.Color(s.color).multiplyScalar(2.2).toArray() as V3, [s])

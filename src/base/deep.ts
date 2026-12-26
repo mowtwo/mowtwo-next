@@ -6,8 +6,18 @@ import type { AreaRules, Block, Spot } from './game.ts'
  * carp with a gate you have to jump, and a town built out of fruit and things that fell off boats.
  */
 export const HALF: [number, number] = [42, 20]
-/** how high you can swim */
-export const TOP = 6.4
+/** where the water ends, and how high your feet are when you float in it */
+export const SURFACE = 17
+export const FLOAT = SURFACE - 1.05
+/** an island, or so everybody thinks: the back of something very large and very asleep */
+export const ISLE = { x: -4, z: 2, r: 6.4 }
+/** bubbles that carry you all the way up */
+export const LIFT = { x: 0.6, z: -9.8, r: 1.5 }
+const out = (x: number, z: number) => Math.hypot(x - ISLE.x, z - ISLE.z)
+/** the ground of the island and its beach; nothing where it is open water */
+export const shore = (x: number, z: number) => { const d = out(x, z); return d < ISLE.r ? SURFACE + 0.25 + 0.75 * (1 - (d / ISLE.r) ** 2) : d < ISLE.r + 1.4 ? SURFACE + 0.25 - ((d - ISLE.r) / 1.4) * 1.3 : -Infinity }
+/** the belly of it, as far as your feet are concerned */
+const roof = (x: number, z: number) => { const k = out(x, z) / (ISLE.r + 0.5); return k < 1 ? SURFACE - 2 - 3 * Math.sqrt(1 - k * k) : Infinity }
 export const GATE = { x: -22, z: -13, w: 2.7, low: 1.2, high: 5.4 }
 /** five scales, one to each element; `y` is where your middle has to be */
 export const SCALES = [
@@ -18,7 +28,7 @@ export const MEADOW = { x: 25, z: 9.5, r: 8.4 }
 export const JELLIES = 12
 export const NEED = 10
 export type Jelly = { x: number; y: number; z: number; /** seconds until it is back */ gone: number; hot: boolean }
-export type DeepNews = 'scale' | 'all' | 'shut' | 'gate' | 'jelly' | 'jar' | 'sting' | 'stroke'
+export type DeepNews = 'scale' | 'all' | 'shut' | 'gate' | 'jelly' | 'jar' | 'sting' | 'stroke' | 'out' | 'dive' | 'lift'
 const rnd = (i: number) => { const v = Math.sin(i * 91.7 + 47.3) * 24634.63; return v - Math.floor(v) }
 export class Deep {
   y = 0
@@ -31,6 +41,17 @@ export class Deep {
   /** a sting: you cannot swim for a moment */
   numb = 0
   jellies: Jelly[] = Array.from({ length: JELLIES }, () => ({ x: 0, y: 0, z: 0, gone: 0, hot: false }))
+  /** at the top: floating, or on the island */
+  out = false
+  stands = false
+  /** what is under your feet down here: sand, or somebody's roof */
+  floor = 0
+  /** seconds left of a dive */
+  private diving = 0
+  private held = false
+  private lifted = false
+  private hop = 0
+  private up = 0
   private side = 0
   private told = -99
   constructor() { this.drift() }
@@ -44,17 +65,59 @@ export class Deep {
       j.hot = (this.t + i * 1.7) % 6 > 4.4
     })
   }
+  /** up here the key does the opposite: it takes you down */
+  private float(dt: number, x: number, z: number, press: boolean, news: DeepNews[]) {
+    const land = shore(x, z)
+    this.stands = land > FLOAT
+    if (this.stands) {
+      if (press && !this.hop) this.up = 4.6
+      this.up -= dt * 13
+      this.hop = Math.max(0, this.hop + this.up * dt)
+      if (!this.hop) this.up = 0
+      const base = this.y - this.last
+      this.y = base + (land - base) * Math.min(1, dt * 12) + this.hop
+      this.last = this.hop
+      return
+    }
+    this.hop = this.up = this.last = 0
+    this.y += (FLOAT + Math.sin(this.t * 1.7) * 0.07 - this.y) * Math.min(1, dt * 5)
+    if (press) { this.out = false; this.diving = 0.9; this.vy = -4; news.push('dive') }
+  }
+  private last = 0
+  /** is somebody's wall in the way at this height? */
+  clear(x: number, z: number, pad: number) {
+    if (this.out) return !this.stands || GROVE.every((b) => Math.hypot(x - b.x, z - b.z) > b.r + pad)
+    return HARD.every((b) => this.y >= b.h - 0.35 || !hits(b, x, z, pad))
+  }
+  get swims() { return this.out ? !this.stands : this.y > this.floor + 0.25 }
+  /** put straight on the island */
+  land(x: number, z: number) { this.out = this.stands = true; this.y = shore(x, z) }
   /** x and z are the game's business; this is up and down, and whatever you swim into */
   step(dt: number, x: number, z: number, kick: boolean): DeepNews[] {
     const news: DeepNews[] = []
     this.t += dt
     this.jumped += dt
     this.numb = Math.max(0, this.numb - dt)
-    const on = kick && !this.numb
-    if (on && this.vy < 0.4 && this.y < TOP - 0.5) news.push('stroke')
-    this.vy += ((on ? 3.6 : -1.5) - this.vy) * Math.min(1, dt * (on ? 5 : 1.8))
-    this.y = Math.max(0, Math.min(TOP, this.y + this.vy * dt))
-    if (this.y === 0 || this.y === TOP) this.vy = 0
+    this.diving = Math.max(0, this.diving - dt)
+    const press = kick && !this.held
+    this.held = kick
+    if (this.out) this.float(dt, x, z, press, news)
+    else {
+      const on = kick && !this.numb && !this.diving
+      const lift = !this.diving && Math.hypot(x - LIFT.x, z - LIFT.z) < LIFT.r
+      if (lift && !this.lifted) news.push('lift')
+      this.lifted = lift
+      if (on && !lift && this.vy < 0.4) news.push('stroke')
+      // the further down, the slower you sink: from the top it would take for ever
+      const want = lift ? 7.5 : on ? 4 : this.diving ? -5 : -1.5 - Math.max(0, Math.min(1, (this.y - 6) / 6)) * 1.6
+      this.vy += (want - this.vy) * Math.min(1, dt * (on || lift || this.diving ? 5 : 1.8))
+      this.floor = under(x, z, this.y)
+      this.y = Math.max(this.floor, this.y + this.vy * dt)
+      const cap = roof(x, z)
+      // near the top you crawl ashore; further down there is a belly in the way
+      if (this.diving) { /* on the way down */ } else if (this.y >= FLOAT - 0.1 || (cap < Infinity && this.y > SURFACE - 2.4)) { this.out = true; this.vy = 0; news.push('out') } else if (this.y > cap) { this.y = Math.max(cap, this.y - dt * 9); this.vy = Math.min(0, this.vy) }
+      if (this.y === this.floor) this.vy = 0
+    }
     const mid = this.y + 0.9
     for (const s of SCALES) if (!this.have.has(s.id) && Math.hypot(x - s.x, z - s.z) < 1.3 && Math.abs(mid - s.y) < 1.4) { this.have.add(s.id); news.push(this.have.size === SCALES.length ? 'all' : 'scale') }
     const side = Math.sign(z - GATE.z)
@@ -90,15 +153,32 @@ export const FISHES: Folk[] = [
   { id: 'speck', x: 36.6, z: 2.6, yaw: -0.7, r: 0.3, h: 1.1, name: l('一心偷配方的绿色小不点', 'The green speck after the recipe'), sound: 'mark', lines: [l('你踩到我了！', 'You are STANDING on me!'), l('第 14837 次计划，一定成功！', 'Plan number 14,837. This is the one!'), l('我上过大学的！', 'I went to COLLEGE!')] },
   { id: 'squirrel', x: 7.4, z: 10.4, yaw: 0.2, r: 0.45, h: 2.4, name: l('戴着氧气罩的松鼠', 'The squirrel in the air helmet'), sound: 'slap', lines: [l('嘿呀！你不戴头盔就下来了？', 'HIYAH! You came down here without a helmet?'), l('我在海底种了一棵树，就为了能爬', 'I grew a tree at the bottom of the sea, so as to have one to climb'), l('在德州，我们管这叫小水坑', 'Back in Texas we call this a puddle')] },
 ]
-const blocks: Block[] = [
-  ...FISHES.map((f) => ({ x: f.x, z: f.z, r: f.r })),
+type Solid = Block & { h: number }
+/** coral heads: what you can bump into, and stand on */
+export const CORAL = ([[-6, -8, 0], [-15.5, -14.6, 1], [-9, 11.4, 2], [-24, 11.5, 3], [-32.6, 13, 4], [3.2, 2.6, 5], [16, 14.8, 0], [38, 14, 1], [4.8, -11.2, 3], [-17, 10.6, 5], [-26.6, -14.6, 4], [-40, 2.4, 2], [13.6, 7.6, 4], [32.8, 16.6, 2], [21.6, -15.8, 5], [-33.4, -11.4, 0], [39.6, -2.6, 3], [-3.4, -2.6, 1]] as const).map(([x, z, kind]) => ({ x, z, kind, r: 0.9, h: 2.1 }))
+export const WRECK = { x: -8.6, z: -14.6, w: 9.6, d: 4.2 }
+export const CLAM = { x: -13.6, z: 7 }
+export const BED = { x: 4.6, z: -5.4 }
+const HARD: Solid[] = [
+  ...FISHES.map((f) => ({ x: f.x, z: f.z, r: f.r, h: f.h })),
   // the pillars of the gate, the shell stage, the smoker, the den
-  { x: GATE.x - 3.5, z: GATE.z, r: 0.75 }, { x: GATE.x + 3.5, z: GATE.z, r: 0.75 }, { x: 1, z: -16.4, r: 2.2 }, { x: -39.6, z: -16, r: 2.6 }, { x: -28.4, z: -3.2, r: 2 },
-  { x: 10, z: -11.5, r: 2.9 }, { x: 18, z: -11.5, r: 2.4 }, { x: 25.6, z: -11.5, r: 2.7 }, { x: 34.4, z: -10.8, w: 9.4, d: 6.4 }, { x: 38.6, z: 4.4, r: 1.9 }, { x: 9.6, z: 12, r: 0.5 },
-  ...[[-6, -9], [-12, -14], [-9, 11], [-24, 11.5], [-33, 13], [4.4, 3.4], [16, 14.6], [38, 14], [-3.6, -12.4]].map(([x, z]) => ({ x, z, r: 0.9 })),
+  { x: GATE.x - 3.5, z: GATE.z, r: 0.75, h: 6.2 }, { x: GATE.x + 3.5, z: GATE.z, r: 0.75, h: 6.2 }, { x: 1, z: -16.4, r: 2.2, h: 3.3 }, { x: -39.6, z: -16, r: 2.6, h: 5 }, { x: -28.4, z: -3.2, r: 2, h: 3.4 },
+  { x: 10, z: -11.5, r: 2.9, h: 4.9 }, { x: 18, z: -11.5, r: 2.4, h: 5.7 }, { x: 25.6, z: -11.5, r: 2.7, h: 2.9 }, { x: 34.4, z: -10.8, w: 9.4, d: 6.4, h: 4.2 }, { x: 38.6, z: 4.4, r: 1.9, h: 3.1 }, { x: 9.6, z: 12, r: 0.5, h: 3 },
+  { ...WRECK, h: 2.7 }, { ...CLAM, r: 1.1, h: 1 }, { ...BED, r: 0.9, h: 0.9 }, ...CORAL,
 ]
-export const CORAL = blocks.slice(-9) as { x: number; z: number; r: number }[]
+const hits = (b: Block, x: number, z: number, pad: number) => ('r' in b ? Math.hypot(x - b.x, z - b.z) < b.r + pad : Math.abs(x - b.x) < b.w / 2 + pad && Math.abs(z - b.z) < b.d / 2 + pad)
+const under = (x: number, z: number, y: number) => HARD.reduce((top, b) => (b.h > top && y >= b.h - 0.35 && hits(b, x, z, 0.1) ? b.h : top), 0)
+const blocks: Block[] = HARD
+/** what stands on the island */
+export const GROVE = [{ x: -5.2, z: -0.6, r: 0.4 }, { x: -8, z: 1, r: 0.55 }, { x: -1.4, z: -1, r: 0.75 }, { x: -4.2, z: 4.4, r: 0.6 }]
+/** people of the surface; they know nothing about anybody below */
+export const LOCALS: Folk[] = [
+  { id: 'ball', x: -8, z: 1, yaw: 0.9, r: 0.4, h: SURFACE + 2.1, name: l('岛上最好的听众', 'The best listener on the island'), sound: 'pop', lines: [l('（它是一只画了脸的排球）', '(it is a volleyball with a face on it)'), l('（你说了一个小时，它一次都没有打断你）', '(you talk for an hour. It never once interrupts)'), l('（临走的时候你觉得，它好像有点舍不得）', '(as you leave you could swear it minds)')] },
+  { id: 'oldman', x: 5.6, z: 0.6, yaw: -1.35, r: 0.8, h: SURFACE + 1.9, name: l('船上的老人', 'The old man in the boat'), sound: 'splash', lines: [l('八十四天没钓到鱼。第八十五天，钓到了一条比船还大的。', 'Eighty-four days without a fish. On the eighty-fifth, one bigger than the boat'), l('（船边绑着一副很长很长的鱼骨头）', '(a very, very long skeleton is tied alongside)'), l('鲨鱼把肉吃了，故事归我。', 'The sharks had the meat. I kept the story')] },
+  { id: 'sleeper', x: ISLE.x, z: ISLE.z + 8.9, yaw: 0, r: 1.2, h: SURFACE + 2.6, name: l('驮着岛的大海龟', 'The turtle under the island'), sound: 'shake', lines: [l('（一只眼睛慢慢睁开，看了你一会儿）', '(one eye opens, slowly, and considers you)'), l('岛？什么岛？我只是背有点痒。', 'Island? What island? My back itches, that is all'), l('再睡五十年就起来。', 'Fifty more years. Then I will get up')] },
+]
 const say = (id: string, x: number, z: number, r: number, h: number, at: Spot['at'], name: Spot['name'], ...lines: Spot['name'][]): Spot => ({ id, x, z, r, h, name, at, act: { say: lines } })
+const above = (s: Spot, x: number, z: number, box = s.at!): Spot => ({ ...s, x, z, y: SURFACE, at: { ...box, y: SURFACE - 0.6 } })
 export const deep: AreaRules = {
   id: 'deep', name: l('两条街合租的海底', 'The sea floor two cartoons share'), half: HALF, spawn: [0, 8.5, Math.PI], blocks, deep: true,
   over: (x, y, z) => z < -8 && x > 7 && x < 40 && y < 5,
@@ -111,5 +191,12 @@ export const deep: AreaRules = {
     say('bucket', 35.8, 5.4, 0.6, 2.8, { x: 38.6, z: 4.4, w: 3.4, d: 3.4, h: 3.4 }, l('从来没有客人的铁桶餐厅', 'The bucket restaurant with no customers'), l('你推开门，灯全亮了，音乐响了，电脑老婆说：真的有人来了？', 'You push the door. The lights come on, music plays, and his wife, the computer, says: a customer? A real one?'), l('菜单只有一样：浮游生物汉堡。你看了看老板。', 'One thing on the menu: planktonburger. You look at the owner.'), l('你说你去上个厕所。', 'You say you are just going to the bathroom.')),
     say('bus', 20.6, 1.4, 0.6, 2.6, { x: 20.6, z: 0.6, w: 0.4, d: 0.4, h: 2.4 }, l('公交站牌', 'The bus stop'), l('下一班：你转身去买零食的时候。', 'Next bus: the moment you turn round to buy a snack.')),
     say('stage', -27, 0.8, 0.5, 1.4, { x: -28.4, z: -3.2, w: 3.4, d: 1.6, h: 3 }, l('贝壳舞台', 'The shell stage'), l('今晚演出：小水母。昨晚演出：小水母。', 'Tonight: the jellyfish. Last night: the jellyfish.'), l('观众席坐满了扇贝，一直在鼓掌，因为它们只会这个。', 'The house is full of scallops. They clap all evening. It is the only thing they can do.')),
+    say('wreck', -8.6, -11.8, 0.8, 4, { x: WRECK.x, z: WRECK.z, w: 4.6, d: 2, h: 4.4 }, l('一艘没靠岸的船', 'A ship that never made port'), l('船头的木牌还在：「永不沉没号」。', 'The name board is still there: UNSINKABLE.'), l('船长室的桌上有一张藏宝图，叉就画在你现在站的地方。', 'On the captain’s table lies a treasure map. The cross is where you are standing.'), l('宝箱里是一张欠条。', 'In the chest there is an I.O.U.')),
+    say('clam', -12.4, 7.9, 0.5, 1.9, { ...CLAM, w: 1.1, d: 0.9, h: 1.6 }, l('含着珍珠的大贝壳', 'The clam with the pearl'), l('你伸手去拿珍珠，它合上了。', 'You reach for the pearl. It shuts.'), l('你把手缩回来，它又张开了，好像在笑。', 'You take your hand back. It opens again. It seems to be laughing.')),
+    say('anemone', 4.6, -4, 0.5, 1.9, { ...BED, w: 0.9, d: 0.9, h: 1.4 }, l('海葵里的橙白条小鱼', 'The striped little fish in the anemone'), l('「我第一天上学就走丢了。后来半个太平洋都在找我。」', '“I got lost on my first day of school. Then half the Pacific was looking for me.”'), l('「你见过一条蓝色的鱼吗？她刚才还在。她可能忘了。」', '“Have you seen a blue fish? She was here just now. She may have forgotten.”')),
+    ...spotsOf(LOCALS).map((s) => { const [x, z] = { ball: [-6.9, 1.6], oldman: [2, 1], sleeper: [ISLE.x, ISLE.z + 5.7] }[s.id]!; return above(s, x, z) }),
+    above(say('bottle', 0, 0, 0.5, SURFACE + 1.3, { x: -8.4, z: 5, w: 0.4, d: 0.4, h: SURFACE + 1 }, l('漂流瓶', 'A message in a bottle'), l('瓶子里有一张纸：「如果你看到这张纸，说明瓶子漂到了。」', 'There is a note: “If you are reading this, the bottle got there.”'), l('背面还有一行字：「我在隔壁那座岛。」隔壁没有岛。', 'On the back: “I am on the next island.” There is no next island.')), -7.9, 4.6),
+    above(say('lounge', 0, 0, 0.5, SURFACE + 2.6, { x: -1.4, z: -1, w: 0.8, d: 0.8, h: SURFACE + 2.2 }, l('没人躺的躺椅', 'A deck chair with nobody in it'), l('椅背上贴着：「已占」。贴纸比椅子还旧。', 'A label says TAKEN. The label is older than the chair.'), l('你还是躺了一会儿。今天不用做什么。', 'You lie down anyway. There is nothing you have to do today.')), -1.9, 0.3),
+    above(say('duck', 0, 0, 0.7, SURFACE + 3.4, { x: -13.4, z: -2.6, w: 1.5, d: 1.5, h: SURFACE + 3 }, l('走丢的大黄鸭', 'The very large yellow duck'), l('它从一个浴缸出发，已经漂过了三个大洋。', 'It set out from a bathtub and has crossed three oceans.'), l('嘎。（回声很大）', 'Quack. (it echoes)')), -9.6, 0),
   ],
 }

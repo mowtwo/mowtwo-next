@@ -35,7 +35,7 @@ export type Act = { map: true } | { hero: HeroId } | { say: L[]; then?: AreaId }
 /** something to use; `h` is how high its marker floats */
 export type Spot = { id: string; x: number; z: number; r: number; h: number; name: L; act: Act; at?: Box; see?: Close; /** no marker: you have to come across it */ quiet?: boolean; /** how high up it is, where you can only go sideways */ y?: number }
 /** the thing itself, as a box to click on and to look at: middle, half size, height */
-export type Box = { x: number; z: number; w: number; d: number; h: number }
+export type Box = { x: number; z: number; w: number; d: number; h: number; /** where it starts, if not on the ground */ y?: number }
 /** a close look: from where, at what; or, for something flat, how much of it has to fit */
 export type Close = { look: V3; eye?: V3; fit?: { w: number; h: number; from: V3 }; /** you are what is being looked at */ you?: boolean }
 type V3 = [number, number, number]
@@ -102,8 +102,10 @@ export function closeOf(area: AreaRules, s: Spot): Close | null {
   const [tx, tz] = [Math.max(b.x - b.w * 0.6, Math.min(b.x + b.w * 0.6, s.x)), Math.max(b.z - b.d * 0.6, Math.min(b.z + b.d * 0.6, s.z))]
   const [dx, dz] = [s.x - tx, s.z - tz]
   const l = Math.hypot(dx, dz) || 1
-  const far = Math.max(l + 0.35, 1.5 + b.h * 0.35)
-  return { look: [tx, b.h * 0.52, tz], eye: [tx + (dx / l) * far, Math.max(1.25, b.h * 0.72), tz + (dz / l) * far] }
+  const y = b.y ?? 0
+  const tall = b.h - y
+  const back = Math.max(l + 0.35, 1.5 + tall * 0.35)
+  return { look: [tx, y + tall * 0.52, tz], eye: [tx + (dx / l) * back, y + Math.max(1.25, tall * 0.72), tz + (dz / l) * back] }
 }
 
 const RADIUS = 0.32
@@ -174,7 +176,7 @@ export class Game {
   get going() {
     const { drive, side, deep } = this.area
     if (this.pace > 0.05 || this.morph || this.away || this.glide || this.mate.since < 2 || this.act || this.jet > 0 || this.hook || this.still % 7 < 2.4 || this.rod.phase === 'reel' || this.stick.x || this.stick.y || this.leaping) return true
-    return drive ? this.race.mode !== 'free' || Math.abs(this.race.speed) > 0.5 : side ? this.side.fighting : !!deep && (this.sea.y > 0.05 || this.sea.jumped < 14)
+    return drive ? this.race.mode !== 'free' || Math.abs(this.race.speed) > 0.5 : side ? this.side.fighting : !!deep && (this.sea.swims || this.sea.out || this.sea.jumped < 14)
   }
   /** a tap can be over before the next frame: it still counts */
   private tapped = false
@@ -276,6 +278,7 @@ export class Game {
     const yaw = Math.atan2(b.x - x, b.z - z) || Math.PI
     Object.assign(this, { x, z, yaw, fresh: false })
     this.side.y = s.y ?? 0
+    if (this.area.deep && s.y) this.sea.land(x, z)
     if (this.area.drive) Object.assign(this.race, { x, z, yaw, vx: 0, vz: 0 })
     this.look.yaw = yaw
   }
@@ -329,6 +332,7 @@ export class Game {
       const i = this.area.islet
       if (!i || (Math.hypot(x - i.x, z - i.z) > i.r - pad && (Math.abs(x - i.bridge.x) > i.bridge.w / 2 - pad || Math.abs(z - i.bridge.z) > i.bridge.d / 2))) return false
     }
+    if (this.area.deep) return this.sea.clear(x, z, pad)
     if (up) return !this.area.nofly?.some((n) => Math.hypot(x - n.x, z - n.z) < n.r) && [...this.tall].every((b) => ('r' in b ? Math.hypot(x - b.x, z - b.z) > b.r + pad : Math.abs(x - b.x) > b.w / 2 + pad || Math.abs(z - b.z) > b.d / 2 + pad))
     if (this.props.some((p) => p.kind === 'block' && Math.abs(x - p.x) < 0.45 + pad && Math.abs(z - p.z) < 0.45 + pad)) return false
     const clear = (b: Block) => ('r' in b ? Math.hypot(x - b.x, z - b.z) > b.r + pad : Math.abs(x - b.x) > b.w / 2 + pad || Math.abs(z - b.z) > b.d / 2 + pad)
@@ -567,7 +571,7 @@ export class Game {
     const hop = this.ride || this.up ? null : hopOf(this.area.hops, this.x, this.z)
     if (hop && hop.n !== this.hopped && v > 0.2) this.onHop(hop.n)
     this.hopped = hop?.n ?? -1
-    if (v > 0.2 && Math.floor(this.stride / Math.PI) !== was && !this.trek.riding && !this.up && !this.car && !hop) this.onFoot()
+    if (v > 0.2 && Math.floor(this.stride / Math.PI) !== was && !this.trek.riding && (this.area.deep ? !this.sea.swims : !this.up) && !this.car && !hop) this.onFoot()
     if (v > 0.01) {
       this.fresh = false
       const speed = SPEED * (this.run && !this.trek.riding ? 1.55 : 1) * (hop ? 0.52 : 1) * (this.trek.riding ? 2 : this.car ? RIDE[this.car].quick : this.ride ? 1.8 : this.form ? (this.shape?.quick ?? 1.35) : 1) * (this.up ? 1.5 : this.swim && !(this.form && this.shape?.swims) ? 0.62 : 1) * (this.rush > 0 ? 1.9 : 1)
@@ -585,7 +589,7 @@ export class Game {
     let near: Spot | null = null
     let nd = Infinity
     for (const s of this.area.spots) {
-      if (this.gone.has(s.id) || this.up) continue
+      if (this.gone.has(s.id) || (this.area.deep ? !!s.y !== this.sea.out || (!s.y && this.sea.y > 2.5) : this.up)) continue
       const d = Math.hypot(this.x - s.x, this.z - s.z) - s.r
       if (d < 0.25 && d < nd) [near, nd] = [s, d]
     }

@@ -1,6 +1,8 @@
 .sea-top { position: absolute; top: calc(134px + env(safe-area-inset-top)); left: calc(24px + env(safe-area-inset-left)); display: flex; align-items: center; gap: 9px; margin: 0; color: #fff; font-size: 15px; text-shadow: 0 1px 6px rgba(0, 20, 40, 0.8); pointer-events: none; }
 .sea-top i { width: 13px; height: 13px; border: 0.5px solid rgba(255, 255, 255, 0.8); transform: rotate(45deg); }
 .sea-top i.got { background: var(--c); border-color: #fff; box-shadow: 0 0 12px var(--c); }
+.sea-top em { margin-left: 6px; font-style: normal; font-size: 14px; }
+.sea-up[data-out] svg { transform: rotate(180deg); }
 .sea-top span { margin-left: 8px; }
 .base .sea-up { position: absolute; right: calc(116px + env(safe-area-inset-right)); bottom: calc(96px + env(safe-area-inset-bottom)); display: grid; place-items: center; width: 72px; height: 72px; color: #fff; background: rgba(8, 30, 50, 0.4); border: 0.5px solid rgba(255, 255, 255, 0.6); border-radius: 50%; touch-action: none; }
 .base .sea-up:active { background: rgba(120, 230, 255, 0.35); }

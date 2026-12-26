@@ -112,7 +112,7 @@ export function frameOf(g: Game, t: number): Frame | null {
     if (s.ground) return null
     return s.vy > 0 ? { arms: [[-2.7, 0.2], [-0.4, 0.5]], legs: [[-0.95, 0], [0.55, 0]] } : { arms: [[-1.2, 1.5 + sin(t * 18) * 0.2], [-1.2, 1.5 - sin(t * 18) * 0.2]], legs: [[-0.5, 0.1], [0.3, 0.1]] }
   }
-  if (g.area.deep ? g.sea.y > 0.25 : g.swim) return swimming(t, min(1, 0.25 + g.pace))
+  if (g.area.deep ? g.sea.swims : g.swim) return swimming(t, min(1, 0.25 + g.pace))
   if (g.up) return null
   const h = hopOf(g.area.hops, g.x, g.z)
   if (h && (g.pace > 0.1 || h.feet === 1)) return hopping(h.n, h.u, h.feet, min(1, g.pace), t)

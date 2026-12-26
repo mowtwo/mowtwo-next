@@ -70,6 +70,7 @@ export function Helper({ game, hero, time, at }: { game: Game; hero: HeroId; tim
         s.want.set(ox + game.x + Math.cos(a) * side + Math.sin(a) * ahead, oy + game.height + up + Math.sin(t * 2.2) * 0.07, oz + game.z - Math.sin(a) * side + Math.cos(a) * ahead)
         // out of the way of the fists
         if (game.area.side && game.side.fighting) s.want.set(game.x - game.side.dir * 2.1, game.height + 2 + Math.sin(t * 2.2) * 0.07, -1.7)
+        if (game.area.deep && game.sea.out && game.sea.swims) s.want.y += 0.6
         if (s.area !== game.area) {
           g.position.copy(s.want)
           s.area = game.area

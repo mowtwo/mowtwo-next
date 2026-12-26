@@ -119,12 +119,40 @@ const LOOKS: Record<HeroId, () => Look> = {
     leg: () => [put(block(0.16, 0.17, 0.18), '#f4f8fc', [0, -0.04, 0]), put(block(0.12, 0.09, 0.06), '#2f7fe0', [0, -0.09, 0.09]), put(block(0.17, 0.09, 0.19), '#2f7fe0', [0, -0.18, 0]), put(hull([[0.09, -0.2, -0.1], [0.11, -0.31, -0.12], [0.12, -0.31, 0.21], [0.08, -0.24, 0.22], [0.07, -0.19, 0.06]]), '#f4f8fc'), put(block(0.26, 0.05, 0.38), '#2f7fe0', [0, -0.335, 0.05])],
   }),
 }
+/** the same robot dressed for deep water: yellow plates, a brass collar, a dome, two bottles and flippers */
+export const DIVING = 9
+const repaint = (list: G[]) => list.map((g) => {
+  const [c, k, to] = [g.attributes.color, new THREE.Color(), new THREE.Color()]
+  const table = ([['#3f9fb0', '#ffc42e'], ['#4fb4c4', '#ffd65a'], ['#2c6f80', '#2b3f6b'], ['#5cc3d2', '#ffe08a'], ['#e07a3a', '#c8893a']] as const).map(([a, b]) => [new THREE.Color(a), b] as const)
+  for (let i = 0; i < c.count; i++) { k.fromBufferAttribute(c, i); const hit = table.find(([a]) => Math.abs(a.r - k.r) + Math.abs(a.g - k.g) + Math.abs(a.b - k.b) < 0.02); if (hit) { to.set(hit[1]); c.setXYZ(i, to.r, to.g, to.b) } }
+  return g
+})
+const diver = (): Look => {
+  const dry = LOOKS.tin()
+  const hose = (s: number): V3[] => [[s * 0.15, 0.62, -0.62], [s * 0.42, 0.8, -0.5], [s * 0.56, 0.6, -0.1], [s * 0.45, 0.24, 0.32], [s * 0.2, 0.1, 0.46]]
+  return {
+    ...dry, glowColor: [1.1, 2.4, 2.6],
+    body: [...repaint(dry.body), put(prism(0.45, 0.45, 0.09), '#2a3040', [0, 0.33, 0]), ...Array.from({ length: 7 }, (_, i) => { const a = (i - 3) * 0.5; return put(block(0.13, 0.13, 0.08, 0.02), i === 3 ? '#e0b040' : '#77808c', [Math.sin(a) * 0.45, 0.33, Math.cos(a) * 0.45], 1, [0, a, 0]) })],
+    head: [
+      ...repaint(dry.head),
+      // the collar, bolted down, and a lamp on a bracket
+      put(new THREE.TorusGeometry(0.455, 0.05, 5, 12).rotateX(Math.PI / 2).toNonIndexed(), '#c8893a', [0, 0.06, 0]), ...Array.from({ length: 8 }, (_, i) => put(prism(0.035, 0.035, 0.04, 6), '#ffe0b0', [Math.cos(i * 0.785 + 0.39) * 0.46, 0.115, Math.sin(i * 0.785 + 0.39) * 0.46])),
+      put(prism(0.09, 0.12, 0.17), '#2a3040', [0, 0.74, 0.3], 1, [Math.PI / 2, 0, 0]),
+      // two bottles, a manifold, and the hoses round to the front
+      ...pair((s) => [put(prism(0.14, 0.14, 0.52), s > 0 ? '#e5503a' : '#f0f4f8', [s * 0.16, 0.34, -0.62]), put(prism(0.05, 0.14, 0.1), s > 0 ? '#c23a2a' : '#c8d2dc', [s * 0.16, 0.65, -0.62]), put(prism(0.045, 0.045, 0.09, 6), '#c8893a', [s * 0.16, 0.73, -0.62]), put(block(0.03, 0.05, 0.3), '#2a3040', [s * 0.16, 0.34, -0.5]), ...hose(s).slice(1).map((q, i) => { const [a, b] = [new THREE.Vector3(...hose(s)[i]), new THREE.Vector3(...q)]; const d = b.clone().sub(a); return put(new THREE.CylinderGeometry(0.032, 0.032, d.length() + 0.03, 6).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())).toNonIndexed(), '#2a3040', a.add(b).multiplyScalar(0.5).toArray() as V3) })]),
+      put(block(0.42, 0.05, 0.06), '#c8893a', [0, 0.73, -0.62]), put(prism(0.09, 0.11, 0.1), '#2a3040', [0, 0.09, 0.47], 1, [Math.PI / 2, 0, 0]),
+    ],
+    glow: [...dry.glow, put(prism(0.075, 0.075, 0.03), '#fff', [0, 0.74, 0.4], 1, [Math.PI / 2, 0, 0])],
+    arm: (s) => repaint(dry.arm(s)),
+    leg: (s) => [...repaint(dry.leg(s)), put(solid([[-0.13, -0.34, 0.1], [0.13, -0.34, 0.1], [-0.13, -0.27, 0.1], [0.13, -0.27, 0.1], [-0.24, -0.35, 0.72], [0.24, -0.35, 0.72], [0, -0.35, 0.78], [0, -0.32, 0.7]]), '#ff7a3a'), ...[-1, 0, 1].map((i) => put(block(0.025, 0.03, 0.46, 0.005), '#d8552a', [i * 0.1, -0.315, 0.45], 1, [0.06, i * 0.17, 0]))],
+  }
+}
 const LEG_Y = 0.36
 const cache = new Map<string, { body: G; head: G; glow: G; arms: G[]; legs: G[]; look: Look }>()
 function parts(id: HeroId | FormId | GuestId | FighterId, mode = 0) {
   let p = cache.get(id + mode)
   if (!p) {
-    const look = id in FORMS ? lookOf(id as FormId, mode) : id in FRIENDS ? FRIENDS[id as GuestId]() : LOOKS[id as HeroId]()
+    const look = id in FORMS ? lookOf(id as FormId, mode) : id in FRIENDS ? FRIENDS[id as GuestId]() : id === 'tin' && mode === DIVING ? diver() : LOOKS[id as HeroId]()
     p = { look, body: mergeGeometries(look.body), head: mergeGeometries(look.head), glow: mergeGeometries(look.glow), arms: ([1, -1] as const).map((s) => mergeGeometries(look.arm(s))), legs: ([1, -1] as const).map((s) => mergeGeometries(look.leg(s))) }
     cache.set(id + mode, p)
   }

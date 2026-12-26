@@ -28,7 +28,7 @@ import { Machine } from './arcade/machine'
 import { air, blow, clockText, mine, WEATHER_NAME, type Weather, WEATHERS } from './air'
 import { type AreaId, type Block, boxOf, CHANGES, type CardId, type Close, closeOf, type FormId, Game, type HeroId, MORPH, type PetId, HEROES, type Prop, type Spot, type View } from './game'
 import { Helper } from './Helper'
-import { Hero, OwnArms, skin } from './Hero'
+import { Hero, OwnArms, skin, DIVING } from './Hero'
 import { drop, GRADES, MOOS } from './arena'
 import { add as gain, build, JUNK, MATS, WISH } from './craft'
 import { type Clash, FOES, prize } from './clash'
@@ -45,7 +45,7 @@ import { GearInUse } from './Ride'
 import { Effects } from './Effects'
 import { StarMap } from './StarMap'
 import { Anywhere, Moves } from './Tools'
-import { type DeepNews, FISHES } from './deep'
+import { type DeepNews, FISHES, SURFACE } from './deep'
 import { type CarId, CAR, CARS, type RaceNews } from './race'
 import type { Sound } from './life'
 import { BOXES, COINS, DEN, type SideNews } from './sideways'
@@ -218,7 +218,7 @@ function Rig({ game, world, landed }: { game: Game; world: RefObject<THREE.Group
       const halfW = wide * d
       const edge = area.sea && !game.swim && !game.up && game.x < 11.5 ? area.disc! + 1.4 : area.half[1]
       const lx = lim((area.sea && !game.swim && !game.up && game.x < 11.5 ? area.disc! + 1.4 : area.half[0]) + 0.6, halfW)
-      v.look.set(ox + THREE.MathUtils.clamp(game.x, -lx, lx), oy + 0.9, oz + THREE.MathUtils.clamp(game.z, -(area.north ?? edge) + 5.4, (area.south ?? edge) - (area.roof ? 5.3 : 4.4)) - (area.disc ? 2.6 : 0))
+      v.look.set(ox + THREE.MathUtils.clamp(game.x, -lx, lx), oy + 0.9 + (area.deep ? game.height : 0), oz + THREE.MathUtils.clamp(game.z, -(area.north ?? edge) + 5.4, (area.south ?? edge) - (area.roof ? 5.3 : 4.4)) - (area.disc ? 2.6 : 0))
       const tilt = area.disc ? 0.5 : 0.6
       v.want.set(v.look.x, v.look.y + d * tilt, v.look.z + d * Math.sqrt(1 - tilt * tilt))
     } else {
@@ -229,6 +229,7 @@ function Rig({ game, world, landed }: { game: Game; world: RefObject<THREE.Group
       if (view === 'first') {
         // a person's own height, and a step you can feel
         v.eye.y += 0.2 + (Math.abs(Math.sin(game.stride)) - 0.5) * 0.045 * game.pace
+        if (area.deep) v.eye.y = game.sea.out ? Math.max(SURFACE + 0.3, v.eye.y) : Math.min(SURFACE - 0.3, v.eye.y)
         fov = (slim ? 80 : 74) + (game.run ? 6 * game.pace : 0)
         v.want.copy(v.eye)
         v.look.copy(v.eye).add(v.aim)
@@ -243,6 +244,8 @@ function Rig({ game, world, landed }: { game: Game; world: RefObject<THREE.Group
         for (let k = 0.7; k < far; k += 0.15) if (within(game, game.x - v.aim.x * k, game.height + HEAD - v.aim.y * k + 0.25, game.z - v.aim.z * k)) { far = Math.max(0.9, k - 0.25); break }
         v.want.copy(v.eye).addScaledVector(v.aim, -far)
         v.want.y = Math.max(oy + 0.3, v.want.y + 0.25)
+        // never half in the water: under it, or over it
+        if (area.deep) v.want.y = game.sea.out ? Math.max(SURFACE + 0.5, v.want.y) : Math.min(SURFACE - 0.6, v.want.y)
         v.look.copy(v.eye).addScaledVector(v.aim, 3)
       }
     }
@@ -284,7 +287,7 @@ function Marks({ game }: { game: Game }) {
       d.position.set(ox + s.x, oy + s.h + Math.sin(t * 2.4 + i) * 0.07, oz + s.z)
       d.rotation.y = t * 1.6
       // near the eye they would fill the view
-      const hid = s.quiet || game.gone.has(s.id)
+      const hid = s.quiet || game.gone.has(s.id) || (game.area.deep && !!s.y !== game.sea.out)
       d.scale.setScalar(hid ? 0.0001 : (near ? (game.labelled ? 0.001 : 1.6) : over ? 1.7 : 1) * THREE.MathUtils.clamp((camera.position.distanceTo(d.position) - 0.6) / 9, 0.001, 1)).multiply(TALL)
       d.updateMatrix()
       m.setMatrixAt(i, d.matrix)
@@ -329,7 +332,7 @@ function Target({ game }: { game: Game }) {
     m.visible = !!end
     if (!end) return
     const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
-    m.position.set(ox + end[0], oy + 0.05 + (game.area.steps?.some((s) => Math.hypot(end[0] - s.x, end[1] - s.z) < s.r) ? 0.19 : 0), oz + end[1])
+    m.position.set(ox + end[0], oy + 0.05 + (game.area.deep ? game.sea.y : 0) + (game.area.steps?.some((s) => Math.hypot(end[0] - s.x, end[1] - s.z) < s.r) ? 0.19 : 0), oz + end[1])
     m.scale.setScalar(1 + Math.sin(clock.elapsedTime * 7) * 0.12)
   })
   return (
@@ -366,11 +369,14 @@ function You({ guest, game, hero, mode, fox, pet, saddle, onMount, grown, capped
     if (d !== down) setDown(d)
   })
   const four = !!worn && !!SHAPES[worn][mode]?.four
+  // one of the wardrobe has a set of clothes for down there
+  const suit = !worn && !guest && hero === 'tin' && game.area.deep ? DIVING : 0
   const inHand = four ? [] : hands.filter((i) => !(i === 'door' && down) && !(i === 'copter' && (up || !!form)))
   return (
     <>
       <Hero
         id={guest ?? hero}
+        mode={suit}
         whirl={up && hands.includes('copter')}
         held={inHand}
         pose={(g, t) => {
@@ -384,7 +390,7 @@ function You({ guest, game, hero, mode, fox, pet, saddle, onMount, grown, capped
         }}
       />
       <GearInUse game={game} />
-      <OwnArms id={worn ?? guest ?? hero} mode={mode} held={inHand} game={game} />
+      <OwnArms id={worn ?? guest ?? hero} mode={worn ? mode : suit} held={inHand} game={game} />
       {worn && (
         <Hero
           id={worn}
@@ -516,7 +522,7 @@ function Hands({ game, onUse, pal, onPal, stick, onTouch, onHover }: HandsProps)
       const [px, py] = [cx - r.left, cy - r.top]
       const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
       ray.setFromCamera(ndc.set((px / s.width) * 2 - 1, 1 - (py / s.height) * 2), cam)
-      plane.constant = -oy
+      plane.constant = -oy - (game.area.deep ? (game.sea.out ? SURFACE + 0.6 : game.sea.y) : 0)
       const ground = ray.ray.intersectPlane(plane, hit)
       let best: Spot | null = null
       let bd = 40
@@ -527,9 +533,9 @@ function Hands({ game, onUse, pal, onPal, stick, onTouch, onHover }: HandsProps)
         return Math.hypot((tmp.x * 0.5 + 0.5) * s.width - px, (0.5 - tmp.y * 0.5) * s.height - py)
       }
       for (const spot of game.area.spots) {
-        if (game.gone.has(spot.id)) continue
+        if (game.gone.has(spot.id) || (game.area.deep && !!spot.y !== game.sea.out)) continue
         const b = boxOf(game.area, spot)
-        box.min.set(ox + b.x - b.w, oy, oz + b.z - b.d)
+        box.min.set(ox + b.x - b.w, oy + (b.y ?? 0), oz + b.z - b.d)
         box.max.set(ox + b.x + b.w, oy + b.h, oz + b.z + b.d)
         const at = ray.ray.intersectBox(box, tmp)
         if (!at) continue
@@ -732,6 +738,7 @@ const GUIDE: Record<AreaId, L[]> = {
   deep: [
     { en: 'Hold space to swim up; let go and you sink. By touch, the button with the wave.', zh: '按住空格往上游，松开就慢慢沉。手机上按带波浪的那个按钮。' },
     { en: 'Five scales light five lamps. Then swim through the Dragon Gate.', zh: '五片龙鳞点亮五盏灯，然后从龙门里游过去。' },
+    { en: 'The column of bubbles carries you all the way up. There is an island up there.', zh: '那股气泡能把你一直托到海面，上面有座岛。' },
     { en: 'Pink jellyfish go in the jar. Yellow ones are having a moment.', zh: '粉色的水母可以抓，发黄光的先别碰。' },
   ],
   road: [
@@ -1909,14 +1916,22 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     const by = r.racers.find((q) => Math.hypot(q.x - r.x, q.z - r.z) < 8 && !q.cool)
     if (by) { r.challenge(by); game.onRace('meet') } else sfx.ding('horn')
   }, [game, act, sfx])
+  const surfaced = useRef(false)
+  const dressed = useRef(false)
+  useEffect(() => {
+    if (area !== 'deep' || hero !== 'tin' || form || guest || dressed.current) return
+    const id = window.setTimeout(() => { dressed.current = true; tell({ life: game.life, big: true, say: { en: 'Diving suit on. Nobody asked, it just happens down here', zh: '潜水套装，自动穿好了。氧气瓶是满的，虽然铁皮不用呼吸' } }) }, 2600)
+    return () => window.clearTimeout(id)
+  }, [area, hero, form, guest, game, tell])
   useEffect(() => {
     game.onDeep = (n) => {
-      const heard: Partial<Record<DeepNews, Sound>> = { stroke: 'splash', scale: 'gold', all: 'win', gate: 'boom', shut: 'miss', jelly: 'pick', jar: 'win', sting: 'clang' }
+      const heard: Partial<Record<DeepNews, Sound>> = { stroke: 'splash', scale: 'gold', all: 'win', gate: 'boom', shut: 'miss', jelly: 'pick', jar: 'win', sting: 'clang', out: 'splash', dive: 'splash', lift: 'rift' }
       if (heard[n]) sfx.ding(heard[n]!)
       const win = (k: string, first: number, again: number) => { const got = game.life.wins[k] ? again : first; return [got, { ...game.life, shells: game.life.shells + got, wins: { ...game.life.wins, [k]: (game.life.wins[k] ?? 0) + 1 } }] as const }
       if (n === 'scale') tell({ life: game.life, say: { en: `Dragon scale ${game.sea.have.size} of 5`, zh: `龙鳞 ${game.sea.have.size}/5` } })
       if (n === 'all') tell({ life: game.life, big: true, say: { en: 'All five! The gate is awake', zh: '五片齐了！龙门醒了' } })
       if (n === 'shut') tell({ life: game.life, say: { en: 'You came out the other side. Still a fish, so to speak', zh: '你从门里过去了，什么也没发生。龙鳞还没集齐' } })
+      if (n === 'out' && !surfaced.current) { surfaced.current = true; tell({ life: game.life, big: true, say: { en: 'Air! Press the same key again to dive', zh: '浮出水面了！再按一下同一个键就潜下去' } }) }
       if (n === 'sting') tell({ life: game.life, say: { en: 'Zap! Not while they are yellow', zh: '滋——！发黄光的时候别碰' } })
       if (n === 'gate') { const [got, life] = win('gate', 40, 8); tell({ life, big: true, say: { en: `You jumped the Dragon Gate! +${got}`, zh: `你跃过了龙门！+${got} 贝壳` } }) }
       if (n === 'jar') { const [got, life] = win('jelly', 20, 5); tell({ life, big: true, say: { en: `A full jar. You let them all go again. +${got}`, zh: `抓满一罐，然后全放了。+${got} 贝壳` } }) }

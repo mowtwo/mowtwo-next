@@ -9,13 +9,13 @@ import { ball, box, cone, cyl, flat, type G, half, put, torus, type V3 } from '.
 export { ball, box, cone, cyl, flat, type G, half, put, torus, type V3 }
 
 /** many painted shapes, one draw call */
-export function Solid({ build, rough = 0.6, metal = 0 }: { build: () => G[]; rough?: number; metal?: number }) {
+export function Solid({ build, rough = 0.6, metal = 0, casts = true, matt = false }: { build: () => G[]; rough?: number; metal?: number; /** stone, sand, coral: nothing shines, and it costs half as much to draw */ matt?: boolean; /** too far off, or too small, for anybody to miss its shadow */ casts?: boolean }) {
   // built once; the scene never changes shape
   // oxlint-disable-next-line react/exhaustive-deps
   const g = useMemo(() => mergeGeometries(build()), [])
   return (
-    <mesh geometry={g} castShadow receiveShadow>
-      <meshStandardMaterial vertexColors roughness={rough * 0.8} metalness={0.12 + metal} side={THREE.DoubleSide} />
+    <mesh geometry={g} castShadow={casts} receiveShadow>
+      {matt ? <meshLambertMaterial vertexColors side={THREE.DoubleSide} /> : <meshStandardMaterial vertexColors roughness={rough * 0.8} metalness={0.12 + metal} side={THREE.DoubleSide} />}
     </mesh>
   )
 }

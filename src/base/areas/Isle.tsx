@@ -197,7 +197,7 @@ function Fruit({ game }: { game: Game }) {
   )
 }
 
-export default function Isle({ game, pet, decor }: { game: Game; pet: PetId | null; decor: number }) {
+export default function Isle({ game, pals, decor }: { game: Game; pals: PetId[]; decor: number }) {
   const floor = useMemo(() => outdoors(new THREE.MeshStandardMaterial({ map: ground(), roughness: 1, transparent: true }), false, 0.86) as THREE.MeshStandardMaterial, [])
   // rain makes it shine
   useFrame(() => void (floor.roughness = 1 - air.wet * 0.62))
@@ -265,7 +265,7 @@ export default function Isle({ game, pet, decor }: { game: Game; pet: PetId | nu
       <Hero id="elf" pose={(g, t) => { g.position.set(2.2, 0, -4.3); g.rotation.y = -0.35 + Math.sin(t * 0.6) * 0.15; return { pace: 0 } }} />
       <Hero id="mole" pose={(g, t) => { g.position.set(-4.9, 0, 2.6); g.rotation.y = 0.5 + Math.sin(t * 0.5) * 0.15; return { pace: 0 } }} />
       {PETS.map(([id, p], i) => (
-        <Pet key={id} id={id} pose={(g, t) => { g.visible = pet !== id; g.position.set(p[0], p[1] + Math.abs(Math.sin(t * 2.4 + i)) * 0.09, p[2]); g.rotation.y = Math.sin(t * 0.8 + i) * 0.35 }} />
+        <Pet key={id} id={id} pose={(g, t) => { g.visible = !pals.includes(id); g.position.set(p[0], p[1] + Math.abs(Math.sin(t * 2.4 + i)) * 0.09, p[2]); g.rotation.y = Math.sin(t * 0.8 + i) * 0.35 }} />
       ))}
     </>
   )

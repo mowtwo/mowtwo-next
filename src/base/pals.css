@@ -1,0 +1,43 @@
+/* the partner pack */
+.pals-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.pals-grid > * {
+  box-sizing: border-box;
+  height: 92px;
+  border: 0.5px solid color-mix(in srgb, currentColor, transparent 78%);
+}
+.base .pals-grid button {
+  display: grid;
+  grid-template-rows: 34px 20px 16px;
+  align-content: center;
+  justify-items: center;
+  align-items: center;
+  width: 100%;
+  padding: 0 4px;
+  color: var(--c);
+}
+.base .pals-grid svg {
+  width: 28px;
+  height: 28px;
+}
+.pals-grid span {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 14px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.pals-grid small {
+  font-size: 11.5px;
+  opacity: 0.8;
+}
+.base .pals-grid button.on {
+  border-color: currentColor;
+  box-shadow: inset 0 0 18px color-mix(in srgb, currentColor, transparent 60%);
+}
+.base-pals .bag-one > div {
+  flex-wrap: wrap;
+}

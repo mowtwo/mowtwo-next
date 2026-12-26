@@ -16,8 +16,8 @@ export const CHANGES = ['flame', 'light', 'beetle', 'giant', 'sun', 'horn', 'gol
 export type FormId = (typeof CHANGES)[number]
 /** how long that takes, in seconds */
 export const MORPH = 3.4
-export type PetId = 'leaf' | 'ember' | 'drop' | 'fox' | 'dino' | 'volt' | 'lumi' | 'tiger' | 'orbit'
-export const PETS: PetId[] = ['leaf', 'ember', 'drop', 'fox', 'dino', 'volt', 'lumi', 'tiger', 'orbit']
+export type PetId = 'leaf' | 'ember' | 'drop' | 'fox' | 'dino' | 'volt' | 'lumi' | 'tiger' | 'orbit' | 'wyrm' | 'mage'
+export const PETS: PetId[] = ['leaf', 'ember', 'drop', 'fox', 'dino', 'volt', 'lumi', 'tiger', 'orbit', 'wyrm', 'mage']
 export type AreaId = 'ship' | 'room' | 'isle' | 'quay' | 'cards' | 'pets' | 'arena' | 'planet' | 'city'
 /** the big cards you can turn over */
 export type CardId = 'crescent' | 'plumes' | 'wyrm' | 'mage'
@@ -145,6 +145,10 @@ export class Game {
   morph: { form: FormId; t: number } | null = null
   /** when the big tree was last shaken, on the sky's clock */
   shaken = -99
+  /** how high up you sit on your partner; 0 = on your own feet */
+  ride = 0
+  /** where the partner is, and how long since it was called out */
+  mate = { x: 0, y: 0, z: 0, since: 9, area: null as unknown }
   /** in the air on purpose; `alt` follows */
   fly = false
   alt = 0
@@ -172,7 +176,7 @@ export class Game {
     this.area = area
     const [x, z, yaw] = area.spawn
     // from above you arrive facing the viewer
-    Object.assign(this, { x, z, yaw: this.view === 'classic' ? yaw + Math.PI : yaw, pace: 0, path: [], goal: null, fresh: true, close: null, hidden: false, hover: null, shroom: false, extra: [], fly: false, alt: 0, glide: null, props: [] })
+    Object.assign(this, { x, z, yaw: this.view === 'classic' ? yaw + Math.PI : yaw, pace: 0, path: [], goal: null, fresh: true, close: null, hidden: false, hover: null, shroom: false, ride: 0, extra: [], fly: false, alt: 0, glide: null, props: [] })
     this.rod.phase = 'idle'
     this.look.yaw = yaw
     this.setNear(null)
@@ -243,9 +247,9 @@ export class Game {
     if (this.area.sea && this.alt < 0.5) {
       // the beach runs down into the water
       const k = Math.max(0, Math.min(1, (this.offshore() - BEACH) / 1.1))
-      if (k > 0) return this.alt - k * (0.96 + Math.sin(performance.now() / 520) * 0.04)
+      if (k > 0) return this.ride + this.alt - k * (0.96 + Math.sin(performance.now() / 520) * 0.04)
     }
-    return this.alt + Math.max(0, ...(this.area.steps ?? []).map((s) => (Math.hypot(this.x - s.x, this.z - s.z) < s.r ? s.h : 0))) + (this.trek.riding ? 0.3 : 0)
+    return this.ride + this.alt + Math.max(0, ...(this.area.steps ?? []).map((s) => (Math.hypot(this.x - s.x, this.z - s.z) < s.r ? s.h : 0))) + (this.trek.riding ? 0.3 : 0)
   }
   private clear(a: [number, number], b: [number, number]) {
     const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.12)
@@ -312,6 +316,8 @@ export class Game {
     let [vx, vz] = [0, 0]
     const { x: sx, y: sy } = this.stick
     this.wall.t += dt
+    this.mate.since += dt
+    if (this.ride && (this.shroom || this.trek.riding || this.morph)) this.ride = 0
     for (const p of this.props) p.t += dt
     this.props = this.props.filter((p) => p.kind === 'block' || p.t < (p.kind === 'door' ? 9 : p.kind === 'bubbles' ? 5 : 3))
     this.alt += ((this.fly || this.glide ? ALOFT + Math.sin(performance.now() / 700) * 0.09 : 0) - this.alt) * Math.min(1, dt * 3.2)
@@ -356,7 +362,7 @@ export class Game {
     if (v > 0.2 && Math.floor(this.stride / Math.PI) !== was && !this.trek.riding && !this.up) this.onFoot()
     if (v > 0.01) {
       this.fresh = false
-      const speed = SPEED * (this.trek.riding ? 2 : this.form ? 1.35 : 1) * (this.up ? 1.5 : this.swim ? 0.62 : 1) * (this.rush > 0 ? 1.9 : 1)
+      const speed = SPEED * (this.trek.riding ? 2 : this.ride ? 1.8 : this.form ? 1.35 : 1) * (this.up ? 1.5 : this.swim ? 0.62 : 1) * (this.rush > 0 ? 1.9 : 1)
       const nx = this.x + vx * speed * dt
       const nz = this.z + vz * speed * dt
       // slide along whatever is in the way

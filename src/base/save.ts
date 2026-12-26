@@ -1,4 +1,5 @@
 import { type AreaId, CHANGES, CREW, type FormId, type HeroId, HEROES, type PetId, PETS, type View } from './game.ts'
+import { cleanPals } from './pals.ts'
 import { cleanLife, type Life, NEW_LIFE } from './life.ts'
 
 /** The save: kept in this browser, exportable as a file, and in the cloud for those who sign in. */
@@ -11,6 +12,8 @@ export type Save = {
   forms: FormId[]
   form: FormId | null
   pet: PetId | null
+  /** the partner pack, up to six */
+  pals: PetId[]
   /** the partners now in their second form */
   grown: PetId[]
   view: View
@@ -23,7 +26,7 @@ export type Save = {
   synced: number
 }
 const KEY = 'm2.base'
-export const FRESH: Save = { v: 1, hero: 'tin', crew: CREW, forms: [], form: null, pet: null, grown: [], view: 'classic', area: 'ship', muted: false, life: NEW_LIFE, at: 0, synced: 0 }
+export const FRESH: Save = { v: 1, hero: 'tin', crew: CREW, forms: [], form: null, pet: null, pals: [], grown: [], view: 'classic', area: 'ship', muted: false, life: NEW_LIFE, at: 0, synced: 0 }
 
 const one = <T extends string>(all: readonly T[], x: unknown, or: T): T => all.find((a) => a === x) ?? or
 const when = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x > 0 ? x : 0)
@@ -32,14 +35,17 @@ export function clean(x: unknown): Save | null {
   if (typeof x !== 'object' || x === null) return null
   const s = x as Record<string, unknown>
   if (typeof s.hero !== 'string') return null
+  const pet = PETS.find((p) => p === s.pet) ?? null
+  const grown = PETS.filter((p) => Array.isArray(s.grown) && s.grown.includes(p))
   return {
     v: 1,
     hero: one(HEROES, s.hero, FRESH.hero),
     crew: cleanCrew(s.crew),
     forms: CHANGES.filter((f) => Array.isArray(s.forms) && s.forms.includes(f)),
     form: CHANGES.find((f) => f === s.form) ?? null,
-    pet: PETS.find((p) => p === s.pet) ?? null,
-    grown: PETS.filter((p) => Array.isArray(s.grown) && s.grown.includes(p)),
+    pet,
+    pals: cleanPals(s.pals, pet, grown),
+    grown,
     view: one(['classic', 'third', 'first'] as const, s.view, FRESH.view),
     area: one(['ship', 'room', 'isle', 'quay', 'cards', 'pets', 'arena', 'planet', 'city'] as const, s.area, FRESH.area),
     muted: s.muted === true,
@@ -66,7 +72,7 @@ export function writeSave(s: Save) {
     /* private mode: it lasts as long as the page */
   }
 }
-export const sameGame = (a: Save, b: Save) => (['hero', 'form', 'pet', 'view', 'area', 'muted'] as const).every((k) => a[k] === b[k]) && a.grown.join() === b.grown.join() && a.crew.join() === b.crew.join() && a.forms.join() === b.forms.join() && JSON.stringify(cleanLife(a.life)) === JSON.stringify(cleanLife(b.life))
+export const sameGame = (a: Save, b: Save) => (['hero', 'form', 'pet', 'view', 'area', 'muted'] as const).every((k) => a[k] === b[k]) && a.grown.join() === b.grown.join() && a.pals.join() === b.pals.join() && a.crew.join() === b.crew.join() && a.forms.join() === b.forms.join() && JSON.stringify(cleanLife(a.life)) === JSON.stringify(cleanLife(b.life))
 
 /** which copy wins when this browser meets the cloud */
 export function meet(local: Save, cloud: Save | null): 'push' | 'pull' | 'ask' | 'same' {

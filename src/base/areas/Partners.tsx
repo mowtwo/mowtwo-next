@@ -211,7 +211,7 @@ function Spirits({ form }: { form: FormId | null }) {
     </>
   )
 }
-export default function Partners({ game, pet, form }: { game: Game; pet: PetId | null; form: FormId | null }) {
+export default function Partners({ game, pals, form }: { game: Game; pals: PetId[]; form: FormId | null }) {
   const map = useMemo(ground, [])
   const haze = useRef<THREE.MeshBasicMaterial>(null)
   return (
@@ -264,7 +264,7 @@ export default function Partners({ game, pet, form }: { game: Game; pet: PetId |
       <Tail game={game} />
       <Spirits form={form} />
       {HOMES.map(({ id, x, z }, i) => (
-        <Pet key={id} id={id} pose={(g, t) => { g.visible = pet !== id; g.position.set(x, Math.abs(Math.sin(t * 2.2 + i)) * 0.07, z); g.rotation.y = Math.sin(t * 0.7 + i) * 0.4 }} />
+        <Pet key={id} id={id} pose={(g, t) => { g.visible = !pals.includes(id); g.position.set(x, Math.abs(Math.sin(t * 2.2 + i)) * 0.07, z); g.rotation.y = Math.sin(t * 0.7 + i) * 0.4 }} />
       ))}
       <Gate at={[0, 0, 9.6]} color="#5fd8a8" size={0.8} />
     </>

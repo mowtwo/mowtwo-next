@@ -142,7 +142,7 @@ export function statue(id: HeroId) {
   }
   return s
 }
-export type Pose = { pace: number; /** hidden in first person */ show?: boolean; /** 0 … 4: legs, body, arms, head snap on one after the other */ built?: number; /** arms out: flying, or swimming */ glide?: number }
+export type Pose = { pace: number; /** hidden in first person */ show?: boolean; /** 0 … 4: legs, body, arms, head snap on one after the other */ built?: number; /** arms out: flying, or swimming */ /** astride something */ sit?: boolean; glide?: number }
 const NONE: ItemId[] = []
 export function Hero({ id, held = NONE, whirl = false, pose }: { id: HeroId | FormId; held?: ItemId[]; /** the propeller is on */ whirl?: boolean; pose: (root: THREE.Group, t: number) => Pose }) {
   const root = useRef<THREE.Group>(null)
@@ -156,7 +156,7 @@ export function Hero({ id, held = NONE, whirl = false, pose }: { id: HeroId | Fo
   useFrame(({ clock }, dt) => {
     if (!root.current || !torso.current || !head.current) return
     const t = clock.elapsedTime
-    const { pace, show = true, built = 4, glide = 0 } = pose(root.current, t)
+    const { pace, show = true, built = 4, glide = 0, sit = false } = pose(root.current, t)
     const lift = held.length > 0 && isBig(held[0])
     const on = (i: number) => { const u = Math.max(0, Math.min(1, built - i)); return u < 1 ? Math.max(0.001, u * (1 + Math.sin(u * Math.PI) * 0.5)) : 1 }
     chest.current?.scale.setScalar(on(1))
@@ -176,6 +176,8 @@ export function Hero({ id, held = NONE, whirl = false, pose }: { id: HeroId | Fo
       const full = i < 2 && !!held[i ? 0 : 1]
       g.rotation.x = Math.sin(w) * s * (i < 2 ? 0.65 : -0.75) * pace * (1 - glide * 0.6) * (full ? 0.4 : 1) - (full ? 0.55 : 0) + (i > 1 ? glide * 0.5 : 0)
       if (i < 2) g.rotation.z = s * (0.14 + Math.sin(t * 2.1) * 0.02 + glide * 0.9)
+      if (i > 1) g.rotation.z = sit ? s * 0.55 : 0
+      if (sit) g.rotation.x = i > 1 ? -1.15 : -0.75
       if (i < 2 && lift) g.rotation.set(-2.95 + Math.sin(w) * 0.05 * pace, 0, s * -0.12)
     })
   })

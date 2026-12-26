@@ -4,7 +4,7 @@ import { BAG, canMake, type ItemId, ITEMS, RECIPES } from './items'
 import type { Life } from './life'
 
 /** What is in the hands, always in sight; and the backpack, when it is open. */
-export function Pocket({ life, touch, flies, up, onUse, onFly, onOpen }: { life: Life; touch: boolean; flies: boolean; up: boolean; onUse: (id: ItemId) => void; onFly: () => void; onOpen: () => void }) {
+export function Pocket({ life, touch, flies, up, mount, onUse, onFly, onOpen, onPals, onRide }: { /** the partner here can carry you: are you up? */ mount: boolean | null; onPals: () => void; onRide: () => void; life: Life; touch: boolean; flies: boolean; up: boolean; onUse: (id: ItemId) => void; onFly: () => void; onOpen: () => void }) {
   const { t } = useLocale()
   const tap = (f: () => void) => (e: React.MouseEvent<HTMLButtonElement>) => { e.currentTarget.blur(); f() }
   const key = (k: string) => !touch && <kbd>{k}</kbd>
@@ -22,8 +22,18 @@ export function Pocket({ life, touch, flies, up, onUse, onFly, onOpen }: { life:
           {key(k ? 'T' : 'R')}
         </button>
       ))}
+      {mount !== null && (
+        <button className={mount ? 'on' : ''} aria-label={t(mount ? { en: 'Get off', zh: '下来' } : { en: 'Ride', zh: '骑上去' })} data-name={t(mount ? { en: 'Get off', zh: '下来' } : { en: 'Ride', zh: '骑上去' })} style={{ '--c': '#9dffb8' } as React.CSSProperties} onClick={tap(onRide)}>
+          <svg viewBox="0 0 24 24" aria-hidden><path d="M4 19v-5l3-3h8l3-5 3 2-1 3-2 1v7M8 19v-4M14 19v-4M9 11c0-3 4-3 4 0" /></svg>
+          {key('C')}
+        </button>
+      )}
+      <button aria-label={t({ en: 'Partners', zh: '伙伴' })} data-name={t({ en: 'Partners', zh: '伙伴' })} onClick={tap(onPals)}>
+        <svg viewBox="0 0 24 24" aria-hidden><path d="M12 12.5c-3 0-5 2.2-5 4.5 0 3 3 2 5 2s5 1 5-2c0-2.3-2-4.5-5-4.5M5 10.5v1.5M9.3 6v2M14.7 6v2M19 10.5v1.5" /></svg>
+        {key('N')}
+      </button>
       <button aria-label={t({ en: 'Backpack', zh: '背包' })} data-name={t({ en: 'Backpack', zh: '背包' })} onClick={tap(onOpen)}>
-        <svg viewBox="0 0 24 24" aria-hidden><path d="M7 9a5 5 0 0 1 10 0v11H7zM9.500 5V4a2.500 2.500 0 0 1 5 0v1M7 14h10M10.500 14v2.500h3V14" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden><path d="M7 9a5 5 0 0 1 10 0v11H7zM9.5 5V4a2.5 2.5 0 0 1 5 0v1M7 14h10M10.5 14v2.5h3V14" /></svg>
         {key('B')}
       </button>
     </div>

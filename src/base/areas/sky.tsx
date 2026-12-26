@@ -92,6 +92,8 @@ export function Lamp({ build, day, night }: { build: () => G[]; day: V3; night: 
 /** where the shadows are wanted, on a map too big to have them everywhere */
 export const under = { x: 0, z: 0 }
 /** the sun by day, the moon by night, and what the sky sends down from everywhere */
+const TEXEL = 27 / 2048
+const [ray, side, rise, spot] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]
 export function Daylight({ at = [0, 0, 0], gain = 1, env = 0.45 }: { at?: V3; gain?: number; env?: number }) {
   const sun = useRef<THREE.DirectionalLight>(null)
   const hemi = useRef<THREE.HemisphereLight>(null)
@@ -99,9 +101,16 @@ export function Daylight({ at = [0, 0, 0], gain = 1, env = 0.45 }: { at?: V3; ga
   useFrame(() => {
     const [s, h] = [sun.current, hemi.current]
     if (!s || !h) return
-    s.target.position.set(at[0] + under.x, at[1], at[2] + under.z)
+    // it follows you a whole texel at a time, or every edge would shiver as you walk
+    ray.set(...air.sun).normalize()
+    side.set(0, 1, 0).cross(ray).normalize()
+    rise.copy(ray).cross(side)
+    spot.set(at[0] + under.x, at[1], at[2] + under.z)
+    const [a, b] = [spot.dot(side), spot.dot(rise)]
+    spot.addScaledVector(side, Math.round(a / TEXEL) * TEXEL - a).addScaledVector(rise, Math.round(b / TEXEL) * TEXEL - b)
+    s.target.position.copy(spot)
     s.target.updateMatrixWorld()
-    s.position.set(at[0] + under.x + air.sun[0], at[1] + air.sun[1], at[2] + under.z + air.sun[2])
+    s.position.set(spot.x + air.sun[0], spot.y + air.sun[1], spot.z + air.sun[2])
     s.color.setRGB(...air.light)
     s.intensity = air.power * gain
     h.color.setRGB(...air.fill)

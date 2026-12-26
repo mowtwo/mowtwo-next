@@ -1,15 +1,16 @@
 import type { L } from '../i18n/types.ts'
 
 /** What the people behind the words bring along: something to ride, or something to do. */
-export const VEHICLES = ['forme', 'sedan', 'ev', 'bike', 'tank', 'share', 'suv', 'scoot', 'navy', 'volt'] as const
+export const VEHICLES = ['forme', 'sedan', 'ev', 'bike', 'tank', 'share', 'suv', 'scoot', 'navy', 'volt', 'yu', 'zero', 'roll'] as const
 export type Vehicle = (typeof VEHICLES)[number]
-export const GEAR_IDS = [...VEHICLES, 'gate', 'jets', 'hook', 'sack', 'bed', 'deck', 'racket', 'can', 'rifle', 'wingkit', 'goban', 'cash', 'console', 'casing'] as const
+export const GEAR_IDS = [...VEHICLES, 'gate', 'jets', 'hook', 'sack', 'bed', 'deck', 'racket', 'can', 'rifle', 'wingkit', 'goban', 'cash', 'console', 'casing', 'keys', 'agent'] as const
 export type GearId = (typeof GEAR_IDS)[number]
 export const isVehicle = (x: unknown): x is Vehicle => (VEHICLES as readonly unknown[]).includes(x)
 /** how high you sit, and times walking speed */
 export const RIDE: Record<Vehicle, { seat: number; quick: number; size: number }> = {
   forme: { seat: 0.2, quick: 2.5, size: 0.7 }, sedan: { seat: 0.16, quick: 2.3, size: 0.7 }, ev: { seat: 0.16, quick: 2.4, size: 0.7 }, bike: { seat: 0.36, quick: 2.6, size: 0.95 }, tank: { seat: 0.34, quick: 1.5, size: 1 }, share: { seat: 0.34, quick: 2, size: 0.95 },
   suv: { seat: 0.24, quick: 2.7, size: 0.74 }, scoot: { seat: 0.3, quick: 2.2, size: 0.95 }, navy: { seat: 0.18, quick: 2.6, size: 0.72 }, volt: { seat: 0.18, quick: 2.8, size: 0.72 },
+  yu: { seat: 0.22, quick: 2.8, size: 0.74 }, zero: { seat: 0.24, quick: 2.3, size: 0.74 }, roll: { seat: 0.3, quick: 3, size: 0.86 },
 }
 const CAR = 'M3 15v-3l3-1 2-4h8l3 4 2 1v3M3 15h18M7 18a1.500 1.500 0 1 0 0-3 1.500 1.500 0 0 0 0 3M17 18a1.500 1.500 0 1 0 0-3 1.500 1.500 0 0 0 0 3'
 export const GEAR: Record<GearId, { name: L; say: L; d: string; color: string }> = {
@@ -26,6 +27,11 @@ export const GEAR: Record<GearId, { name: L; say: L; d: string; color: string }>
   volt: { name: { en: 'Number three, no door handles', zh: '特四拉 3 号' }, say: { en: 'Zero to a hundred before you have found the handle', zh: '零百加速很快，找门把手很慢' }, d: CAR, color: '#ff5a5a' },
   wingkit: { name: { en: 'The cold air kit', zh: '喷气套件（装上 / 起跳翻转）' }, say: { en: 'No wings. Eight nozzles', zh: '没有翅膀，只有喷口' }, d: 'M4 10v-1.500l3-3.500h8l3 3.500 2 1V11H4M7 14v5M10 14v3M14 14v3M17 14v5', color: '#ffd24a' },
   goban: { name: { en: 'A Go board, always on him', zh: '随身围棋（会喊招）' }, say: { en: 'One stone, one stroke', zh: '落子，出招' }, d: 'M4 4h16v16H4ZM4 9.300h16M4 14.700h16M9.300 4v16M14.700 4v16M9.300 11.500a2.200 2.200 0 1 0 0-4.400 2.200 2.200 0 0 0 0 4.400M14.700 16.900a2.200 2.200 0 1 0 0-4.400 2.200 2.200 0 0 0 0 4.400', color: '#e0b46c' },
+  yu: { name: { en: 'The big rice seven', zh: '大米 鱼 7' }, say: { en: 'Long nose, short tail, and a queue for it. Z: the old one', zh: '车头很长，排队更长。按 Z 换回旧车' }, d: CAR, color: '#3ad08a' },
+  zero: { name: { en: 'The zero one, from back then', zh: '零克 01（怀旧）' }, say: { en: 'The first one. It still starts first time', zh: '第一台车，一打就着，全是回忆' }, d: CAR, color: '#6a9ae8' },
+  roll: { name: { en: 'The hamster wrecking ball', zh: '变身：仓鼠破坏球' }, say: { en: 'Move to roll, stop to stand up', zh: '走起来就滚，停下来就站起来' }, d: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M3 12h18M8 4a14 14 0 0 0 0 16M16 4a14 14 0 0 1 0 16M10.500 9h.1M13.500 9h.1', color: '#f0a02a' },
+  agent: { name: { en: 'Make the helper clever', zh: '助手变 AI（开聊）' }, say: { en: 'Thinking…', zh: '思考中……' }, d: 'M4 5h16v11H11l-5 4v-4H4ZM8.500 10.500h.1M12 10.500h.1M15.500 10.500h.1', color: '#ffb45a' },
+  keys: { name: { en: 'A mechanical keyboard', zh: '机械键盘（练打字）' }, say: { en: 'Click', zh: '咔嗒' }, d: 'M2 7h20v11H2ZM5 10h.1M8 10h.1M11 10h.1M14 10h.1M17 10h2M5 12.500h.1M8 12.500h.1M11 12.500h.1M14 12.500h.1M17 12.500h2M7 15.300h10', color: '#a58aff' },
   console: { name: { en: 'A game, anywhere', zh: '随身游戏机' }, say: { en: 'One more go', zh: '再来一把就睡' }, d: 'M7 8h10a4 4 0 0 1 4 4.500c0 4-2.500 5.500-4.500 3L15 14H9l-1.500 1.500C5.500 18 3 16.500 3 12.500A4 4 0 0 1 7 8ZM8 10v3M6.500 11.500h3M15.500 11h.1M17.500 12.500h.1', color: '#ff9ac8' },
   casing: { name: { en: 'Another console', zh: '换一台游戏机' }, say: { en: 'Same game, another box', zh: '换壳不换命' }, d: 'M4 5h16v10H4ZM9 19h6M12 15v4M8 8.500 6.500 10 8 11.500M16 8.500 17.500 10 16 11.500M10.500 12l3-4', color: '#8ad8ff' },
   cash: { name: { en: 'Make it rain', zh: '美元雨' }, say: { en: 'It is raining money', zh: '下钱啦！快捡' }, d: 'M3 7h18v10H3ZM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6M6 10v4M18 10v4M8 3v2M16 3v2M12 2v3', color: '#8ae08a' },

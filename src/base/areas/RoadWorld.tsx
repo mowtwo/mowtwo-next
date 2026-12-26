@@ -200,7 +200,7 @@ function Yours({ game }: { game: Game }) {
       <group ref={g}>
         {CARS.map((id, i) => <group key={id} ref={(e) => { cars.current[i] = e }} visible={false}><Solid rough={0.4} metal={id === 'when' ? 0.5 : 0.1} build={BODY[id].body} />{id !== 'stone' && <Lit color={BODY[id].color} build={BODY[id].lit} />}</group>)}
         {/* somebody who came with a car of their own drives that */}
-        {VEHICLES.map((id, i) => <group key={id} ref={(e) => { own.current[i] = e }} visible={false}><Vehicle3D id={id} /></group>)}
+        {VEHICLES.map((id, i) => <group key={id} ref={(e) => { own.current[i] = e }} visible={false}><Vehicle3D id={id} game={game} /></group>)}
         <group ref={fire} position={[0, 0.45, -1.7]} visible={false}><Lit color={[0.7, 1.6, 3.2]} build={() => pair((s) => [bone('#fff', [s * 0.4, 0, 0], [s * 0.4, 0.05, -1.5], 0.2, 0.01)])} /></group>
       </group>
       <instancedMesh ref={puff} args={[rock, undefined, FLAMES]} frustumCulled={false}><meshBasicMaterial color="#f0f0ec" transparent opacity={0.4} depthWrite={false} /></instancedMesh>

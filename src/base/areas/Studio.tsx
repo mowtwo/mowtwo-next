@@ -86,7 +86,7 @@ const urge: Move = (g, t, p) => { g.rotation.y = Math.sin(t * 0.8) * 0.2; g.rota
 const who = (id: string) => STUDIO.find((f) => f.id === id)!
 /** the button he said not to press */
 const lift = (game: Game) => { const p = game.poked.id === 'jetman' ? air.t - game.poked.t : 99; return p < 2.6 ? Math.sin((p / 2.6) * PI) : 0 }
-function Friend({ id, game, of }: { id: string; game: Game; of: 'g13' | 'g14' }) {
+function Friend({ id, game, of }: { id: string; game: Game; of: 'g13' | 'g14' | 'g16' }) {
   // a fresh one each time: still() moves the pieces it is given
   const [look, k] = useMemo(() => { const f = FRIENDS[of](); return [f, still(f)] as const }, [of])
   return <One who={who(id)} game={game} move={lively}><Solid rough={0.6} build={() => k.solid} /><Lit color={look.glowColor} build={() => k.glow} /></One>
@@ -118,7 +118,7 @@ export default function Studio({ game }: { game: Game }) {
       <Spin f={(g, t) => { const k = lift(game); g.visible = k > 0.03; g.position.set(BENCH.x + 0.2, 0.86, BENCH.z + 0.05); g.scale.set(1 + k * 0.6 + Math.sin(t * 40) * 0.06, 0.2 + k, 1 + k * 0.6) }}>
         {[[-0.4, -0.18], [-0.4, 0.18], [0.4, -0.18], [0.4, 0.18]].map(([x, z]) => <mesh key={`${x}${z}`} position={[x, 0.42, z]}><coneGeometry args={[0.12, 0.85, 8, 1, true]} /><meshBasicMaterial color="#dff2ff" transparent opacity={0.3} depthWrite={false} side={THREE.DoubleSide} /></mesh>)}
       </Spin>
-      <Friend id="jetman" game={game} of="g13" /><Friend id="caller" game={game} of="g14" />
+      <Friend id="jetman" game={game} of="g13" /><Friend id="caller" game={game} of="g14" /><Friend id="typist" game={game} of="g16" />
       <One who={who('crash')} game={game} move={doze}><group rotation={[0, -PI / 2, 0]}><Solid rough={0.9} build={sleeper} /></group></One>
       <One who={who('client')} game={game} move={urge}><Solid rough={0.8} build={client} /></One>
       <Chatter game={game} cast={STUDIO} />

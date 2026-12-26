@@ -38,7 +38,7 @@ export const PETS: PetId[] = ['leaf', 'ember', 'drop', 'fox', 'dino', 'volt', 'l
 export type AreaId = 'farm' | 'foot' | 'stadium' | 'ship' | 'room' | 'isle' | 'quay' | 'cards' | 'pets' | 'arena' | 'planet' | 'city' | 'gold' | 'peak' | 'dorm' | 'dorm4' | 'lesson' | 'canteen' | 'library' | 'studio' | 'b117' | 'castle' | 'hat' | 'tent' | 'cafe' | 'lab' | 'couch' | 'den' | 'dark' | 'street' | 'side' | 'road' | 'deep' | 'toys' | 'fairy'
 /** the big cards you can turn over */
 export type CardId = 'crescent' | 'plumes' | 'wyrm' | 'mage'
-export type Act = { map: true } | { match: import('./play/sports.ts').Sport } | { /** conduct whoever stands there */ sing: true } | { hero: HeroId } | { say: L[]; then?: AreaId } | { draw: L[]; /** one of the cards you can carry, while there are any left */ pack?: true } | { summon: CardId } | { grow: L[] } | { go: AreaId } | { fly: AreaId } | { pet: PetId } | { href: string; /** what it is, before you go */ about?: L } | { play: true } | { weather: true } | { plot: number } | { /** the shed: everything about the farm */ barn: 'seeds' | 'bins' | 'mates' } | { errands: L[] } | { fish: true } | { pot: true } | { shake: L[] } | { shop: L[] } | { moon: string } | { cap: true } | { form: FormId } | { loot: true } | { moo: true } | { poke: string } | { ore: number } | { kit: L[] } | { ride: true } | { launch: true } | { reel: true } | { suit: true } | { bench: true } | { duel: string } | { swap: true } | { build: L[] } | { raise: true } | { tour: L[]; sees: Close[] } | { combine: true } | { crew: true } | { gift: L[] } | { charm: L[] } | { clash: true } | { meteor: true } | { same: true } | { /** sit down to a game: see play/Table */ table: 'trio' | 'xiangqi' | 'go' | 'gomoku' }
+export type Act = { map: true } | { match: import('./play/sports.ts').Sport } | { /** conduct whoever stands there */ sing: true } | { hero: HeroId } | { say: L[]; then?: AreaId } | { draw: L[]; /** one of the cards you can carry, while there are any left */ pack?: true } | { summon: CardId } | { grow: L[] } | { go: AreaId } | { fly: AreaId } | { pet: PetId } | { href: string; /** what it is, before you go */ about?: L } | { play: true } | { weather: true } | { plot: number } | { /** the shed: everything about the farm */ barn: 'seeds' | 'bins' | 'mates' } | { errands: L[] } | { fish: true } | { pot: true } | { shake: L[] } | { shop: L[] } | { moon: string } | { cap: true } | { form: FormId } | { loot: true } | { moo: true } | { poke: string } | { ore: number } | { kit: L[] } | { ride: true } | { launch: true } | { reel: true } | { suit: true } | { bench: true } | { duel: string } | { swap: true } | { build: L[] } | { raise: true } | { tour: L[]; sees: Close[] } | { combine: true } | { crew: true } | { gift: L[] } | { charm: L[] } | { clash: true } | { meteor: true } | { same: true } | { /** sit down to a game: see play/Table */ table: 'trio' | 'xiangqi' | 'go' | 'gomoku' | 'typing' }
 /** something to use; `h` is how high its marker floats */
 export type Spot = { id: string; x: number; z: number; r: number; h: number; name: L; act: Act; at?: Box; see?: Close; /** no marker: you have to come across it */ quiet?: boolean; /** how high up it is, where you can only go sideways */ y?: number }
 /** the thing itself, as a box to click on and to look at: middle, half size, height */
@@ -338,7 +338,7 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
   /** something is moving that you are steering, whether or not your hands are */
   get going() {
     const { drive, side, deep } = this.area
-    if (this.pace > 0.05 || this.morph || this.choir || (this.area.id === 'street' && this.rope.inside) || this.away || this.glide || this.mate.since < 2 || this.act || this.hop.y > 0 || this.bulk.now !== 1 || this.feast || this.tuned !== null || this.flip !== null || this.stray || this.parked || this.jet > 0 || this.hook || this.still % 7 < 2.4 || this.rod.phase === 'reel' || this.stick.x || this.stick.y || this.leaping) return true
+    if (this.pace > 0.05 || this.morph || this.choir || (this.area.id === 'street' && this.rope.inside) || this.away || this.glide || this.mate.since < 2 || this.act || this.hop.y > 0 || this.bulk.now !== 1 || this.feast || this.tuned !== null || this.flip !== null || this.stray || this.parked || this.jet > 0 || this.hook || this.aiming || this.still % 7 < 2.4 || this.rod.phase === 'reel' || this.stick.x || this.stick.y || this.leaping) return true
     if (this.flight) return true
     return drive ? this.race.mode !== 'free' || Math.abs(this.race.speed) > 0.5 : side ? this.side.fighting : !!deep && (this.sea.swims || this.sea.out || this.sea.jumped < 14)
   }
@@ -488,6 +488,23 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
     this.path = []
   }
   /** down again: here if there is room, or at the nearest place where there is */
+  /** somebody else from here on: nothing the last one was in, on or up to comes along */
+  anew() {
+    const flew = this.up || this.alt > 0.05
+    Object.assign(this, { car: null, ride: 0, parked: null, crawl: false, winged: false, tuned: null, flip: null, surge: 0, rush: 0, boost: 1, fly: false, alt: 0, jet: 0, glide: null, hook: null, aiming: null, bed: null, act: null, bite: null, feast: null, stray: null, cash: null, shroom: false, hidden: false, path: [], goal: null, pace: 0, run: false, hop: { y: 0, v: 0, twice: false, spin: 1 }, bulk: { to: 1, left: 0, now: 1 } })
+    this.rod.phase = 'idle'
+    if (this.area.deep || this.area.drive || this.area.side) return
+    // put down on the nearest ground there is, if it was over a roof or stuck where a car had been
+    if (!flew && this.free(this.x, this.z, RADIUS, false)) return
+    for (let i = 0; i < 1200; i++) {
+      const [a, r] = [i * 2.4, Math.sqrt(i) * 0.32]
+      const [x, z] = [this.x + Math.cos(a) * r, this.z + Math.sin(a) * r]
+      if (!this.free(x, z, RADIUS, false)) continue
+      this.x = x; this.z = z
+      return
+    }
+    ;[this.x, this.z] = this.area.spawn
+  }
   touchDown() {
     this.fly = false
     this.path = []
@@ -641,17 +658,40 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
     this.path = []
   }
   /** as far as the claw gets in the way you face: over low things, not through walls */
-  reachFor(far = 10): boolean {
-    const [dx, dz] = [Math.sin(this.yaw), Math.cos(this.yaw)]
+  reachFor(): boolean {
+    const { yaw, far } = this.sight()
+    if (!far) return false
+    this.path = []
+    this.yaw = yaw
+    this.hook = { x: this.x + Math.sin(yaw) * far, z: this.z + Math.cos(yaw) * far, fx: this.x, fz: this.z, t: 0 }
+    return true
+  }
+  /** taking aim: for how long, what with, and which way a thumb has pulled it. 'face': wherever you are looking */
+  aiming: { t: number; key: string; pull: [number, number] | 'face' | null } | null = null
+  /** where on the ground the mouse is; null without one */
+  cursor: () => readonly [number, number] | null = () => null
+  /** which way, and how far it gets: 0 for nowhere */
+  sight(most = 10): { yaw: number; far: number } {
+    let yaw = this.view === 'first' ? this.look.yaw : this.yaw
+    let far = most
+    const pull = this.aiming?.pull
+    if (Array.isArray(pull)) {
+      // the same way round as the stick
+      const [sx, sy] = pull
+      const a = this.view === 'classic' ? Math.PI + this.tip.yaw : this.look.yaw
+      yaw = Math.atan2(Math.sin(a) * sy - Math.cos(a) * sx, Math.cos(a) * sy + Math.sin(a) * sx)
+      far = most * Math.min(1, Math.hypot(sx, sy))
+    } else if (this.view === 'classic' && pull !== 'face') {
+      const to = this.cursor()
+      if (to) { yaw = Math.atan2(to[0] - this.x, to[1] - this.z); far = Math.min(most, Math.hypot(to[0] - this.x, to[1] - this.z)) }
+    }
+    const [dx, dz] = [Math.sin(yaw), Math.cos(yaw)]
     let [best, gap] = [0, 0]
     for (let d = 0.2; d <= far; d += 0.2) {
       if (this.free(this.x + dx * d, this.z + dz * d)) [best, gap] = [d, 0]
       else if ((gap += 0.2) > (this.area.roof ? 0.1 : 2.6)) break
     }
-    if (best < 1.2) return false
-    this.path = []
-    this.hook = { x: this.x + dx * best, z: this.z + dz * best, fx: this.x, fz: this.z, t: 0 }
-    return true
+    return { yaw, far: best < 1.2 ? 0 : best }
   }
   /** what the body is up to, and what ends it */
   private limbs(dt: number) {

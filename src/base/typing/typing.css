@@ -1,0 +1,41 @@
+.play.typing { display: flex; flex-direction: column; align-items: center; touch-action: none; user-select: none; -webkit-user-select: none; background: radial-gradient(circle at 50% 30%, #16233c, #05070f 80%) }
+.ty-field { position: relative; flex: 1; width: min(860px, 100%); min-height: 0 }
+.ty-top { position: absolute; z-index: 2; left: 16px; right: 60px; top: calc(14px + env(safe-area-inset-top)); display: flex; align-items: center; gap: 16px; font-size: 14px; font-variant-numeric: tabular-nums; pointer-events: none }
+.ty-top b { font-size: 24px; font-weight: 300; min-width: 58px } .ty-top em { font-style: normal; color: var(--k) }
+.ty-lives { display: flex; gap: 5px } .ty-lives i { width: 9px; height: 15px; border: 1px solid var(--k); opacity: 0.3 } .ty-lives i.on { background: var(--k); opacity: 1; box-shadow: 0 0 8px var(--k) }
+.ty-sky { position: absolute; inset: calc(52px + env(safe-area-inset-top)) 0 6px; overflow: hidden; border-bottom: 1px solid color-mix(in srgb, #ff5a6a, transparent 35%); box-shadow: 0 12px 24px -12px rgba(255, 70, 90, 0.45) }
+.ty-foe { position: absolute; top: 0; display: grid; justify-items: center; gap: 1px; padding: 6px 14px 8px; white-space: nowrap; will-change: transform; background: linear-gradient(rgba(40, 60, 92, 0.75), rgba(18, 28, 50, 0.92)); border-top: 1px solid rgba(190, 220, 255, 0.5) }
+.ty-foe b { font-size: 20px; font-weight: 400; letter-spacing: 0.06em }
+.ty-keys { font: 400 17px/1.3 ui-monospace, Menlo, monospace; letter-spacing: 0.03em; color: #cfe0f6; white-space: pre } .ty-keys u { text-decoration: none; color: var(--k); text-shadow: 0 0 9px var(--k) }
+.ty-foe.aim { z-index: 1; background: linear-gradient(color-mix(in srgb, var(--k), #16233c 72%), rgba(14, 22, 42, 0.96)); border-top-color: var(--k); box-shadow: 0 0 22px -4px var(--k) }
+.ty-foe.boss { max-width: calc(100% - 20px); padding: 12px 18px 13px; border-top: 2px solid #ff6a7a } .ty-foe.boss b { font-size: 26px } .ty-foe.boss .ty-keys { font-size: 17px; white-space: normal; text-align: center }
+.play p.ty-flash { position: absolute; z-index: 3; left: 0; right: 0; top: 38%; text-align: center; font-size: 26px; font-weight: 300; letter-spacing: 0.1em; color: var(--k); text-shadow: 0 0 20px #000, 0 0 14px var(--k); pointer-events: none; animation: ty-flash 1.3s ease both } .play p.ty-flash.bad { color: #ff7a86; text-shadow: 0 0 20px #000 }
+@keyframes ty-flash { 0% { opacity: 0; transform: scale(1.3) } 15%, 70% { opacity: 1; transform: none } 100% { opacity: 0; transform: translateY(-14px) } }
+.ty-card { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 14px; padding: 56px 20px 12px; text-align: center; overflow-y: auto }
+.ty-card > p { max-width: 30em; opacity: 0.85; text-wrap: balance } .ty-card .ty-rank { color: var(--k); font-size: 18px; opacity: 1 }
+.ty-modes { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px }
+.base .ty-modes button { display: grid; gap: 3px; min-width: 104px; min-height: 48px; place-content: center; padding: 9px 16px; background: rgba(140, 180, 230, 0.1); border-bottom: 1px solid var(--k) } .base .ty-modes button:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--k), transparent 78%) }
+.ty-modes b { font-weight: 400; font-size: 16px } .ty-modes small { opacity: 0.65; font-size: 12px }
+.ty-card dl { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 28px; margin: 4px 0 } .ty-card dt { font-size: 12px; opacity: 0.7 } .ty-card dd { margin: 0; font-size: 27px; font-weight: 300 } .ty-card dd small { font-size: 13px; opacity: 0.7; margin-left: 4px }
+
+/* what is under the keys */
+.ty-switches { width: min(860px, 100%); padding: 8px 12px 6px; box-sizing: border-box; text-align: center } .ty-switches div { display: flex; justify-content: safe center; gap: 2px; overflow-x: auto; scrollbar-width: none }
+.base .ty-switches button { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 36px; padding: 0 9px; font-size: 13px; opacity: 0.65 } .base .ty-switches button.on { opacity: 1; box-shadow: inset 0 -2px 0 var(--c, var(--k)) }
+.ty-switches i { width: 11px; height: 11px; background: linear-gradient(90deg, transparent 38%, var(--c) 38% 62%, transparent 62%), linear-gradient(transparent 38%, var(--c) 38% 62%, transparent 62%); filter: drop-shadow(0 0 3px var(--c)) }
+.ty-switches s { width: 5px; align-self: center; min-height: 2px; background: var(--k); max-height: 22px; text-decoration: none }
+.ty-switches p, .play .ty-note { min-height: 36px; display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 12.500px; opacity: 0.8 }
+
+/* the thing itself lands on the desk, all of it at once */
+.ty-board { --w: min(9.200vw, 58px, 7.400vh); display: grid; gap: calc(var(--w) * 0.09); padding: calc(var(--w) * 0.2); margin-bottom: calc(12px + env(safe-area-inset-bottom)); border-radius: calc(var(--w) * 0.24); background: linear-gradient(#3a4154, #171b28); box-shadow: 0 0 40px -6px var(--k), 0 calc(var(--w) * 0.14) 0 #0a0c14, inset 0 1px 0 rgba(255, 255, 255, 0.25); animation: ty-land 0.55s cubic-bezier(0.3, 0, 0.2, 1) both }
+@keyframes ty-land { 0% { transform: translateY(-70vh) rotate(-5deg); opacity: 0 } 62% { transform: none; opacity: 1 } 76% { transform: translateY(-9px) rotate(0.8deg) } 100% { transform: none } }
+.ty-board > div { display: flex; justify-content: center; gap: calc(var(--w) * 0.08) }
+.base .ty-board button, .ty-dead { flex: none; box-sizing: border-box; width: var(--w); height: calc(var(--w) * 1.02); padding: 0; border-radius: calc(var(--w) * 0.13); background: #0c0f18; box-shadow: 0 0 calc(var(--w) * 0.24) -2px var(--k) }
+.ty-board button i, .ty-dead { display: grid; place-items: center; font: 500 calc(var(--w) * 0.36)/1 ui-monospace, Menlo, monospace; text-transform: uppercase }
+.ty-board button i { height: 86%; border-radius: inherit; background: linear-gradient(#f3f1ea, #d6d2c6); color: #2a2e3a; box-shadow: inset 0 calc(var(--w) * -0.07) 0 #b0ab9c, inset 0 0 0 calc(var(--w) * 0.045) rgba(255, 255, 255, 0.4); transition: transform 0.035s }
+.ty-board button.down i { transform: translateY(12%); filter: brightness(0.86) } .ty-board button.next i { background: linear-gradient(color-mix(in srgb, var(--k), #fff 55%), var(--k)) }
+.ty-board .back i, .ty-board .space i { background: linear-gradient(#5a6480, #434b64); color: #fff; box-shadow: inset 0 calc(var(--w) * -0.07) 0 #2f3548 }
+.base .ty-board .back { width: calc(var(--w) * 1.5) } .base .ty-board .space { width: calc(var(--w) * 5.600) }
+.ty-dead { display: none; height: calc(var(--w) * 0.9); background: linear-gradient(#5a6480, #434b64); color: rgba(255, 255, 255, 0.7); font-size: calc(var(--w) * 0.26); text-transform: none; box-shadow: inset 0 calc(var(--w) * -0.07) 0 #2f3548; } .ty-dead.wide { width: calc(var(--w) * 1.500) }
+@media (min-width: 720px) { .ty-dead { display: grid } }
+.typing.shake .ty-board { animation: ty-shake 0.2s } @keyframes ty-shake { 25% { transform: translateX(-4px) } 75% { transform: translateX(4px) } }
+@media (orientation: landscape) and (max-height: 520px) { .ty-board { --w: min(9.200vw, 9.600vh); margin-bottom: 8px } .ty-switches { padding: 2px 8px } .ty-switches p, .play .ty-note { min-height: 0; height: 0; overflow: hidden } .ty-foe { padding: 2px 10px 4px } .ty-sky { inset-block-start: 44px } .ty-card { gap: 7px; padding-top: 14px } }

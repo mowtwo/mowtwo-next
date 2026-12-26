@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { useState } from 'react'
 import { useLocale } from '../i18n/context'
 import { Bench } from './Bench'
@@ -7,10 +8,20 @@ import type { Life } from './life'
 import type { L } from '../i18n/types'
 
 /** What is in the hands, always in sight; and the backpack, when it is open. */
-export type Tool = { id: string; name: L; d: string; color: string; on: boolean; use: () => void }
+export type Tool = { id: string; name: L; d: string; color: string; on: boolean; use: () => void; /** held down it takes aim, let go it goes off; given how far the pointer has been pulled, and whether by a mouse */ aim?: { start: () => void; pull: (dx: number, dy: number, mouse: boolean) => void; stop: () => void } }
 export function Pocket({ onJump, cash, tools, onMoves, life, touch, flies, up, mount, shape, onShape, onUse, onFly, onOpen, onPals, onRide }: { /** always there, in the corner; null where nobody jumps */ onJump: (() => void) | null; /** money in the bag, while it lasts */ cash: number; /** what a guest has brought */ tools: Tool[]; onMoves: () => void; /** the partner here can carry you: are you up? */ mount: boolean | null; /** the next shape of this change, if it has one */ shape: string | null; onShape: () => void; onPals: () => void; onRide: () => void; life: Life; touch: boolean; flies: boolean; up: boolean; onUse: (id: ItemId) => void; onFly: () => void; onOpen: () => void }) {
   const { t } = useLocale()
   const tap = (f: () => void) => (e: React.MouseEvent<HTMLButtonElement>) => { e.currentTarget.blur(); f() }
+  const from = useRef<[number, number] | null>(null)
+  const aimed = (g: Tool): React.ButtonHTMLAttributes<HTMLButtonElement> => ({
+    onPointerDown: (e) => { if (e.button) return; e.currentTarget.setPointerCapture(e.pointerId); from.current = [e.clientX, e.clientY]; g.aim!.start() },
+    onPointerMove: (e) => { if (from.current) g.aim!.pull(e.clientX - from.current[0], e.clientY - from.current[1], e.pointerType === 'mouse') },
+    onPointerUp: (e) => { if (!from.current) return; from.current = null; e.currentTarget.blur(); g.use(); g.aim!.stop() },
+    onPointerCancel: () => { from.current = null; g.aim!.stop() },
+    onContextMenu: (e) => e.preventDefault(),
+    // from the keyboard: there was no pointer to aim with
+    onClick: (e) => { if (!e.detail) g.use() },
+  })
   const key = (k: string) => !touch && <kbd>{k}</kbd>
   return (
     <div className="base-pocket">
@@ -21,7 +32,7 @@ export function Pocket({ onJump, cash, tools, onMoves, life, touch, flies, up, m
         </button>
       )}
       {tools.map((g, k) => (
-        <button key={g.id} className={g.on ? 'tool on' : 'tool'} aria-label={t(g.name)} data-name={t(g.name)} style={{ '--c': g.color } as React.CSSProperties} onClick={tap(g.use)}>
+        <button key={g.id} className={g.on ? 'tool on' : 'tool'} aria-label={t(g.name)} data-name={t(g.name)} style={{ '--c': g.color } as React.CSSProperties} {...(g.aim ? aimed(g) : { onClick: tap(g.use) })}>
           <svg viewBox="0 0 24 24" aria-hidden><path d={g.d} /></svg>
           {key(String(k + 1))}
         </button>

@@ -1,4 +1,5 @@
 import type { Noise } from './arcade/run'
+import type { Switch } from './typing/switches'
 import type { AreaId, FormId, HeroId } from './game'
 import type { Sound } from './life'
 
@@ -163,6 +164,37 @@ export class Sfx {
   }
   beep(n: Noise) {
     this.play(BEEPS[n])
+  }
+  /** one key: `far` is how many millimetres down it counts, for the kind with a magnet in it */
+  clack(s: Switch, down: boolean, big = false, far = 2) {
+    const c = this.live
+    if (!c || !this.hiss) return
+    const at = c.currentTime + 0.002
+    const luck = 0.94 + Math.random() * 0.12
+    const tap = (when: number, hz: number, q: number, loud: number, len: number) => {
+      const [src, band, g] = [c.createBufferSource(), c.createBiquadFilter(), c.createGain()]
+      src.buffer = this.hiss; band.type = 'bandpass'; band.frequency.value = hz * luck; band.Q.value = q
+      g.gain.setValueAtTime(0.0001, when); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, loud), when + 0.0012); g.gain.exponentialRampToValueAtTime(0.0002, when + len)
+      src.connect(band).connect(g).connect(c.destination); src.start(when, Math.random() * 0.3, len + 0.01)
+    }
+    const thud = (when: number, hz: number, loud: number, len: number) => {
+      const [o, g] = [c.createOscillator(), c.createGain()]
+      o.type = 'sine'; o.frequency.setValueAtTime(hz * luck, when); o.frequency.exponentialRampToValueAtTime(hz * 0.7, when + len)
+      g.gain.setValueAtTime(0.0001, when); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, loud), when + 0.002); g.gain.exponentialRampToValueAtTime(0.0002, when + len)
+      o.connect(g).connect(c.destination); o.start(when); o.stop(when + len + 0.02)
+    }
+    const low = big ? 0.68 : 1
+    if (!down) { tap(at, s.edge * 1.25 * low, 1.6, s.loud * s.up * 0.8, 0.018); if (s.click) tap(at + 0.004, 4600, 3, 0.35, 0.007); return }
+    if (s.click) { tap(at, 5200, 4, 0.9, 0.006); tap(at + 0.003, 3600, 3, 0.6, 0.008) }
+    if (s.bump) tap(at, s.edge * 0.8, 2, s.loud * s.bump * 0.7, 0.01)
+    // the rest of the way down; a magnet that counts early has further to go afterwards
+    const floor = at + (s.magnet ? ((3.4 - far) / 3.4) * 0.03 : 0.014)
+    if (s.magnet) tap(at, 6800, 6, 0.1, 0.004)
+    tap(floor, s.edge * low, 1.1, s.loud * 1.7, 0.022 + s.ring * 0.3)
+    thud(floor, s.body * low, s.loud * 0.42, s.ring * (big ? 1.7 : 1))
+    // a plate that rings a little, wires under the long ones that rattle
+    if (s.magnet) thud(floor, s.body * 2.9, 0.07, 0.05)
+    if (big) { tap(floor + 0.009, 2100, 5, s.loud * 0.4, 0.012); tap(floor + 0.021, 1700, 5, s.loud * 0.25, 0.012) }
   }
   /** the island's little noises */
   /** two tones at once, the way keys on a phone have always sounded */

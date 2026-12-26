@@ -1,15 +1,15 @@
 import type { L } from '../i18n/types.ts'
 
 /** What the people behind the words bring along: something to ride, or something to do. */
-export const VEHICLES = ['forme', 'sedan', 'ev', 'bike', 'tank', 'share', 'suv', 'scoot', 'navy'] as const
+export const VEHICLES = ['forme', 'sedan', 'ev', 'bike', 'tank', 'share', 'suv', 'scoot', 'navy', 'volt'] as const
 export type Vehicle = (typeof VEHICLES)[number]
-export const GEAR_IDS = [...VEHICLES, 'gate', 'jets', 'hook', 'sack', 'bed', 'deck', 'racket', 'can', 'rifle'] as const
+export const GEAR_IDS = [...VEHICLES, 'gate', 'jets', 'hook', 'sack', 'bed', 'deck', 'racket', 'can', 'rifle', 'wingkit'] as const
 export type GearId = (typeof GEAR_IDS)[number]
 export const isVehicle = (x: unknown): x is Vehicle => (VEHICLES as readonly unknown[]).includes(x)
 /** how high you sit, and times walking speed */
 export const RIDE: Record<Vehicle, { seat: number; quick: number; size: number }> = {
   forme: { seat: 0.2, quick: 2.5, size: 0.7 }, sedan: { seat: 0.16, quick: 2.3, size: 0.7 }, ev: { seat: 0.16, quick: 2.4, size: 0.7 }, bike: { seat: 0.36, quick: 2.6, size: 0.95 }, tank: { seat: 0.34, quick: 1.5, size: 1 }, share: { seat: 0.34, quick: 2, size: 0.95 },
-  suv: { seat: 0.24, quick: 2.7, size: 0.74 }, scoot: { seat: 0.3, quick: 2.2, size: 0.95 }, navy: { seat: 0.18, quick: 2.6, size: 0.72 },
+  suv: { seat: 0.24, quick: 2.7, size: 0.74 }, scoot: { seat: 0.3, quick: 2.2, size: 0.95 }, navy: { seat: 0.18, quick: 2.6, size: 0.72 }, volt: { seat: 0.18, quick: 2.8, size: 0.72 },
 }
 const CAR = 'M3 15v-3l3-1 2-4h8l3 4 2 1v3M3 15h18M7 18a1.500 1.500 0 1 0 0-3 1.500 1.500 0 0 0 0 3M17 18a1.500 1.500 0 1 0 0-3 1.500 1.500 0 0 0 0 3'
 export const GEAR: Record<GearId, { name: L; say: L; d: string; color: string }> = {
@@ -23,6 +23,8 @@ export const GEAR: Record<GearId, { name: L; say: L; d: string; color: string }>
   scoot: { name: { en: 'The scooter everybody’s mum has', zh: '哎妈电动小绵羊' }, say: { en: 'Battery: 1%. It has been 1% for three days', zh: '电量还剩 1%。它已经靠这 1% 骑了三天' }, d: 'M6.500 19a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5M17.500 19a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5M9 16.500h6L16.500 6H19M5 13h6v-2H5ZM15.800 11 17.500 14', color: '#ffa0c0' },
   navy: { name: { en: 'The deep blue fastback', zh: '深海蓝溜背轿车' }, say: { en: 'SL something. Two gears: quick, and strange', zh: 'SL 什么来着……反正有两挡：加速，和怪怪的怠速' }, d: CAR, color: '#5a8aff' },
   racket: { name: { en: 'A racket, and a court with it', zh: '随身羽毛球拍' }, say: { en: 'Court!', zh: '开场！' }, d: 'M15 3a5.500 5.500 0 1 0 0 11 5.500 5.500 0 0 0 0-11M11 12.500 4 20M12 5l6.500 6.500M10 8l5 5.500M15 3l5 5M18 4l-7.500 7.500M20 7l-6 6.500', color: '#6af0c0' },
+  volt: { name: { en: 'Number three, no door handles', zh: '特四拉 3 号' }, say: { en: 'Zero to a hundred before you have found the handle', zh: '零百加速很快，找门把手很慢' }, d: CAR, color: '#ff5a5a' },
+  wingkit: { name: { en: 'The take-off kit', zh: '起飞套件（进化 / 空翻弹射）' }, say: { en: 'This update adds wings', zh: '本次更新内容：加了一对翅膀' }, d: 'M12 4v16M12 8 3 13v2l9-2 9 2v-2ZM9 20h6', color: '#ffd24a' },
   can: { name: { en: 'Two cans: gold crown, blue silver', zh: '能量罐（金罐 / 蓝罐）' }, say: { en: 'Glug', zh: '吨吨吨' }, d: 'M8 5h8l1 2v11l-1 2H8l-1-2V7ZM7 8h10M12.500 10l-2 3.500h3l-2 3.500', color: '#ffd24a' },
   rifle: { name: { en: 'Iron sights', zh: '机瞄老步枪' }, say: { en: 'Hold your breath… The shooting world is still being built. Practise', zh: '屏住呼吸……枪战世界还在施工，先练瞄准' }, d: 'M3 12h13l1-2h4M8 12v4M12 12l1 5h2l-1-5M5 12v2H3M19 10V8M10 10h4', color: '#c8d08a' },
   deck: { name: { en: 'A pack of cards', zh: '随身牌局' }, say: { en: 'Sit down, landlord', zh: '地主，坐' }, d: 'M9 5h9v14H9ZM9 7 5 8.500 8.500 19M13.500 9l2 3-2 3-2-3Z', color: '#ffb0a0' },

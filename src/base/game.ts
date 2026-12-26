@@ -162,6 +162,14 @@ export class Game {
   bite: { id: SeedId; t: number } | null = null
   /** the long way of eating one particular fruit */
   feast: import('./feast.ts').Feast | null = null
+  /** the red one after its update: wings, how long since they came, and how far into a somersault */
+  winged = false
+  tuned: number | null = null
+  flip: number | null = null
+  get tuneTurn() { const u = Math.min(1, (this.tuned ?? 9) / 1.1); return u < 1 ? u * u * (3 - 2 * u) * Math.PI * 4 : 0 }
+  /** backwards, twice, on the spot */
+  get flipTurn() { const u = Math.min(1, Math.max(0, ((this.flip ?? 0) - 0.24) / 1.25)); return u && u < 1 ? -u * u * (3 - 2 * u) * Math.PI * 4 : 0 }
+  get flipUp() { if (this.flip === null) return 0; const t = this.flip; return t < 0.24 ? -0.1 * Math.sin((t / 0.24) * Math.PI) : 4.4 * Math.sin(Math.min(1, (t - 0.24) / 1.35) * Math.PI) ** 0.8 }
   /** the blue one has two gears; and stays behind for a while when it has been locked */
   crawl = false
   parked: { x: number; z: number; yaw: number; t: number } | null = null
@@ -226,6 +234,9 @@ export class Game {
     if (this.parked && ((this.parked.t += dt) > LEFT || this.car === 'navy')) this.parked = null
     this.race.tune = this.own === 'navy' ? (this.crawl ? 0.3 : 1.12) : 1
     if (this.stray) this.stray.t += dt
+    if (this.tuned !== null && (this.tuned += dt) > 1.4) this.tuned = null
+    if (this.flip !== null && (this.flip += dt) > 1.6) { this.flip = null; if (this.car) { this.rush = Math.max(this.rush, 1.8); this.boost = Math.max(2.4, this.rush > 1.8 ? this.boost : 0) } }
+    if (this.car !== 'volt' && (this.winged || this.flip !== null)) { this.winged = false; this.flip = this.tuned = null }
     const h = this.hop
     if (h.y > 0) {
       h.v -= 17 * dt
@@ -270,7 +281,7 @@ export class Game {
   /** something is moving that you are steering, whether or not your hands are */
   get going() {
     const { drive, side, deep } = this.area
-    if (this.pace > 0.05 || this.morph || this.choir || (this.area.id === 'street' && this.rope.inside) || this.away || this.glide || this.mate.since < 2 || this.act || this.hop.y > 0 || this.bulk.now !== 1 || this.feast || this.stray || this.parked || this.jet > 0 || this.hook || this.still % 7 < 2.4 || this.rod.phase === 'reel' || this.stick.x || this.stick.y || this.leaping) return true
+    if (this.pace > 0.05 || this.morph || this.choir || (this.area.id === 'street' && this.rope.inside) || this.away || this.glide || this.mate.since < 2 || this.act || this.hop.y > 0 || this.bulk.now !== 1 || this.feast || this.tuned !== null || this.flip !== null || this.stray || this.parked || this.jet > 0 || this.hook || this.still % 7 < 2.4 || this.rod.phase === 'reel' || this.stick.x || this.stick.y || this.leaping) return true
     if (this.flight) return true
     return drive ? this.race.mode !== 'free' || Math.abs(this.race.speed) > 0.5 : side ? this.side.fighting : !!deep && (this.sea.swims || this.sea.out || this.sea.jumped < 14)
   }
@@ -370,7 +381,7 @@ export class Game {
     if (area.deep) this.sea = new Deep()
     if (area.drive) this.race = Object.assign(new Race(), { car: this.race.car, beaten: this.race.beaten })
     // from above you arrive facing the viewer
-    Object.assign(this, { flight: null, x, z, yaw: this.view === 'classic' ? yaw + Math.PI : yaw, pace: 0, path: [], goal: null, fresh: true, close: null, hidden: false, hover: null, shroom: false, ride: 0, extra: [], fly: false, alt: 0, act: null, still: 0, car: null, jet: 0, hook: null, bed: null, glide: null, props: [], stray: null, bite: null, feast: null, parked: null, hop: { y: 0, v: 0 } })
+    Object.assign(this, { flight: null, x, z, yaw: this.view === 'classic' ? yaw + Math.PI : yaw, pace: 0, path: [], goal: null, fresh: true, close: null, hidden: false, hover: null, shroom: false, ride: 0, extra: [], fly: false, alt: 0, act: null, still: 0, car: null, jet: 0, hook: null, bed: null, glide: null, props: [], stray: null, bite: null, feast: null, winged: false, tuned: null, flip: null, parked: null, hop: { y: 0, v: 0 } })
     this.rod.phase = 'idle'
     this.look.yaw = yaw
     this.setNear(null)
@@ -456,7 +467,7 @@ export class Game {
       const k = Math.max(0, Math.min(1, (this.offshore() - BEACH) / 1.1))
       if (k > 0) return this.ride + this.alt - k * (0.96 + Math.sin(performance.now() / 520) * 0.04)
     }
-    return this.ride + this.alt + this.hop.y + (this.area.islet && !this.up ? this.trek.dig.at(this.x, this.z) : 0) + Math.max(0, ...(this.area.steps ?? []).map((s) => (Math.hypot(this.x - s.x, this.z - s.z) < s.r ? s.h : 0))) + (this.trek.riding ? 0.3 : 0)
+    return this.ride + this.alt + this.hop.y + this.flipUp + (this.area.islet && !this.up ? this.trek.dig.at(this.x, this.z) : 0) + Math.max(0, ...(this.area.steps ?? []).map((s) => (Math.hypot(this.x - s.x, this.z - s.z) < s.r ? s.h : 0))) + (this.trek.riding ? 0.3 : 0)
   }
   private clear(a: [number, number], b: [number, number]) {
     const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.12)

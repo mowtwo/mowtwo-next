@@ -49,7 +49,7 @@ import { type Cue, riteOf, stageOf } from './rites'
 import { CARD_TABLES } from './play/where'
 import { CardTable } from './play/CardTable'
 import { GEAR, type GearId, isVehicle, RIDE } from './gear'
-import { GearInUse } from './Ride'
+import { GearInUse, tumble } from './Ride'
 import { Effects } from './Effects'
 import { StarMap } from './StarMap'
 import { Anywhere, Moves } from './Tools'
@@ -419,6 +419,7 @@ function You({ plain, guest, game, hero, mode, fox, pet, saddle, onMount, grown,
           const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
           g.position.set(ox + game.x, THREE.MathUtils.lerp(g.position.y, oy + game.height, game.flight ? 1 : 0.35), oz + game.z)
           g.rotation.y = game.yaw
+          if (game.car === 'volt') tumble(g, game, oy + game.height - game.ride, game.ride); else g.rotation.x = 0
           g.scale.setScalar(game.bulk.now)
           // white all over by the middle; then you are the other one
           const k = game.morph ? stageOf(game.morph, MORPH) : null
@@ -438,6 +439,7 @@ function You({ plain, guest, game, hero, mode, fox, pet, saddle, onMount, grown,
             const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
             g.position.set(ox + game.x, oy + game.height, oz + game.z)
             g.rotation.y = game.yaw
+            if (game.car === 'volt') tumble(g, game, oy + game.height - game.ride, game.ride); else g.rotation.x = 0
             const k = game.morph ? stageOf(game.morph, MORPH) : null
             g.scale.setScalar((k?.size ?? 1) * game.bulk.now)
             return { frame: frameOf(game, t), pace: game.ride ? 0 : game.pace, sit: !!game.ride || !!game.area.drive || !!game.flight, glide: game.ride ? 0 : glideOf(game), built: k ? Math.max(0, k.after) : Math.min(4, game.shifted * 9), show: (!!game.morph || !!game.feast || game.view !== 'first') && !game.hidden && !game.shroom && (!k || k.after >= 0) }
@@ -996,6 +998,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const [seed, setSeed] = useState<SeedId | null>(null)
   const [springy, setSpringy] = useState(false)
   const [crawl, setCrawl] = useState(false)
+  const [winged, setWinged] = useState(false)
   /** sitting in the blue one */
   const [wheel, setWheel] = useState(false)
   const [run, setRun] = useState<Run | null>(null)
@@ -1483,8 +1486,22 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     }
     if (id === 'rifle') return tell({ life: game.life, sound: 'clang', say })
     if (game.shroom || game.morph || game.trek.riding || game.hook || game.jet > 0) return
+    if (id === 'wingkit') {
+      if (game.car !== 'volt') return no({ en: 'It fits one car only. Get in first', zh: '这套件只认一辆车，先把车开出来' })
+      if (game.tuned !== null || game.flip !== null) return
+      if (!game.winged) {
+        Object.assign(game, { winged: true, tuned: 0, path: [] })
+        setWinged(true)
+        window.setTimeout(() => { if (game.winged && !game.fly) toggleFly() }, 900)
+        return tell({ life: game.life, sound: 'morph', big: true, say: { en: 'Update installed: it flies now. Once more for a somersault', zh: '更新完成：它会飞了！再按一下，原地空翻弹射' } })
+      }
+      Object.assign(game, { flip: 0, path: [] })
+      sfx.ding('launch')
+      window.setTimeout(() => sfx.ding('swing'), 420)
+      return tell({ life: game.life, say: { en: 'Somersault!', zh: '空翻——弹射！' } })
+    }
     if (isVehicle(id)) {
-      if (game.car === id) { if (id === 'navy') return lockUp(); game.ride = 0; game.car = null; return sfx.ding('back') }
+      if (game.car === id) { if (id === 'navy') return lockUp(); game.ride = 0; game.car = null; setWinged(false); return sfx.ding('back') }
       if (game.area.roof) return no({ en: 'Not indoors!', zh: '屋里不能开车！' })
       if (game.area.deep || game.swim) return no({ en: 'It does not float', zh: '它不会游泳' })
       if (game.up || (game.ride && !game.car)) return no({ en: 'Get down first', zh: '先下来再说' })
@@ -1510,7 +1527,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     survived()
     game.burn(2.6)
     tell({ life: game.life, sound: 'boom', say })
-  }, [game, sfx, tell, survived])
+  }, [game, sfx, tell, survived, lockUp, toggleFly])
 
   const mode = form ? modes[form] ?? 0 : 0
   useEffect(() => void (game.shape = form ? shapeOf(form, modes) : null), [game, form, modes])
@@ -1660,7 +1677,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       say({ en: 'Knock, knock, knock. A bow', zh: '咚，咚，咚。鞠躬。' })
     }
   }, [game, about, sfx, tell, go, give, pet, pals, callPal, toggleFly, evolve])
-  const flies = area !== 'side' && area !== 'road' && area !== 'deep' && (life.hands.includes('copter') || (!!form && !!shapeOf(form, modes).flies) || (mounted && !!saddle?.flies))
+  const flies = area !== 'side' && area !== 'road' && area !== 'deep' && (life.hands.includes('copter') || (!!form && !!shapeOf(form, modes).flies) || (mounted && !!saddle?.flies) || winged)
   // the wings are gone: come down
   useEffect(() => {
     if (flies || !game.fly) return
@@ -1669,6 +1686,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   }, [flies, game])
   useEffect(() => setAloft(false), [area])
   const blue = guest?.gear.includes('navy') ?? false
+  // whatever took the car away took the wings too
+  useEffect(() => { if (!winged) return; const id = window.setInterval(() => { if (!game.winged) setWinged(false) }, 200); return () => window.clearInterval(id) }, [winged, game])
   useEffect(() => {
     if (!blue) return
     let on = false

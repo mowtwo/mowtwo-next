@@ -25,7 +25,7 @@ export function Everybody({ hero, guest, pic, onHero, onGuest, onSay, onSame }: 
     return () => window.clearTimeout(id)
   }, [met, pic])
   const one = (id: HeroId | GuestId, name: string, color: string, on: boolean, go: () => void) => (
-    <button key={id} className={on ? 'on' : ''} aria-pressed={on} style={{ '--c': color } as React.CSSProperties} onClick={() => (on ? onSame() : go())}>
+    <button key={id} data-id={id} className={on ? 'on' : ''} aria-pressed={on} style={{ '--c': color } as React.CSSProperties} onClick={() => (on ? onSame() : go())}>
       <i>{pics[id] && <img src={pics[id]} alt="" draggable={false} />}</i><b>{name}</b>
     </button>
   )

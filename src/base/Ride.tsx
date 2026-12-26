@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { Lit, Solid, Spin, type V3 } from './areas/shared'
 import { type Game, LEFT } from './game'
 import { RIDE, type Vehicle, VEHICLES } from './gear'
+import { MOTOR } from './motor'
 import { block, bone, type G, hull, pair, prism, put, solid, torus, rock } from './shape'
 
 /** The cars, the bike, the tank; the claw, the flames and the bed. All looking along +Z, open at the top. */
@@ -157,11 +158,45 @@ export function tumble(g: THREE.Object3D, game: Game, wheels: number, rel: numbe
   g.position.x += Math.sin(game.yaw) * z
   g.position.z += Math.cos(game.yaw) * z
 }
+/** light on the road, for nothing: two warm pools and the air above them. Real lamps would light every wall in the place */
+const pool = () => {
+  const N = 64
+  const d = new Uint8Array(N * N * 4)
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    // narrow where it leaves the lamp, wide and soft at the far end
+    const [u, v] = [(x + 0.5) / N * 2 - 1, (y + 0.5) / N]
+    const w = 0.22 + v * 0.72
+    const k = Math.max(0, 1 - (u / w) ** 2) ** 1.5 * Math.min(1, v * 7) * (1 - v) ** 1.25
+    d.set([255, 255, 255, Math.round(k * 255)], (y * N + x) * 4)
+  }
+  const t = new THREE.DataTexture(d, N, N)
+  t.magFilter = t.minFilter = THREE.LinearFilter
+  t.needsUpdate = true
+  return t
+}
+let light: THREE.MeshBasicMaterial | null = null
+const glare = () => (light ??= new THREE.MeshBasicMaterial({ map: pool(), color: '#fff0c8', transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }))
+function Headlights({ id, game }: { id: Vehicle; game: Game }) {
+  const g = useRef<THREE.Group>(null)
+  const at = MOTOR[id].lamp
+  useFrame(() => { if (!g.current) return; g.current.visible = game.lamps && (!!game.area.drive || game.car === id); g.current.position.y = game.area.drive ? 0.14 : 0 })
+  if (!at) return null
+  const [x, y, z] = at
+  const wide = x ? 3.4 : 2.2
+  return (
+    <group ref={g} visible={false}>
+      <mesh position={[0, 0.05, z + 3.2]} rotation={[PI / 2, 0, 0]} material={glare()} renderOrder={3}><planeGeometry args={[wide, 6.4]} /></mesh>
+      {(x ? [x, -x] : [0]).map((q) => <mesh key={q} position={[q, y, z + 1.1]} rotation={[PI / 2, 0, 0]} material={glare()} renderOrder={3}><planeGeometry args={[0.8, 2.3]} /></mesh>)}
+      <Lit color={[4.5, 4, 3]} build={() => (x ? [x, -x] : [0]).map((q) => put(block(0.24, 0.09, 0.05, 0.02), '#fff', [q, y, z]))} />
+    </group>
+  )
+}
 /** the thing itself, standing still at the origin */
 export const Vehicle3D = ({ id, game }: { id: Vehicle; /** the one you are in moves by itself */ game?: Game }) => id === 'roll' ? <Wrecker game={game} /> : (
   <>
     <Solid key={id} rough={0.35} metal={0.15} build={MODEL[id].body} />
     <Lit key={`${id}l`} color={MODEL[id].color} build={MODEL[id].lit} />
+    {game && <Headlights id={id} game={game} />}
     {id === 'navy' && <Lit color={[3, 0.35, 0.3]} build={() => [put(block(1.52, 0.028, 0.04, 0.008), '#fff', [0, 0.79, -2.01]), ...pair((q) => [put(block(0.03, 0.12, 0.04, 0.008), '#fff', [q * 0.74, 0.74, -2.005], 1, [0, 0, q * 0.5])])]} />}
     {id === 'yu' && <Lit color={[3, 0.4, 0.35]} build={() => [put(block(1.5, 0.022, 0.03, 0.006), '#fff', [0, 0.97, -1.96]), put(block(1.4, 0.022, 0.03, 0.006), '#fff', [0, 0.82, -1.985]), ...pair((q) => [put(torus(0.075, 0.012, PI), '#fff', [q * 0.73, 0.895, -1.975], 1, [0, 0, q > 0 ? -PI / 2 : PI / 2])])]} />}
     {id === 'zero' && <Lit color={[3, 0.4, 0.35]} build={() => pair((q) => [put(block(0.4, 0.05, 0.04, 0.008), '#fff', [q * 0.62, 0.96, -1.9]), put(block(0.05, 0.24, 0.04, 0.008), '#fff', [q * 0.8, 0.86, -1.9]), put(block(0.24, 0.035, 0.04, 0.008), '#fff', [q * 0.68, 0.87, -1.905])])} />}
@@ -189,7 +224,7 @@ export function GearInUse({ game }: { game: Game }) {
     VEHICLES.forEach((id, i) => {
       const g = cars.current[i]
       if (!g) return
-      const left = id === 'navy' && game.car !== id ? game.parked : null
+      const left = game.parked?.car === id && game.car !== id ? game.parked : null
       if (left && seen) {
         // stands where you left it, blinks when it hears the key, and has somewhere to be after a while
         g.visible = true
@@ -257,7 +292,7 @@ export function GearInUse({ game }: { game: Game }) {
     if (blink.current) {
       const p = game.parked
       blink.current.visible = !!p && seen && ((p.t > 0.95 && p.t < 1.15) || (p.t > 1.4 && p.t < 1.6))
-      if (p) { blink.current.position.set(ox + p.x, oy, oz + p.z); blink.current.rotation.y = p.yaw }
+      if (p) { blink.current.position.set(ox + p.x, oy, oz + p.z); blink.current.rotation.y = p.yaw; blink.current.scale.setScalar(RIDE[p.car].size); const at = MOTOR[p.car].lamp ?? [0, 0.7, 0.8]; blink.current.children.forEach((q, i) => { const [s, f] = [i % 2 ? -1 : 1, i < 2]; q.visible = at[0] > 0 || i % 2 === 0; q.position.set(at[0] * s, at[1], f ? at[2] + 0.03 : -at[2] - 0.08) }) }
     }
     const h = game.hook
     if (rope.current && claw.current) {
@@ -309,7 +344,7 @@ export function GearInUse({ game }: { game: Game }) {
       {VEHICLES.map((id, i) => <group key={id} ref={(o) => void (cars.current[i] = o)} visible={false} scale={RIDE[id].size}><Vehicle3D id={id} game={game} />{id === 'volt' && <group ref={wings} visible={false}><Kit />{[...CORNERS.map(([x, y, z]) => [x, y - 0.1, z] as const), ...REAR.map((x) => [x, 0.42, -2.18] as const)].map((p, n) => <group key={n} ref={(g) => void (jets.current[n] = g)} position={[p[0], p[1], p[2]]} rotation={[n < 4 ? 0 : PI / 2, 0, 0]} visible={false}><Jet /></group>)}</group>}</group>)}
       <instancedMesh ref={mist} args={[rock, undefined, CLOUDS]} frustumCulled={false}><meshBasicMaterial color="#eef4fc" transparent opacity={0.5} depthWrite={false} /></instancedMesh>
       <mesh ref={halo} rotation={[-PI / 2, 0, 0]} visible={false}><ringGeometry args={[0.9, 1, 40]} /><meshBasicMaterial color={[3, 2.2, 0.8]} toneMapped={false} transparent depthWrite={false} side={THREE.DoubleSide} /></mesh>
-      <group ref={blink} visible={false} scale={RIDE.navy.size}><Lit color={[4, 2.2, 0.4]} build={() => pair((s) => [put(block(0.3, 0.13, 0.12, 0.02), '#fff', [s * 0.72, 0.68, 1.86]), put(block(0.3, 0.13, 0.1, 0.02), '#fff', [s * 0.66, 0.79, -2.02])])} /></group>
+      <group ref={blink} visible={false}>{[0, 1, 2, 3].map((i) => <group key={i}><Lit color={[4, 2.2, 0.4]} build={() => [put(block(0.3, 0.13, 0.12, 0.02), '#fff')]} /></group>)}</group>
       <mesh ref={rope} visible={false}><cylinderGeometry args={[0.018, 0.018, 1, 5]} /><meshStandardMaterial color="#e8d8b8" roughness={0.9} /></mesh>
       <group ref={claw} visible={false}><Solid build={() => [put(prism(0.09, 0.09, 0.1, 8), '#e8954a', [0, 0, 0], 1, [PI / 2, 0, 0]), ...[-1, 0, 1].map((i) => bone('#fff6e0', [i * 0.06, 0.02, 0.05], [i * 0.1, -0.07, 0.17], 0.032, 0.008))]} /></group>
       <group ref={fire} visible={false}>

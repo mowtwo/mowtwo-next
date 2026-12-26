@@ -52,7 +52,8 @@ import { ASK, type FeastCue, IN } from './feast'
 import { type Cue, riteOf, stageOf } from './rites'
 import { CARD_TABLES } from './play/where'
 import { CardTable } from './play/CardTable'
-import { GEAR, type GearId, isVehicle, RIDE } from './gear'
+import { GEAR, type GearId, isVehicle, RIDE, type Vehicle } from './gear'
+import { MOTOR } from './motor'
 import { GearInUse, roll, tumble } from './Ride'
 import { Faces } from './Faces'
 import { keepSize, MiniMap, SIZES, sizeWas } from './MiniMap'
@@ -1091,6 +1092,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   /** the car from back then, or the one from now */
   const old = useRef(false)
   const [wheel, setWheel] = useState(false)
+  /** what you are sitting in, on the road as well */
+  const [drives, setDrives] = useState<Vehicle | null>(null)
   const [aloft, setAloft] = useState(false)
   /** sitting in the blue one */
   const [run, setRun] = useState<Run | null>(null)
@@ -1391,7 +1394,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     game.anew()
     game.form = null
     setForm(null)
-    setAloft(false); setWheel(false); setCrawl(false); setArm(null)
+    setAloft(false); setWheel(false); setDrives(null); setCrawl(false); setArm(null)
     old.current = false
     sfx.crawl(null)
   }, [game, sfx])
@@ -1578,19 +1581,34 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const keysDown = useRef(new Set<string>())
   /** the music stays down until then */
   const croak = useRef(0)
-  /** out, key over the shoulder, and the car says goodbye in its own way */
+  /** out, key over the shoulder, and it says goodbye in its own way */
   const lockUp = useCallback(() => {
     if (!game.getOut()) return
     sfx.ding('door')
     const here = game.area.id
     window.setTimeout(() => {
-      if (game.area.id !== here || !game.parked) return
-      croak.current = performance.now() + 1600
-      music.current?.hush(true)
-      sfx.frog()
-      tell({ life: game.life, big: true, say: { en: 'Ribbit. Ribbit-ribbit. (It is locked)', zh: '呱——呱呱！（车已锁好）' } })
+      const p = game.parked
+      if (game.area.id !== here || !p) return
+      const { sound, say } = MOTOR[p.car].lock
+      if (typeof sound === 'string') {
+        croak.current = performance.now() + 1700
+        music.current?.hush(true)
+        window.setTimeout(() => music.current?.hush(false), 1750)
+        sfx[sound]()
+      } else sfx.blow(sound)
+      tell({ life: game.life, big: true, say })
     }, 950)
   }, [game, sfx, tell])
+  /** whatever you are sitting in: its horn, and its lamps */
+  const honk = useCallback(() => { const v = game.area.drive ? game.own : game.car; if (v) sfx.blow(MOTOR[v].horn); else sfx.ding('horn') }, [game, sfx])
+  const [lamps, setLamps] = useState(false)
+  const shine = useCallback(() => {
+    const v = game.area.drive ? game.own : game.car
+    if (!v || !MOTOR[v].lamp) return
+    game.lamps = !game.lamps
+    setLamps(game.lamps)
+    sfx.ding('pop')
+  }, [game, sfx])
   const swapCar = useCallback(() => {
     old.current = !old.current
     const to = old.current ? 'zero' : 'yu'
@@ -1662,7 +1680,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       return tell({ life: game.life, say: { en: 'Air. Just air', zh: '冷气推进，走——' } })
     }
     if (isVehicle(id)) {
-      if (game.car === id) { if (id === 'navy') return lockUp(); game.ride = 0; game.car = null; return sfx.ding('back') }
+      if (game.car === id) { if (id !== 'roll') return lockUp(); game.ride = 0; game.car = null; return sfx.ding('back') }
       if (game.area.roof) return no({ en: 'Not indoors!', zh: '屋里不能开车！' })
       if (game.area.deep || game.swim) return no({ en: 'It does not float', zh: '它不会游泳' })
       if (game.up || (game.ride && !game.car)) return no({ en: 'Get down first', zh: '先下来再说' })
@@ -1670,7 +1688,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       game.car = id
       if (!game.free(game.x, game.z)) { [game.car, game.ride] = was; return no({ en: 'Too tight here. Take a few steps', zh: '这里太挤了，走开几步再开出来' }) }
       Object.assign(game, { ride: RIDE[id].seat, path: [], act: null, bed: null })
-      return tell({ life: game.life, sound: id === 'ev' ? 'boing' : id === 'roll' ? 'whirr' : 'horn', say: { en: `${name.en}. ${say.en}`, zh: `${name.zh}：${say.zh}` } })
+      if (id !== 'roll') sfx.blow(MOTOR[id].horn)
+      return tell({ life: game.life, sound: id === 'roll' ? 'whirr' : 'door', say: { en: `${name.en}. ${say.en}`, zh: `${name.zh}：${say.zh}` } })
     }
     if (game.ride) return no({ en: 'Get down first', zh: '先下来再说' })
     game.act = null
@@ -1847,22 +1866,27 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   }, [flies, game])
   useEffect(() => setAloft(false), [area])
   const blue = guest?.gear.includes('navy') ?? false
+  const fish = guest?.gear.includes('yu') ?? false
+  /** anything of theirs that goes by itself */
+  const driver = guest?.gear.some(isVehicle) ?? false
   useEffect(() => {
-    if (!blue) return
-    let on = false
+    if (!driver) return
+    let [on, loud] = [false, false]
     const id = window.setInterval(() => {
       const road = game.area.drive
-      setWheel(game.car === 'navy' && game.ride > 0)
-      const now = game.crawl && !game.away && (road ? game.own === 'navy' : game.car === 'navy' && game.ride > 0)
-      if (now) sfx.crawl(Math.min(1, road ? Math.abs(game.race.speed) / 14 : game.pace))
+      const v = road ? game.own : game.ride > 0 ? game.car : null
+      setWheel(!road && !!v)
+      setDrives(v)
+      const h = (v && !game.away && !game.busy && MOTOR[v].hum) || null
+      // the blue one in its other gear drowns the music out; everybody else hums underneath it
+      const now = !!h && v === 'navy' && game.crawl
+      if (h) sfx.crawl(Math.min(1, road ? Math.abs(game.race.speed) / 14 : game.pace), h, now)
       else if (on) sfx.crawl(null)
-      on = now
-      music.current?.hush(on || performance.now() < croak.current)
+      if (now !== loud) music.current?.hush(now || performance.now() < croak.current)
+      on = !!h; loud = now
     }, 110)
-    return () => { window.clearInterval(id); sfx.crawl(null); music.current?.hush(false) }
-  }, [blue, game, sfx, area])
-  const fish = guest?.gear.includes('yu') ?? false
-  useEffect(() => { if (!fish) return; const id = window.setInterval(() => setWheel((game.car === 'yu' || game.car === 'zero') && game.ride > 0), 150); return () => window.clearInterval(id) }, [fish, game])
+    return () => { window.clearInterval(id); sfx.crawl(null); if (loud) music.current?.hush(false) }
+  }, [driver, game, sfx, area])
   /* ------------------------------------------------------------ the farm */
   const did = useCallback((d: Did) => tell(farmed(game.life, d, Date.now())), [game, tell])
   /** one tap on a bed: whatever it needs, and a closer look if it needs nothing */
@@ -2056,7 +2080,11 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     ...(area === 'side' ? [{ id: 'code', key: COMMAND, name: { en: 'Special command', zh: '特殊指令' }, d: 'M8 8H6a2 2 0 1 1 2-2v12a2 2 0 1 1-2-2h12a2 2 0 1 1-2 2V6a2 2 0 1 1 2 2Z', color: '#ffd83a', on: false, use: () => setAbout('code') }] : []),
     ...(fish && (wheel || area === 'road') ? [{ id: 'swap', name: { en: 'The other car (Z)', zh: '换另一台车（Z）' }, d: 'M4 9h13l-3-3M20 15H7l3 3', color: '#3ad08a', on: old.current, use: swapCar }] : []),
     ...(blue && (wheel || area === 'road') ? [{ id: 'gear', name: crawl ? { en: 'Quick gear', zh: '切到加速模式' } : { en: 'Idle gear', zh: '切到怠速模式' }, d: crawl ? 'M4 17a8 8 0 1 1 16 0M12 17 7 12' : 'M4 17a8 8 0 1 1 16 0M12 17l5-5', color: crawl ? '#c79bff' : '#5a8aff', on: crawl, use: () => { game.crawl = !game.crawl; setCrawl(game.crawl); tell({ life: game.life, sound: game.crawl ? 'back' : 'launch', say: game.crawl ? { en: 'Idle. It has started to sing', zh: '怠速模式：它开始自己哼歌了，路人都在回头' } : { en: 'Quick gear. Hold on', zh: '加速模式：坐稳了' } }) } }] : []),
-    ...(blue && wheel && area !== 'road' ? [{ id: 'lock', name: { en: 'Out, and lock it', zh: '下车锁车' }, d: 'M6 11h12v9H6ZM8.500 11V8a3.500 3.500 0 0 1 7 0v3M12 14.500v2.500', color: '#9dffb8', on: false, use: lockUp }] : []),
+    ...(drives && drives !== 'roll' && (wheel || area === 'road') ? [
+      { id: 'honk', key: 'H', name: drives === 'share' ? { en: 'Bell (H)', zh: '按车铃（H）' } : { en: 'Horn (H)', zh: '按喇叭（H）' }, d: 'M5 9v6h3l6 4V5L8 9ZM17 9a4 4 0 0 1 0 6M19.500 6.500a8 8 0 0 1 0 11', color: '#ffd76a', on: false, use: honk },
+      ...(MOTOR[drives].lamp ? [{ id: 'lamp', key: 'L', name: { en: 'Headlights (L)', zh: '开关车灯（L）' }, d: 'M4 7c6-2 9 1 9 5s-3 7-9 5c-2-3-2-7 0-10ZM16 8l5-1M16 12h5M16 16l5 1', color: '#fff0b0', on: lamps, use: shine }] : []),
+    ] : []),
+    ...(wheel && drives !== 'roll' && area !== 'road' ? [{ id: 'lock', name: { en: 'Out, and lock it', zh: '下车锁车' }, d: 'M6 11h12v9H6ZM8.500 11V8a3.500 3.500 0 0 1 7 0v3M12 14.500v2.500', color: '#9dffb8', on: false, use: lockUp }] : []),
     // whatever else is going on, this one can always change
     ...(fond ? [{ id: 'pyjamas', name: life.pyjamas ? { en: 'Out of the pyjamas', zh: '换回常规形态' } : { en: 'Into pyjamas', zh: '换成睡衣形态' }, d: 'M8 4 4 7l2 4 2-1v10h8V10l2 1 2-4-4-3c-1 2-7 2-8 0ZM12 9v11M10 13h.1M10 16h.1', color: '#8fb4f4', on: life.pyjamas, use: () => tell({ life: { ...game.life, pyjamas: !game.life.pyjamas }, sound: 'pop', say: game.life.pyjamas ? { en: 'Dressed again', zh: '常规形态' } : { en: 'Pyjamas. The day is over when you say so', zh: '睡衣形态，几点下班自己说了算' } }) }] : []),
     ...(fond && life.red ? [{ id: 'wipe', name: { en: `Wipe your mouth (${life.red}/5)`, zh: `擦嘴（红 ${life.red}/5）` }, d: 'M5 5h14v9c-3 4-6 1-9 4-2 2-4 1-5-1ZM8 9h8M8 12h5', color: '#ff7a9a', on: false, use: () => tell({ life: { ...game.life, red: 0 }, sound: 'water', say: { en: 'Clean. Nobody will ever know', zh: '擦干净了，没人知道你吃过几颗' } }) }] : []),
@@ -2065,7 +2093,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       { id: 'barn', name: { en: 'Seeds and barn', zh: '种子和仓库' }, d: 'M4 11 12 4l8 7v9H4ZM9 20v-6h6v6', color: '#ffb46a', on: false, use: () => { setField({ tab: 'seeds', plot: null }); setAbout('farm') } },
     ] : []),
     ...(['side', 'road', 'farm'].includes(area) || game.area.deep ? [] : [{ id: 'ult', key: 'Q', name: { en: `${big.name!.en} (Q)`, zh: `大招：${big.name!.zh}` }, d: 'M12 2.500 14.300 9 21 9.300 15.700 13.400 17.600 20 12 16.200 6.400 20 8.300 13.400 3 9.300 9.700 9Z', color: '#ffe27a', on: false, use: unleash, aim: aimer(styleOf(big) === 'beam' ? 'full' : goes(styleOf(big)) ? 'no' : 'yes') }]),
-  ], [big, unleash, aimer, area, guest, wieldGear, fond, life.pyjamas, life.red, game, tell, tidy, blue, wheel, crawl, lockUp, fish, swapCar, arm, nextArm, toWar])
+  ], [big, unleash, aimer, area, guest, wieldGear, fond, life.pyjamas, life.red, game, tell, tidy, blue, wheel, crawl, lockUp, fish, swapCar, arm, nextArm, toWar, drives, honk, lamps, shine])
   const act = useCallback((s: Spot | null) => {
     if (!s || game.busy) return
     const a = s.act
@@ -2593,7 +2621,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     if (r.call) return r.answer(true)
     if (game.near) return act(game.near)
     const by = r.racers.find((q) => Math.hypot(q.x - r.x, q.z - r.z) < 8 && !q.cool)
-    if (by) { r.challenge(by); game.onRace('meet') } else sfx.ding('horn')
+    if (by) { r.challenge(by); game.onRace('meet') } else honk()
   }, [game, act, sfx])
   const surfaced = useRef(false)
   const dressed = useRef(false)
@@ -2664,7 +2692,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         if (e.code === 'KeyR') return game.race.rescue()
         if (e.code === 'KeyE') return drive()
         if (e.code === 'KeyX' && game.race.call) return game.race.answer(false)
-        if (e.code === 'KeyJ') return sfx.ding('horn')
+        if (e.code === 'KeyJ' || e.code === 'KeyH') return honk()
+        if (e.code === 'KeyL') return shine()
       }
       if (game.area.deep && !game.busy && e.code === 'Space') { e.preventDefault(); game.leap = true; return }
       if (game.area.side && !game.busy && !(e.target instanceof HTMLElement && e.target.closest('a, button') && e.code === 'Space')) {
@@ -2676,6 +2705,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       if (e.code === 'Space' && game.area.id === 'street' && game.rope.inside && !game.busy) { e.preventDefault(); if (!e.repeat) game.rope.jump(); return }
       if (e.repeat) return
       if (e.code === 'KeyZ' && fish && !game.busy && (game.area.drive || game.car === 'yu' || game.car === 'zero')) return swapCar()
+      if (game.car && game.ride > 0 && !game.busy && (e.code === 'KeyH' || e.code === 'KeyL')) return e.code === 'KeyH' ? honk() : shine()
       const onButton = e.target instanceof HTMLElement && !!e.target.closest('a, button')
       // where you cannot jump, space still does what E does
       if (e.code === 'Space' && !onButton && !talk && !map && jump()) { e.preventDefault(); return }
@@ -2750,7 +2780,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       window.removeEventListener('blur', blur)
       game.stick = { x: 0, y: 0 }
     }
-  }, [game, act, chat, next, turnView, about, talk, map, playing, reel, duel, singing, hero, forms, change, flies, toggleFly, wield, life.hands, saddle, mount, shift, hosed, suck, fist, sfx, drive, tools, moving, fish, swapCar])
+  }, [game, act, chat, next, turnView, about, talk, map, playing, reel, duel, singing, hero, forms, change, flies, toggleFly, wield, life.hands, saddle, mount, shift, hosed, suck, fist, sfx, drive, tools, moving, fish, swapCar, honk, shine])
 
   // music: a song per place and one for the console, started by the first click or key
   const song = playing ? 'arcade' : (station ?? area)

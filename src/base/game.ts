@@ -206,16 +206,19 @@ export class Game {
   }
   /** the blue one has two gears; and stays behind for a while when it has been locked */
   crawl = false
-  parked: { x: number; z: number; yaw: number; t: number } | null = null
+  parked: { car: Vehicle; x: number; z: number; yaw: number; t: number } | null = null
+  /** the lamps in front, whatever you are in */
+  lamps = false
   /** out of the car, on whichever side has room */
   getOut() {
     if (!this.ride || !this.car) return false
-    const { x, z, yaw } = this
+    const { x, z, yaw, car } = this
+    if (this.flip !== null) return false
     this.ride = 0
     this.car = null
     const side = [1, -1].flatMap((s) => [1.15, 1.5].map((d) => [x + Math.cos(yaw) * s * d, z - Math.sin(yaw) * s * d] as const)).find(([a, b]) => this.free(a, b)) ?? [x - Math.sin(yaw) * 1.9, z - Math.cos(yaw) * 1.9]
     if (this.free(side[0], side[1])) [this.x, this.z] = [side[0], side[1]]
-    this.parked = { x, z, yaw, t: 0 }
+    this.parked = { car, x, z, yaw, t: 0 }
     // walk off without looking back
     this.yaw = Math.atan2(this.x - x, this.z - z)
     this.path = []
@@ -276,7 +279,7 @@ export class Game {
     b.now += ((b.left ? b.to : 1) - b.now) * Math.min(1, dt * 6)
     if (!b.left && Math.abs(b.now - 1) < 0.004) b.now = 1
     if (this.bite) this.bite.t += dt
-    if (this.parked && ((this.parked.t += dt) > LEFT || this.car === 'navy')) this.parked = null
+    if (this.parked && ((this.parked.t += dt) > LEFT || this.car === this.parked.car)) this.parked = null
     this.race.tune = this.own === 'navy' ? (this.crawl ? 0.3 : 1.12) : 1
     if (this.stray) this.stray.t += dt
     if (this.tuned !== null && (this.tuned += dt) > 1.4) this.tuned = null

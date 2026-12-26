@@ -30,6 +30,8 @@
 .base .base-pocket { bottom: calc(18px + env(safe-area-inset-bottom)); right: calc(18px + env(safe-area-inset-right)); max-width: min(560px, calc(100vw - 380px)); gap: 8px }
 .base .base-pocket button { border-radius: 9px; background: rgba(8, 16, 34, 0.46) }
 .base .base-pocket kbd { right: auto; bottom: auto; top: 0; left: 0; min-width: 16px; padding: 1px 3px; box-sizing: border-box; font-size: 11px; line-height: 14px; text-align: center; color: #fff; background: rgba(8, 16, 34, 0.72); border-radius: 9px 0 5px 0 }
+/* on the road the map has that corner, and you are looking at your own back anyway */
+.base:has(.race-map) .base-me { left: calc(178px + env(safe-area-inset-left)) }
 /* the hint keeps clear of all three corners */
 .base:not(.by-touch) .base-hint { bottom: calc(80px + env(safe-area-inset-bottom)) }
 .base:has(.mini) .sea-top { top: calc(18px + env(safe-area-inset-top)) }

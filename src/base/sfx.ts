@@ -1,3 +1,4 @@
+import type { Blow, Hum } from './motor'
 import type { Noise } from './arcade/run'
 import type { Switch } from './typing/switches'
 import type { AreaId, FormId, HeroId } from './game'
@@ -325,18 +326,21 @@ export class Sfx {
     }
   }
   /** guà — guà guà: a rattle in the throat, and two mouths to shape it */
-  frog() {
+  frog() { this.throat([[0, 0.34, 1], [0.46, 0.2, 1.1], [0.7, 0.3, 1.04]], 150, 34, [760, 1500]) }
+  /** meeeh, meh-eh: higher, and it shakes slowly */
+  goat() { this.throat([[0, 0.62, 1], [0.78, 0.26, 1.12], [1.08, 0.46, 1.06]], 330, 11, [900, 2100]) }
+  private throat(says: [number, number, number][], low: number, shake: number, mouth: number[]) {
     const c = this.live
     if (!c) return
-    for (const [after, len, pitch] of [[0, 0.34, 1], [0.46, 0.2, 1.1], [0.7, 0.3, 1.04]] as const) {
+    for (const [after, len, pitch] of says) {
       const at = c.currentTime + after
       const [o, am, amp, out] = [c.createOscillator(), c.createOscillator(), c.createGain(), c.createGain()]
       o.type = 'sawtooth'
-      o.frequency.setValueAtTime(150 * pitch, at)
-      o.frequency.linearRampToValueAtTime(215 * pitch, at + len * 0.4)
-      o.frequency.linearRampToValueAtTime(130 * pitch, at + len)
+      o.frequency.setValueAtTime(low * pitch, at)
+      o.frequency.linearRampToValueAtTime(low * 1.43 * pitch, at + len * 0.4)
+      o.frequency.linearRampToValueAtTime(low * 0.87 * pitch, at + len)
       am.type = 'square'
-      am.frequency.value = 34
+      am.frequency.value = shake
       const depth = c.createGain()
       depth.gain.value = 0.5
       amp.gain.value = 0.5
@@ -346,9 +350,36 @@ export class Sfx {
       out.gain.setValueAtTime(1.5, at + len * 0.7)
       out.gain.exponentialRampToValueAtTime(0.0005, at + len)
       o.connect(amp)
-      for (const f of [760, 1500]) { const b = c.createBiquadFilter(); b.type = 'bandpass'; b.Q.value = 4; b.frequency.setValueAtTime(f * 0.7, at); b.frequency.linearRampToValueAtTime(f * 1.25, at + len * 0.35); b.frequency.linearRampToValueAtTime(f * 0.8, at + len); amp.connect(b).connect(out) }
+      for (const f of mouth) { const b = c.createBiquadFilter(); b.type = 'bandpass'; b.Q.value = 4; b.frequency.setValueAtTime(f * 0.7, at); b.frequency.linearRampToValueAtTime(f * 1.25, at + len * 0.35); b.frequency.linearRampToValueAtTime(f * 0.8, at + len); amp.connect(b).connect(out) }
       out.connect(c.destination)
       for (const q of [o, am]) { q.start(at); q.stop(at + len + 0.02) }
+    }
+  }
+  /** a horn, a bell, the noise of being locked */
+  blow(list: Blow[]) {
+    const c = this.live
+    if (!c) return
+    for (const b of list) {
+      const at = c.currentTime + b.at
+      const [g, tone] = [c.createGain(), c.createBiquadFilter()]
+      tone.type = 'lowpass'
+      tone.frequency.value = b.ring ? 9000 : 2600
+      g.gain.setValueAtTime(0.0001, at)
+      g.gain.exponentialRampToValueAtTime(b.loud, at + (b.ring ? 0.004 : 0.018))
+      if (!b.ring) g.gain.setValueAtTime(b.loud, at + Math.max(0.02, b.len - 0.04))
+      g.gain.exponentialRampToValueAtTime(0.0002, at + b.len)
+      tone.connect(g).connect(c.destination)
+      b.f.forEach((f, i) => {
+        const o = c.createOscillator()
+        o.type = b.wave
+        o.frequency.setValueAtTime(f, at)
+        if (b.to) o.frequency.exponentialRampToValueAtTime(b.to, at + b.len)
+        const own = c.createGain()
+        own.gain.value = b.ring && i ? 0.35 : 1
+        o.connect(own).connect(tone)
+        o.start(at)
+        o.stop(at + b.len + 0.03)
+      })
     }
   }
   /** air let out of a very full bottle: how hard, when, for how long */
@@ -378,35 +409,37 @@ export class Sfx {
     s.start(at)
     s.stop(at + long + 0.24)
   }
-  private hover: { out: GainNode; tones: OscillatorNode[]; wob: OscillatorNode; band: BiquadFilterNode } | null = null
-  /** what an electric car sings to people crossing the road, only it has been left out in the rain. `v` 0 … 1; null: off */
-  crawl(v: number | null) {
+  private hover: { of: Hum; out: GainNode; tones: OscillatorNode[]; wob: OscillatorNode; band: BiquadFilterNode } | null = null
+  /** what an electric car sings to people crossing the road. `v` 0 … 1, how fast; null: off. Loud: left out in the rain */
+  crawl(v: number | null, h: Hum | null = null, loud = false) {
     const c = this.ctx
     if (!c || c.state !== 'running') return
+    if (this.hover && h && this.hover.of !== h) { const was = this.hover; was.out.gain.setTargetAtTime(0, c.currentTime, 0.05); window.setTimeout(() => { for (const o of [...was.tones, was.wob]) o.stop(); was.out.disconnect() }, 400); this.hover = null }
     if (!this.hover) {
-      if (v === null || this.muted) return
+      if (v === null || this.muted || !h) return
       const out = c.createGain()
       out.gain.value = 0
       const band = c.createBiquadFilter()
       band.type = 'lowpass'
-      band.Q.value = 5
+      band.Q.value = 4
       const wob = c.createOscillator()
       const bend = c.createGain()
-      wob.frequency.value = 1.3
-      bend.gain.value = 90
+      wob.frequency.value = h.wob
+      bend.gain.value = h.bend
       wob.connect(bend)
-      const tones = [1, 1.26, 1.89].map((_, i) => { const o = c.createOscillator(); o.type = i ? 'triangle' : 'sawtooth'; const g = c.createGain(); g.gain.value = [0.3, 0.55, 0.4][i]; bend.connect(o.detune); o.connect(g).connect(band); o.start(); return o })
+      const tones = h.notes.map((_, i) => { const o = c.createOscillator(); o.type = h.waves[i]; const g = c.createGain(); g.gain.value = [0.4, 0.5, 0.35][i]; bend.connect(o.detune); o.connect(g).connect(band); o.start(); return o })
       wob.start()
       band.connect(out).connect(c.destination)
-      this.hover = { out, tones, wob, band }
+      this.hover = { of: h, out, tones, wob, band }
     }
-    const [h, at] = [this.hover, c.currentTime]
-    h.out.gain.setTargetAtTime(v === null || this.muted ? 0 : 0.2 + v * 0.14, at, 0.12)
+    const [k, at] = [this.hover, c.currentTime]
+    const w = k.of
+    k.out.gain.setTargetAtTime(v === null || this.muted ? 0 : loud ? 0.2 + v * 0.14 : w.loud * (0.75 + v * 0.6), at, 0.12)
     if (v === null) return
-    const f = 165 + v * 190
-    h.tones.forEach((o, i) => o.frequency.setTargetAtTime(f * [1, 1.26, 1.89][i], at, 0.15))
-    h.wob.frequency.setTargetAtTime(1.3 + v * 4, at, 0.2)
-    h.band.frequency.setTargetAtTime(700 + v * 1700, at, 0.2)
+    const f = w.low + v * w.up
+    k.tones.forEach((o, i) => o.frequency.setTargetAtTime(f * w.notes[i], at, 0.15))
+    k.wob.frequency.setTargetAtTime(w.wob * (1 + v * (loud ? 3 : 0.8)), at, 0.2)
+    k.band.frequency.setTargetAtTime(w.open * (1 + v * 1.6), at, 0.2)
   }
   private winds: { rain: GainNode; wind: GainNode; tone: BiquadFilterNode } | null = null
   /** the noise the weather makes; both 0 … 1 */

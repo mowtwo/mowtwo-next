@@ -2,7 +2,7 @@ import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { painted } from './areas/shared'
-import { BILLS, type Cash, GONE, OVER, PICK } from './cash'
+import { BILLS, type Cash, GONE, KEEP, OVER, PICK } from './cash'
 import type { Game } from './game'
 
 /** a note, badly printed on purpose */
@@ -73,7 +73,10 @@ export function Money({ game, onNews }: { game: Game; onNews: (n: ReturnType<Cas
         o.scale.setScalar(u < 1 ? 1 - u * 0.4 : 0.001)
       } else {
         const h = cash.high(b)
-        if (cash.t < b.late) o.scale.setScalar(0.001)
+        // the last second of it: smaller, and smaller
+        const going = Math.max(0, Math.min(1, KEEP - cash.lies(b)))
+        if (cash.t < b.late || !going) o.scale.setScalar(0.001)
+        else if (going < 1) o.scale.setScalar(going)
         const sway = Math.min(1, h)
         o.position.set(ox + b.x + Math.sin(t * 2.6 + b.seed) * 0.42 * sway, oy + 0.045 + (i % 5) * 0.006 + h, oz + b.z + Math.cos(t * 2.1 + b.seed) * 0.3 * sway)
         o.rotation.set(Math.sin(t * 3.4 + b.seed) * 0.9 * sway, b.seed + t * 1.3 * sway, Math.cos(t * 2.9 + b.seed) * 0.7 * sway)

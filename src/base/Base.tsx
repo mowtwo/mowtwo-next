@@ -178,6 +178,7 @@ const Cheat = lazy(() => import('./Cheat'))
 /** what the key beside the space bar is called here */
 const COMMAND = typeof navigator !== 'undefined' && /Mac|iP/.test(navigator.platform) ? '⌘K' : '⌃K'
 const Agent = lazy(() => import('./agent/Agent'))
+const AutoChess = lazy(() => import('./play/AutoChess'))
 const Emblem = lazy(() => import('./play/Emblem'))
 const Field = lazy(() => import('./play/Field'))
 const Score = lazy(() => import('./play/Score'))
@@ -1140,7 +1141,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   }
   /** the sky of a ten-pull is up: it needs every picture it can get, and what is under it none */
   const [streaking, setStreaking] = useState(true)
-  const [about, setAbout] = useState<'photo' | 'menu' | 'how' | 'save' | 'phone' | 'crew' | 'bag' | 'bench' | 'pot' | 'pals' | 'pack' | 'wish' | 'war' | 'people' | 'say' | 'moves' | 'gate' | 'trio' | 'xiangqi' | 'go' | 'gomoku' | 'typing' | 'emblem' | 'agent' | 'sins' | 'trees' | 'code' | 'match' | 'farm' | 'show' | null>(null)
+  const [about, setAbout] = useState<'photo' | 'menu' | 'how' | 'save' | 'phone' | 'crew' | 'bag' | 'bench' | 'pot' | 'pals' | 'pack' | 'wish' | 'war' | 'people' | 'say' | 'moves' | 'gate' | 'trio' | 'xiangqi' | 'go' | 'gomoku' | 'typing' | 'emblem' | 'auto' | 'agent' | 'sins' | 'trees' | 'code' | 'match' | 'farm' | 'show' | null>(null)
   /** a festival being rehearsed: which one it opened with, and whether one is on */
   const [feast, setFeast] = useState<string | null>(null)
   const [rolling, setRolling] = useState(false)
@@ -1559,7 +1560,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const face = useCallback((id: HeroId | GuestId | FormId) => (lens.current ? mug(lens.current, id) : ''), [])
   const likeness = useCallback((id: string, make: () => G) => (lens.current ? photoOf(lens.current, id, make) : ''), [])
   /** whoever's word you know may turn up in the endless pot */
-  const allies = useMemo(() => (about === 'emblem' ? met().map((k) => k.guest) : []), [about])
+  const allies = useMemo(() => (about === 'emblem' || about === 'auto' ? met().map((k) => k.guest) : []), [about])
   // the first four came with theirs; everybody else puts one together
   const tied = bound(hero, !!guest)
   const chum = useMemo(() => wornBy(life.mate, PEOPLE[hero].kit, tied), [life.mate, hero, tied])
@@ -1777,7 +1778,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       return tell({ life: game.life, sound: 'pop', say: { en: `Now playing on: ${CASINGS[to].name.en}`, zh: `换成${CASINGS[to].name.zh}，下一局就用它` } })
     }
     if (id === 'cash') {
-      if (game.cash) return no(game.cash.end === null ? { en: `Pick up the rest first: ${game.cash.left} to go`, zh: `先把地上的捡完，还有 ${game.cash.left} 张` } : { en: 'One moment', zh: '等一下，它有话要说' })
+      if (game.cash && !game.cash.down) return no({ en: 'It is still coming down', zh: '这一波还在天上，落完就能再撒' })
       if (game.busy || game.up || game.swim || game.area.deep || game.fly || game.jet > 0) return no({ en: 'Feet on the ground first', zh: '先站稳再撒钱' })
       if (game.area.id === 'arena') range.dazed = 4
       if (!game.shower()) return no({ en: 'No room here for that much money', zh: '这里太挤，放不下这么多钱' })
@@ -3101,7 +3102,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       held.clear()
       steer()
     }
-    if (playing || reel || duel || singing || about === 'match' || about === 'typing' || about === 'emblem' || about === 'agent' || about === 'code') return held.clear() // the console, or the line, has the keys
+    if (playing || reel || duel || singing || about === 'match' || about === 'typing' || about === 'emblem' || about === 'auto' || about === 'agent' || about === 'code') return held.clear() // the console, or the line, has the keys
     steer()
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
@@ -3480,6 +3481,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         tell({ life: game.life, sound: on ? 'win' : 'back', big: true, say: on ? { en: 'Cheat on!', zh: '作弊成功！' } : { en: 'Playing fair again', zh: '作弊码已关，凭实力打' } })
       }} /></Suspense>}
       {about === 'show' && <Suspense fallback={null}><Rehearsal first={feast} onRoll={roll} ding={(s) => sfx.ding(s)} onClose={() => setAbout(null)} /></Suspense>}
+      {about === 'auto' && <Suspense fallback={null}><AutoChess self={guest?.id ?? hero} friends={allies} touch={touch} face={face} ding={ding} onRoll={roll} onClose={leaveTable} onWin={wonTable} /></Suspense>}
       {about === 'emblem' && <Suspense fallback={null}><Emblem self={guest?.id ?? hero} friends={allies} touch={touch} face={face} photo={likeness} ding={ding} onRoll={roll} onClose={leaveTable} onWin={wonTable} /></Suspense>}
       {about === 'agent' && <Suspense fallback={null}><Agent ding={ding} onClose={() => setAbout(null)} /></Suspense>}
       {(about === 'trio' || about === 'xiangqi' || about === 'go' || about === 'gomoku' || about === 'typing') && <Suspense fallback={null}><Table id={about} owner={!!guest?.gear.includes('keys')} touch={touch} clack={clack} flair={guest?.gear.includes('goban')} ding={ding} onClose={leaveTable} onWin={wonTable} /></Suspense>}

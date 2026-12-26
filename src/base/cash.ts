@@ -4,6 +4,8 @@ export const BILLS = 48
 export const WORTH = 100
 const SKY = 7.5
 export const PICK = 0.32
+/** nobody leaves money lying about for longer than this */
+export const KEEP = 5
 /** as much as anybody can carry */
 export const FULL_PURSE = 99_999
 /** every note in the purse keeps the big one raining this much longer */
@@ -29,7 +31,9 @@ export class Cash {
   t = 0
   bills: Bill[]
   got = 0
-  /** since the last one was picked up */
+  /** and as many somebody else had */
+  lost = 0
+  /** since the last one was picked up, or went */
   end: number | null = null
   constructor(x: number, z: number, free: (x: number, z: number) => boolean, dice: () => number = Math.random) {
     // only where you can walk to in a straight line: nobody should have to leave money behind
@@ -44,7 +48,11 @@ export class Cash {
   }
   /** how high it still is */
   high(b: Bill) { return Math.max(0, 1 - Math.max(0, this.t - b.late) / b.fall) * SKY }
-  get left() { return this.bills.length - this.got }
+  /** lying there for this long; below nothing while it is still in the air */
+  lies(b: Bill) { return this.t - b.late - b.fall }
+  /** all of it is down: time enough for the next lot */
+  get down() { return this.bills.every((b) => b.got !== null || this.lies(b) >= 0) }
+  get left() { return this.bills.length - this.got - this.lost }
   /** what happened: some more picked up, what is said about it, put away, over */
   step(dt: number, x: number, z: number, reach = true): ('more' | 'one' | 'gone' | 'over')[] {
     const news: ReturnType<Cash['step']> = []
@@ -57,13 +65,14 @@ export class Cash {
     let more = false
     for (const b of this.bills) {
       if (b.got !== null) { b.got += dt; continue }
+      if (this.lies(b) >= KEEP) { if (this.lies(b) - dt < KEEP) this.lost++; continue }
       if (!reach || this.t < b.late || this.high(b) > 1.1 || Math.hypot(b.x - x, b.z - z) > 1.05) continue
       b.got = 0
       this.got++
       more = true
     }
     if (more) news.push('more')
-    if (this.end === null && !this.left) this.end = 0
+    if (this.end === null && !this.left) this.end = this.got ? 0 : OVER - 0.001
     return news
   }
 }

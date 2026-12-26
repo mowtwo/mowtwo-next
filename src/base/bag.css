@@ -139,42 +139,6 @@
   opacity: 1;
   border-color: currentColor;
 }
-.bag-bench > p {
-  margin: 0 0 10px;
-  line-height: 1.6;
-}
-.bag-bench > div {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  min-height: 64px;
-  border-top: 0.5px solid color-mix(in srgb, currentColor, transparent 78%);
-}
-.bag-bench svg {
-  flex: none;
-  color: var(--c);
-}
-.bag-bench span {
-  flex: 1;
-}
-.bag-bench b {
-  display: block;
-  font-weight: 400;
-  font-size: 17px;
-}
-.bag-bench small {
-  font-size: 13px;
-  opacity: 0.75;
-}
-.base .bag-bench button {
-  min-height: 44px;
-  padding: 0 18px;
-  border: 0.5px solid color-mix(in srgb, currentColor, transparent 45%);
-}
-.base .bag-bench button:disabled {
-  opacity: 0.4;
-}
-
 /* the left half of a phone is for walking */
 @media (max-width: 560px) {
   .base .base-pocket {

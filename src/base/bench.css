@@ -1,0 +1,32 @@
+/* nine squares, an arrow, and whatever that makes */
+.bench-top { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 4px 0 12px; }
+.bench-grid { display: grid; grid-template-columns: repeat(3, 60px); gap: 6px; }
+.base .bench-grid button, .base .bench-out, .base .bench-mats button { display: grid; place-items: center; box-sizing: border-box; padding: 0; color: var(--c, currentColor); border: 0.5px solid color-mix(in srgb, currentColor, transparent 60%); touch-action: none; user-select: none; -webkit-user-select: none; }
+.base .bench-grid button { width: 60px; height: 60px; cursor: grab; }
+.base .bench-grid button.over { border-color: #fff; background: rgba(255, 255, 255, 0.14); }
+.base .bench-grid button.gone svg { opacity: 0.25; }
+.base .bench svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.base .bench .bench-arrow { flex: none; width: 24px; opacity: 0.6; }
+.base .bench-out { width: 92px; height: 104px; align-content: center; gap: 8px; }
+.base .bench-out.ready { box-shadow: 0 0 16px color-mix(in srgb, var(--c), transparent 55%), inset 0 0 22px color-mix(in srgb, var(--c), transparent 60%); }
+.base .bench .bench-out svg { width: 42px; height: 42px; }
+.base .bench-out:disabled { opacity: 0.45; }
+.bench > p { min-height: 1.6em; margin: 0 0 12px; text-align: center; line-height: 1.6; }
+.bench-mats { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.base .bench-mats button { position: relative; min-width: 0; height: 72px; align-content: center; gap: 4px; font-size: 13px; cursor: grab; }
+.base .bench-mats button:disabled { opacity: 0.35; cursor: default; }
+.bench-mats b { position: absolute; top: 3px; right: 6px; font-size: 13px; font-weight: 400; color: var(--hud); }
+.bench > .bench-none { margin-top: 12px; opacity: 0.75; }
+.bench-drag { position: fixed; z-index: 60; top: -26px; left: -26px; display: grid; place-items: center; width: 52px; height: 52px; color: var(--c); pointer-events: none; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.6)); }
+.base .bench .bench-drag svg { width: 40px; height: 40px; }
+@media (max-width: 560px) {
+  .bench-top { gap: 10px; }
+  .bench-mats { grid-template-columns: repeat(4, 1fr); }
+  .base .bench-out { width: 80px; }
+}
+/* the switch of the hose: held, not pressed */
+.base .base-suck { position: absolute; right: calc(22px + env(safe-area-inset-right)); bottom: calc(142px + env(safe-area-inset-bottom)); display: grid; place-items: center; box-sizing: border-box; width: 72px; height: 72px; color: #8fe8ff; border: 0.5px solid; border-radius: 50%; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.base .base-suck svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.base .base-suck.on { box-shadow: 0 0 22px #8fe8ff, inset 0 0 26px color-mix(in srgb, #8fe8ff, transparent 40%); }
+.base-suck kbd { position: absolute; right: 2px; bottom: -4px; font: inherit; font-size: 13px; color: var(--hud); }
+.base.by-touch .base-suck { right: calc(116px + env(safe-area-inset-right)); bottom: calc(96px + env(safe-area-inset-bottom)); }

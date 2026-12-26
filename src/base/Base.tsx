@@ -30,6 +30,7 @@ import { type AreaId, type Block, boxOf, CHANGES, type CardId, type Close, close
 import { Helper } from './Helper'
 import { Hero, OwnArms, skin } from './Hero'
 import { drop, GRADES, MOOS } from './arena'
+import { add as gain, build, JUNK, MATS, WISH } from './craft'
 import { craft, HOUSE, KITS, lay, mined, ORES } from './planet'
 import { Capped } from './areas/Life'
 import { FORMS } from './forms'
@@ -57,7 +58,7 @@ import { floorAt, Sfx } from './sfx'
 import Loading from './Loading'
 import { BagPanel, Pocket } from './Bag'
 import { Props, VOID } from './Held'
-import { BAG, DRAWS, drop as lose, isArm, GIFT, hold, type ItemId, ITEMS, make, take, PEACH, STILL, unpack } from './items'
+import { BAG, DRAWS, drop as lose, isArm, GIFT, hold, type ItemId, ITEMS, take, PEACH, STILL, unpack } from './items'
 import './bag.css'
 import { tuneFor } from './tunes'
 import './base.css'
@@ -162,7 +163,7 @@ function Rig({ game, world, landed }: { game: Game; world: RefObject<THREE.Group
       const halfW = wide * d
       const edge = area.sea && !game.swim && !game.up && game.x < 11.5 ? area.disc! + 1.4 : area.half[1]
       const lx = lim((area.sea && !game.swim && !game.up && game.x < 11.5 ? area.disc! + 1.4 : area.half[0]) + 0.6, halfW)
-      v.look.set(ox + THREE.MathUtils.clamp(game.x, -lx, lx), oy + 0.9, oz + THREE.MathUtils.clamp(game.z, -(area.north ?? edge) + 5.4, edge - (area.roof ? 5.3 : 4.4)) - (area.disc ? 2.6 : 0))
+      v.look.set(ox + THREE.MathUtils.clamp(game.x, -lx, lx), oy + 0.9, oz + THREE.MathUtils.clamp(game.z, -(area.north ?? edge) + 5.4, (area.south ?? edge) - (area.roof ? 5.3 : 4.4)) - (area.disc ? 2.6 : 0))
       const tilt = area.disc ? 0.5 : 0.6
       v.want.set(v.look.x, v.look.y + d * tilt, v.look.z + d * Math.sqrt(1 - tilt * tilt))
     } else {
@@ -380,7 +381,7 @@ function You({ game, hero, mode, fox, pet, saddle, onMount, grown, capped, form,
             g.rotation.x = 0
             g.rotation.y = Math.atan2(dx, dz)
             const hop = Math.min(1, go * 3)
-            p.y += ((game.up ? game.alt - 0.2 : Math.min(0, game.height * 0.55)) - p.y) * Math.min(1, dt * 4)
+            p.y += ((game.up ? game.alt - 0.2 : game.area.islet ? game.trek.dig.at(p.x, p.z) : Math.min(0, game.height * 0.55)) - p.y) * Math.min(1, dt * 4)
             g.position.set(ox + p.x, oy + p.y + Math.abs(Math.sin(t * 9)) * 0.16 * hop + Math.sin(t * 2) * 0.01 + 0.01, oz + p.z)
           }}
         />
@@ -671,6 +672,7 @@ const GUIDE: Record<AreaId, L[]> = {
   ],
   planet: [
     { en: 'Just walk. The line comes with you, and the posts go in by themselves.', zh: '放心往外走，氧气线会跟着你，桩子会自己插好。' },
+    { en: 'There is a backpack with a hose by the camp. Put it on, go north over the bridge, and hold the switch.', zh: '营地旁边挂着一个吸土背包，背上它往北过桥，松土地里什么都能吸出来。' },
     { en: 'Bring ore back to the printer by the camp. There is a rover in it for you.', zh: '挖到的矿拿回营地的打印台，能造出一辆越野车。' },
     { en: 'The ground goes square over on the left. Somebody started a house there.', zh: '左边那块地是方的，有人在那儿盖房子盖到一半。' },
   ],
@@ -789,7 +791,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const { t, locale } = useLocale()
   const [wrist, setWrist] = useState(worn)
   const [calling, setCalling] = useState(false)
-  const [about, setAbout] = useState<'menu' | 'how' | 'save' | 'phone' | 'crew' | 'state' | 'bag' | 'pot' | 'pals' | 'pack' | null>(null)
+  const [about, setAbout] = useState<'menu' | 'how' | 'save' | 'phone' | 'crew' | 'state' | 'bag' | 'bench' | 'pot' | 'pals' | 'pack' | null>(null)
   // an address that asks for a place wins over where you left off
   const [link] = useState(() => readLink(window.location.search))
   const asked = useRef(link)
@@ -817,6 +819,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const [map, setMap] = useState(false)
   const [talk, setTalk] = useState<Talk | null>(null)
   const [warp, setWarp] = useState(false)
+  const [geared, setGeared] = useState(false)
+  const [sucking, setSucking] = useState(false)
   const [gate, setGate] = useState<{ kind: DoorKind; open: boolean } | null>(null)
   const left = useRef<Partial<Record<AreaId, [number, number, number]>>>({})
   /** the name of the place being loaded, while its picture is up */
@@ -1443,8 +1447,15 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       const id = a.summon
       setCalled((c) => c.filter((x) => x !== id))
       ;(pals.includes(id) ? release : adopt)(id)
-    } else if ('summon' in a) setCalled((c) => (c.includes(a.summon) ? c.filter((x) => x !== a.summon) : [...c, a.summon]))
-    else setTalk({ name: s.name, lines: [{ en: 'This door leads out of the base.', zh: '从这扇门出去，就离开基地了。' }], i: 0, href: a.href })
+    } else if ('suit' in a) {
+      const on = !game.trek.dig.geared
+      game.trek.dig.geared = on
+      game.trek.dig.on = false
+      setGeared(on)
+      tell({ life: game.life, sound: on ? 'pick' : 'back', say: on ? { en: 'On your back. Over the bridge, find the soft ground, and hold the switch', zh: '背上了。往北过桥，到松土地里，按住就能吸' } : { en: 'Hung up again', zh: '挂回架子上了' } })
+    } else if ('bench' in a) setAbout('bench')
+    else if ('summon' in a) setCalled((c) => (c.includes(a.summon) ? c.filter((x) => x !== a.summon) : [...c, a.summon]))
+    else if ('href' in a) setTalk({ name: s.name, lines: [{ en: 'This door leads out of the base.', zh: '从这扇门出去，就离开基地了。' }], i: 0, href: a.href })
   }, [game, go, pet, pals, called, adopt, give, evolve, release, machine, sfx, tell, change])
   /** what happens when somebody picks up */
   const rich = useRef(false)
@@ -1550,6 +1561,18 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       else if (n === 'won') tell({ life: game.life, sound: 'win', say: { en: 'The town is safe until next week', zh: '小镇平安，下周再见' }, big: true })
       else tell({ life: game.life, sound: 'back', say: { en: 'Out of time. The lamp on the chest was blinking', zh: '时间到了，胸口的灯一直在闪' } })
     }
+    game.onDig = (what) => {
+      if (what === 'joke') return tell({ life: game.life, sound: 'pop', say: JUNK[Math.floor(Math.random() * JUNK.length)] })
+      if (what === 'fresh') return tell({ life: game.life, sound: 'moon', say: { en: 'The ground has grown back, with something else in it', zh: '地长回来了，里面埋的东西也换了一批' } })
+      if (what === 'box') {
+        // one of the things that can be made, and that you do not have
+        const pool = (Object.keys(WISH) as ItemId[]).filter((i) => i !== 'block' && !game.life.bag.includes(i))
+        const got = game.life.bag.length < BAG && pool.length ? pool[Math.floor(Math.random() * pool.length)] : null
+        return got ? tell({ life: take(game.life, got), sound: 'loot', say: { en: `A parcel! ${ITEMS[got].name.en}`, zh: `吸出一个包裹：${ITEMS[got].name.zh}` }, big: true }) : tell({ life: gain(game.life, 'shell', 25), sound: 'loot', say: { en: 'A parcel! 25 shells', zh: '吸出一个包裹：25 个贝壳' }, big: true })
+      }
+      const n = what === 'shell' ? 3 : 1
+      tell({ life: gain(game.life, what, n), sound: 'pick', say: { en: `+${n} ${MATS[what].name.en.toLowerCase()}`, zh: `+${n} ${MATS[what].name.zh}` } })
+    }
     game.onTrek = (n) => {
       if (n === 'post') sfx.ding('plant')
       else if (n === 'last') tell({ life: game.life, sound: 'plant', say: { en: 'That was the last post', zh: '这是最后一根桩了' } })
@@ -1638,6 +1661,22 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     return () => window.clearTimeout(id)
   }, [hint, view])
 
+  /** the hose has the key wherever it can be used, and wherever the hands are empty */
+  const hosed = useCallback(() => game.trek.dig.geared && !game.busy && !game.trek.riding && (game.trek.dig.inside(game.x, game.z, 2.4) || !game.life.hands.some((i) => i !== 'copter')), [game])
+  const suck = useCallback((on: boolean) => {
+    const { dig } = game.trek
+    if (on === dig.on) return
+    if (on && !dig.inside(game.x, game.z, 2.4)) return tell({ life: game.life, sound: 'miss', say: { en: 'Too hard here. The soft ground is north, over the bridge', zh: '这儿的地太硬，吸不动。往北过桥才是松土地' } })
+    dig.on = on
+    setSucking(on)
+  }, [game, tell])
+  useEffect(() => {
+    if (!sucking) return
+    const id = window.setInterval(() => { if (!game.trek.dig.on) return setSucking(false); if (game.trek.dig.pulling) sfx.ding('suck') }, 340)
+    return () => window.clearInterval(id)
+  }, [sucking, game, sfx])
+  useEffect(() => { if (area !== 'planet') { setGeared(false); setSucking(false) } }, [area])
+
   // keys
   useEffect(() => {
     const held = new Set<string>()
@@ -1654,6 +1693,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         return steer()
       }
       if (e.key === 'Shift') game.run = true
+      if (e.code === 'KeyR' && hosed()) return suck(true)
       if (e.repeat) return
       const onButton = e.target instanceof HTMLElement && !!e.target.closest('a, button')
       if (e.code === 'KeyE' || ((e.code === 'Space' || e.code === 'Enter') && !onButton)) {
@@ -1672,7 +1712,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       else if (e.code === 'KeyG' && flies) toggleFly()
       else if (e.code === 'KeyC' && !game.busy && saddle) mount()
       else if (e.code === 'KeyN' && (!about || about === 'pals') && !talk && !map) setAbout(about ? null : 'pals')
-      else if (e.code === 'KeyB' && (!about || about === 'bag') && !talk && !map) setAbout(about ? null : 'bag')
+      else if (e.code === 'KeyB' && (!about || about === 'bag' || about === 'bench') && !talk && !map) setAbout(about ? null : 'bag')
       else if ((e.code === 'KeyR' || e.code === 'KeyT') && !game.busy) {
         const id = life.hands.filter((i) => i !== 'copter')[e.code === 'KeyR' ? 0 : 1]
         if (id) wield(id)
@@ -1690,10 +1730,12 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     }
     const up = (e: KeyboardEvent) => {
       if (e.key === 'Shift') game.run = false
+      if (e.code === 'KeyR') suck(false)
       if (held.delete(e.code)) steer()
     }
     const blur = () => {
       game.run = false
+      suck(false)
       held.clear()
       steer()
     }
@@ -1707,7 +1749,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       window.removeEventListener('blur', blur)
       game.stick = { x: 0, y: 0 }
     }
-  }, [game, act, chat, next, turnView, about, talk, map, playing, reel, hero, forms, change, flies, toggleFly, wield, life.hands, saddle, mount, shift])
+  }, [game, act, chat, next, turnView, about, talk, map, playing, reel, hero, forms, change, flies, toggleFly, wield, life.hands, saddle, mount, shift, hosed, suck])
 
   // music: a song per place and one for the console, started by the first click or key
   const song = playing ? 'arcade' : (station ?? area)
@@ -1967,7 +2009,13 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       {ready && !map && !talk && !about && !warp && !playing && !changing && <Pocket life={life} touch={touch} flies={flies} up={aloft} mount={saddle ? mounted : null} shape={form && SHAPES[form].length > 1 ? t(shapeOf(form, nextShape(form, modes)).name) : null} onShape={() => shift()} onPals={() => setAbout('pals')} onRide={() => mount()} onUse={wield} onFly={toggleFly} onOpen={() => setAbout('bag')} />}
       {about === 'pack' && <Pack ding={(s) => sfx.ding(s)} onClose={() => setAbout(null)} />}
       {about === 'pals' && <PalsPanel pals={pals} pet={pet} grown={grown} fox={fox} riding={mounted} onClose={() => setAbout(null)} onLeave={release} onCall={(id) => { setAbout(null); callPal(id) }} onRide={(id) => { setAbout(null); mount(id) }} />}
-      {about === 'bag' && <BagPanel life={life} onMake={(i) => tell({ life: make(game.life, i), sound: 'gold', say: { en: `Made it: ${ITEMS[i].name.en}`, zh: `做好了：${ITEMS[i].name.zh}` } })} onHold={(i) => { const h = hold(game.life, i); tell({ life: h }); sfx.ding(h.hands.includes(i) ? 'pick' : 'back') }} onUse={wield} onClose={() => setAbout(null)} />}
+      {(about === 'bag' || about === 'bench') && <BagPanel key={about} open={about === 'bench'} life={life} onMake={(laid) => { const b = build(game.life, laid); if (b) tell({ life: b.life, sound: b.got ? 'gold' : 'coin', say: b.got ? { en: `Made it: ${ITEMS[b.got].name.en}`, zh: `做好了：${ITEMS[b.got].name.zh}` } : { en: 'Swapped for shells', zh: '换成贝壳了' } }) }} onHold={(i) => { const h = hold(game.life, i); tell({ life: h }); sfx.ding(h.hands.includes(i) ? 'pick' : 'back') }} onUse={wield} onClose={() => setAbout(null)} />}
+      {area === 'planet' && geared && !riding && !map && !talk && !about && !warp && !changing && (
+        <button className={`base-suck ${sucking ? 'on' : ''}`} aria-label={t({ en: 'Hold to pull up the ground', zh: '按住吸土' })} onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); suck(true) }} onPointerUp={() => suck(false)} onPointerCancel={() => suck(false)} onContextMenu={(e) => e.preventDefault()}>
+          <svg viewBox="0 0 24 24" aria-hidden><path d="M4 4l5 6v4l-5 6M20 12h-8M12 12l3-3M12 12l3 3M17 7.500h2M17 16.500h2" /></svg>
+          {!touch && <kbd>R</kbd>}
+        </button>
+      )}
       {area === 'planet' && <i ref={gauge} className="base-air" aria-hidden><b>{t({ en: 'Air', zh: '氧气' })}</b></i>}
       {toast && !talk && !map && !about && <p key={toast.id} className={`base-toast ${toast.big ? 'big' : ''}`} role="status">{t(toast.say)}</p>}
 

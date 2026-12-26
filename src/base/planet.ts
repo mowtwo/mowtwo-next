@@ -1,4 +1,5 @@
 import type { L } from '../i18n/types.ts'
+import { Dig, FIELD } from './dig.ts'
 import type { Life, News } from './life.ts'
 
 /**
@@ -12,7 +13,7 @@ const STEP = 2.5
 const AIR = 3
 /** seconds without a line */
 const BREATH = 20
-export const ORES: [number, number][] = [[-2.6, -2.6], [4.4, -4.2], [-1.4, -8.8], [8.8, -8], [12.6, 1.8], [-7.6, -7.4], [0.6, -13.4], [-12.2, -3.4], [11, 7]]
+export const ORES: [number, number][] = [[-2.6, -2.6], [4.4, -4.2], [-1.4, -8.8], [8.8, -8], [12.6, 1.8], [-7.6, -7.4], [2.6, -13.7], [-12.2, -3.4], [11, 7]]
 export const REGROW = 40
 export const KITS: { name: L; price: number; does: L }[] = [
   { name: { en: 'solar panel', zh: '太阳能板' }, price: 2, does: { en: 'Your air lasts twice as long', zh: '氧气能撑两倍久' } },
@@ -20,9 +21,11 @@ export const KITS: { name: L; price: number; does: L }[] = [
   { name: { en: 'rover', zh: '小越野车' }, price: 4, does: { en: 'It is parked by the camp. Get in', zh: '停在营地旁边，上去开吧' } },
   { name: { en: 'rocket', zh: '小火箭' }, price: 6, does: { en: 'Go and press the button', zh: '去按发射按钮' } },
 ]
-export const HOMES_AIR: [number, number, number][] = [[0, 5.4, 4.4], [0, 13.2, 2.6]]
+export const HOMES_AIR: [number, number, number][] = [[0, 5.4, 4.4], [0, 13.2, 2.6], [FIELD.x, FIELD.z, FIELD.rim + 1]]
 
 export class Trek {
+  /** the soft ground on the far side of the bridge */
+  dig = new Dig()
   posts: [number, number][] = []
   air = 1
   /** seconds spent here */

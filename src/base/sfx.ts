@@ -69,6 +69,7 @@ const DINGS: Record<Sound, [number, number, number, OscillatorType][]> = {
   bite: [[620, 300, 0.07, 'triangle'], [620, 300, 0.07, 'triangle'], [620, 300, 0.09, 'triangle']],
   miss: [[330, 300, 0.12, 'triangle'], [247, 220, 0.2, 'triangle']],
   moon: [[523, 523, 0.11, 'triangle'], [659, 659, 0.11, 'triangle'], [880, 880, 0.11, 'triangle'], [784, 784, 0.11, 'triangle'], [1175, 1175, 0.45, 'triangle']],
+  suck: [[90, 150, 0.16, 'sawtooth'], [150, 260, 0.18, 'triangle']],
   swing: [[900, 180, 0.16, 'triangle'], [420, 90, 0.2, 'sawtooth']],
   hum: [[110, 190, 0.18, 'sawtooth'], [190, 95, 0.42, 'sawtooth'], [220, 380, 0.2, 'triangle']],
   clang: [[1320, 1290, 0.5, 'triangle'], [2090, 2050, 0.35, 'square'], [523, 510, 0.6, 'triangle']],

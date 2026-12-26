@@ -3,6 +3,7 @@ import type { L } from '../i18n/types.ts'
 import { Arena } from './arena.ts'
 import { Combine } from './gallery.ts'
 import { City } from './city.ts'
+import type { Pulled } from './dig.ts'
 import { Trek } from './planet.ts'
 import type { Shape } from './shapes.ts'
 import type { ItemId } from './items.ts'
@@ -24,7 +25,7 @@ export const PETS: PetId[] = ['leaf', 'ember', 'drop', 'fox', 'dino', 'volt', 'l
 export type AreaId = 'ship' | 'room' | 'isle' | 'quay' | 'cards' | 'pets' | 'arena' | 'planet' | 'city' | 'gold' | 'peak' | 'dorm' | 'dorm4' | 'b117' | 'castle' | 'hat' | 'tent' | 'cafe'
 /** the big cards you can turn over */
 export type CardId = 'crescent' | 'plumes' | 'wyrm' | 'mage'
-export type Act = { map: true } | { hero: HeroId } | { say: L[]; then?: AreaId } | { draw: L[]; /** one of the cards you can carry, while there are any left */ pack?: true } | { summon: CardId } | { grow: L[] } | { go: AreaId } | { pet: PetId } | { href: string } | { play: true } | { weather: true } | { bed: number } | { errands: L[] } | { fish: true } | { pot: true } | { shake: L[] } | { shop: L[] } | { moon: string } | { cap: true } | { form: FormId } | { loot: true } | { moo: true } | { poke: string } | { ore: number } | { kit: L[] } | { ride: true } | { launch: true } | { reel: true } | { build: L[] } | { raise: true } | { tour: L[]; sees: Close[] } | { combine: true } | { crew: true } | { gift: L[] } | { meteor: true } | { same: true }
+export type Act = { map: true } | { hero: HeroId } | { say: L[]; then?: AreaId } | { draw: L[]; /** one of the cards you can carry, while there are any left */ pack?: true } | { summon: CardId } | { grow: L[] } | { go: AreaId } | { pet: PetId } | { href: string } | { play: true } | { weather: true } | { bed: number } | { errands: L[] } | { fish: true } | { pot: true } | { shake: L[] } | { shop: L[] } | { moon: string } | { cap: true } | { form: FormId } | { loot: true } | { moo: true } | { poke: string } | { ore: number } | { kit: L[] } | { ride: true } | { launch: true } | { reel: true } | { suit: true } | { bench: true } | { build: L[] } | { raise: true } | { tour: L[]; sees: Close[] } | { combine: true } | { crew: true } | { gift: L[] } | { meteor: true } | { same: true }
 /** something to use; `h` is how high its marker floats */
 export type Spot = { id: string; x: number; z: number; r: number; h: number; name: L; act: Act; at?: Box; see?: Close; /** no marker: you have to come across it */ quiet?: boolean }
 /** the thing itself, as a box to click on and to look at: middle, half size, height */
@@ -40,12 +41,16 @@ export type AreaRules = {
   half: [number, number]
   /** how far it really goes north, if that is less: the picture from above stops there */
   north?: number
+  /** and south, the same */
+  south?: number
   /** a round island: walkable radius */
   disc?: number
   /** a round island you can swim round: how far out */
   sea?: number
   /** a second, smaller piece of land, with a bridge of planks to it along z */
   shoal?: { x: number; z: number; r: number }
+  /** a second round piece of ground, and the bridge to it */
+  islet?: { x: number; z: number; r: number; bridge: { x: number; z: number; w: number; d: number } }
   /** nobody flies over these */
   nofly?: { x: number; z: number; r: number }[]
   /** where the area's (0, 0, 0) sits in the world */
@@ -131,6 +136,7 @@ export class Game {
   /** the little planet: air, posts, rover, rocket */
   trek = new Trek()
   onTrek: (news: 'post' | 'last' | 'low' | 'out' | 'ore' | 'down') => void = () => {}
+  onDig: (what: Pulled) => void = () => {}
   /** five machines on the ship that make one robot */
   combine = new Combine()
   onLock: (news: 'lock' | 'done') => void = () => {}
@@ -260,7 +266,10 @@ export class Game {
     const [hx, hz] = this.area.half
     if (Math.abs(x) > hx - pad || Math.abs(z) > hz - pad) return false
     const far = this.area.sea ? this.offshore(x, z) + this.area.disc! : Math.hypot(x, z)
-    if (this.area.disc && far > (this.area.sea ?? this.area.disc) - pad) return false
+    if (this.area.disc && far > (this.area.sea ?? this.area.disc) - pad) {
+      const i = this.area.islet
+      if (!i || (Math.hypot(x - i.x, z - i.z) > i.r - pad && (Math.abs(x - i.bridge.x) > i.bridge.w / 2 - pad || Math.abs(z - i.bridge.z) > i.bridge.d / 2))) return false
+    }
     if (up) return !this.area.nofly?.some((n) => Math.hypot(x - n.x, z - n.z) < n.r) && [...this.tall].every((b) => ('r' in b ? Math.hypot(x - b.x, z - b.z) > b.r + pad : Math.abs(x - b.x) > b.w / 2 + pad || Math.abs(z - b.z) > b.d / 2 + pad))
     if (this.props.some((p) => p.kind === 'block' && Math.abs(x - p.x) < 0.45 + pad && Math.abs(z - p.z) < 0.45 + pad)) return false
     const clear = (b: Block) => ('r' in b ? Math.hypot(x - b.x, z - b.z) > b.r + pad : Math.abs(x - b.x) > b.w / 2 + pad || Math.abs(z - b.z) > b.d / 2 + pad)
@@ -272,7 +281,7 @@ export class Game {
       const k = Math.max(0, Math.min(1, (this.offshore() - BEACH) / 1.1))
       if (k > 0) return this.ride + this.alt - k * (0.96 + Math.sin(performance.now() / 520) * 0.04)
     }
-    return this.ride + this.alt + Math.max(0, ...(this.area.steps ?? []).map((s) => (Math.hypot(this.x - s.x, this.z - s.z) < s.r ? s.h : 0))) + (this.trek.riding ? 0.3 : 0)
+    return this.ride + this.alt + (this.area.islet && !this.up ? this.trek.dig.at(this.x, this.z) : 0) + Math.max(0, ...(this.area.steps ?? []).map((s) => (Math.hypot(this.x - s.x, this.z - s.z) < s.r ? s.h : 0))) + (this.trek.riding ? 0.3 : 0)
   }
   private clear(a: [number, number], b: [number, number]) {
     const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.12)

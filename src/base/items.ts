@@ -50,17 +50,6 @@ export const unpack = (life: Life, roll: number): ItemId | null => {
 /** seconds of being fast after a peach, and of standing still for the stone */
 export const PEACH = 20
 export const STILL = 2.4
-/** what can be put together from the backpack, in any place: shells and ore */
-export const RECIPES: { id: ItemId; shells: number; ore: number }[] = [
-  { id: 'horn', shells: 12, ore: 0 },
-  { id: 'lantern', shells: 8, ore: 2 },
-  { id: 'mallet', shells: 10, ore: 6 },
-]
-export const canMake = (life: Life, r: { id: ItemId; shells: number; ore: number }) => !life.bag.includes(r.id) && life.bag.length < BAG && life.shells >= r.shells && life.ore >= r.ore
-export const make = (life: Life, id: ItemId): Life => {
-  const r = RECIPES.find((q) => q.id === id)
-  return r && canMake(life, r) ? take({ ...life, shells: life.shells - r.shells, ore: life.ore - r.ore }, id) : life
-}
 /** what comes with the clothes: it goes in the backpack, not in the hands */
 export const GIFT: Partial<Record<HeroId, ItemId>> = { cube: 'pick', catcher: 'ball', duel: 'disc', sage: 'fan', frog: 'cane', doc: 'gun' }
 

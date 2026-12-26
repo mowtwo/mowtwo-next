@@ -1,3 +1,4 @@
+import { cleanStuff, type StuffId } from './craft.ts'
 import type { L } from '../i18n/types.ts'
 import { cook, DISH_IDS, DISHES, type DishId, FISH, FISH_IDS, type FishId, type Food, FOOD_IDS, type Larder, POT } from './fishing.ts'
 import { cleanBag, cleanHands, type ItemId } from './items.ts'
@@ -30,6 +31,8 @@ export type Life = {
   fish: Partial<Record<FishId, { n: number; best: number }>>
   /** what there is to cook with, and what has come out of the pot */
   larder: Larder
+  /** out of the ground, for the workbench */
+  stuff: Partial<Record<StuffId, number>>
   dishes: DishId[]
 }
 export const CROPS: { name: L; ms: number; pays: number; food: Food }[] = [
@@ -52,7 +55,7 @@ const CHORES: Record<Chore, { n: number; name: L }> = {
   vane: { n: 1, name: { en: 'turn the weather vane', zh: '转一次风向标' } },
 }
 const REWARD = 8
-export const NEW_LIFE: Life = { beds: [null, null, null], shells: 0, moons: [], decor: 0, day: '', done: {}, fruit: 0, ore: 0, kit: 0, cubes: 0, bag: [], hands: [], fish: {}, larder: {}, dishes: [] }
+export const NEW_LIFE: Life = { beds: [null, null, null], shells: 0, moons: [], decor: 0, day: '', done: {}, fruit: 0, ore: 0, kit: 0, cubes: 0, bag: [], hands: [], fish: {}, larder: {}, stuff: {}, dishes: [] }
 
 export const dayOf = (ms: number) => {
   const d = new Date(ms)
@@ -68,7 +71,7 @@ export function choresOf(day: string): Chore[] {
   return all.filter((_, i) => i !== skip && i !== other)
 }
 
-export type Sound = 'swing' | 'hum' | 'clang' | 'door' | 'slap' | 'standby' | 'plant' | 'water' | 'pick' | 'coin' | 'shake' | 'splash' | 'bite' | 'miss' | 'moon' | 'pop' | 'morph' | 'back' | 'loot' | 'gold' | 'moo' | 'whirr' | 'rift' | 'horn' | 'win' | 'drill' | 'launch' | 'mark' | 'boom' | 'beam' | 'giggle' | 'shout' | 'boing' | 'quack' | 'bark'
+export type Sound = 'suck' | 'swing' | 'hum' | 'clang' | 'door' | 'slap' | 'standby' | 'plant' | 'water' | 'pick' | 'coin' | 'shake' | 'splash' | 'bite' | 'miss' | 'moon' | 'pop' | 'morph' | 'back' | 'loot' | 'gold' | 'moo' | 'whirr' | 'rift' | 'horn' | 'win' | 'drill' | 'launch' | 'mark' | 'boom' | 'beam' | 'giggle' | 'shout' | 'boing' | 'quack' | 'bark'
 export type News = { life: Life; say?: L; sound?: Sound; big?: boolean }
 const plus = (n: number): L => ({ en: `+${n} shells`, zh: `+${n} 贝壳` })
 const join = (...p: L[]): L => ({ en: p.map((x) => x.en).join(' · '), zh: p.map((x) => x.zh).join(' · ') })
@@ -199,6 +202,7 @@ export function cleanLife(x: unknown): Life {
     hands: cleanHands(s.hands, cleanBag(s.bag)),
     fish: Object.fromEntries(FISH_IDS.flatMap((id) => { const f = fish[id] as { n?: unknown; best?: unknown } | undefined; const n = Math.floor(num(f?.n, 9999)); return n ? [[id, { n, best: Math.floor(num(f?.best, 999)) }]] : [] })),
     larder: Object.fromEntries(FOOD_IDS.flatMap((f) => { const n = Math.floor(num(larder[f], 99)); return n ? [[f, n]] : [] })),
+    stuff: cleanStuff(s.stuff),
     dishes: DISH_IDS.filter((d) => Array.isArray(s.dishes) && s.dishes.includes(d)),
   }
 }

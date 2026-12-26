@@ -4,6 +4,7 @@ import { FOLK, GOLD, GOLD_BLOCKS } from '../gold.ts'
 import { LEAGUE, LEAGUE_BLOCKS } from '../league.ts'
 import { b117 } from '../b117.ts'
 import { dorm, dorm4 } from '../dorm.ts'
+import { FIELD } from '../dig.ts'
 import { ROOMS } from '../rooms.ts'
 import { HANGAR_BLOCKS, HANGAR_SPOTS } from '../hangar.ts'
 import { PIER_BLOCKS, PIER_SPOTS } from '../pier.ts'
@@ -354,14 +355,19 @@ const arena: AreaRules = {
 const planet: AreaRules = {
   id: 'planet',
   name: { en: 'The little planet', zh: '小小拓荒星' },
-  half: [15.8, 15.8],
+  half: [15.8, 37],
+  south: 15.8,
   disc: 15.4,
+  // the soft ground: another small island, over a bridge
+  islet: { x: FIELD.x, z: FIELD.z, r: FIELD.rim, bridge: { x: 0, z: -16.2, w: 2.4, d: 4.6 } },
   spawn: [0, 11.8, Math.PI],
   blocks: [
     { x: 0, z: 5.4, r: 1.75 }, { x: 0, z: 6.75, w: 0.95, d: 0.7 }, { x: 3.3, z: 5.6, r: 0.95 }, { x: 4.02, z: 5.6, r: 0.4 }, { x: -2.9, z: 6, r: 0.5 }, { x: 6.4, z: 3.4, w: 2, d: 0.9 }, { x: -4.6, z: 2.6, r: 0.75 }, { x: 9.2, z: -2.2, r: 1.4 }, { x: 7.4, z: -0.9, r: 0.25 }, { x: 5.6, z: -12.4, r: 1.7 },
     ...ORES.map(([x, z]) => ({ x, z, r: 0.5 })),
     { x: -4.5, z: -12.6, r: 2.1 }, { x: -9.8, z: -9.9, r: 1.8 }, { x: 10.6, z: -10, r: 1.6 }, { x: 13.6, z: -3.4, r: 1.3 }, { x: 13.2, z: 5.2, r: 0.95 }, { x: -14, z: 0.4, r: 1 },
     ...[[6.4, 11.4], [-3.8, -5.6], [7, -1], [-5, 12.6], [3.4, -10.4], [-10, -1.4]].map(([x, z]) => ({ x, z, r: 0.25 })),
+    // over the bridge: the suit stands, the workbench, somebody's boots, old ribs
+    { x: -2.7, z: 10.4, r: 0.4 }, { x: 3.7, z: -19.4, r: 0.4 }, { x: -5.4, z: -20.2, w: 1.7, d: 0.9 }, { x: 7.7, z: -31, r: 0.4 }, { x: 5.6, z: -34, r: 0.5 }, { x: -7.6, z: -31.6, r: 0.6 }, { x: 8.9, z: -24.6, r: 0.5 }, ...[-1.9, 1.9].flatMap((x) => [-35.3].map((z) => ({ x, z, r: 0.25 }))),
     // the corner of cubes: turf on three sides, house, tree, table and oven, black door
     { x: -9.6, z: 2.85, w: 6.4, d: 0.5 }, { x: -13.35, z: 5.4, w: 0.5, d: 5.4 }, { x: -9, z: 10.35, w: 6, d: 0.5 }, { x: -5.85, z: 3.9, w: 0.5, d: 3.2 }, { x: -5.85, z: 9.2, w: 0.5, d: 2.7 },
     { x: -9.6, z: 4.6, w: 2.6, d: 2.6 }, { x: -7, z: 8.7, w: 0.5, d: 0.5 }, { x: -12.35, z: 8.35, w: 0.5, d: 1.2 }, { x: -12.8, z: 5.5, w: 0.5, d: 2 }, { x: -10.8, z: 9.2, r: 0.3 },
@@ -372,6 +378,10 @@ const planet: AreaRules = {
     { id: 'reel', x: -2.9, z: 7, r: 0.4, h: 1.4, name: { en: 'Roll up the line', zh: '收回缆绳' }, act: { reel: true }, at: { x: -2.9, z: 6, w: 0.5, d: 0.5, h: 1 } },
     say('shelter', 1.2, 7.75, 0.4, 2.3, { en: 'Shelter', zh: '庇护所' }, { en: 'Walk away and the posts go in behind you. There are nine. Past the ninth you hold your breath.', zh: '往外走，缆绳桩会自己插在身后，一共九根。第九根以外，就要憋气了。' }, { en: 'We came down with four friends. Three of them are still looking for the hole they fell into.', zh: '当时四个人一起降落的，有三个到现在还在找自己掉进去的那个洞。' }),
     ...ORES.map(([x, z], i): Spot => { const l = Math.hypot(x, z - 5.4); return { id: `ore${i}`, x: x - (x / l) * 0.95, z: z - ((z - 5.4) / l) * 0.95, r: 0.4, h: 1.3, name: { en: 'Cut the ore', zh: '挖矿' }, act: { ore: i }, at: { x, z, w: 0.45, d: 0.45, h: 0.9 } } }),
+    { id: 'suit', x: -1.7, z: 10.6, r: 0.45, h: 2, name: { en: 'Hose and backpack', zh: '吸土背包' }, act: { suit: true }, at: { x: -2.7, z: 10.4, w: 0.45, d: 0.4, h: 1.6 } },
+    { id: 'suit2', x: 2.8, z: -18.9, r: 0.4, h: 2, name: { en: 'Spare hose and backpack', zh: '备用吸土背包' }, act: { suit: true }, at: { x: 3.7, z: -19.4, w: 0.45, d: 0.4, h: 1.6 } },
+    { id: 'bench', x: -4.6, z: -19.1, r: 0.45, h: 1.7, name: { en: 'Workbench', zh: '合成台' }, act: { bench: true }, at: { x: -5.4, z: -20.2, w: 0.85, d: 0.45, h: 1.1 } },
+    say('boots', 7, -32, 0.35, 1.6, { en: 'A pair of boots', zh: '一双朝天的靴子' }, { en: 'Found them. One of the three, anyway. “Do not pull. I have nearly got it.”', zh: '找到了，那三个人里的一个。「别拉我！我马上就挖到了！」' }),
     { id: 'rover', x: 5, z: 8.4, r: 1.1, h: 1.6, name: { en: 'Get in', zh: '上车' }, act: { ride: true } },
     { id: 'launch', x: 6.9, z: -0.1, r: 0.35, h: 1.2, name: { en: 'Launch!', zh: '发射！' }, act: { launch: true }, at: { x: 7.4, z: -0.9, w: 0.3, d: 0.3, h: 0.8 } },
     say('stones', 5.2, -10.3, 0.5, 3.6, { en: 'Something older', zh: '更古老的东西' }, { en: 'Nobody built this. Or somebody did, and then forgot why.', zh: '不知道是谁造的。也可能造的人自己都忘了为什么。' }, { en: 'It hums a little louder when you hold still.', zh: '你站着不动，它的嗡嗡声就会大一点。' }),

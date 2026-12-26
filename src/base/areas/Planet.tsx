@@ -3,6 +3,8 @@ import { type RefObject, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import type { Game } from '../game'
 import { type G as Geo, block, hull, pair, plate, prism, rock, solid } from '../shape'
+import { FIELD } from '../dig'
+import { Dunes } from './Dunes'
 import { HOUSE, ORES, POSTS, REGROW } from '../planet'
 import { box, flat, type G, Gate, Lit, painted, put, Solid, Spin, torus, type V3 } from './shared'
 
@@ -172,7 +174,7 @@ function Lines({ game }: { game: Game }) {
       } else { d.scale.setScalar(1e-4); d.updateMatrix(); wire.current.setMatrixAt(i, d.matrix) }
     }
     const [nx, nz] = game.trek.nearest(game.x, game.z)
-    if (game.trek.linked(game.x, game.z) && nz !== 13.2) link(POSTS, [nx, 0.8, nz === 5.4 && !nx ? 6.9 : nz], [game.x - Math.sin(game.yaw) * 0.25, 0.62 + game.height, game.z - Math.cos(game.yaw) * 0.25])
+    if (game.trek.linked(game.x, game.z) && nz !== 13.2 && nz !== FIELD.z) link(POSTS, [nx, 0.8, nz === 5.4 && !nx ? 6.9 : nz], [game.x - Math.sin(game.yaw) * 0.25, 0.62 + game.height, game.z - Math.cos(game.yaw) * 0.25])
     else { d.scale.setScalar(1e-4); d.updateMatrix(); wire.current.setMatrixAt(POSTS, d.matrix) }
     for (const m of [rods, lamps, wire]) m.current!.instanceMatrix.needsUpdate = true
   })
@@ -216,6 +218,11 @@ function Clockwork({ game, kit, gauge }: { game: Game; kit: number; gauge: RefOb
     k.clock += dt
     const news = game.busy ? null : k.step(dt, game.x, game.z, kit)
     if (news) game.onTrek(news)
+    // the hose looks where you look
+    const { dig } = k
+    if (dig.on && (game.busy || k.riding || game.up)) dig.on = false
+    if (dig.on && game.view !== 'classic' && game.pace < 0.3) game.yaw = game.look.yaw
+    for (const p of dig.step(dt, game.x, game.z, game.yaw)) game.onDig(p)
     if (gauge.current) {
       gauge.current.style.setProperty('--air', String(k.air))
       gauge.current.classList.toggle('on', k.air < 0.995)
@@ -281,6 +288,7 @@ export default function Planet({ game, kit, cubes, gauge }: { game: Game; kit: n
     game.trek.riding = false
     game.trek.posts = []
     game.trek.cut = null
+    game.trek.dig.on = game.trek.dig.geared = false
   }, [game])
   return (
     <>
@@ -303,6 +311,7 @@ export default function Planet({ game, kit, cubes, gauge }: { game: Game; kit: n
       {kit > 3 && <Solid rough={0.5} build={pad} />}
       {ORES.map((_, i) => <Ore key={i} game={game} i={i} />)}
       <Lines game={game} />
+      <Dunes game={game} />
       <Clockwork game={game} kit={kit} gauge={gauge} />
       <Lit color={[2.8, 1.7, 0.6]} build={() => [put(rock, '#fff', [-0.35, 3, 5.2], 0.09), put(block(0.34, 0.2, 0.03), '#fff', [0, 0.95, 6.99])]} />
       <Lit color={[1.5, 0.8, 2.9]} build={() => [put(torus(0.72, 0.045), '#fff', [5.6, 1.55, -12.4]), put(torus(1.35, 0.03), '#fff', [5.6, 0.26, -12.4], 1, flat)]} />

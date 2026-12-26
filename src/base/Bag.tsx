@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { useLocale } from '../i18n/context'
-import { BAG, canMake, type ItemId, ITEMS, RECIPES } from './items'
+import { Bench } from './Bench'
+import type { MatId } from './craft'
+import { BAG, type ItemId, ITEMS } from './items'
 import type { Life } from './life'
 
 /** What is in the hands, always in sight; and the backpack, when it is open. */
@@ -45,11 +47,11 @@ export function Pocket({ life, touch, flies, up, mount, shape, onShape, onUse, o
     </div>
   )
 }
-export function BagPanel({ life, onMake, onHold, onUse, onClose }: { life: Life; onMake: (id: ItemId) => void; onHold: (id: ItemId) => void; onUse: (id: ItemId) => void; onClose: () => void }) {
+export function BagPanel({ life, open = false, onMake, onHold, onUse, onClose }: { life: Life; /** straight to the workbench */ open?: boolean; onMake: (laid: MatId[]) => void; onHold: (id: ItemId) => void; onUse: (id: ItemId) => void; onClose: () => void }) {
   const { t } = useLocale()
   const [at, setAt] = useState<ItemId | null>(life.hands[0] ?? life.bag[0] ?? null)
   const it = at && ITEMS[at]
-  const [bench, setBench] = useState(false)
+  const [bench, setBench] = useState(open)
   const held = !!at && life.hands.includes(at)
   return (
     <div className="base-map" onClick={(e) => e.target === e.currentTarget && onClose()}>
@@ -59,20 +61,9 @@ export function BagPanel({ life, onMake, onHold, onUse, onClose }: { life: Life;
         </button>
         <h2>{t({ en: 'Backpack', zh: '背包' })} <small>{life.bag.length} / {BAG}</small></h2>
         <div className="bag-tabs" role="tablist">
-          {[{ en: 'Things', zh: '东西' }, { en: 'Workbench', zh: '拼拼台' }].map((n, k) => <button key={k} role="tab" aria-selected={bench === !!k} onClick={() => setBench(!!k)}>{t(n)}</button>)}
+          {[{ en: 'Things', zh: '东西' }, { en: 'Workbench', zh: '合成台' }].map((n, k) => <button key={k} role="tab" aria-selected={bench === !!k} onClick={() => setBench(!!k)}>{t(n)}</button>)}
         </div>
-        {bench ? (
-          <div className="bag-bench">
-            <p>{t({ en: `You have ${life.shells} shells and ${life.ore} ore. Shells come from the island, ore from the little planet.`, zh: `现在有 ${life.shells} 个贝壳、${life.ore} 块矿石。贝壳在小岛上攒，矿石去小小拓荒星挖。` })}</p>
-            {RECIPES.map((r) => (
-              <div key={r.id} style={{ '--c': ITEMS[r.id].color } as React.CSSProperties}>
-                <svg viewBox="0 0 24 24" aria-hidden><path d={ITEMS[r.id].d} /></svg>
-                <span><b>{t(ITEMS[r.id].name)}</b><small>{t({ en: `${r.shells} shells`, zh: `贝壳 ${r.shells}` })}{r.ore > 0 && t({ en: ` · ${r.ore} ore`, zh: ` · 矿石 ${r.ore}` })}</small></span>
-                <button disabled={!canMake(life, r)} onClick={() => { onMake(r.id); setAt(r.id) }}>{t(life.bag.includes(r.id) ? { en: 'Have it', zh: '已有' } : { en: 'Make', zh: '做一个' })}</button>
-              </div>
-            ))}
-          </div>
-        ) : <>
+        {bench ? <Bench life={life} onBuild={onMake} /> : <>
         <div className="bag-grid">
           {Array.from({ length: BAG }, (_, k) => {
             const id = life.bag[k]
@@ -94,7 +85,7 @@ export function BagPanel({ life, onMake, onHold, onUse, onClose }: { life: Life;
           </div>
         ) : <p className="bag-none">{t({ en: 'Empty. Some people come with something in their pockets: change clothes and see. And the pedlar on the island has plenty of pockets.', zh: '空的。有些人身上本来就带着东西，去更衣室换身衣服试试。小岛上还有个货郎，浑身都是口袋。' })}</p>}
         </>}
-        <p className="bag-hands">{t({ en: `Hands: ${life.hands.length} of 2. Big things go over the head and take both.`, zh: `双手 ${life.hands.length} / 2。大件要举过头顶，会占住两只手。` })}</p>
+        <p className="bag-hands" hidden={bench}>{t({ en: `Hands: ${life.hands.length} of 2. Big things go over the head and take both.`, zh: `双手 ${life.hands.length} / 2。大件要举过头顶，会占住两只手。` })}</p>
       </article>
     </div>
   )

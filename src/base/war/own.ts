@@ -12,7 +12,7 @@ export function ownOf(m: Move): Toy {
   return m.shot ? { ...base, every: 0.34, dmg: (9 + m.dmg * 2.4) / (n > 1 ? 1.7 : 1), v: 12, life: 0.95, size: 0.24, n, wide: n > 1 ? 0.26 : 0.02 } : { ...base, every: 0.36, dmg: 12 + m.dmg * 3, v: 9.5, life: 0.24, size: 0.42, grows: 0.5, through: true }
 }
 type Prop = { id?: string; kind: string; x: number; z: number; yaw: number; t: number }
-export type Me = { x: number; z: number; yaw: number; cast: Cast | null; props: Prop[]; hook: { t: number } | null; car: string | null; pace: number }
+export type Me = { x: number; z: number; yaw: number; cast: Cast | null; props: Prop[]; hook: { t: number } | null; car: string | null; pace: number; storm?: { x: number; z: number; t: number; on: boolean } | null }
 export class Own {
   private seen = new WeakMap<object, Set<number>>()
   private done = new WeakMap<object, number>()
@@ -39,6 +39,9 @@ export class Own {
         if (c.t > hit && this.once(c)) range.blow(tx, tz, 2.7, c.style === 'rush' ? 55 : 75, color)
       }
     }
+    // money, still falling where you left it
+    const s = me.storm
+    if (s?.on && this.once(s, Math.floor(s.t / 0.16) + 1)) { const [a, r] = [rnd() * 6.28, Math.sqrt(rnd()) * 2.4]; range.blow(s.x + Math.sin(a) * r, s.z + Math.cos(a) * r, 1.6, 22, HUE_HEX.green) }
     for (const p of me.props) {
       const [sx, sz] = [Math.sin(p.yaw), Math.cos(p.yaw)]
       if (p.kind === 'slash' && p.t > 0.14 && p.t < 0.45) { const round = p.id === 'halberd'; range.touch(p.x + (round ? 0 : sx * 0.9), p.z + (round ? 0 : sz * 0.9), round ? 2.2 : 1.35, 34, this.hits(p), '#dff0ff') }

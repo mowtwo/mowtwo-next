@@ -3,7 +3,7 @@ import type { L } from '../i18n/types.ts'
 /** What the people behind the words bring along: something to ride, or something to do. */
 export const VEHICLES = ['forme', 'sedan', 'ev', 'bike', 'tank', 'share', 'suv', 'scoot', 'navy', 'volt', 'yu', 'zero', 'roll'] as const
 export type Vehicle = (typeof VEHICLES)[number]
-export const GEAR_IDS = [...VEHICLES, 'gate', 'jets', 'hook', 'army', 'sack', 'bed', 'deck', 'racket', 'can', 'rifle', 'wingkit', 'goban', 'cash', 'console', 'casing', 'keys', 'agent', 'print', 'axe', 'sins'] as const
+export const GEAR_IDS = [...VEHICLES, 'gate', 'jets', 'hook', 'army', 'sack', 'bed', 'deck', 'racket', 'can', 'rifle', 'wingkit', 'goban', 'cash', 'console', 'casing', 'keys', 'agent', 'print', 'axe', 'sins', 'emblem'] as const
 export type GearId = (typeof GEAR_IDS)[number]
 export const isVehicle = (x: unknown): x is Vehicle => (VEHICLES as readonly unknown[]).includes(x)
 /** how high you sit, and times walking speed */
@@ -33,6 +33,7 @@ export const GEAR: Record<GearId, { name: L; say: L; d: string; color: string }>
   print: { name: { en: 'Print a tree (five to a place, a minute each)', zh: '3D 打印一棵树（同场景最多 5 棵，活 60 秒）' }, say: { en: 'Good for the planet. For a minute', zh: '为地球出一份力，保质期 60 秒' }, d: 'M4 3v18M20 3v18M3 21h18M4 5h16M12 5v3l-1.500 2h3L12 8M12 21v-4M8 17h8M9 14.500h6', color: '#8af0a0' },
   axe: { name: { en: 'Straight to a tree of your own, and down with it', zh: '传送到自己种的树旁，砍掉' }, say: { en: 'I planted it. I may', zh: '我种的，我砍，有问题吗' }, d: 'M6 21 15 7M12.500 5.500c2-3 5-3.500 7.500-2-.500 3.500-1.500 6-4.500 7.500Z', color: '#ff4a5a' },
   sins: { name: { en: 'Seven sins (77 seconds each, then 7 of rest)', zh: '七宗罪（每个 77 秒，歇 7 秒）' }, say: { en: 'Pick a bad habit', zh: '挑一个毛病' }, d: 'M12 3l2.200 5 5.300-1.500-2.500 5 3.500 4-5.300.500L14 21l-2-4-2 4-1.200-5L3.500 15.500l3.500-4-2.500-5L9.800 8Z', color: '#ff4a5a' },
+  emblem: { name: { en: 'The Hotpot Crest (a war of turns)', zh: '火锅纹章（战棋，随时开打）' }, say: { en: 'The pot is on', zh: '开锅！' }, d: 'M4 11h16v3a6 6 0 0 1-6 6h-4a6 6 0 0 1-6-6ZM2 11h20M9 8c-1-1.500 1-2.500 0-4M14 8c-1-1.500 1-2.500 0-4', color: '#ff7a3a' },
   agent: { name: { en: 'Make the helper clever', zh: '助手变 AI（开聊）' }, say: { en: 'Thinking…', zh: '思考中……' }, d: 'M4 5h16v11H11l-5 4v-4H4ZM8.500 10.500h.1M12 10.500h.1M15.500 10.500h.1', color: '#ffb45a' },
   keys: { name: { en: 'A mechanical keyboard', zh: '机械键盘（练打字）' }, say: { en: 'Click', zh: '咔嗒' }, d: 'M2 7h20v11H2ZM5 10h.1M8 10h.1M11 10h.1M14 10h.1M17 10h2M5 12.500h.1M8 12.500h.1M11 12.500h.1M14 12.500h.1M17 12.500h2M7 15.300h10', color: '#a58aff' },
   console: { name: { en: 'A game, anywhere', zh: '随身游戏机' }, say: { en: 'One more go', zh: '再来一把就睡' }, d: 'M7 8h10a4 4 0 0 1 4 4.500c0 4-2.500 5.500-4.500 3L15 14H9l-1.500 1.500C5.500 18 3 16.500 3 12.500A4 4 0 0 1 7 8ZM8 10v3M6.500 11.500h3M15.500 11h.1M17.500 12.500h.1', color: '#ff9ac8' },

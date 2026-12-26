@@ -55,7 +55,7 @@ export const matePic = (gl: THREE.WebGLRenderer, face: SkinId, body: BodyId, coa
   const m = spareRobot(headOf(face, coat))?.model ?? null
   return photo(gl, `mate-${face}-${body}-${coat}${m ? '' : '-'}`, () => mergeGeometries(wholeBody(body, coat).map((g) => g.scale(1.22, 1.22, 1.22).translate(0, 0.16, 0))), undefined, m)
 }
-function photo(gl: THREE.WebGLRenderer, id: string, make: () => G, face?: { y: number; size: number }, more: THREE.Object3D | null = null): string {
+export function photo(gl: THREE.WebGLRenderer, id: string, make: () => G, face?: { y: number; size: number }, more: THREE.Object3D | null = null): string {
   const had = shots.get(id)
   if (had) return had
   if (!set) {

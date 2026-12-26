@@ -45,6 +45,8 @@ export type Move = {
   prop?: Prop
   /** how fast you come down, at the start */
   fall?: number
+  /** dollars that go with it */
+  pays?: number
   /** hearts it gives back */
   heal?: number
   /** you are suddenly behind them */

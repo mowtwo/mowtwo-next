@@ -21,6 +21,8 @@ export type Life = {
   /** the furthest lot you have seen off in the hall */
   waves: number
   shells: number
+  /** dollars. No shop here takes them */
+  dollars: number
   moons: string[]
   /** how many things from the shop are standing outside */
   decor: number
@@ -63,7 +65,7 @@ const CHORES: Record<Chore, { n: number; name: L }> = {
   vane: { n: 1, name: { en: 'turn the weather vane', zh: '转一次风向标' } },
 }
 const REWARD = 8
-export const NEW_LIFE: Life = { farm: NEW_FARM, red: 0, pyjamas: false, mate: NEW_MATE, waves: 0, shells: 0, moons: [], decor: 0, day: '', done: {}, fruit: 0, ore: 0, kit: 0, cubes: 0, bag: [], hands: [], fish: {}, larder: {}, stuff: {}, wins: {}, dishes: [] }
+export const NEW_LIFE: Life = { farm: NEW_FARM, red: 0, pyjamas: false, mate: NEW_MATE, waves: 0, shells: 0, dollars: 0, moons: [], decor: 0, day: '', done: {}, fruit: 0, ore: 0, kit: 0, cubes: 0, bag: [], hands: [], fish: {}, larder: {}, stuff: {}, wins: {}, dishes: [] }
 
 export const dayOf = (ms: number) => {
   const d = new Date(ms)
@@ -186,6 +188,7 @@ export function cleanLife(x: unknown): Life {
     mate: cleanMate(s.mate),
     waves: Math.max(0, Math.min(999, Math.floor(Number(s.waves) || 0))),
     shells: Math.floor(num(s.shells, 99_999)),
+    dollars: Math.floor(num(s.dollars, 99_999)),
     moons: MOONS.filter((m) => Array.isArray(s.moons) && s.moons.includes(m)),
     decor: Math.floor(num(s.decor, DECOR.length)),
     day: typeof s.day === 'string' && /^\d{4}-\d{1,2}-\d{1,2}$/.test(s.day) ? s.day : '',

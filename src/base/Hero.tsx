@@ -164,17 +164,17 @@ export const skin = new THREE.MeshPhysicalMaterial({ emissive: '#ffffff', emissi
 
 /** somebody standing still, in two pieces: a room full of them costs little */
 const still = new Map<string, { solid: G; glow: G; color: V3 }>()
-export function statue(id: HeroId | GuestId | FormId) {
-  let s = still.get(id)
+export function statue(id: HeroId | GuestId | FormId, mode = 0) {
+  let s = still.get(id + mode)
   if (!s) {
-    const { look, body, head, glow, arms, legs } = parts(id)
+    const { look, body, head, glow, arms, legs } = parts(id, mode)
     const at = (g: G, x: number, y: number, z: number, tilt = 0) => g.clone().rotateZ(tilt).translate(x, y, z)
     s = {
       solid: mergeGeometries([body, at(head, 0, look.headY, 0), ...arms.map((g, i) => at(g, look.armAt[0] * (i ? -1 : 1), look.armAt[1], look.armAt[2], (i ? -1 : 1) * 0.14)), ...legs.map((g, i) => at(g, look.legX * (i ? -1 : 1), LEG_Y, 0))]),
       glow: at(glow, 0, look.headY, 0),
       color: look.glowColor,
     }
-    still.set(id, s)
+    still.set(id + mode, s)
   }
   return s
 }

@@ -8,7 +8,7 @@ import { type Mode, MODES } from '../war/modes'
 import { Weapon } from '../war/Weapon'
 import { BELL, COVER, HALL, type Range } from '../war/toys'
 import { Racks } from '../war/ToyShow'
-import { GATES } from '../war/yard'
+import { GATES, POT } from '../war/yard'
 import { STANDINS } from './rules'
 import { flat, type G, Lit, painted, put, Solid, Spin } from './shared'
 
@@ -64,6 +64,9 @@ const things = (): G[] => [
   ...[0, 1, 2].flatMap((y) => Array.from({ length: 4 - y }, (_, i) => put(ball, ['#c4a878', '#b4976a', '#cdb488'][(i + y) % 3], [-9 + (i + y / 2) * 0.5, 0.15 + y * 0.25, N + 0.5], [0.3, 0.16, 0.24]))),
   ...Array.from({ length: 11 }, (_, i) => put(block(0.44, 0.1, 0.24, 0.012), i % 3 ? '#6aa870' : '#7cbc82', [7.8 + (i % 3) * 0.48, 0.06 + Math.floor(i / 3) * 0.11, N + 0.4 + ((i * 7) % 3) * 0.02], 1, [0, ((i * 5) % 7) * 0.04 - 0.1, 0])),
   put(block(0.9, 0.7, 0.9, 0.04), '#c8402e', [14.3, 0.35, N + 0.7]), put(block(0.94, 0.1, 0.94, 0.02), '#3a6ac8', [14.3, 0.66, N + 0.7]), put(prism(0.55, 0.66, 0.24, 10), '#3a4254', [-14.3, 0.12, N + 0.7]),
+  // a round table, a pot on it with a line down the middle, plates, stools
+  put(prism(0.95, 0.95, 0.09, 20), '#8a5230', [POT[0], 0.78, POT[1]]), put(prism(0.13, 0.4, 0.74, 10), '#5a3420', [POT[0], 0.38, POT[1]]), put(prism(0.44, 0.33, 0.26, 18), '#d08840', [POT[0], 0.95, POT[1]]), put(torus(0.44, 0.03), '#f0b060', [POT[0], 1.08, POT[1]], 1, flat), put(prism(0.4, 0.4, 0.02, 18), '#e8402a', [POT[0], 1.055, POT[1]]), put(block(0.4, 0.03, 0.72, 0.01), '#fff0c8', [POT[0] + 0.19, 1.06, POT[1]], [0.85, 1, 0.82]), put(block(0.03, 0.09, 0.82, 0.01), '#f0b060', [POT[0], 1.07, POT[1]]),
+  ...[0, 1, 2, 3, 4].flatMap((i) => { const a = i * 1.257 + 0.4; const [sx, sz] = [Math.sin(a), Math.cos(a)]; return [put(prism(0.17, 0.12, 0.04, 14), '#f4f6fa', [POT[0] + sx * 0.7, 0.85, POT[1] + sz * 0.7]), put(prism(0.1, 0.1, 0.05, 8), ['#e85a4a', '#6ab04a', '#fbf2e4', '#f2dfa8', '#c08aff'][i], [POT[0] + sx * 0.7, 0.89, POT[1] + sz * 0.7]), put(prism(0.24, 0.2, 0.42, 12), '#c8322c', [POT[0] + sx * 1.35, 0.21, POT[1] + sz * 1.35])] }),
   // the row of people you could be instead
   ...STANDINS.map(({ x, z }) => put(prism(0.55, 0.62, 0.14, 12), '#343c58', [x, 0.07, z])),
 ]

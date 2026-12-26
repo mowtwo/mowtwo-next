@@ -81,14 +81,15 @@ import { buy, chore, DECOR, errands, farmed, findMoon, land, type News, rainOn, 
 import { BOONS, type Did, DOG, feed, levelOf, nextPlot, reclaim, ripeAt, SEED, type SeedId, sell, sow, span, spent, pluck, tend, tendAll, visit, woesOf } from './farm'
 import { FarmPanel, type FarmTab } from './FarmPanel'
 import { Mouthful, Stray } from './Eating'
-import { type Cash, WORTH } from './cash'
+import { type Cash, FULL_PURSE, lasts, Storm, WORTH } from './cash'
 import { HURRY, LONG, SAID } from './climb'
 import { Money } from './Money'
 import { PJ } from './friends3d'
 import type { Folk } from './cast'
 import { BITS, type Find, PRIZES, ten, WAKE } from './fall'
 import { known as met, refresh, remember } from './known'
-import { matePic, mug, shot } from './things'
+import { matePic, mug, photo as photoOf, shot } from './things'
+import type { G } from './shape'
 import { Match } from './war/match'
 import { type Sky, Wish, WishSky } from './Wish'
 import { DOWN, Grove, HAUL, MOST, type Tree } from './trees'
@@ -176,6 +177,7 @@ const Cheat = lazy(() => import('./Cheat'))
 /** what the key beside the space bar is called here */
 const COMMAND = typeof navigator !== 'undefined' && /Mac|iP/.test(navigator.platform) ? '⌘K' : '⌃K'
 const Agent = lazy(() => import('./agent/Agent'))
+const Emblem = lazy(() => import('./play/Emblem'))
 const Field = lazy(() => import('./play/Field'))
 const Score = lazy(() => import('./play/Score'))
 const Stadium = lazy(() => import('./areas/Stadium'))
@@ -1137,7 +1139,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   }
   /** the sky of a ten-pull is up: it needs every picture it can get, and what is under it none */
   const [streaking, setStreaking] = useState(true)
-  const [about, setAbout] = useState<'photo' | 'menu' | 'how' | 'save' | 'phone' | 'crew' | 'bag' | 'bench' | 'pot' | 'pals' | 'pack' | 'wish' | 'war' | 'people' | 'say' | 'moves' | 'gate' | 'trio' | 'xiangqi' | 'go' | 'gomoku' | 'typing' | 'agent' | 'sins' | 'trees' | 'code' | 'match' | 'farm' | 'show' | null>(null)
+  const [about, setAbout] = useState<'photo' | 'menu' | 'how' | 'save' | 'phone' | 'crew' | 'bag' | 'bench' | 'pot' | 'pals' | 'pack' | 'wish' | 'war' | 'people' | 'say' | 'moves' | 'gate' | 'trio' | 'xiangqi' | 'go' | 'gomoku' | 'typing' | 'emblem' | 'agent' | 'sins' | 'trees' | 'code' | 'match' | 'farm' | 'show' | null>(null)
   /** a festival being rehearsed: which one it opened with, and whether one is on */
   const [feast, setFeast] = useState<string | null>(null)
   const [rolling, setRolling] = useState(false)
@@ -1554,6 +1556,9 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   }, [anew, away, game, tell, barred])
   const mateFace = useCallback<MatePic>((...of) => (lens.current ? matePic(lens.current, ...of) : ''), [])
   const face = useCallback((id: HeroId | GuestId | FormId) => (lens.current ? mug(lens.current, id) : ''), [])
+  const likeness = useCallback((id: string, make: () => G) => (lens.current ? photoOf(lens.current, id, make) : ''), [])
+  /** whoever's word you know may turn up in the endless pot */
+  const allies = useMemo(() => (about === 'emblem' ? met().map((k) => k.guest) : []), [about])
   // the first four came with theirs; everybody else puts one together
   const tied = bound(hero, !!guest)
   const chum = useMemo(() => wornBy(life.mate, PEOPLE[hero].kit, tied), [life.mate, hero, tied])
@@ -1763,6 +1768,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     if (id === 'goban') { sfx.ding('standby'); tell({ life: game.life, say }); return setAbout('go') }
     if (id === 'keys') return setAbout('typing')
     if (id === 'agent') { sfx.ding('morph'); return setAbout('agent') }
+    if (id === 'emblem') { sfx.ding('standby'); return setAbout('emblem') }
     if (id === 'console') { sfx.ding('standby'); machine.start(); return setPlaying(true) }
     if (id === 'casing') {
       const to = (casing + 1) % CASINGS.length
@@ -1774,6 +1780,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       if (game.busy || game.up || game.swim || game.area.deep || game.fly || game.jet > 0) return no({ en: 'Feet on the ground first', zh: '先站稳再撒钱' })
       if (game.area.id === 'arena') range.dazed = 4
       if (!game.shower()) return no({ en: 'No room here for that much money', zh: '这里太挤，放不下这么多钱' })
+      banked.current = 0
       return tell({ life: game.life, sound: 'coin', big: true, say })
     }
     if (id === 'sins') return setAbout((w) => (w === 'sins' ? null : 'sins'))
@@ -2262,17 +2269,18 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     return () => window.clearTimeout(id)
   }, [fond, ready, area, strays, game, tell])
   /** all of it, and then what it is worth here */
-  const [cash, setCash] = useState(0)
+  const banked = useRef(0)
   const onCash = useCallback((news: ReturnType<Cash['step']>, c: Cash) => {
     for (const n of news) {
-      if (n === 'more') { setCash(c.held * WORTH); sfx.ding('coin') }
-      if (n === 'one') tell({ life: game.life, sound: 'mark', big: true, say: { zh: `一共 ${(c.got * WORTH).toLocaleString('en')} 美元。不过在这里，现金并没有什么用`, en: `${(c.got * WORTH).toLocaleString('en')} dollars. Cash is no use here, though` } })
-      if (n === 'two') tell({ life: game.life, big: true, say: { zh: '你虽然有很多钱，但是它现在并没有什么用', en: 'You do have a great deal of money. It does nothing at all' } })
-      if (n === 'gone') { setCash(0); sfx.ding('back') }
+      if (n === 'more') { const more = (c.got - banked.current) * WORTH; banked.current = c.got; tell({ life: { ...game.life, dollars: Math.min(FULL_PURSE, game.life.dollars + more) }, sound: 'coin' }) }
+      if (n === 'one') { const all = game.life.dollars; tell({ life: game.life, sound: 'mark', big: true, say: all >= FULL_PURSE ? { zh: `钱包满了：$${all.toLocaleString('en')}。这里没人收现金，但大招可以撒 ${Math.round(lasts(all))} 秒`, en: `The purse is full: $${all.toLocaleString('en')}. Nobody here takes cash, but the big move will rain for ${Math.round(lasts(all))} s` } : { zh: `捡了 $${(c.got * WORTH).toLocaleString('en')}，钱包里有 $${all.toLocaleString('en')}。这里花不出去，但下次大招能多撒 ${lasts(all).toFixed(1)} 秒`, en: `$${(c.got * WORTH).toLocaleString('en')} picked up, $${all.toLocaleString('en')} in the purse. No use in a shop; the next big move rains ${lasts(all).toFixed(1)} s longer` } }) }
+      if (n === 'gone') sfx.ding('back')
       if (n === 'over') game.cash = null
     }
   }, [game, sfx, tell])
-  useEffect(() => setCash(0), [area, guest])
+  const cash = guest?.gear.includes('cash') ? life.dollars : 0
+  useEffect(() => { game.storm = null }, [game, area, guest])
+  useEffect(() => { game.side.purse = guest?.gear.includes('cash') ? game.life.dollars : 0; game.side.onSpend = (n) => tell({ life: { ...game.life, dollars: Math.max(0, game.life.dollars - n) } }) }, [game, guest, life.dollars, tell])
   const jump = useCallback(() => {
     if (game.stuck) return true
     const n = game.jumpUp()
@@ -2296,6 +2304,13 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     const now = performance.now() / 1000
     const near = guest?.id === 'g18' && !game.form && c ? grove.here(game.area.id, now).filter((t) => Math.hypot(t.x - game.x, t.z - game.z) < HAUL) : []
     if (c) near.forEach((t, i) => { const a = i * 2.4; const r = i ? 0.9 : 0; grove.fling(t, c.fx + Math.sin(c.yaw) * c.far + Math.sin(a) * r, c.fz + Math.cos(c.yaw) * c.far + Math.cos(a) * r, now + 0.35 + i * 0.13) })
+    // the rich one's own: everything in the purse comes down after it, and goes on without you
+    const purse = big.prop === 'bill' && guest?.gear.includes('cash') && c ? game.life.dollars : 0
+    if (c && purse >= WORTH) {
+      const secs = lasts(purse) + (game.storm?.left ?? 0)
+      game.storm = new Storm(c.fx + Math.sin(c.yaw) * c.far, c.fz + Math.cos(c.yaw) * c.far, secs)
+      return tell({ life: { ...game.life, dollars: 0 }, sound: 'hum', big: true, say: { en: `$${purse.toLocaleString('en')}, all of it! ${secs.toFixed(1)} s of rain`, zh: `$${purse.toLocaleString('en')} 全撒了！连下 ${secs.toFixed(1)} 秒` } })
+    }
     if (near.length) { wearFur(2, 2.6); return tell({ life: game.life, sound: 'hum', big: true, say: { en: `${big.name!.en} +${near.length} ${near.length > 1 ? 'trees' : 'tree'}!`, zh: `${big.name!.zh}！+${near.length} 棵树` } }) }
     tell({ life: game.life, sound: 'hum', big: true, say: big.name })
   }, [game, big, guest, grove, wearFur, tell])
@@ -3074,7 +3089,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       held.clear()
       steer()
     }
-    if (playing || reel || duel || singing || about === 'match' || about === 'typing' || about === 'agent' || about === 'code') return held.clear() // the console, or the line, has the keys
+    if (playing || reel || duel || singing || about === 'match' || about === 'typing' || about === 'emblem' || about === 'agent' || about === 'code') return held.clear() // the console, or the line, has the keys
     steer()
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
@@ -3453,6 +3468,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         tell({ life: game.life, sound: on ? 'win' : 'back', big: true, say: on ? { en: 'Cheat on!', zh: '作弊成功！' } : { en: 'Playing fair again', zh: '作弊码已关，凭实力打' } })
       }} /></Suspense>}
       {about === 'show' && <Suspense fallback={null}><Rehearsal first={feast} onRoll={roll} ding={(s) => sfx.ding(s)} onClose={() => setAbout(null)} /></Suspense>}
+      {about === 'emblem' && <Suspense fallback={null}><Emblem self={guest?.id ?? hero} friends={allies} touch={touch} face={face} photo={likeness} ding={ding} onRoll={roll} onClose={leaveTable} onWin={wonTable} /></Suspense>}
       {about === 'agent' && <Suspense fallback={null}><Agent ding={ding} onClose={() => setAbout(null)} /></Suspense>}
       {(about === 'trio' || about === 'xiangqi' || about === 'go' || about === 'gomoku' || about === 'typing') && <Suspense fallback={null}><Table id={about} owner={!!guest?.gear.includes('keys')} touch={touch} clack={clack} flair={guest?.gear.includes('goban')} ding={ding} onClose={leaveTable} onWin={wonTable} /></Suspense>}
       {feasting && <FeastHud red={feasting.red} fresh={feasting.fresh} ask={feasting.ask} left={life.farm.bins.dragon ?? 0} onMore={nextFeast} onStop={endFeast} />}

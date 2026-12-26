@@ -16,9 +16,10 @@ const note = () => painted(256, 112, (c) => {
   for (const [x, y] of [[44, 32], [212, 32], [44, 82], [212, 82]]) c.fillText('100', x, y)
 })
 const [W, D] = [0.5, 0.22]
+const POUR = 72
 /** the money coming down, the wad in your hand, and the money going away again */
 export function Money({ game, onNews }: { game: Game; onNews: (n: ReturnType<Cash['step']>, cash: Cash) => void }) {
-  const [all, wad] = [useRef<THREE.InstancedMesh>(null), useRef<THREE.Group>(null)]
+  const [all, wad, pour] = [useRef<THREE.InstancedMesh>(null), useRef<THREE.Group>(null), useRef<THREE.InstancedMesh>(null)]
   const { o, face, edge, sheet, stack } = useMemo(() => ({
     o: new THREE.Object3D(), face: new THREE.MeshStandardMaterial({ map: note(), roughness: 0.8, side: THREE.DoubleSide, emissive: '#3a6a3a', emissiveIntensity: 0.25 }), edge: new THREE.MeshStandardMaterial({ color: '#d8ecc8', roughness: 0.9 }),
     // bent along its length, or it looks like a tile
@@ -26,6 +27,25 @@ export function Money({ game, onNews }: { game: Game; onNews: (n: ReturnType<Cas
   }), [])
   useFrame(({ clock }, delta) => {
     const [m, w, cash] = [all.current, wad.current, game.cash]
+    const [p, s] = [pour.current, game.storm]
+    if (p) {
+      p.visible = !!s
+      if (s) {
+        const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
+        for (let i = 0; i < POUR; i++) {
+          // each comes down, lies there a moment, and is the next one
+          const u = s.t * 1.25 + i * 0.618; const n = Math.floor(u); const k = u - n
+          const [a, r] = [(i * 2.4 + n * 1.7) % 6.283, Math.sqrt(((i * 0.377 + n * 0.231) % 1 + 1) % 1) * 2.3]
+          const h = Math.max(0, 1 - k / 0.7)
+          o.position.set(ox + s.x + Math.sin(a) * r + Math.sin(k * 14 + i) * 0.16 * h, oy + 0.06 + h * 7, oz + s.z + Math.cos(a) * r)
+          o.rotation.set(Math.sin(k * 17 + i) * 1.2 * h, a + k * 9 * h, Math.cos(k * 13 + i) * 1.1 * h)
+          o.scale.setScalar(n < 0 || s.t < 0.35 || (s.left < 0.5 && i / POUR > s.left * 2) ? 0.0001 : 1.25 * Math.min(1, (1 - k) * 7))
+          o.updateMatrix(); p.setMatrixAt(i, o.matrix)
+        }
+        p.instanceMatrix.needsUpdate = true
+        if (!s.step(Math.min(0.05, delta))) game.storm = null
+      }
+    }
     if (!m || !w) return
     m.visible = !!cash
     w.visible = false
@@ -41,12 +61,11 @@ export function Money({ game, onNews }: { game: Game; onNews: (n: ReturnType<Cas
       o.rotation.set(0, b.seed, 0)
       o.scale.setScalar(1)
       if (off > 0) {
-        // up and out of the hand, and thinner, and not there
+        // into the pocket
         const u = off / (OVER - GONE)
-        const a = b.seed + u * 5
-        o.position.set(hx + Math.sin(a) * u * 1.9, hy + u * (1.6 + (i % 7) * 0.34), hz + Math.cos(a) * u * 1.9)
-        o.rotation.set(t * 5 + i, a, i)
-        o.scale.setScalar(Math.max(0.001, (1 - u) ** 0.7))
+        o.position.set(hx - sin * u * 0.35, hy - u * 0.3, hz - cos * u * 0.35)
+        o.rotation.set(0, game.yaw, 0)
+        o.scale.setScalar(Math.max(0.001, (1 - u) * 0.5))
       } else if (b.got !== null) {
         const u = Math.min(1, b.got / PICK)
         o.position.set(ox + b.x + (hx - ox - b.x) * u, oy + 0.05 + (hy - oy - 0.05) * u + Math.sin(u * Math.PI) * 0.5, oz + b.z + (hz - oz - b.z) * u)
@@ -75,6 +94,7 @@ export function Money({ game, onNews }: { game: Game; onNews: (n: ReturnType<Cas
   return (
     <>
       <instancedMesh ref={all} args={[sheet, face, BILLS]} frustumCulled={false} castShadow />
+      <instancedMesh ref={pour} args={[sheet, face, POUR]} frustumCulled={false} visible={false} />
       <group ref={wad} visible={false}><mesh geometry={stack} material={[edge, edge, face, face, edge, edge]} position={[0, 0.5, 0]} castShadow /></group>
     </>
   )

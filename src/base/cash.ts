@@ -4,8 +4,27 @@ export const BILLS = 48
 export const WORTH = 100
 const SKY = 7.5
 export const PICK = 0.32
-/** when each thing is said once the last one is in hand, when it goes, and when that is over */
-export const [ONE, TWO, GONE, OVER] = [0.5, 3.4, 5.4, 7.2]
+/** as much as anybody can carry */
+export const FULL_PURSE = 99_999
+/** every note in the purse keeps the big one raining this much longer */
+export const EACH = 0.1
+export const lasts = (dollars: number) => (dollars / WORTH) * EACH
+/** how many blows a note is worth in a fight, where nobody will stand still for a minute and a half; and the most one move takes */
+export const MOST = 4000
+/** when it is counted out loud once the last one is in hand, when it has gone into the purse, and when that is over */
+export const [ONE, GONE, OVER] = [0.5, 1.6, 2.2]
+/** money coming down on one place, for as long as there is any */
+export class Storm {
+  x: number
+  z: number
+  /** before the first of it lands, then for how much longer */
+  wait: number
+  left: number
+  t = 0
+  constructor(x: number, z: number, secs: number, wait = 0.6) { this.x = x; this.z = z; this.left = secs; this.wait = wait }
+  get on() { return this.wait <= 0 && this.left > 0 }
+  step(dt: number) { this.t += dt; if (this.wait > 0) this.wait -= dt; else this.left -= dt; return this.left > 0 }
+}
 export class Cash {
   t = 0
   bills: Bill[]
@@ -26,16 +45,14 @@ export class Cash {
   /** how high it still is */
   high(b: Bill) { return Math.max(0, 1 - Math.max(0, this.t - b.late) / b.fall) * SKY }
   get left() { return this.bills.length - this.got }
-  /** in the hand and in the bag, which are the same money */
-  get held() { return this.end !== null && this.end > GONE ? 0 : this.got }
-  /** what happened: some more picked up, the two things said about it, gone, over */
-  step(dt: number, x: number, z: number, reach = true): ('more' | 'one' | 'two' | 'gone' | 'over')[] {
+  /** what happened: some more picked up, what is said about it, put away, over */
+  step(dt: number, x: number, z: number, reach = true): ('more' | 'one' | 'gone' | 'over')[] {
     const news: ReturnType<Cash['step']> = []
     this.t += dt
     if (this.end !== null) {
       const was = this.end
       this.end += dt
-      for (const [k, at] of [['one', ONE], ['two', TWO], ['gone', GONE], ['over', OVER]] as const) if (was < at && this.end >= at) news.push(k)
+      for (const [k, at] of [['one', ONE], ['gone', GONE], ['over', OVER]] as const) if (was < at && this.end >= at) news.push(k)
     }
     let more = false
     for (const b of this.bills) {

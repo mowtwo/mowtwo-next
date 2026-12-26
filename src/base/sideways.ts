@@ -2,6 +2,7 @@
  * The world that only goes sideways. Pipes and question marks, then a hole with a mine under it,
  * then a street where somebody in a white suit has been waiting for you.
  */
+import { lasts, MOST, WORTH } from './cash.ts'
 import type { L } from '../i18n/types.ts'
 import type { PetId } from './game.ts'
 import { COMMON, HELPS, type Hue, type KitId, KITS, type Move } from './kits.ts'
@@ -267,13 +268,23 @@ export class Side {
   private toward(x: number) { return this.fighting && this.rival.mode !== 'down' && Math.abs(this.rival.x - x) > 0.05 ? Math.sign(this.rival.x - x) : this.dir }
   private pick(b: Button, lean: Lean, run: boolean): Move | null {
     const k = KITS[this.kit]
-    if (b === 'L') return this.power >= FULL ? k.ult : null
+    if (b === 'L') return this.power < FULL ? null : k.ult.prop === 'bill' && this.purse >= WORTH ? this.rich(k.ult) : k.ult
     // from one that took you up with him, straight into the next
     if (!this.ground && !(b === 'K' && lean === 'f' && this.move?.met)) return b === 'J' ? COMMON.kick : k.a
     if (b === 'K') return lean === 'f' ? k.f : lean === 'd' ? k.d : lean === 'b' ? k.b : this.seq === 'JJ' ? k.end : this.seq === 'J' ? COMMON.knee : COMMON.smash
     if (lean === 'd') return COMMON.sweep
     if (run && Math.abs(this.vx) > 4.5) return COMMON.spin
     return this.seq === 'J' ? COMMON.cross : this.seq === 'JJ' ? COMMON.upper : COMMON.jab
+  }
+  /** dollars you came in with, and who to tell when some of them have been thrown */
+  purse = 0
+  onSpend: (dollars: number) => void = () => {}
+  /** the same rain, for longer: a tenth of a second for every note, and a little more hurt in all */
+  private rich(m: Move): Move {
+    const pay = Math.floor(Math.min(this.purse, MOST) / WORTH) * WORTH
+    const was = 1 + (m.more?.length ?? 0)
+    const n = was + Math.floor(lasts(pay) / 0.09)
+    return { ...m, more: Array.from({ length: n - 1 }, (_, i) => +((i + 1) * 0.09).toFixed(2)), dmg: (m.dmg * was * (1 + (1.2 * pay) / MOST)) / n, end: m.end + lasts(pay), pays: pay }
   }
   /** the oldest button still waiting, if now is a time for it */
   private use(out: SideNews[], x: number, run: boolean) {
@@ -289,6 +300,7 @@ export class Side {
       if (!(over && (next.rank > now.m.rank || (next.rank === 0 && now.m.rank === 0 && now.t > now.from + 0.07) || (next.rank >= 2 && now.m.rank >= 2 && next.rank < 4 && now.m.rank < 4 && !this.strung.includes(next.id))))) return
     }
     this.buf.shift()
+    if (next.pays) { this.purse -= next.pays; this.onSpend(next.pays) }
     if (this.combo.since > 1.1) this.strung = []
     if (next.rank >= 2) this.strung.push(next.id)
     const r = this.rival

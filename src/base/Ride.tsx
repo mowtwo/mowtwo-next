@@ -1,10 +1,10 @@
 import { useFrame } from '@react-three/fiber'
-import { useRef } from 'react'
+import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { Lit, Solid, Spin, type V3 } from './areas/shared'
 import { type Game, LEFT } from './game'
 import { RIDE, type Vehicle, VEHICLES } from './gear'
-import { block, bone, type G, hull, pair, prism, put, solid, torus } from './shape'
+import { block, bone, type G, hull, pair, prism, put, solid, torus, rock } from './shape'
 
 /** The cars, the bike, the tank; the claw, the flames and the bed. All looking along +Z, open at the top. */
 const PI = Math.PI
@@ -86,25 +86,43 @@ const MODEL: Record<Vehicle, { body: () => G[]; lit: () => G[]; color: V3 }> = {
     put(hull([[0.17, 0.98, 0.86], [0.17, 0.98, 0.54], [0.13, 0.74, 0.82], [0.13, 0.74, 0.58]]), '#e8ecf2'), put(hull([[0.15, 0.985, 0.84], [0.15, 0.985, 0.56], [0.12, 0.95, 0.8]]), '#3a4252'), put(block(0.09, 0.13, 0.07, 0.02), '#f4c81a', [0.05, 1.03, 0.7], 1, [0.3, 0.4, 0]), put(block(0.13, 0.09, 0.1, 0.02), '#ffffff', [0.05, 0.5, -0.45]), put(block(0.16, 0.12, 0.02, 0.005), '#ffffff', [0, 0.63, -0.96]),
   ] },
 }
-/** what an over-the-air update looks like when it is taken literally */
-export const Wings = () => (
+/** cold air, a great deal of it: a hard white core with the knots a fast jet has, and mist round it. Points down, a metre long */
+const Jet = () => (
   <>
-    <Solid rough={0.3} metal={0.2} build={() => [
-      ...pair((s) => [
-        put(solid([[s * 0.86, 0.62, 0.75], [s * 0.86, 0.62, -0.95], [s * 0.86, 0.54, 0.6], [s * 0.86, 0.54, -0.9], [s * 2.35, 0.86, -0.75], [s * 2.35, 0.86, -1.15], [s * 2.35, 0.83, -0.95]]), '#eef1f6'), put(solid([[s * 0.9, 0.645, 0.72], [s * 0.9, 0.645, 0.42], [s * 2.36, 0.875, -0.74], [s * 2.36, 0.875, -0.88], [s * 1.5, 0.7, 0]]), '#c8242c'),
-        put(solid([[s * 2.3, 0.84, -0.72], [s * 2.3, 0.84, -1.18], [s * 2.42, 1.3, -1.1], [s * 2.42, 1.3, -1.28], [s * 2.36, 0.84, -0.95]]), '#c8242c'), put(prism(0.21, 0.25, 0.8, 12), '#3a4050', [s * 0.62, 0.78, -2.05], 1, [PI / 2, 0, 0]), put(torus(0.22, 0.03), '#d8dce6', [s * 0.62, 0.78, -2.44]),
-        put(solid([[s * 0.55, 0.95, -1.5], [s * 0.6, 0.95, -2], [s * 0.7, 1.62, -1.95], [s * 0.7, 1.62, -2.15], [s * 0.64, 0.95, -1.75]]), '#c8242c'),
-      ]), put(block(1.5, 0.05, 0.3, 0.015), '#eef1f6', [0, 1.6, -2.05]),
-    ]} />
-    <Lit color={[0.5, 1.8, 3.2]} build={() => pair((s) => [put(prism(0.17, 0.03, 0.75, 10), '#fff', [s * 0.62, 0.78, -2.8], 1, [PI / 2, 0, 0]), ...[1.24, -1.24].map((z) => put(prism(0.3, 0.2, 0.05, 12), '#fff', [s * 0.87, -0.05, z]))])} />
+    <mesh position={[0, -0.5, 0]}><cylinderGeometry args={[0.07, 0.17, 1, 9, 1, true]} /><meshBasicMaterial color={[1.5, 1.7, 2]} toneMapped={false} transparent opacity={0.55} depthWrite={false} side={THREE.DoubleSide} /></mesh>
+    <mesh position={[0, -0.62, 0]}><cylinderGeometry args={[0.12, 0.42, 1.25, 9, 1, true]} /><meshBasicMaterial color={[0.95, 1, 1.1]} transparent opacity={0.22} depthWrite={false} side={THREE.DoubleSide} /></mesh>
+    <Lit color={[2.2, 2.6, 3.2]} build={() => [0.12, 0.3, 0.47, 0.63].map((y, i) => put(rock, '#fff', [0, -y, 0], [0.075 - i * 0.011, 0.06, 0.075 - i * 0.011]))} />
   </>
 )
+/** where the air comes out: four under the corners, four in a row behind the number plate, which has folded down */
+const CORNERS = [[0.74, 0.25, 1.66], [-0.74, 0.25, 1.66], [0.78, 0.27, -1.72], [-0.78, 0.27, -1.72]] as const
+const REAR = [-0.45, -0.15, 0.15, 0.45]
+const Kit = () => (
+  <Solid rough={0.3} metal={0.4} build={() => [
+    ...CORNERS.flatMap(([x, y, z]) => [put(prism(0.13, 0.17, 0.2, 10), '#3a4050', [x, y, z]), put(torus(0.16, 0.025), '#c8ccd8', [x, y - 0.1, z], 1, [PI / 2, 0, 0]), put(block(0.2, 0.09, 0.3, 0.02), '#1c1e26', [x * 0.96, y + 0.12, z])]),
+    put(block(1.36, 0.26, 0.16, 0.03), '#14161e', [0, 0.42, -1.98]), ...REAR.flatMap((x) => [put(prism(0.1, 0.13, 0.18, 10), '#5a6070', [x, 0.42, -2.1], 1, [PI / 2, 0, 0]), put(torus(0.12, 0.022), '#d8dce6', [x, 0.42, -2.19], 1, [0, 0, 0])]),
+    put(block(0.5, 0.02, 0.17, 0.005), '#eef1f6', [0, 0.27, -2.12], 1, [0.3, 0, 0]),
+    // two carbon bottles where the back seat was
+    ...pair((s) => [put(prism(0.17, 0.17, 0.62, 12), '#23262e', [s * 0.36, 1.02, -1.18], 1, [0, 0, PI / 2]), put(prism(0.05, 0.05, 0.72, 8), '#c8ccd8', [s * 0.36, 1.02, -1.18], 1, [0, 0, PI / 2]), put(torus(0.172, 0.02), '#c8242c', [s * 0.36, 1.02, -1.18], 1, [0, PI / 2, 0])]),
+  ]} />
+)
+/** and the same on foot, about the waist, forwards */
+export function roll(g: THREE.Object3D, game: Game) {
+  const a = game.hopTurn
+  g.rotation.order = 'YXZ'
+  g.rotation.x = a
+  if (!a) return
+  const z = -0.6 * Math.sin(a)
+  g.position.y += 0.6 - 0.6 * Math.cos(a)
+  g.position.x += Math.sin(game.yaw) * z
+  g.position.z += Math.cos(game.yaw) * z
+}
 const PIVOT = 0.5
 /** head over heels: `g` turns about the middle of the car, though it stands `rel` above the wheels */
 export function tumble(g: THREE.Object3D, game: Game, wheels: number, rel: number) {
   const a = game.flipTurn
   g.rotation.order = 'YXZ'
-  g.rotation.y = game.yaw + game.tuneTurn
+  g.rotation.y = game.yaw
   g.rotation.x = a
   if (!a) return
   const y = rel - PIVOT
@@ -123,15 +141,20 @@ export const Vehicle3D = ({ id }: { id: Vehicle }) => (
   </>
 )
 
+const CLOUDS = 70
 /** whatever of it is in use, drawn where you are */
 export function GearInUse({ game }: { game: Game }) {
   const cars = useRef<(THREE.Group | null)[]>([])
   const [rope, claw, fire, bed, zs] = [useRef<THREE.Mesh>(null), useRef<THREE.Group>(null), useRef<THREE.Group>(null), useRef<THREE.Group>(null), useRef<THREE.Group>(null)]
   const blink = useRef<THREE.Group>(null)
   const wings = useRef<THREE.Group>(null)
+  const jets = useRef<(THREE.Group | null)[]>([])
+  const mist = useRef<THREE.InstancedMesh>(null)
+  const clouds = useRef<{ x: number; y: number; z: number; vx: number; vy: number; vz: number; size: number; t: number }[]>([])
+  const tmp = useMemo(() => ({ o: new THREE.Object3D() }), [])
   const halo = useRef<THREE.Mesh>(null)
   const v = useRef([new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(0, 1, 0)])
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, delta) => {
     const t = clock.elapsedTime
     const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
     const seen = !game.hidden && !game.away
@@ -148,16 +171,54 @@ export function GearInUse({ game }: { game: Game }) {
         return
       }
       g.scale.setScalar(RIDE[id].size)
-      g.visible = seen && game.car === id && !!game.ride && game.view !== 'first'
+      g.visible = seen && game.car === id && !!game.ride && (game.view !== 'first' || !!game.close?.you)
       if (!g.visible) return
       g.position.set(ox + game.x, oy + game.height - game.ride + Math.abs(Math.sin(t * 15)) * 0.012 * game.pace, oz + game.z)
       g.rotation.set(0, game.yaw, 0)
       if (id === 'volt') {
         tumble(g, game, oy + game.height - game.ride, 0)
-        const k = game.winged ? Math.min(1, Math.max(0, ((game.tuned ?? 9) - 0.45) / 0.5)) : 0
-        if (wings.current) { wings.current.visible = k > 0.01; wings.current.scale.set(Math.max(0.01, k * (1 + Math.sin(k * PI) * 0.2)), 1, Math.max(0.3, k)) }
+        const k = game.winged ? Math.min(1, Math.max(0, ((game.tuned ?? 9) - 0.3) / 0.6)) : 0
+        // out it slides, with a click
+        if (wings.current) { wings.current.visible = k > 0.01; wings.current.scale.set(0.86 + 0.14 * k, 0.8 + 0.2 * k, 0.86 + 0.14 * k) }
+        const [front, back, behind] = game.gas
+        const puffing = game.tuned !== null && game.tuned > 0.8 ? 0.4 : 0
+        jets.current.forEach((j, n) => {
+          if (!j) return
+          const p = Math.max(n < 2 ? front : n < 4 ? back : behind, puffing)
+          j.visible = p > 0.03
+          j.scale.set(0.7 + p * 0.5, (n < 4 ? 1.5 : 2.1) * p * (1 + Math.sin(t * 60 + n) * 0.07), 0.7 + p * 0.5)
+        })
       }
     })
+    if (mist.current) {
+      const [m, list] = [mist.current, clouds.current]
+      const dt = Math.min(0.05, delta)
+      const [front, back, behind] = game.car === 'volt' && seen ? game.gas : [0, 0, 0]
+      const high = game.height - game.ride
+      const say = (x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number) => { if (list.length < CLOUDS) list.push({ x, y, z, vx, vy, vz, size, t: 0 }) }
+      const [sin, cos] = [Math.sin(game.yaw), Math.cos(game.yaw)]
+      // what it blows down runs out along the ground, less of it the higher it is
+      const down = Math.max(front, back) * Math.max(0, 1 - high / 5)
+      if (Math.random() < down * dt * 70) { const a = Math.random() * 6.28; const v = 3 + Math.random() * 4 * down; say(ox + game.x + Math.cos(a) * 0.7, oy + 0.12, oz + game.z + Math.sin(a) * 0.9, Math.cos(a) * v, 0.5, Math.sin(a) * v, 0.24 + Math.random() * 0.24) }
+      if (Math.random() < behind * dt * 45) say(ox + game.x - sin * 2, oy + high + 0.35, oz + game.z - cos * 2, -sin * 6 + (Math.random() - 0.5) * 3, 0.7, -cos * 6 + (Math.random() - 0.5) * 3, 0.24 + Math.random() * 0.2)
+      const { o } = tmp
+      let n = 0
+      for (const c of list) {
+        c.t += dt
+        c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt
+        c.vx *= 1 - 2.2 * dt; c.vz *= 1 - 2.2 * dt
+        const u = c.t / 0.95
+        if (u >= 1) continue
+        o.position.set(c.x, c.y, c.z)
+        o.rotation.set(c.size * 9, c.size * 17 + c.t, 0)
+        o.scale.setScalar(Math.max(0.001, c.size * (0.6 + u * 1.5) * Math.min(1, (1 - u) * 2.2)))
+        o.updateMatrix()
+        m.setMatrixAt(n++, o.matrix)
+      }
+      if (list.length) clouds.current = list.filter((c) => c.t < 0.95)
+      m.count = n
+      if (n) m.instanceMatrix.needsUpdate = true
+    }
     if (halo.current) {
       const u = game.tuned === null ? 1 : Math.max(0, (game.tuned - 0.35) / 0.75)
       halo.current.visible = seen && u > 0 && u < 1
@@ -205,7 +266,8 @@ export function GearInUse({ game }: { game: Game }) {
   })
   return (
     <>
-      {VEHICLES.map((id, i) => <group key={id} ref={(o) => void (cars.current[i] = o)} visible={false} scale={RIDE[id].size}><Vehicle3D id={id} />{id === 'volt' && <group ref={wings} visible={false}><Wings /></group>}</group>)}
+      {VEHICLES.map((id, i) => <group key={id} ref={(o) => void (cars.current[i] = o)} visible={false} scale={RIDE[id].size}><Vehicle3D id={id} />{id === 'volt' && <group ref={wings} visible={false}><Kit />{[...CORNERS.map(([x, y, z]) => [x, y - 0.1, z] as const), ...REAR.map((x) => [x, 0.42, -2.18] as const)].map((p, n) => <group key={n} ref={(g) => void (jets.current[n] = g)} position={[p[0], p[1], p[2]]} rotation={[n < 4 ? 0 : PI / 2, 0, 0]} visible={false}><Jet /></group>)}</group>}</group>)}
+      <instancedMesh ref={mist} args={[rock, undefined, CLOUDS]} frustumCulled={false}><meshBasicMaterial color="#eef4fc" transparent opacity={0.5} depthWrite={false} /></instancedMesh>
       <mesh ref={halo} rotation={[-PI / 2, 0, 0]} visible={false}><ringGeometry args={[0.9, 1, 40]} /><meshBasicMaterial color={[3, 2.2, 0.8]} toneMapped={false} transparent depthWrite={false} side={THREE.DoubleSide} /></mesh>
       <group ref={blink} visible={false} scale={RIDE.navy.size}><Lit color={[4, 2.2, 0.4]} build={() => pair((s) => [put(block(0.3, 0.13, 0.12, 0.02), '#fff', [s * 0.72, 0.68, 1.86]), put(block(0.3, 0.13, 0.1, 0.02), '#fff', [s * 0.66, 0.79, -2.02])])} /></group>
       <mesh ref={rope} visible={false}><cylinderGeometry args={[0.018, 0.018, 1, 5]} /><meshStandardMaterial color="#e8d8b8" roughness={0.9} /></mesh>

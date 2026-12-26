@@ -1,7 +1,7 @@
 import type { AreaRules, Block, Spot } from './game.ts'
 import { type Folk, l, spotsOf } from './cast.ts'
 
-/** The east dormitory: a corridor with eleven doors, three of which open. Four is flooded, six is not for you. */
+/** The east dormitory: a corridor with eleven doors, four of which open. Four is flooded, six is not for you. */
 /** wide enough for two people with buckets to pass, and a third asleep on a camp bed */
 /** `x`: how far it goes west, and how far east on the fourth floor; `e`: how far east on the fifth */
 export const HALL = { x: 16.6, z: 2.4, h: 3.1, e: 32.4 }
@@ -10,9 +10,9 @@ export const DOORS = [-12, -4, 4, 12, 20, 28]
 /** even numbers are across the corridor, and there is no 512: that is where the taps are */
 export const across = (n: 4 | 5) => (n === 5 ? DOORS.slice(0, 5) : DOORS.slice(0, 4)).map((x) => x + 1.8)
 export const number = (floor: number, i: number, back: boolean) => `${floor}${String(i * 2 + (back ? 2 : 1)).padStart(2, '0')}`
-/** two more that open. `back`: on the south side, so everything is turned round */
+/** three more that open. `back`: on the south side, so everything is turned round */
 export type Dig = { n: string; x: number; back: boolean }
-export const DIGS: Dig[] = [{ n: '501', x: -12, back: false }, { n: '502', x: -10.2, back: true }]
+export const DIGS: Dig[] = [{ n: '501', x: -12, back: false }, { n: '502', x: -10.2, back: true }, { n: '503', x: -4, back: false }]
 /** a place in one of them, given as if it were ours */
 const inDig = (d: Dig, x: number, z: number): [number, number] => (d.back ? [d.x - x, -z] : [d.x + x, z])
 /** `back` is the glass; the balcony goes on to `rail` */
@@ -30,7 +30,6 @@ const OWNERS: { id: string; s: 1 | -1; z: number; name: Spot['name']; lines: Spo
 ]
 const say = (id: string, x: number, z: number, h: number, name: Spot['name'], ...lines: Spot['name'][]): Spot => ({ id, x, z, r: 0.5, h, name, act: { say: lines } })
 const SHUT: Record<string, Spot['name']> = {
-  '503': l('503：里面在唱歌，每一句都差半个音。', '503: somebody is singing, half a note off, every note.'),
   '507': l('507：外卖堆了三天，都是同一家的。', '507: three days of takeaway, all from the same place.'),
   '504': l('504：敲门没人应，但灯刚刚关掉。', '504: nobody answers, but the light just went out.'),
   '506': l('506：据说住着全校起得最早的人，没人见过他。', '506: home of the earliest riser in school. Nobody has ever been up to see it.'),
@@ -47,6 +46,11 @@ export const KERB = [{ id: 'shoes', x: -6.2, z: 2.1, w: 1.5 }, { id: 'shoes', x:
 /** the two beds somebody has told us about, and a word on the rest */
 const lodgers = (d: Dig): Spot[] => {
   const spot = (id: string, x: number, z: number, h: number, name: Spot['name'], thing: [number, number, number, number], ...lines: Spot['name'][]): Spot => { const [a, b] = inDig(d, x, z); const [p, q] = inDig(d, thing[0], thing[1]); return { ...say(id, a, b, h, name, ...lines), at: { x: p, z: q, w: thing[2], d: thing[3], h: 2 } } }
+  if (d.n === '503') return [
+    spot('deep503', -1.7, -7.3, 2.3, l('503 · 左边靠里的床位', '503 · left, at the back'), [-3.2, -7.6, 0.5, 1.1], l('这个床位住着一位开深海蓝轿车的人。墙上的钥匙按一下，楼下会呱一声。', 'Somebody with a deep blue car sleeps here. Press the key on the wall and something downstairs goes ribbit.'), l('桌上的车模也有两挡：一挡跑得飞快，一挡怪叫。', 'The model on the desk has two gears as well: one is quick, one makes a noise.')),
+    spot('cans503', 0.75, -8.6, 1.7, l('罐子塔', 'A tower of cans'), [0.75, -9.75, 1, 0.3], l('左边金罐，右边蓝罐，中间是还没睡的人。', 'Gold on the left, blue on the right, and in between, people who have not slept.'), l('谁碰倒谁去楼下买一箱。塔已经三个月没倒过，也没人敢开窗。', 'Whoever knocks it over buys the next crate. It has stood for three months. Nobody dares open the window.')),
+    spot('sing503', 1.7, -4.2, 2.3, l('503 的麦霸', 'The singer of 503'), [3.2, -4.2, 0.5, 1.1], l('人不在，伴奏还在放。每一句都差半个音，说明上次录的就是他。', 'He is out; the backing track is not. Every line is half a note off, so that must be him on it.'), l('隔壁 501 送来一箱泡面，附言：求你们睡觉。', 'A box of noodles from 501 next door, with a note: please, sleep.')),
+  ]
   return d.n === '502'
     ? [
       spot('feather', -1.7, -7.3, 2.3, l('502 · 左边靠里的床位', '502 · left, at the back'), [-3.2, -7.6, 0.5, 1.1], l('这个床位住着一位随时能开一局羽毛球的人。墙上三把拍子，每把都有名字。', 'Somebody who can start a game of badminton anywhere sleeps here. Three rackets on the wall, each with a name.'), l('桌上的车模擦得比桌子干净。', 'The model car on the desk is a good deal cleaner than the desk.')),
@@ -62,9 +66,9 @@ const lodgers = (d: Dig): Spot[] => {
 export const dorm: AreaRules = {
   id: 'dorm', name: l('东区宿舍 · 五楼', 'East dormitory, fifth floor'), half: [HALL.e - 0.4, 12.75], north: 12.9, south: 3.8, roof: 2.95, spawn: [14.2, 0, -Math.PI / 2],
   blocks: [
-    // everything that is not corridor, 501, 502 or ours
-    { x: -24.4, z: 0, w: 16.4, d: 27 }, { x: -15.2, z: 7.7, w: 2.2, d: 10.5 }, { x: 13.2, z: 7.7, w: 39, d: 10.5 }, { x: -16.4, z: -7.8, w: 1, d: 10.5 }, { x: -4, z: -7.8, w: 8.2, d: 10.5 }, { x: 20.4, z: -7.8, w: 25, d: 10.5 },
-    ...DIGS.flatMap((d) => ([[-2.3, -2.55, 3.2, 0.2], [2.3, -2.55, 3.2, 0.2], [-2.45, -10.4, 3, 0.16], [2.45, -10.4, 3, 0.16], [-3.2, -4.2, 1.15, 2.3], [-3.2, -7.6, 1.15, 2.3], [3.2, -4.2, 1.15, 2.3], [3.2, -7.6, 1.15, 2.3], ...(d.back ? [[0.33, -9.95, 2.5, 0.12]] : [[-0.9, -9.6, 0.8, 0.5], [1.55, -9.7, 1.9, 0.36]])] as const).map(([x, z, w, h]): Block => { const [a, b] = inDig(d, x, z); return { x: a, z: b, w, d: h } })),
+    // everything that is not corridor, 501, 502, 503 or ours
+    { x: -24.4, z: 0, w: 16.4, d: 27 }, { x: -15.2, z: 7.7, w: 2.2, d: 10.5 }, { x: 13.2, z: 7.7, w: 39, d: 10.5 }, { x: -16.4, z: -7.8, w: 1, d: 10.5 }, { x: -8, z: -7.8, w: 0.2, d: 10.5 }, { x: 0, z: -7.8, w: 0.2, d: 10.5 }, { x: 20.4, z: -7.8, w: 25, d: 10.5 },
+    ...DIGS.flatMap((d) => ([[-2.3, -2.55, 3.2, 0.2], [2.3, -2.55, 3.2, 0.2], [-2.45, -10.4, 3, 0.16], [2.45, -10.4, 3, 0.16], [-3.2, -4.2, 1.15, 2.3], [-3.2, -7.6, 1.15, 2.3], [3.2, -4.2, 1.15, 2.3], [3.2, -7.6, 1.15, 2.3], ...(d.back ? [[0.33, -9.95, 2.5, 0.12]] : d.n === '503' ? [[0.75, -9.8, 2, 0.4], [-1.1, -9.7, 0.6, 0.5]] : [[-0.9, -9.6, 0.8, 0.5], [1.55, -9.7, 1.9, 0.36]])] as const).map(([x, z, w, h]): Block => { const [a, b] = inDig(d, x, z); return { x: a, z: b, w, d: h } })),
     // our own front wall with the door left out, and the glass with the balcony door open
     { x: 1.7, z: -2.55, w: 3.2, d: 0.2 }, { x: 6.3, z: -2.55, w: 3.2, d: 0.2 }, { x: 1.55, z: -10.4, w: 3, d: 0.16 }, { x: 6.45, z: -10.4, w: 3, d: 0.16 },
     // on the balcony: washing machine, basins, and the smallest room

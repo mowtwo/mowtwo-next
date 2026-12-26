@@ -146,3 +146,7 @@
     max-width: 210px;
   }
 }
+
+.base-bag .bag-cash { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 17px; }
+.bag-cash i { display: grid; place-items: center; width: 40px; height: 20px; color: #1f5a2c; font: 700 14px Georgia, serif; background: #b8dca8; box-shadow: inset 0 0 0 1px #2c6a3a; }
+.base .base-pocket button .cash { position: absolute; top: -8px; right: -4px; padding: 1px 6px; color: #10301a; font-size: 13px; line-height: 1.4; background: #a8e69a; pointer-events: none; }

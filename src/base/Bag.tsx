@@ -8,7 +8,7 @@ import type { L } from '../i18n/types'
 
 /** What is in the hands, always in sight; and the backpack, when it is open. */
 export type Tool = { id: string; name: L; d: string; color: string; on: boolean; use: () => void }
-export function Pocket({ tools, onMoves, life, touch, flies, up, mount, shape, onShape, onUse, onFly, onOpen, onPals, onRide }: { /** what a guest has brought */ tools: Tool[]; onMoves: () => void; /** the partner here can carry you: are you up? */ mount: boolean | null; /** the next shape of this change, if it has one */ shape: string | null; onShape: () => void; onPals: () => void; onRide: () => void; life: Life; touch: boolean; flies: boolean; up: boolean; onUse: (id: ItemId) => void; onFly: () => void; onOpen: () => void }) {
+export function Pocket({ onJump, cash, tools, onMoves, life, touch, flies, up, mount, shape, onShape, onUse, onFly, onOpen, onPals, onRide }: { /** always there, in the corner; null where nobody jumps */ onJump: (() => void) | null; /** money in the bag, while it lasts */ cash: number; /** what a guest has brought */ tools: Tool[]; onMoves: () => void; /** the partner here can carry you: are you up? */ mount: boolean | null; /** the next shape of this change, if it has one */ shape: string | null; onShape: () => void; onPals: () => void; onRide: () => void; life: Life; touch: boolean; flies: boolean; up: boolean; onUse: (id: ItemId) => void; onFly: () => void; onOpen: () => void }) {
   const { t } = useLocale()
   const tap = (f: () => void) => (e: React.MouseEvent<HTMLButtonElement>) => { e.currentTarget.blur(); f() }
   const key = (k: string) => !touch && <kbd>{k}</kbd>
@@ -55,11 +55,18 @@ export function Pocket({ tools, onMoves, life, touch, flies, up, mount, shape, o
       <button aria-label={t({ en: 'Backpack', zh: '背包' })} data-name={t({ en: 'Backpack', zh: '背包' })} onClick={tap(onOpen)}>
         <svg viewBox="0 0 24 24" aria-hidden><path d="M7 9a5 5 0 0 1 10 0v11H7zM9.5 5V4a2.5 2.5 0 0 1 5 0v1M7 14h10M10.5 14v2.5h3V14" /></svg>
         {key('B')}
+        {cash > 0 && <span className="cash">${cash.toLocaleString('en')}</span>}
       </button>
+      {onJump && (
+        <button className="jump" aria-label={t({ en: 'Jump', zh: '跳' })} data-name={t({ en: 'Jump', zh: '跳' })} onPointerDown={(e) => { if (e.button === 0) onJump() }} onClick={(e) => { e.currentTarget.blur(); if (!e.detail) onJump() }}>
+          <svg viewBox="0 0 24 24" aria-hidden><path d="M12 17V5M7 10l5-5 5 5M5 20.500h14" /></svg>
+          {key(t({ en: 'Space', zh: '空格' }))}
+        </button>
+      )}
     </div>
   )
 }
-export function BagPanel({ onBasket, life, open = false, onMake, onHold, onUse, onClose }: { /** what came off the farm */ onBasket: () => void; life: Life; /** straight to the workbench */ open?: boolean; onMake: (laid: MatId[]) => void; onHold: (id: ItemId) => void; onUse: (id: ItemId) => void; onClose: () => void }) {
+export function BagPanel({ onBasket, cash = 0, life, open = false, onMake, onHold, onUse, onClose }: { /** what came off the farm */ onBasket: () => void; /** money, for as long as it lasts */ cash?: number; life: Life; /** straight to the workbench */ open?: boolean; onMake: (laid: MatId[]) => void; onHold: (id: ItemId) => void; onUse: (id: ItemId) => void; onClose: () => void }) {
   const { t } = useLocale()
   const [at, setAt] = useState<ItemId | null>(life.hands[0] ?? life.bag[0] ?? null)
   const it = at && ITEMS[at]
@@ -76,6 +83,7 @@ export function BagPanel({ onBasket, life, open = false, onMake, onHold, onUse, 
           {[{ en: 'Things', zh: '东西' }, { en: 'Workbench', zh: '合成台' }].map((n, k) => <button key={k} role="tab" aria-selected={bench === !!k} onClick={() => setBench(!!k)}>{t(n)}</button>)}
           <button role="tab" aria-selected={false} onClick={onBasket}>{t({ en: 'Basket', zh: '果篮' })}</button>
         </div>
+        {cash > 0 && <p className="bag-cash"><i aria-hidden>$</i>{t({ en: `Dollars: ${cash.toLocaleString('en')}`, zh: `美元 ${cash.toLocaleString('en')}` })}</p>}
         {bench ? <Bench life={life} onBuild={onMake} /> : <>
         <div className="bag-grid">
           {Array.from({ length: life.sack ? Math.max(BAG, life.bag.length + 5) : BAG }, (_, k) => {

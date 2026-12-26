@@ -43,7 +43,7 @@ export const SEED = Object.fromEntries(SEEDS.map((s) => [s.id, s])) as Record<Se
 const isSeed = (x: unknown): x is SeedId => typeof x === 'string' && Object.hasOwn(SEED, x)
 export const BOONS: Record<Boon, { name: L; sec: number; say: L }> = {
   fast: { name: { zh: '跑得快', en: 'quick feet' }, sec: 30, say: { zh: '脚下生风，走路、游泳、开车都更快', en: 'Quicker on foot, in water and at the wheel' } },
-  leap: { name: { zh: '跳得高', en: 'a spring in it' }, sec: 40, say: { zh: '空格可以跳起来，横版里跳得更高', en: 'Space makes you jump; in the sideways world, higher' } },
+  leap: { name: { zh: '跳得高', en: 'a spring in it' }, sec: 40, say: { zh: '跳得比平时高一倍，横版里也是', en: 'You jump twice as high, in the sideways world too' } },
   big: { name: { zh: '变大个', en: 'large' }, sec: 40, say: { zh: '整个人大了一圈', en: 'All of you, half as much again' } },
   small: { name: { zh: '变小个', en: 'small' }, sec: 40, say: { zh: '缩成一小只，步子反而更快', en: 'Half the size, and quicker for it' } },
   luck: { name: { zh: '好运气', en: 'luck' }, sec: 90, say: { zh: '这段时间卖菜多三成，偷菜不会被抓', en: 'A third more at the till, and no dog notices you' } },

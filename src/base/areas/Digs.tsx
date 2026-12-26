@@ -8,7 +8,7 @@ import { gaming, plain } from './seats'
 import { box, flat, type G, painted, put, Solid, torus } from './shared'
 import { bunk, hung, Wall } from './Dorm'
 
-/** The other two rooms you can walk into. Same plan as next door, turned round for the far side of the corridor. */
+/** The other three rooms you can walk into. Same plan as next door, turned round for the far side of the corridor. */
 const PI = Math.PI
 const W = OURS.w
 const [F, B, E] = [OURS.front, OURS.back, OURS.rail]
@@ -45,8 +45,29 @@ const armed = (): G[] => [
   put(block(0.26, 0.34, 0.2, 0.03), '#2a2d38', [1.2, 0.17, -3.1]), put(block(0.2, 0.04, 0.06, 0.01), '#d8483a', [1.2, 0.36, -3.1]), ...Array.from({ length: 8 }, (_, i) => bone('#e8783a', [1.3 + i * 0.22, 0.03 + Math.sin(i * 1.3) * 0.02, -3.05 + Math.sin(i * 0.9) * 0.14], [1.52 + i * 0.22, 0.03 + Math.sin((i + 1) * 1.3) * 0.02, -3.05 + Math.sin((i + 1) * 0.9) * 0.14], 0.014, 0.014)),
   ...hung(-2.4, 2.44, -12.3, 3), ...hung(-1.6, 2.44, -12.3, 7), ...hung(1.4, 2.44, -12.3, 2), ...hung(2.2, 2.44, -12.3, 4),
 ]
-/** what is on the wall: a sight with nothing in it, or a shuttle on its way down */
+const tin = (x: number, y: number, z: number, blue: boolean, turn = 0): G[] => [put(prism(0.062, 0.062, 0.19, 10), blue ? '#2f6ad8' : '#e8b83a', [x, y + 0.1, z], 1, [0, turn, 0]), put(prism(0.05, 0.062, 0.02, 10), '#d8dce4', [x, y + 0.2, z]), put(prism(0.064, 0.064, 0.055, 10), blue ? '#c8ccd8' : '#c8242c', [x, y + 0.1, z], 1, [0, turn, 0])]
+/** 503: blue as far as it goes, and what keeps it awake */
+const blues = (): G[] => [
+  ...bunk(-3.27, -4.2, 1, '#8ac0e8'), ...bunk(-3.27, -7.6, 1, '#2a4a9a'), ...bunk(3.27, -4.2, -1, '#e8c46a'), ...bunk(3.27, -7.6, -1, '#b0b8c8'),
+  ...gaming('#3a6ae8', -2.33, -7.6, 1), ...gaming('#e8b83a', 2.33, -4.2, -1), ...plain('#5a8ac0', -2.45, -4.2, 1), ...plain('#c85a4a', 2.45, -7.6, -1),
+  // gold one side, blue the other, one on top of that nobody will own up to
+  put(block(2, 0.34, 0.42, 0.03), '#c89a62', [0.75, 0.17, -9.8]), ...[5, 4, 3, 2, 1].flatMap((n, row) => Array.from({ length: n }, (_, i) => tin(0.75 + (i - (n - 1) / 2) * 0.34, 0.34 + row * 0.205, -9.8, n > 1 ? i >= n / 2 : true, i)).flat()), ...tin(-0.45, 0, -8.2, true), put(prism(0.062, 0.062, 0.19, 10), '#e8b83a', [2.1, 0.062, -9], 1, [PI / 2, 0, 0.7]),
+  // the car, desk size: long bonnet, a back that never stops sloping, one red line across it
+  put(hull([[0.085, 0.79, 0.22], [0.09, 0.79, -0.22], [0.085, 0.86, 0.2], [0.09, 0.88, -0.2], [0.06, 0.95, 0.02], [0.06, 0.94, -0.1]]), '#1f4ac8', [-3, 0, -6.8], 1.15), put(hull([[0.066, 0.9, 0.1], [0.064, 0.955, 0], [0.062, 0.945, -0.1], [0.07, 0.9, -0.17]]), '#101828', [-3, 0.006, -6.8], 1.15), put(box, '#ff4a4a', [-3, 1, -7.06], [0.17, 0.012, 0.012]), ...pair((s) => [-0.15, 0.15].map((d) => put(prism(0.042, 0.042, 0.03, 10), '#1c1e26', [-3 + s * 0.1, 0.905, -6.8 + d], 1, [0, 0, PI / 2]))),
+  // a key on a hook, and the frog that lives in the car park
+  put(prism(0.02, 0.02, 0.05, 6), '#c8ccd4', [-W / 2 + 0.05, 1.66, -8.95], 1, [0, 0, PI / 2]), put(block(0.03, 0.16, 0.09, 0.012), '#1c2438', [-W / 2 + 0.05, 1.52, -8.95]), put(box, '#5a8aff', [-W / 2 + 0.068, 1.54, -8.95], [0.006, 0.03, 0.03]),
+  put(hull([[0.2, 0.02, 0.18], [0.24, 0.02, -0.18], [0.16, 0.28, 0.1], [0.17, 0.26, -0.14], [0.1, 0.02, 0.27]]), '#4fae4a', [-1.1, 0, -9.7]), put(hull([[0.17, 0.27, 0.2], [0.19, 0.27, -0.1], [0.12, 0.44, 0.1], [0.12, 0.42, -0.1], [0.15, 0.36, 0.21]]), '#5fc25a', [-1.1, 0, -9.7]), ...pair((s) => [put(new THREE.SphereGeometry(0.075, 8, 6), '#5fc25a', [-1.1 + s * 0.1, 0.45, -9.6]), put(new THREE.SphereGeometry(0.045, 8, 6), '#ffffff', [-1.1 + s * 0.1, 0.46, -9.55]), put(new THREE.SphereGeometry(0.022, 6, 5), '#14161e', [-1.1 + s * 0.1, 0.46, -9.508]), put(hull([[0.05, 0, 0.12], [0.06, 0, -0.08], [0.03, 0.07, 0.02]]), '#3d8a3a', [-1.1 + s * 0.2, 0, -9.46])]), bone('#2a5a2a', [-1.22, 0.34, -9.488], [-0.98, 0.34, -9.488], 0.01, 0.01),
+  // a microphone stand by the door, where the acoustics are worst
+  put(prism(0.16, 0.18, 0.03, 10), '#2a2d38', [1.35, 0.015, -3.2]), bone('#5a6070', [1.35, 0, -3.2], [1.35, 1.2, -3.2], 0.016, 0.014), bone('#2a2d38', [1.35, 1.2, -3.2], [1.24, 1.32, -3.32], 0.02, 0.024), put(new THREE.SphereGeometry(0.052, 8, 6), '#c8ccd4', [1.22, 1.35, -3.345]),
+  ...hung(-2.5, 2.44, -12.3, 6), ...hung(-1.7, 2.44, -12.3, 2), ...hung(0.9, 2.44, -12.3, 0), ...hung(2.1, 2.44, -12.3, 5),
+]
+/** what is on the wall: two gears, or a sight with nothing in it, or a shuttle on its way down */
 const poster = (n: string) => painted(256, 340, (x) => {
+  if (n === '503') {
+    x.fillStyle = '#101c48'; x.fillRect(0, 0, 256, 340); x.strokeStyle = '#5a8aff'; x.lineWidth = 9; x.beginPath(); x.arc(128, 150, 82, Math.PI * 0.8, Math.PI * 2.2); x.stroke(); x.strokeStyle = '#ff5a4a'; x.beginPath(); x.arc(128, 150, 82, Math.PI * 1.95, Math.PI * 2.2); x.stroke()
+    x.strokeStyle = '#ffffff'; x.lineWidth = 6; x.beginPath(); x.moveTo(128, 150); x.lineTo(80, 178); x.stroke(); x.fillStyle = '#e8f0ff'; x.textAlign = 'center'; x.font = '700 36px sans-serif'; x.fillText('怠速', 128, 262); x.fillText('也是一种速', 128, 308)
+    return
+  }
   x.fillStyle = n === '501' ? '#20281c' : '#e8f4ee'; x.fillRect(0, 0, 256, 340)
   if (n === '501') { x.strokeStyle = '#e8c04a'; x.lineWidth = 5; x.beginPath(); x.arc(128, 140, 74, 0, 7); x.stroke(); for (const a of [0, 1, 2, 3]) { x.save(); x.translate(128, 140); x.rotate((a * PI) / 2); x.beginPath(); x.moveTo(0, -96); x.lineTo(0, -46); x.stroke(); x.restore() } x.fillStyle = '#d8402e'; x.beginPath(); x.arc(128, 140, 7, 0, 7); x.fill(); x.fillStyle = '#e8c04a'; x.font = '700 34px sans-serif'; x.textAlign = 'center'; x.fillText('先瞄准', 128, 266); x.fillText('再说话', 128, 308) }
   else { x.strokeStyle = '#1f7a68'; x.lineWidth = 6; x.beginPath(); x.moveTo(20, 60); x.quadraticCurveTo(150, 10, 196, 190); x.stroke(); x.fillStyle = '#ff7a3a'; x.beginPath(); x.arc(200, 206, 16, 0, 7); x.fill(); x.fillStyle = '#1f7a68'; x.font = '700 40px sans-serif'; x.textAlign = 'center'; x.fillText('这球', 90, 250); x.fillText('在界内', 100, 300) }
@@ -62,7 +83,7 @@ const Room = ({ d, map, floor, night }: { d: Dig; map: THREE.Texture; floor: THR
       <Wall map={map} at={[0, F + 0.02]} w={1.3} y={2.64} h={0.92} turn={PI} />
       {[-1, 1].map((s) => <mesh key={s} position={[s * 2.4, 1.3, B]}><planeGeometry args={[2.9, 2.4]} /><meshStandardMaterial color="#a8d0e0" transparent opacity={0.14} roughness={0.1} side={THREE.DoubleSide} depthWrite={false} /></mesh>)}
       <mesh position={[0, 1.7, -21]}><planeGeometry args={[30, 15]} /><meshBasicMaterial map={night} /></mesh>
-      <Solid rough={0.7} build={glass} /><Solid rough={0.75} build={d.n === '502' ? sporty : armed} />
+      <Solid rough={0.7} build={glass} /><Solid rough={0.75} build={d.n === '502' ? sporty : d.n === '503' ? blues : armed} />
       <mesh position={[W / 2 - 0.02, 2.3, -5.9]} rotation={[0, -PI / 2, 0]}><planeGeometry args={[0.75, 1]} /><meshStandardMaterial map={wall} roughness={0.8} /></mesh>
     </>
   )

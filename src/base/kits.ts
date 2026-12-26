@@ -10,7 +10,7 @@ import type { ItemId } from './items.ts'
  */
 export type PoseId = 'jab' | 'cross' | 'upper' | 'kick' | 'sweep' | 'spin' | 'smash' | 'knee' | 'rise' | 'axe' | 'palm' | 'claw' | 'flurry' | 'stretch' | 'stamp' | 'fly' | 'beam' | 'lift'
 /** things that are only ever seen in a fight */
-export const STUFF = ['card', 'carton', 'brolly', 'bomb', 'star', 'note', 'wrench', 'shovel', 'shuriken', 'boomerang', 'cog', 'leaf', 'scroll', 'anvil', 'pipe', 'shell', 'fly', 'tooth', 'claw', 'wing', 'wolf', 'dragon', 'horn', 'horseshoe', 'ufo', 'rocket', 'moon', 'heart', 'wand', 'clock', 'bed', 'pillow', 'fruit', 'shuttle', 'racket', 'canGold', 'canBlue', 'egg', 'bullet', 'ticket', 'cap', 'meat', 'puddle', 'arrow', 'cube', 'sack', 'hookclaw', 'shield5', 'ghost', 'ear'] as const
+export const STUFF = ['card', 'carton', 'brolly', 'bomb', 'star', 'note', 'wrench', 'shovel', 'shuriken', 'boomerang', 'cog', 'leaf', 'scroll', 'anvil', 'pipe', 'shell', 'fly', 'tooth', 'claw', 'wing', 'wolf', 'dragon', 'horn', 'horseshoe', 'ufo', 'rocket', 'moon', 'heart', 'wand', 'clock', 'bed', 'pillow', 'fruit', 'shuttle', 'racket', 'canGold', 'canBlue', 'egg', 'bullet', 'ticket', 'cap', 'meat', 'puddle', 'arrow', 'cube', 'sack', 'hookclaw', 'shield5', 'ghost', 'ear', 'bill', 'stoneB', 'stoneW'] as const
 export type Stuff = (typeof STUFF)[number]
 export type Prop = Stuff | `item:${ItemId}` | `car:${Vehicle}`
 export type Hue = 'gold' | 'blue' | 'fire' | 'violet' | 'green' | 'white' | 'red'
@@ -148,7 +148,8 @@ const set = {
   g10: kit('g10', flurry('网前连扑|At the net', 'white', 'racket'), shoot('平高球|A long clear', 'white', 'shuttle'), toss('挑球|Underarm', 'green', 'racket'), shoot('发个火龙果|That is not a shuttle', 'red', 'fruit', { dmg: 5 }), lob('跳杀|Jump smash', 'white', 'shuttle', { dmg: 5, push: 10 }), rain('火龙果大丰收|Harvest', 'red', 'fruit')),
   g11: kit('g11', flurry('枪托连敲|The other end of it', 'gold', 'item:mallet'), volley('三点射|Three rounds', 'gold', 'bullet', 3), toss('踢起来瞄|Up, and aim', 'white'), shoot('屏息一枪|Held breath', 'fire', 'bullet', { at: 0.34, end: 0.7, dmg: 7, push: 13 }), lob('空中甩枪|No scope', 'gold', 'bullet'), ram('小电驴逆行|Wrong way, on a scooter', 'blue', 'car:scoot', { size: 1.3 })),
   g12: kit('g12', flurry('两罐对碰|Cheers', 'gold', 'canGold'), dash('金罐提速|Gold: quick', 'gold', 'canGold'), rise('蓝罐起飞|Blue: up', 'blue', 'canBlue'), shoot('摇过再开|Shaken first', 'blue', 'canBlue'), dive('空罐踩扁|Recycling', 'white', 'canBlue'), ram('怠速结束|Out of idle', 'blue', 'car:navy', { size: 1.1 })),
-  g13: kit('g13', whirl('原地空翻|On the spot', 'red'), dash('零百加速|Nought to a hundred', 'red'), rise('起飞套件|The kit', 'blue', 'wing'), blink('自动泊车到背后|It parked itself', 'white'), dive('降落模式|Landing', 'blue'), ram('全自动驾驶（没有）|Self-driving. Allegedly', 'red', 'car:volt', { size: 1.15 })),
+  g13: kit('g13', whirl('原地空翻|On the spot', 'red'), dash('零百加速|Nought to a hundred', 'red'), rise('冷气起跳|Cold air, upwards', 'white', undefined, { rise: 9 }), blink('自动泊车到背后|It parked itself', 'white'), dive('四角喷气缓降|Let down gently. Not very', 'white'), ram('全自动驾驶（没有）|Self-driving. Allegedly', 'red', 'car:volt', { size: 1.15 })),
+  g14: kit('g14', flurry('连下三手|Three moves in a row', 'white', 'stoneB', { size: 0.7 }), volley('屠龙飞子|Stones, thrown', 'white', 'stoneW', 3), toss('小尖挑起|The diagonal, upwards', 'gold', 'stoneB'), mine('倒扑陷阱|Snapback, waiting', 'violet', 'stoneB'), dive('天元坠子|Centre point, from above', 'gold', 'stoneB', { size: 1.4 }), rain('美元雨（砸人用）|Money, thrown at the problem', 'green', 'bill')),
 } satisfies Record<string, Kit>
 export type KitId = keyof typeof set
 export const KITS: Record<KitId, Kit> = set

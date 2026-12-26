@@ -297,6 +297,33 @@ export class Sfx {
       for (const q of [o, am]) { q.start(at); q.stop(at + len + 0.02) }
     }
   }
+  /** air let out of a very full bottle: how hard, when, for how long */
+  gas(hard: number, wait: number, long: number) {
+    const c = this.ctx
+    if (!c || c.state !== 'running' || this.muted) return
+    const at = c.currentTime + wait
+    const n = c.createBuffer(1, Math.ceil(c.sampleRate * (long + 0.25)), c.sampleRate)
+    const d = n.getChannelData(0)
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
+    const s = c.createBufferSource()
+    s.buffer = n
+    const [hiss, low, out, body] = [c.createBiquadFilter(), c.createBiquadFilter(), c.createGain(), c.createGain()]
+    hiss.type = 'highpass'
+    hiss.frequency.setValueAtTime(900 + hard * 700, at)
+    hiss.frequency.exponentialRampToValueAtTime(2600, at + long)
+    low.type = 'lowpass'
+    low.frequency.value = 190
+    body.gain.value = 2.2 * hard
+    out.gain.setValueAtTime(0.0001, at)
+    out.gain.exponentialRampToValueAtTime(0.02 + 0.12 * hard, at + 0.03)
+    out.gain.setValueAtTime(0.02 + 0.12 * hard, at + long * 0.7)
+    out.gain.exponentialRampToValueAtTime(0.0001, at + long + 0.2)
+    s.connect(hiss).connect(out)
+    s.connect(low).connect(body).connect(out)
+    out.connect(c.destination)
+    s.start(at)
+    s.stop(at + long + 0.24)
+  }
   private hover: { out: GainNode; tones: OscillatorNode[]; wob: OscillatorNode; band: BiquadFilterNode } | null = null
   /** what an electric car sings to people crossing the road, only it has been left out in the rain. `v` 0 … 1; null: off */
   crawl(v: number | null) {

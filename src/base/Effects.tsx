@@ -22,7 +22,7 @@ export function effectsOf(g: Game): Effect[] {
   if (p < to) out.push({ id: 'snap', name: l('一声响指', 'One snap'), on: l(`${DUSTED.length} 个人化成了灰，马上回来：${all(DUSTED, 'zh')}`, `${DUSTED.length} of them are dust, back in a moment: ${all(DUSTED, 'en')}`), left: to - p, whole: to - from, bad: true })
   if (g.area.deep && g.sea.numb > 0) out.push({ id: 'sting', name: l('被水母蜇麻了', 'Stung'), on: l('只有你：暂时划不动水', 'Only you: no swimming up for a moment'), left: g.sea.numb, whole: 1.3, bad: true })
   if (g.rush > 0) out.push({ id: 'rush', name: l('跑得飞快', 'Quick feet'), on: l(`只有你：速度 ×${g.boost}`, `Only you: ×${g.boost} as fast`), left: g.rush, whole: Math.max(g.rush, 30) })
-  if (g.spring > 0) out.push({ id: 'spring', name: l('跳得高', 'A spring in it'), on: l('只有你：空格或「跳」按钮起跳，横版里跳得更高', 'Only you: jump with Space or the button; higher in the sideways world'), left: g.spring, whole: Math.max(g.spring, 40) })
+  if (g.spring > 0) out.push({ id: 'spring', name: l('跳得高', 'A spring in it'), on: l('只有你：跳得比平时高一倍，横版里也是', 'Only you: twice as high, in the sideways world too'), left: g.spring, whole: Math.max(g.spring, 40) })
   if (g.bulk.left > 0) out.push({ id: 'bulk', name: g.bulk.to > 1 ? l('变大个了', 'Large') : l('变小个了', 'Small'), on: g.bulk.to > 1 ? l('只有你：时间到就变回来', 'Only you, and only for now') : l('只有你：步子更快', 'Only you, and quicker with it'), left: g.bulk.left, whole: Math.max(g.bulk.left, 40) })
   if (g.luck > 0) out.push({ id: 'luck', name: l('好运气', 'Luck'), on: l('卖菜多三成，偷菜不会被狗追', 'A third more at the till; dogs look away'), left: g.luck, whole: Math.max(g.luck, 90) })
   if (g.shroom) out.push({ id: 'cap', name: l('蘑菇身体', 'A mushroom'), on: l('只有你：不能变身、骑东西、做动作，再点一次帽子恢复', 'Only you: no changing, riding or moves. Touch the hat again to stop') })

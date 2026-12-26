@@ -61,6 +61,7 @@ const NAMES: Record<string, Omit<Link, 'view'>> = {
   公路: { area: 'road' },
   '501': { area: 'dorm', spot: 'crate' },
   '502': { area: 'dorm', spot: 'net502' },
+  '503': { area: 'dorm', spot: 'cans503' },
   '505': { area: 'dorm', spot: 'owl' },
 }
 Object.assign(NAMES, { arcade: NAMES.game, 游戏机: NAMES.game, 手机: NAMES.phone, 星图: NAMES.map })

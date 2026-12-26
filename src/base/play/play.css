@@ -156,3 +156,27 @@
   .board-side { gap: 8px; }
   .board-wrap svg { height: 94dvh; }
 }
+
+/* a move with a name */
+.go .stroke { --s: #dff6ff; }
+.go .stroke.l2 { --s: #ffd25e; }
+.go .stroke.l3 { --s: #ff6a4a; }
+.stroke .halo { fill: none; stroke: var(--s); stroke-width: 0.09; animation: halo 1s ease-out both; transform-box: fill-box; transform-origin: center; }
+.stroke .tie, .stroke .ray { fill: none; stroke: var(--s); stroke-width: 0.1; stroke-linecap: round; stroke-dasharray: 1; animation: tie 0.9s ease-out both; }
+.stroke .wave { fill: none; stroke: var(--s); stroke-width: 0.07; transform-box: fill-box; transform-origin: center; animation: wave 0.7s ease-out both; }
+.stroke .band { fill: rgba(8, 10, 20, 0.72); transform-box: fill-box; transform-origin: left; animation: band 1.7s ease both; }
+.stroke.l3 .band { animation-duration: 2.1s; }
+.stroke text { letter-spacing: 0.04em; text-anchor: middle; paint-order: stroke; stroke-linejoin: round; }
+.stroke .cry { fill: #fff; stroke: #14101c; stroke-width: 0.14; font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', 'Songti SC', serif; font-weight: 700; transform-box: fill-box; transform-origin: center; animation: cry 1.4s cubic-bezier(0.2, 1.3, 0.4, 1) both; }
+.stroke.l2 .cry { fill: #ffe9a8; animation-duration: 1.75s; }
+.stroke.l3 .cry { fill: #fff0e0; stroke: #a81e14; animation-duration: 2.1s; }
+.stroke .kind { fill: #fff; stroke: #14101c; stroke-width: 0.08; animation: tie-in 1.5s ease both; }
+@keyframes cry { 0% { opacity: 0; transform: scale(2.6) rotate(-5deg); } 16% { opacity: 1; transform: none; } 78% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateX(6%); } }
+@keyframes tie-in { 0%, 14% { opacity: 0; } 26%, 78% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes band { 0% { transform: scaleX(0); } 14% { transform: none; opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes halo { 0% { opacity: 0; transform: scale(1.8); } 30% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes wave { from { opacity: 1; } to { opacity: 0; transform: scale(5); } }
+@keyframes tie { 0% { stroke-dashoffset: 1; } 40% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+.board-wrap svg.hit { animation: hit 0.38s linear; }
+@keyframes hit { 20% { transform: translate(-6px, 4px); } 40% { transform: translate(6px, -4px); } 60% { transform: translate(-4px, -3px); } 80% { transform: translate(3px, 2px); } }
+@media (prefers-reduced-motion: reduce) { .board-wrap svg.hit { animation: none; } .stroke .ray, .stroke .wave { display: none; } }

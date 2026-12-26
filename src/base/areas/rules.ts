@@ -464,7 +464,7 @@ export const STARS: { id: string; go?: AreaId; /** through a door, not through t
   { id: 'farm', go: 'farm', door: true, x: 0, y: 0, color: '#a8e05a', name: { en: 'The island farm', zh: '全岛农场' }, note: { en: 'Sixty kinds of seed. Mind the neighbours', zh: '六十种种子，小心邻居来偷菜' } },
   { id: 'peak', go: 'peak', door: true, secret: true, x: 0, y: 0, color: '#ffb86a', name: { en: 'The school in the clouds', zh: '高山上的神秘学府' }, note: { en: 'Lessons have started. So has the queue for lunch', zh: '已经开学了，食堂也开了' } },
   { id: 'foot', go: 'foot', door: true, secret: true, x: 0, y: 0, color: '#9ad0a8', name: { en: 'The foot of the mountain', zh: '神秘学府的山脚下' }, note: { en: '256 steps up. You can see it all from here', zh: '抬头能看见整座学校，还有 256 级台阶' } },
-  { id: 'dorm', go: 'dorm', door: true, secret: true, x: 0, y: 0, color: '#ffb86a', name: { en: 'East dormitory', zh: '东区宿舍' }, note: { en: 'Fifth floor. 501, 502 and 505 are open', zh: '五楼，501、502、505 开着门' } },
+  { id: 'dorm', go: 'dorm', door: true, secret: true, x: 0, y: 0, color: '#ffb86a', name: { en: 'East dormitory', zh: '东区宿舍' }, note: { en: 'Fifth floor. 501, 502, 503 and 505 are open', zh: '五楼，501、502、503、505 开着门' } },
   { id: 'dorm4', go: 'dorm4', door: true, secret: true, x: 0, y: 0, color: '#7ab8d0', name: { en: 'East dormitory', zh: '东区宿舍' }, note: { en: 'Fourth floor. Mind the water', zh: '四楼，小心地滑' } },
   { id: 'lesson', go: 'lesson', door: true, secret: true, x: 0, y: 0, color: '#9ad0a8', name: { en: 'First teaching building', zh: '第一教学楼' }, note: { en: 'Room 101 is still going', zh: '101 还在拖堂' } },
   { id: 'canteen', go: 'canteen', door: true, secret: true, x: 0, y: 0, color: '#ffa05a', name: { en: 'The canteen', zh: '第一食堂' }, note: { en: 'Six windows. One is always shut', zh: '六个窗口，有一个永远不开' } },

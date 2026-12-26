@@ -15,7 +15,7 @@ export function beside(n: number): number[][] {
   return t
 }
 const corners = new Map<number, number[][]>()
-function across(n: number): number[][] {
+export function across(n: number): number[][] {
   let t = corners.get(n)
   if (!t) corners.set(n, (t = Array.from({ length: n * n }, (_, i) => { const [x, y] = [i % n, Math.floor(i / n)]; return [[-1, -1], [1, -1], [-1, 1], [1, 1]].filter(([a, b]) => x + a >= 0 && x + a < n && y + b >= 0 && y + b < n).map(([a, b]) => (y + b) * n + x + a) })))
   return t

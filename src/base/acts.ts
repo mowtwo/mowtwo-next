@@ -141,6 +141,7 @@ export function frameOf(g: Game, t: number): Frame | null {
   if (g.ride || g.area.drive) return null
   if (g.hook) return { lean: 0.3, arms: [[-1.6, 0], [0.5, 0.3]], legs: [[0.6, 0.1], [0.3, 0.1]], head: [-0.3, 0] }
   if (g.jet > 0) return { lean: 0.12, arms: [[0.35, 0.75], [0.35, 0.75]], legs: [[0.35, 0.05], [0.15, 0.05]] }
+  if (g.hop.y > 0 && g.hop.spin < 1) return { arms: [[-1.3, 0.25], [-1.3, 0.25]], legs: [[-1.9, 0.08], [-1.7, 0.08]], head: [0.5, 0] }
   if (g.hop.y > 0) return g.hop.v > 0 ? { arms: [[-2.5, 0.35], [-2.5, 0.35]], legs: [[-0.7, 0.05], [0.5, 0.05]] } : { arms: [[-1.1, 1.2], [-1.1, 1.2]], legs: [[-0.4, 0.12], [0.1, 0.12]] }
   if (g.act) return ACTS[g.act.id].f(g.act.t)
   if (g.area.side) {

@@ -5,6 +5,7 @@ import type { Sound } from '../life'
 import * as Go from './go'
 import * as Five from './gomoku'
 import type { Answer, Ask } from './mind'
+import { type Shape, shapeOf } from './shapes'
 import * as Xq from './xiangqi'
 
 /** The boards: Chinese chess, Go and five in a row. Choose how hard and which side, and play. */
@@ -109,7 +110,30 @@ export function Xiangqi({ ding, onClose, onWin }: Props) {
   )
 }
 
-export function Weiqi({ ding, onClose, onWin }: Props) {
+/** the name of a stroke, across the half of the board that is not being looked at */
+const Stroke = ({ shape, n }: { shape: Shape; n: number }) => {
+  const { t, locale } = useLocale()
+  const m = n - 1
+  const at = (i: number) => [i % n, Math.floor(i / n)]
+  const [ax, ay] = at(shape.marks[0])
+  const low = ay < m / 2
+  const y = m * (low ? 0.76 : 0.22)
+  const word = t(shape.call)
+  const size = Math.min(m * [0.1, 0.15, 0.2][shape.loud - 1], (m * (locale === 'zh' ? 0.94 : 1.7)) / word.length)
+  return (
+    <g className={`stroke l${shape.loud}`} pointerEvents="none">
+      {shape.loud > 1 && <rect className="band" x="-0.75" y={y - size * 0.85} width={m + 1.5} height={size * 2} />}
+      {shape.marks.map((i, k) => { const [x, z] = at(i); return <g key={i}>{k > 0 && <path className="tie" pathLength="1" d={`M${ax} ${ay}L${x} ${z}`} />}<circle className="halo" cx={x} cy={z} r=".52" style={{ animationDelay: `${k * 45}ms` }} /></g> })}
+      <circle className="wave" cx={ax} cy={ay} r=".5" />
+      {shape.loud > 1 && Array.from({ length: 10 }, (_, k) => { const a = (k / 10) * 6.283 + 0.2; return <path key={k} className="ray" pathLength="1" d={`M${ax + Math.cos(a) * 0.7} ${ay + Math.sin(a) * 0.7}L${ax + Math.cos(a) * shape.loud * 0.95} ${ay + Math.sin(a) * shape.loud * 0.95}`} /> })}
+      <text className="cry" x={m / 2} y={y + size * 0.3} fontSize={size}>{word}</text>
+      <text className="kind" x={m / 2} y={y + size * 0.42 + Math.max(0.42, size * 0.4)} fontSize={Math.max(0.42, size * 0.34)}>{t(shape.name)}</text>
+    </g>
+  )
+}
+export function Weiqi({ ding, flair, onClose, onWin }: Props & { flair?: boolean }) {
+  const [stroke, setStroke] = useState<{ id: number; shape: Shape } | null>(null)
+  const chased = useRef(0)
   const { t } = useLocale()
   const [level, setLevel] = useState<'easy' | 'mid'>('easy')
   const [side, setSide] = useState<1 | -1>(1)
@@ -125,10 +149,14 @@ export function Weiqi({ ding, onClose, onWin }: Props) {
     const next = Go.move(q, at)
     if (!next) { ding('miss'); setNote(q.board[at] ? null : l('这里不能下（没气，或者是打劫）', 'Not there: no breath, or the ko')); return }
     setAim(-1)
+    const shape = flair && mine ? shapeOf(q, next, chased.current) : null
+    if (mine) chased.current = shape && ['atari', 'ladder', 'twin'].includes(shape.id) ? chased.current + 1 : 0
+    if (shape) setStroke({ id: next.past.length, shape })
     setNote(at === Go.PASS ? (mine ? null : l('对手停了一手', 'The other side passes')) : null)
     setG(next)
-    ding(at === Go.PASS ? 'back' : next.past.at(-1)!.took ? 'shake' : 'plant')
-  }, [ding])
+    ding(at === Go.PASS ? 'back' : shape && shape.loud > 2 ? 'boom' : shape && shape.loud > 1 ? 'clang' : next.past.at(-1)!.took ? 'shake' : 'plant')
+  }, [ding, flair])
+  useEffect(() => { if (stroke) { const id = window.setTimeout(() => setStroke(null), 1100 + stroke.shape.loud * 350); return () => window.clearTimeout(id) } }, [stroke])
   const { ask, forget } = useMind((a) => {
     if (a.score) { setSum(a.score); const won = Math.sign(a.score.lead) === side; ding(won ? 'win' : 'doh'); if (won) onWin() }
     if (a.stone && g) { if (a.stone.quit) { setQuit(-side); ding('win'); onWin() } else go(g, a.stone.at, false) }
@@ -140,13 +168,13 @@ export function Weiqi({ ding, onClose, onWin }: Props) {
   useEscape(onClose)
   const size = g?.n ?? n
   const last = g?.past.at(-1)?.at ?? -1
-  const undo = () => { if (!g) return; forget(); setSum(null); setQuit(0); setNote(null); let q: Go.Play = Go.start(g.n); const back = g.side === side ? 2 : 1; for (const p of g.past.slice(0, Math.max(0, g.past.length - back))) q = Go.move(q, p.at)!; setG(q) }
+  const undo = () => { if (!g) return; forget(); setSum(null); setQuit(0); setNote(null); let q: Go.Play = Go.start(g.n); const back = g.side === side ? 2 : 1; for (const p of g.past.slice(0, Math.max(0, g.past.length - back))) q = Go.move(q, p.at)!; setStroke(null); chased.current = 0; setG(q) }
   const fine = window.matchMedia('(pointer: fine)').matches
   const tap = (i: number) => { if (!g || over || theirs) return; if (fine || aim === i) go(g, i, true); else setAim(i) }
   const stars = size === 9 ? [2, 6].flatMap((a) => [2, 6].map((b) => [a, b])).concat([[4, 4]]) : [3, 9].flatMap((a) => [3, 9].map((b) => [a, b])).concat([[6, 6]])
   const m = size - 1
   const board = (
-    <svg className={`go ${theirs || over || !g ? '' : 'mine'}`} viewBox={`-0.75 -0.75 ${m + 1.5} ${m + 1.5}`} role="img" aria-label={t(l('围棋棋盘', 'Go board'))}>
+    <svg className={`go ${theirs || over || !g ? '' : 'mine'} ${stroke && stroke.shape.loud > 2 ? 'hit' : ''}`} viewBox={`-0.75 -0.75 ${m + 1.5} ${m + 1.5}`} role="img" aria-label={t(l('围棋棋盘', 'Go board'))}>
       <defs><radialGradient id="black" cx=".35" cy=".3"><stop stopColor="#6a7084" /><stop offset=".7" stopColor="#14161e" /></radialGradient><radialGradient id="white" cx=".35" cy=".3"><stop stopColor="#fff" /><stop offset="1" stopColor="#c4c8d4" /></radialGradient></defs>
       <rect x="-0.75" y="-0.75" width={m + 1.5} height={m + 1.5} fill="#e0b46c" />
       <path d={Array.from({ length: size }, (_, i) => `M0 ${i}H${m}M${i} 0V${m}`).join('')} stroke="#4a2a12" strokeWidth=".03" />
@@ -155,6 +183,7 @@ export function Weiqi({ ding, onClose, onWin }: Props) {
       {sum?.owner.map((o, i) => (o && (!g!.board[i] || sum.dead.includes(i)) ? <rect key={i} x={i % size - 0.14} y={Math.floor(i / size) - 0.14} width=".28" height=".28" fill={o > 0 ? '#14161e' : '#fff'} /> : null))}
       {aim >= 0 && g && !over && <circle cx={aim % size} cy={Math.floor(aim / size)} r=".45" className="aim" fill={side > 0 ? '#14161e' : '#fff'} />}
       {g?.board.map((c, i) => (c ? null : <rect key={i} x={i % size - 0.5} y={Math.floor(i / size) - 0.5} width="1" height="1" className={`at ${side > 0 ? 'b' : 'w'}`} onClick={() => tap(i)} />))}
+      {stroke && g && <Stroke key={stroke.id} shape={stroke.shape} n={size} />}
     </svg>
   )
   const half = (x: number) => Number(x.toFixed(1))

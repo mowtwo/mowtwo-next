@@ -165,11 +165,11 @@ export default function Dorm({ game, floor = 5 }: { game: Game; floor?: 4 | 5 })
       {(five ? [[-HX, DIGS[1].x - 0.55], [DIGS[1].x + 0.55, E]] : [[-HX, E]]).map(([p, q]) => <Wall key={p} map={m.wall} at={[(p + q) / 2, HZ + 0.15]} w={q - p} turn={PI} />)}
       {five && <Wall map={m.wall} at={[DIGS[1].x, HZ + 0.15]} w={1.12} y={2.66} h={0.88} turn={PI} />}
       <Wall map={m.wall} at={[E, 0]} w={HZ * 2 + 0.3} turn={-PI / 2} />
-      {five ? <>{[[-HX, DIGS[0].x - OURS.w / 2], [DIGS[0].x + OURS.w / 2, L], [R, E]].map(([p, q]) => <Wall key={p} map={m.wall} at={[(p + q) / 2, -HZ - 0.15]} w={q - p} />)}</> : <Wall map={m.wall} at={[0, -HZ - 0.15]} w={HX * 2} />}
+      {five ? <>{[[-HX, DIGS[0].x - OURS.w / 2], [DIGS[0].x + OURS.w / 2, DIGS[2].x - OURS.w / 2], [DIGS[2].x + OURS.w / 2, L], [R, E]].map(([p, q]) => <Wall key={p} map={m.wall} at={[(p + q) / 2, -HZ - 0.15]} w={q - p} />)}</> : <Wall map={m.wall} at={[0, -HZ - 0.15]} w={HX * 2} />}
       <Solid rough={0.8} build={() => flight(floor)} />
       <mesh position={[-HX - 2.1, 1.4, 0]} rotation={[0, PI / 2, 0]}><planeGeometry args={[HZ * 2 + 0.3, 5]} /><meshBasicMaterial color="#0c0b10" /></mesh>
       <mesh position={[-HX + 1.2, 2.66, -HZ - 0.12]}><planeGeometry args={[1.9, 0.36]} /><meshStandardMaterial map={m.sign} roughness={0.7} /></mesh>
-      {(five ? DOORS : DOORS.slice(0, 4)).map((x, i) => !(five && (i === 2 || !i)) && <Shut key={x} n={number(floor, i, false)} x={x} />)}
+      {(five ? DOORS : DOORS.slice(0, 4)).map((x, i) => !(five && i < 3) && <Shut key={x} n={number(floor, i, false)} x={x} />)}
       {across(floor).map((x, i) => !(five && !i) && <Shut key={x} n={number(floor, i, true)} x={x} back />)}
       {/* strip lights, one of them nearly finished */}
       {(five ? [-11, 0, 11, 21, 29] : [-11, 0, 11]).map((x, i) => <Spin key={x} f={(g, t) => { g.visible = i !== 0 || Math.sin(t * 23) + Math.sin(t * 7.3) > -1.3 }}><mesh position={[x, H - 0.05, 0]}><boxGeometry args={[1.6, 0.06, 0.14]} /><meshBasicMaterial color={[1.9, 2, 1.9]} toneMapped={false} /></mesh></Spin>)}
@@ -180,8 +180,8 @@ export default function Dorm({ game, floor = 5 }: { game: Game; floor?: 4 | 5 })
           <Ours game={game} />
           <Digs game={game} map={m.wall} floor={m.room} night={m.night} door={(d) => <Ours game={game} n={d.n} x={d.x} back={d.back} />} />
           {/* from above you look in over the top of the front wall */}
-          {[OURS.x, DIGS[0].x].flatMap((c) => [[c - OURS.w / 2, c - 0.62], [c + 0.62, c + OURS.w / 2]]).map(([p, q]) => <group key={p}><Wall map={m.wall} at={[(p + q) / 2, -HZ - 0.15]} w={q - p} y={0.5} h={1} />{p >= L - 0.1 && <Wall map={m.wall} at={[(p + q) / 2, -HZ - 0.17]} w={q - p} turn={PI} />}</group>)}
-          <Spin f={(g) => { g.visible = game.view !== 'classic' }}>{[OURS.x, DIGS[0].x].flatMap((c) => [[c - OURS.w / 2, c - 0.62], [c + 0.62, c + OURS.w / 2]]).map(([p, q]) => <Wall key={p} map={m.wall} at={[(p + q) / 2, -HZ - 0.15]} w={q - p} y={2} h={2} />)}{[OURS.x, DIGS[0].x].map((c) => <Wall key={c} map={m.wall} at={[c, -HZ - 0.15]} w={1.3} y={2.64} h={0.72} />)}</Spin>
+          {[OURS.x, DIGS[0].x, DIGS[2].x].flatMap((c) => [[c - OURS.w / 2, c - 0.62], [c + 0.62, c + OURS.w / 2]]).map(([p, q]) => <group key={p}><Wall map={m.wall} at={[(p + q) / 2, -HZ - 0.15]} w={q - p} y={0.5} h={1} />{p >= L - 0.1 && <Wall map={m.wall} at={[(p + q) / 2, -HZ - 0.17]} w={q - p} turn={PI} />}</group>)}
+          <Spin f={(g) => { g.visible = game.view !== 'classic' }}>{[OURS.x, DIGS[0].x, DIGS[2].x].flatMap((c) => [[c - OURS.w / 2, c - 0.62], [c + 0.62, c + OURS.w / 2]]).map(([p, q]) => <Wall key={p} map={m.wall} at={[(p + q) / 2, -HZ - 0.15]} w={q - p} y={2} h={2} />)}{[OURS.x, DIGS[0].x, DIGS[2].x].map((c) => <Wall key={c} map={m.wall} at={[c, -HZ - 0.15]} w={1.3} y={2.64} h={0.72} />)}</Spin>
           <mesh rotation={flat} position={[OURS.x, 0, (OURS.back + OURS.front) / 2]} receiveShadow><planeGeometry args={[OURS.w, OURS.front - OURS.back]} /><meshStandardMaterial map={m.room} roughness={0.6} /></mesh>
           <mesh rotation={[PI / 2, 0, 0]} position={[OURS.x, H, (OURS.back + OURS.front) / 2]}><planeGeometry args={[OURS.w, OURS.front - OURS.back]} /><meshStandardMaterial color="#d8d4c8" /></mesh>
           <Wall map={m.wall} at={[L, (OURS.back + OURS.front) / 2]} w={OURS.front - OURS.back} turn={PI / 2} /><Wall map={m.wall} at={[R, (OURS.back + OURS.front) / 2]} w={OURS.front - OURS.back} turn={-PI / 2} />

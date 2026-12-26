@@ -31,16 +31,19 @@ export const PIPES: { x: number; top: number; to: number }[] = [{ x: -37.2, top:
 export const SNAPPER = { x: -24, top: DEN + 1 }
 export const snap = (t: number) => Math.max(0, Math.min(1, Math.sin(t * 1.5) * 2.4 + 0.3))
 /** something to practise on */
-export const DUMMY = -43.6
+export const DUMMY = -42.1
 export const CAR = { x: 24.6, hits: 10 }
 export const GATE = 42
 export const FLAG = 45.2
 const SAVES: [number, number][] = [[-45, 0], [-15, 0], [13, 0], [22.6, 0]]
 const [WALK, RUN, JUMP, DROP, HALF, TALL] = [5.2, 7.4, 11, 27, 0.34, 1.65]
 export const HEARTS = 5
+/** how far a claw goes, and how high up you hold it */
+export const REACH = 10
+const HAND = 1
 export type Foe = { kind: 'cap' | 'slime'; x: number; y: number; from: number; to: number; dir: 1 | -1; /** seconds until it is back; 0 = here */ gone: number; /** knocked for six: how fast */ fly: number; vy: number; t: number }
 const foe = (kind: Foe['kind'], x: number, y: number, from: number, to: number): Foe => ({ kind, x, y, from, to, dir: -1, gone: 0, fly: 0, vy: 0, t: 0 })
-export type SideNews = 'jump' | 'coin' | 'heart' | 'bump' | 'stomp' | 'hurt' | 'lost' | 'punch' | 'crack' | 'wreck' | 'wind' | 'blow' | 'fire' | 'ko' | 'clear' | 'hit' | 'heavy' | 'guard' | 'charge' | 'blast' | 'leap' | 'spear' | 'next' | 'pipe' | 'full' | 'skill' | 'pal'
+export type SideNews = 'jump' | 'coin' | 'heart' | 'bump' | 'stomp' | 'hurt' | 'lost' | 'punch' | 'crack' | 'wreck' | 'wind' | 'blow' | 'fire' | 'ko' | 'clear' | 'hit' | 'heavy' | 'guard' | 'charge' | 'blast' | 'leap' | 'spear' | 'next' | 'pipe' | 'full' | 'skill' | 'pal' | 'bite' | 'reel' | 'grounded'
 export type Kind = 'jab' | 'heavy' | 'wave' | 'leap' | 'spear'
 /** how long he shows what is coming, and what he does in what order */
 const WIND: Record<Kind, number> = { jab: 0.42, heavy: 0.6, wave: 0.75, leap: 0.4, spear: 0.7 }
@@ -125,6 +128,103 @@ export class Side {
   private save = 0
   private held = false
   private drop = 0
+  /** the claw: on its way out, coming back empty, hauling you in, holding you there, or bringing somebody to you */
+  claw: { mode: 'out' | 'back' | 'pull' | 'hang' | 'reel'; x: number; y: number; dx: number; dy: number; t: number; /** thrown as part of a fight */ by?: Move } | null = null
+  /** up, up, and so on: hearts and energy never run out */
+  cheat = false
+  /** he has seen it before: seconds until he falls for it again */
+  private wary = 0
+  /** in the air by other means: wings, for as long as you like, or a flame, for as long as it burns */
+  fly = false
+  jet = 0
+  private air = 0
+  get up() { return this.fly || this.jet > 0 }
+  /** something a claw holds on to */
+  private grips(x: number, y: number, was: number) {
+    return this.solids().some(([a, b, c, d]) => x > a && x < b && y > c && y < d) || PLANKS.some(([a, b, h]) => x > a && x < b && (was - h) * (y - h) <= 0 && was !== y)
+  }
+  /** how far off the first thing is, that way; 0 for nothing */
+  probe(x: number, dx: number, dy: number, far = REACH) {
+    const y = this.y + HAND
+    for (let d = 0.5; d <= far; d += 0.1) if (this.grips(x + dx * d, y + dy * d, y + dy * (d - 0.1))) return d
+    return 0
+  }
+  /** without a mouse: the first hold there is, ahead and up */
+  guess(x: number): [number, number] {
+    for (const a of [0.8, 1, 0.6, 1.2, 0.4, 1.57, 0.2]) { const q: [number, number] = [Math.cos(a) * this.dir, Math.sin(a)]; const d = this.probe(x, ...q); if (d > 1.6) return q }
+    return [0.7 * this.dir, 0.7]
+  }
+  toss(x: number, dx: number, dy: number, by?: Move): boolean {
+    const n = Math.hypot(dx, dy)
+    if (this.warp || this.cut || !n || this.claw?.mode === 'reel') return false
+    this.claw = { mode: 'out', x: x + (dx / n) * 0.3, y: this.y + HAND, dx: dx / n, dy: dy / n, t: 0, by }
+    this.move = null
+    this.buf = []
+    if (Math.abs(dx / n) > 0.15) this.dir = dx > 0 ? 1 : -1
+    return true
+  }
+  /** straight to the ring, from wherever you are, and from the first round */
+  bout(): number {
+    this.rival = stand(0)
+    Object.assign(this, { y: 0, vx: 0, vy: 0, dir: 1, ground: true, hearts: HEARTS, power: 0, shots: [], wave: null, move: null, buf: [], seq: '', said: null, cut: null, warp: null, claw: null, fly: false, jet: 0, sore: 9, save: 3, cleared: false, car: CAR.hits })
+    return 29.2
+  }
+  /** the claw's own business. True: it has you, and your legs do not matter */
+  private haul(dt: number, x: number, news: SideNews[]): number | null {
+    const c = this.claw
+    this.wary = Math.max(0, this.wary - dt)
+    if (!c) return null
+    c.t += dt
+    const r = this.rival
+    if (c.mode === 'out') {
+      const step = 36 * dt
+      const was = c.y
+      c.x += c.dx * step; c.y += c.dy * step
+      COINS.forEach(([a, b], i) => { if (!this.coins.has(i) && Math.hypot(a - c.x, b - c.y) < 0.6) { this.coins.add(i); news.push('coin') } })
+      const f = this.foes.find((q) => !q.gone && Math.abs(q.x - c.x) < 0.7 && Math.abs(q.y + 0.4 - c.y) < 0.8)
+      if (f) { Object.assign(f, { gone: 14, t: 0, fly: this.dir * 12 }); this.spark(f.x, f.y + 0.5, 1.2); news.push('heavy'); c.mode = 'back' }
+      else if (this.fighting && !['down', 'lie', 'enter'].includes(r.mode) && Math.abs(r.x - c.x) < 0.7 && Math.abs(r.y + 0.9 - c.y) < 1.2) {
+        this.spark(c.x, c.y, 1.2)
+        if (c.by && this.strike(news, c.by, this.dir, true)) { this.feel(news, c.by, this.dir, true); if (['down', 'lie'].includes(r.mode)) c.mode = 'back'; else { c.mode = 'reel'; c.t = 0; news.push('reel') } } else if (this.wary) { Object.assign(r, { mode: 'guard', t: 0 }); news.push('guard'); c.mode = 'back' } else { this.wary = 3.5; c.mode = 'reel'; c.t = 0; r.hp = Math.max(1, r.hp - 2); news.push('reel') }
+      } else if (this.grips(c.x, c.y, was)) { c.mode = 'pull'; c.t = 0; this.puff(6, c.x, c.y, 'white', 3, 0.12); news.push('bite') }
+      else if (Math.hypot(c.x - x, c.y - this.y - HAND) > REACH) c.mode = 'back'
+      return null
+    }
+    if (c.mode === 'back') {
+      const [ex, ey] = [x - c.x, this.y + HAND - c.y]
+      const d = Math.hypot(ex, ey)
+      const k = (44 * dt) / Math.max(d, 0.001)
+      if (k >= 1 || c.t > 1.5) this.claw = null; else { c.x += ex * k; c.y += ey * k }
+      return null
+    }
+    if (c.mode === 'reel') {
+      // he comes to you, whether he likes it or not
+      const to = x + this.dir * 1.25
+      Object.assign(r, { mode: 'hit', t: 0, vx: 0 })
+      r.x += Math.sign(to - r.x) * Math.min(Math.abs(to - r.x), 24 * dt)
+      c.x = r.x; c.y = r.y + 0.95
+      if (Math.abs(to - r.x) < 0.05 || c.t > 0.8) this.claw = null
+      return null
+    }
+    // straight there, as far as there is room
+    Object.assign(this, { vx: 0, vy: 0, ground: false, guarding: false })
+    if (c.mode === 'hang') return x
+    const [ex, ey] = [c.x - x, c.y - HAND - this.y]
+    const d = Math.hypot(ex, ey)
+    const step = Math.min(d, 19 * dt)
+    const [nx, ny] = [Math.max(-END + 0.6, Math.min(END - 0.6, x + (ex / Math.max(d, 0.001)) * step)), this.y + (ey / Math.max(d, 0.001)) * step]
+    const from: [number, number] = [x, this.y]
+    if (!this.inside(nx, this.y)) x = nx
+    const s = this.inside(x, ny)
+    if (!s) {
+      const plank = ny < this.y && PLANKS.find(([a, b, y]) => x > a - HALF && x < b + HALF && this.y >= y - 0.001 && ny <= y)
+      if (plank) { this.y = plank[2]; this.ground = true } else this.y = ny
+    } else if (ny < this.y) { this.y = s[3]; this.ground = true } else this.y = Math.min(ny, s[2] - TALL)
+    const got = Math.hypot(x - from[0], this.y - from[1])
+    if (d < 0.05 || got < step * 0.12 || c.t > 1.4) { if (this.ground || this.inside(x, this.y - 0.08)) this.claw = null; else c.mode = 'hang' }
+    this.twice = false
+    return x
+  }
   get won() { return this.rival.who === 1 && this.rival.mode === 'down' }
   get fighting() { return this.rival.mode !== 'wait' && !this.won }
   private solids(): Slab[] {
@@ -218,8 +318,8 @@ export class Side {
     }
     if (m.seek && q.from === 99 && q.t >= from && q.t <= to && this.near(x, m)) { q.from = q.t; this.vx *= 0.2 }
     if (q.n <= last && q.t >= q.from + (q.n ? m.more![q.n - 1] : 0)) {
-      if (m.shot) {
-this.send(m, x, q.n)
+      if (m.fx === 'claw') { this.toss(x, this.dir, 0, m); news.push('fire') } else if (m.shot) {
+        this.send(m, x, q.n)
         this.jolt = Math.max(this.jolt, m.rank > 3 ? 0.25 : 0.08)
         if (m.rank > 3) this.vx = -this.dir * 3
         q.met = true
@@ -317,6 +417,7 @@ this.send(m, x, q.n)
     const i = PIPES.findIndex((p) => Math.abs(p.x - x) < 0.75 && Math.abs(this.y - p.top) < 0.06)
     if (i < 0 || this.warp) return false
     this.warp = { t: 0, from: i, to: PIPES[i].to }
+    this.claw = null
     this.move = null
     this.buf = []
     return true
@@ -343,6 +444,7 @@ this.send(m, x, q.n)
     this.sore = 0
     this.vx = x < from ? -7 : 7
     this.vy = 6
+    this.claw = null
     this.ground = false
     out.push('hurt')
   }
@@ -367,6 +469,7 @@ this.send(m, x, q.n)
     if (this.stop > 0) { this.stop -= dt; return x }
     this.t += dt
     this.dummy += dt
+    if (this.cheat) { this.hearts = HEARTS; this.power = FULL }
     if (this.warp) return this.pass(dt, x, news)
     for (const q of this.buf) q.t += dt
     this.flick.t += dt
@@ -388,17 +491,31 @@ this.send(m, x, q.n)
     const want = this.guarding || (this.move && this.ground) ? 0 : go * (run ? RUN : WALK) * this.fed.quick
     // knocked back, you steer a little later
     this.vx += (want - this.vx) * Math.min(1, dt * (this.sore < 0.35 ? 2 : this.move?.m.dash ? 5 : this.ground ? 16 : 8))
-    if (this.ground) this.twice = false
+    if (this.ground) { this.twice = false; this.air = 0 }
+    // let go with a jump, or just let go
+    if (this.claw && (this.claw.mode === 'hang' || this.claw.mode === 'pull') && ((jump && !this.held) || (down && this.claw.mode === 'hang'))) {
+      this.claw = null
+      this.twice = false
+      if (jump) { this.vy = JUMP * this.fed.high; this.held = true; news.push('jump') }
+    }
+    this.jet = Math.max(0, this.jet - dt)
+    // the referee has his own idea about that
+    if (this.up && this.fighting && (this.air += dt) > 3.5) { this.fly = false; this.jet = 0; news.push('grounded') }
     // off the ground, and once more in the air; a blow that landed can be left by jumping after it
     if (jump && !this.held && this.ground && (!this.move || (this.move.met && this.move.m.rank < 4))) { this.vy = JUMP * this.fed.high; this.ground = false; this.move = null; news.push('jump') }
-    else if (jump && !this.held && !this.ground && !this.twice && !this.move) { this.twice = true; this.vy = JUMP * 0.86; this.puff(6, x, this.y, 'white', 2.5, 0.14, 0); news.push('jump') }
+    else if (jump && !this.held && !this.ground && !this.twice && !this.move && !this.up) { this.twice = true; this.vy = JUMP * 0.86; this.puff(6, x, this.y, 'white', 2.5, 0.14, 0); news.push('jump') }
     this.held = jump
     if (down && this.ground && plank && !this.inside(x, this.y - 0.1)) { this.drop = 0.25; this.ground = false; this.vy = -1 }
-    this.vy = Math.max(-17, this.vy - (this.vy > 0 && jump ? 18 : DROP) * dt)
+    const hauled = this.haul(dt, x, news)
+    if (hauled !== null) x = hauled
+    else {
+    if (this.up) this.vy += ((this.jet > 0 && !down ? 7.5 : jump ? 6.5 : down ? -6.5 : 0) - this.vy) * Math.min(1, dt * 7)
+    else this.vy = Math.max(-17, this.vy - (this.vy > 0 && jump ? 18 : DROP) * dt)
     const nx = Math.max(-END + 0.6, Math.min(END - 0.6, x + this.vx * dt))
     if (this.inside(nx, this.y)) this.vx = 0
     else x = nx
-    const [was, ny] = [this.y, this.y + this.vy * dt]
+    const top = this.fighting ? 3 : 7.5
+    const [was, ny] = [this.y, this.up && this.y > -1 ? Math.min(Math.max(top, this.y - 8 * dt), this.y + this.vy * dt) : this.y + this.vy * dt]
     this.ground = false
     const s = this.inside(x, ny)
     if (s) {
@@ -415,15 +532,16 @@ this.send(m, x, q.n)
       this.y = ny
       if (this.vy <= 0 && !this.drop) for (const [a, b, y] of PLANKS) if (x > a - HALF && x < b + HALF && was >= y - 0.001 && ny <= y) { this.y = y; this.vy = 0; this.ground = true }
     }
+    }
     COINS.forEach(([a, b], i) => { if (!this.coins.has(i) && Math.abs(a - x) < 0.7 && b > this.y - 0.4 && b < this.y + TALL + 0.5) { this.coins.add(i); news.push('coin') } })
     SAVES.forEach(([a, y], i) => { if (i > this.save && x > a && this.ground && Math.abs(this.y - y) < 0.1) this.save = i })
     if (!this.calm) this.others(dt, x, news)
     const fell = this.y < -11 && this.y > -15
     if (fell || this.hearts <= 0) {
-      if (fell) this.hearts--
+      if (fell && !this.cheat) this.hearts--
       if (this.hearts <= 0) { this.hearts = HEARTS; if (this.fighting) this.rival = stand(this.rival.who) }
       ;[x, this.y] = SAVES[this.save]
-      Object.assign(this, { vx: 0, vy: 0, sore: 0, wave: null, shots: [], move: null, buf: [], seq: '' })
+      Object.assign(this, { vx: 0, vy: 0, sore: 0, wave: null, shots: [], move: null, buf: [], seq: '', claw: null })
       news.push('lost')
     }
     if (!this.cleared && x > FLAG) { this.cleared = true; news.push('clear') }

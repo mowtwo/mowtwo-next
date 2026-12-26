@@ -261,7 +261,19 @@ export function GearInUse({ game }: { game: Game }) {
     }
     const h = game.hook
     if (rope.current && claw.current) {
-      rope.current.visible = claw.current.visible = !!h && seen
+      const c = game.area.side ? game.side.claw : null
+      rope.current.visible = claw.current.visible = (!!h || !!c) && seen
+      if (c) {
+        const [a, b, up] = v.current
+        a.set(game.x + game.side.dir * 0.25, game.height + 1.05, 0.25)
+        b.set(c.x, c.y, 0.25)
+        claw.current.position.copy(b)
+        rope.current.position.copy(a).add(b).multiplyScalar(0.5)
+        const long = b.sub(a).length()
+        rope.current.scale.set(1, Math.max(0.01, long), 1)
+        rope.current.quaternion.setFromUnitVectors(up, b.normalize())
+        claw.current.quaternion.setFromUnitVectors(a.set(0, 0, 1), b)
+      }
       if (h) {
         const [a, b, up] = v.current
         const k = Math.min(1, h.t / 0.16)

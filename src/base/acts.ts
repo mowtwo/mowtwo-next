@@ -148,7 +148,13 @@ export function frameOf(g: Game, t: number): Frame | null {
     return blow(m.pose, q < go ? 0 : max(0, 1 - max(0, q - end + 0.35) / 0.35), min(1, q / end), min(1, q / go), q, true)
   }
   if (g.hook) return { lean: 0.3, arms: [[-1.6, 0], [0.5, 0.3]], legs: [[0.6, 0.1], [0.3, 0.1]], head: [-0.3, 0] }
-  if (g.jet > 0) return { lean: 0.12, arms: [[0.35, 0.75], [0.35, 0.75]], legs: [[0.35, 0.05], [0.15, 0.05]] }
+  if (g.area.side && !g.side.move && g.side.claw && g.side.claw.mode !== 'back') {
+    const { mode, x, y } = g.side.claw
+    // the arm goes where the rope goes
+    const a = -PI / 2 - Math.atan2(y - g.side.y - 1, Math.max(0.2, abs(x - g.x)))
+    return mode === 'pull' || mode === 'hang' ? { lean: mode === 'pull' ? 0.25 : 0, arms: [[a, 0.05], [mode === 'pull' ? 0.7 : 0.1, 0.25]], legs: mode === 'pull' ? [[0.7, 0.1], [0.35, 0.1]] : [[-0.5 + sin(t * 2) * 0.12, 0.08], [0.1 + sin(t * 2) * 0.12, 0.08]] } : { lean: mode === 'reel' ? -0.2 : 0.15, arms: [[a, 0], [0.5, 0.3]], legs: [[-0.5, 0.12], [0.45, 0.12]] }
+  }
+  if (g.jet > 0 && !(g.area.side && g.side.move)) return { lean: 0.12, arms: [[0.35, 0.75], [0.35, 0.75]], legs: [[0.35, 0.05], [0.15, 0.05]] }
   if (g.hop.y > 0 && g.hop.spin < 1) return { arms: [[-1.3, 0.25], [-1.3, 0.25]], legs: [[-1.9, 0.08], [-1.7, 0.08]], head: [0.5, 0] }
   if (g.hop.y > 0) return g.hop.v > 0 ? { arms: [[-2.5, 0.35], [-2.5, 0.35]], legs: [[-0.7, 0.05], [0.5, 0.05]] } : { arms: [[-1.1, 1.2], [-1.1, 1.2]], legs: [[-0.4, 0.12], [0.1, 0.12]] }
   if (g.act) return ACTS[g.act.id].f(g.act.t)
@@ -157,6 +163,7 @@ export function frameOf(g: Game, t: number): Frame | null {
     const f = fightFrame(s, t)
     if (f) return f
     if (s.ground) return null
+    if (s.fly) return { lean: min(0.7, abs(s.vx) * 0.12), y: sin(t * 3) * 0.05, arms: [[0.3, 0.6 + sin(t * 3) * 0.1], [0.3, 0.6 + sin(t * 3) * 0.1]], legs: [[0.3, 0.06], [0.12, 0.06]] }
     return s.vy > 0 ? { arms: [[-2.7, 0.2], [-0.4, 0.5]], legs: [[-0.95, 0], [0.55, 0]] } : { arms: [[-1.2, 1.5 + sin(t * 18) * 0.2], [-1.2, 1.5 - sin(t * 18) * 0.2]], legs: [[-0.5, 0.1], [0.3, 0.1]] }
   }
   if (g.area.deep ? g.sea.swims : g.swim) return swimming(t, min(1, 0.25 + g.pace))

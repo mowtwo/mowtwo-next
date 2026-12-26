@@ -143,6 +143,9 @@ const ArenaGround = lazy(() => import('./areas/Arena'))
 const Partners = lazy(() => import('./areas/Partners'))
 const Table = lazy(() => import('./play/Table'))
 const CastFx = lazy(() => import('./Burst'))
+const Cheat = lazy(() => import('./Cheat'))
+/** what the key beside the space bar is called here */
+const COMMAND = typeof navigator !== 'undefined' && /Mac|iP/.test(navigator.platform) ? '⌘K' : '⌃K'
 const Agent = lazy(() => import('./agent/Agent'))
 const Field = lazy(() => import('./play/Field'))
 const Score = lazy(() => import('./play/Score'))
@@ -249,7 +252,7 @@ function Rig({ game, world, landed }: { game: Game; world: RefObject<THREE.Group
       const x = under ? THREE.MathUtils.clamp(game.x, seen > 11 ? -28.5 : -40.5 + seen, seen > 11 ? -28.5 : -16.5 - seen) : THREE.MathUtils.clamp(duel ? game.x + THREE.MathUtils.clamp((game.side.rival.x - game.x) / 2, -2.4, 2.4) : game.x + game.side.dir * (slim ? 0.6 : 1.4), seen - area.half[0] - 1, area.half[0] + 1 - seen)
       v.look.set(x, under ? DEN + 2.6 : Math.max(-7.5, game.height * (duel ? 0.4 : 1)) + (duel ? 1.35 : slim ? 1.2 : 2), 0)
       v.want.set(x, v.look.y + (under ? 0.5 : duel ? 0.6 : 1.3), far)
-      if (Math.abs(cam.position.y - v.want.y) > 14) last.current = null
+      if (Math.abs(cam.position.y - v.want.y) > 14 || Math.abs(cam.position.x - v.want.x) > 18) last.current = null
     } else if (view === 'classic') {
       fov = slim ? 34 : 26
       // follow, but stop at the edges so the place fills the screen
@@ -630,6 +633,14 @@ function Hands({ game, onUse, pal, onPal, stick, onTouch, onHover }: HandsProps)
     }
     let mouse: [number, number] | null = null
     game.cursor = () => (mouse && document.pointerLockElement !== el ? pick(...mouse).ground : null)
+    // where that is on the plane you walk in
+    const upright = (px: number, py: number) => {
+      const r = el.getBoundingClientRect()
+      ray.setFromCamera(ndc.set(((px - r.left) / r.width) * 2 - 1, 1 - ((py - r.top) / r.height) * 2), st.current.camera)
+      const { origin: o, direction: d } = ray.ray
+      return [o.x - (d.x * o.z) / d.z, o.y - (d.y * o.z) / d.z] as const
+    }
+    game.over = () => (mouse ? upright(...mouse) : null)
     const down = (e: PointerEvent) => {
       if (e.pointerType === 'touch') { mouse = null; st.current.onTouch() }
       // the other button: thought better of it
@@ -699,11 +710,7 @@ function Hands({ game, onUse, pal, onPal, stick, onTouch, onHover }: HandsProps)
       if (game.area.drive) return
       const { ground, spot, friend } = on ?? pick(e.clientX, e.clientY)
       if (game.area.side && !spot) {
-        // where that is on the plane you walk in
-        const r = el.getBoundingClientRect()
-        ray.setFromCamera(ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), st.current.camera)
-        const { origin: o, direction: d } = ray.ray
-        return game.walkTo(o.x - (d.x * o.z) / d.z, 0)
+        return game.walkTo(upright(e.clientX, e.clientY)[0], 0)
       }
       if (friend) return st.current.onPal()
       if (spot && spot === game.near) return st.current.onUse()
@@ -828,7 +835,7 @@ const GUIDE: Record<AreaId, L[]> = {
   ],
   side: [
     { en: 'You can only go left and right here. Space jumps, down drops through planks. J light, K heavy, L when full; hold a direction for more.', zh: '这里只能左右走。空格跳，按下穿过木板，J 轻拳，K 重拳，气满按 L；按着方向再出拳，招式不一样。' },
-    { en: 'Pipes, then a mine under a hole, then a street. The one in white is waiting at the end.', zh: '先是水管，然后洞里有矿，最后是街头。穿白衣服的那个人在尽头等你。' },
+    { en: 'Pipes, then a mine under a hole, then a street. The one in white is waiting at the end. The ring of light by the way in goes straight there.', zh: '先是水管，然后洞里有矿，最后是街头。穿白衣服的那个人在尽头等你。想直接打，进门就有传送阵。' },
   ],
   street: [
     { en: 'Talk to anybody holding something round. Blue corner: tops. Red: marbles. Orange: yo-yos. Green: partners.', zh: '找手里拿着玩具的人比一场。蓝色那边是陀螺，红色是爆丸，橙色是悠悠球，绿色是伙伴。' },
@@ -1026,7 +1033,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const { t, locale } = useLocale()
   const [wrist, setWrist] = useState(worn)
   const [calling, setCalling] = useState(false)
-  const [about, setAbout] = useState<'menu' | 'how' | 'save' | 'phone' | 'crew' | 'state' | 'bag' | 'bench' | 'pot' | 'pals' | 'pack' | 'moves' | 'gate' | 'trio' | 'xiangqi' | 'go' | 'gomoku' | 'typing' | 'agent' | 'match' | 'farm' | null>(null)
+  const [about, setAbout] = useState<'menu' | 'how' | 'save' | 'phone' | 'crew' | 'state' | 'bag' | 'bench' | 'pot' | 'pals' | 'pack' | 'moves' | 'gate' | 'trio' | 'xiangqi' | 'go' | 'gomoku' | 'typing' | 'agent' | 'code' | 'match' | 'farm' | null>(null)
   const [field, setField] = useState<{ tab: FarmTab; plot: number | null }>({ tab: 'seeds', plot: null })
   const [seed, setSeed] = useState<SeedId | null>(null)
   const [crawl, setCrawl] = useState(false)
@@ -1494,8 +1501,9 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     }
     if (game.area.roof) return tell({ life: game.life, sound: 'miss', say: { en: 'The ceiling is too low. Try outside', zh: '天花板太矮了，去外面再飞' } })
     if (game.trek.riding || game.shroom) return
-    survived()
+    if (!game.area.side) survived()
     game.takeOff()
+    if (game.area.side) game.side.vy = 5
     setAloft(true)
     sfx.ding('whirr')
   }, [game, sfx, tell])
@@ -1622,7 +1630,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     if (id === 'hook') return game.reachFor() ? tell({ life: game.life, sound: 'swing', say }) : no({ en: 'Nothing to hold on to that way', zh: '那边没有能抓的地方' })
     if (game.area.roof) return no({ en: 'The ceiling is too low. Try outside', zh: '天花板太矮了，去外面再飞' })
     if (game.up) return
-    survived()
+    if (!game.area.side) survived()
     game.burn(2.6)
     tell({ life: game.life, sound: 'boom', say })
   }, [game, sfx, tell, survived, lockUp, casing, machine])
@@ -1775,7 +1783,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       say({ en: 'Knock, knock, knock. A bow', zh: '咚，咚，咚。鞠躬。' })
     }
   }, [game, about, sfx, tell, go, give, pet, pals, callPal, toggleFly, evolve])
-  const flies = area !== 'side' && area !== 'road' && area !== 'deep' && (life.hands.includes('copter') || (!!form && !!shapeOf(form, modes).flies) || (mounted && !!saddle?.flies))
+  const flies = area !== 'road' && area !== 'deep' && (life.hands.includes('copter') || (!!form && !!shapeOf(form, modes).flies) || (mounted && !!saddle?.flies))
   // the wings are gone: come down
   useEffect(() => {
     if (flies || !game.fly) return
@@ -1968,7 +1976,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     stop: () => { game.aiming = null },
   }), [game])
   const tools = useMemo<Tool[]>(() => [
-    ...(area === 'side' || area === 'road' ? [] : (guest?.gear ?? []).map((id) => ({ id, name: GEAR[id].name, d: GEAR[id].d, color: GEAR[id].color, on: false, use: () => wieldGear(id), ...(id === 'hook' ? { aim: aimer('no') } : {}) }))),
+    ...(area === 'road' ? [] : (guest?.gear ?? []).map((id, i) => ({ id, key: String(i + 1), name: GEAR[id].name, d: GEAR[id].d, color: GEAR[id].color, on: false, use: () => wieldGear(id), ...(id === 'hook' ? { aim: aimer('no') } : {}) })).filter((x) => area !== 'side' || ['hook', 'jets', 'can'].includes(x.id))),
+    ...(area === 'side' ? [{ id: 'code', key: COMMAND, name: { en: 'Special command', zh: '特殊指令' }, d: 'M8 8H6a2 2 0 1 1 2-2v12a2 2 0 1 1-2-2h12a2 2 0 1 1-2 2V6a2 2 0 1 1 2 2Z', color: '#ffd83a', on: false, use: () => setAbout('code') }] : []),
     ...(fish && (wheel || area === 'road') ? [{ id: 'swap', name: { en: 'The other car (Z)', zh: '换另一台车（Z）' }, d: 'M4 9h13l-3-3M20 15H7l3 3', color: '#3ad08a', on: old.current, use: swapCar }] : []),
     ...(blue && (wheel || area === 'road') ? [{ id: 'gear', name: crawl ? { en: 'Quick gear', zh: '切到加速模式' } : { en: 'Idle gear', zh: '切到怠速模式' }, d: crawl ? 'M4 17a8 8 0 1 1 16 0M12 17 7 12' : 'M4 17a8 8 0 1 1 16 0M12 17l5-5', color: crawl ? '#c79bff' : '#5a8aff', on: crawl, use: () => { game.crawl = !game.crawl; setCrawl(game.crawl); tell({ life: game.life, sound: game.crawl ? 'back' : 'launch', say: game.crawl ? { en: 'Idle. It has started to sing', zh: '怠速模式：它开始自己哼歌了，路人都在回头' } : { en: 'Quick gear. Hold on', zh: '加速模式：坐稳了' } }) } }] : []),
     ...(blue && wheel && area !== 'road' ? [{ id: 'lock', name: { en: 'Out, and lock it', zh: '下车锁车' }, d: 'M6 11h12v9H6ZM8.500 11V8a3.500 3.500 0 0 1 7 0v3M12 14.500v2.500', color: '#9dffb8', on: false, use: lockUp }] : []),
@@ -1985,6 +1994,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     if (!s || game.busy) return
     const a = s.act
     game.reached = performance.now()
+    if (game.area.side && s.id.startsWith('bout')) { game.bout(); setAloft(false); sfx.ding('rift'); return }
     if (game.area.side && s.id.startsWith('pipe')) { if (game.side.dive(game.x)) sfx.ding('back'); return }
     if ('say' in a || 'draw' in a || 'href' in a || 'play' in a || ('grow' in a && !pet)) game.close = closeOf(game.area, s)
     if ('play' in a) {
@@ -2479,7 +2489,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   useEffect(() => { game.side.kit = kitFor(hero, form, form ? null : guest?.id); game.side.pal = pet }, [game, hero, form, guest, pet, area])
   useEffect(() => {
     game.onSide = (n) => {
-      const heard: Partial<Record<SideNews, Sound>> = { jump: 'boing', coin: 'coin', heart: 'plant', bump: 'clang', stomp: 'pop', lost: 'miss', wreck: 'boom', fire: 'beam', ko: 'boom', charge: 'hum', blast: 'beam', leap: 'boing', spear: 'whirr', pipe: 'back', full: 'mark', skill: 'swing', pal: 'whirr' }
+      const heard: Partial<Record<SideNews, Sound>> = { jump: 'boing', coin: 'coin', heart: 'plant', bump: 'clang', stomp: 'pop', lost: 'miss', wreck: 'boom', fire: 'beam', ko: 'boom', charge: 'hum', blast: 'beam', leap: 'boing', spear: 'whirr', bite: 'clang', reel: 'whirr', pipe: 'back', full: 'mark', skill: 'swing', pal: 'whirr' }
       if (heard[n]) sfx.ding(heard[n]!)
       if (n === 'punch' || n === 'blow') sfx.hit(0)
       else if (n === 'hit' || n === 'crack') sfx.hit(1)
@@ -2492,11 +2502,14 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       if (n === 'next') tell({ life: game.life, sound: 'shout', say: s.rival.who ? { en: 'Round two. Somebody in yellow drops in', zh: '第二回合！一个穿黄衣服的从天上掉了下来' } : touch ? { en: 'Round one! Light and heavy · push the stick and press heavy for more · down blocks', zh: '第一回合！轻拳接重拳 · 推着摇杆按重拳出招 · 往下推格挡' } : { en: 'Round one! J light, K heavy · hold a direction with K for more · S blocks', zh: '第一回合！J 轻拳，K 重拳 · 方向键加 K 出招 · 按住 S 格挡' } })
       if (n === 'full') tell({ life: game.life, say: touch ? { en: 'Full of energy! A new button lights up', zh: '气满了！旁边亮了一颗新按钮' } : { en: 'Full of energy! Press L', zh: '气满了！按 L 放大招' } })
       if (n === 'spear') tell({ life: game.life, say: { en: 'GET OVER HERE!', zh: '「给我过来！」' } })
+      if (n === 'grounded') { setAloft(false); tell({ life: game.life, sound: 'shout', say: { en: 'Referee: feet on the ground, please!', zh: '裁判：比赛中不许一直飞！' } }) }
       if (n === 'lost') tell({ life: game.life, say: { en: 'Back to the last safe place', zh: '回到上一个安全的地方' } })
       if (n === 'wreck') tell({ life: game.life, sound: 'boom', say: { en: 'Bonus stage: perfect. The owner is on his way', zh: '奖励关完成。车主正在赶来' } })
       if (n === 'clear') {
         const first = !game.life.wins.side
         const all = game.side.coins.size === COINS.length + BOXES.filter((b) => b.in === 'coin').length
+        // nobody pays for that
+        if (game.side.cheat) return tell({ life: game.life, sound: 'win', big: true, say: { en: 'Stage clear · you cheated, so no shells', zh: '通关！不过开了作弊码，这次没有贝壳' } })
         const got = (first ? 30 : 6) + (all ? 10 : 0)
         tell({ life: { ...game.life, shells: game.life.shells + got, wins: { ...game.life.wins, side: (game.life.wins.side ?? 0) + 1 } }, sound: 'win', big: true, say: { en: `Stage clear · ${all ? 'every coin · ' : ''}+${got} shells`, zh: `通关！${all ? '金币全收 · ' : ''}+${got} 贝壳` } })
       }
@@ -2553,13 +2566,19 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   useEffect(() => {
     // kept from one listener to the next: a key that is down stays down when a button changes
     const held = keysDown.current
-    const toolOf = (code: string) => (code === 'KeyQ' ? tools.find((x) => x.key === 'Q') : tools[Number(code[5]) - 1])
+    const toolOf = (code: string) => (code === 'KeyQ' ? tools.find((x) => x.key === 'Q') : tools.find((x, i) => (x.key ?? String(i + 1)) === code[5]))
     const steer = () => {
       let [x, y] = [0, 0]
       for (const k of held) [x, y] = [x + MOVES[k][0], y + MOVES[k][1]]
       game.stick = { x, y }
     }
     const down = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && game.area.side && (e.code === 'KeyK' || e.key.toLowerCase() === 'k')) {
+        // the browser has plans for this one as well
+        e.preventDefault()
+        if (!game.busy && !e.repeat) setAbout('code')
+        return
+      }
       if (e.ctrlKey || e.metaKey || e.altKey) return
       if (e.code in MOVES) {
         e.preventDefault()
@@ -2643,7 +2662,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       held.clear()
       steer()
     }
-    if (playing || reel || duel || singing || about === 'match' || about === 'typing' || about === 'agent') return held.clear() // the console, or the line, has the keys
+    if (playing || reel || duel || singing || about === 'match' || about === 'typing' || about === 'agent' || about === 'code') return held.clear() // the console, or the line, has the keys
     steer()
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
@@ -2996,6 +3015,11 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
 
       {ready && !map && !talk && !about && !warp && !playing && !changing && <Status guest={guest} hero={hero} form={form} modes={modes} touch={touch} onOpen={() => setAbout('state')} />}
       {ready && !map && !talk && !about && !warp && !playing && !changing && !climbing && <Pocket onJump={['side', 'road', 'deep'].includes(area) || aloft || mounted ? null : jump} cash={cash} tools={tools} onMoves={() => setAbout('moves')} life={life} touch={touch} flies={flies} up={aloft} mount={saddle ? mounted : null} shape={form && SHAPES[form].length > 1 ? t(shapeOf(form, nextShape(form, modes)).name) : null} onShape={() => shift()} onPals={() => setAbout('pals')} onRide={() => mount()} onUse={wield} onFly={toggleFly} onOpen={() => setAbout('bag')} />}
+      {about === 'code' && <Suspense fallback={null}><Cheat ding={ding} onClose={() => setAbout(null)} onRight={() => {
+        const on = (game.side.cheat = !game.side.cheat)
+        setAbout(null)
+        tell({ life: game.life, sound: on ? 'win' : 'back', big: true, say: on ? { en: 'Cheat on!', zh: '作弊成功！' } : { en: 'Playing fair again', zh: '作弊码已关，凭实力打' } })
+      }} /></Suspense>}
       {about === 'agent' && <Suspense fallback={null}><Agent ding={ding} onClose={() => setAbout(null)} /></Suspense>}
       {(about === 'trio' || about === 'xiangqi' || about === 'go' || about === 'gomoku' || about === 'typing') && <Suspense fallback={null}><Table id={about} owner={!!guest?.gear.includes('keys')} touch={touch} clack={clack} flair={guest?.gear.includes('goban')} ding={ding} onClose={leaveTable} onWin={wonTable} /></Suspense>}
       {feasting && <FeastHud red={feasting.red} fresh={feasting.fresh} ask={feasting.ask} left={life.farm.bins.dragon ?? 0} onMore={nextFeast} onStop={endFeast} />}

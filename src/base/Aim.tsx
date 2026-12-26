@@ -15,11 +15,16 @@ export function Aim({ game }: { game: Game }) {
     g.visible = !!game.aiming && game.aiming.t > HELD && !game.hidden
     if (!g.visible) return
     const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
-    const { yaw, far } = game.sight()
+    // sideways the same thing stands upright, around your hand
+    const flat = !game.area.side
+    const s = flat ? null : game.slant()
+    const { yaw, far } = s ? { yaw: Math.atan2(s.dx, -s.dy), far: s.far } : game.sight()
+    g.rotation.x = flat ? 0 : Math.PI / 2
     const ok = far > 0
-    g.position.set(ox + game.x, oy + 0.07, oz + game.z)
+    if (flat) g.position.set(ox + game.x, oy + 0.07, oz + game.z)
+    else g.position.set(game.x, game.height + 1, 0.6)
     w.rotation.y = yaw
-    const long = ok ? far : 1.6
+    const long = ok ? far : flat ? 1.6 : FAR
     l.scale.set(1, long - 0.35, 1); l.position.z = 0.35 + (long - 0.35) / 2
     h.position.z = long
     q.visible = ok

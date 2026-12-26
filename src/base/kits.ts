@@ -53,7 +53,7 @@ export type Move = {
   /** how big it looks */
   size?: number
   /** what is to be seen besides the body */
-  fx?: 'orb' | 'arm' | 'beam' | 'twins' | 'flame'
+  fx?: 'orb' | 'arm' | 'claw' | 'beam' | 'twins' | 'flame'
 }
 const m = (id: string, pose: PoseId, rank: Move['rank'], at: number, end: number, reach: number, dmg: number, up: number, push: number, stop: number, rest: Partial<Move> = {}): Move => ({ id, pose, rank, at, end, reach, dmg, up, push, stop, ...rest })
 export const COMMON = {
@@ -140,7 +140,7 @@ const set = {
   fairy: kit('fairy', whirl('转圈换装|A twirl, and a new dress', 'red', 'heart'), shoot('巴啦啦能量|Balala!', 'red', 'heart'), toss('魔法上班|Off to work with you', 'violet', 'wand'), mine('摸鱼结界|Do not disturb', 'blue', 'clock'), lob('下班星星|Star of five o’clock', 'gold', 'star'), giant('准点下班大钟|Five o’clock, on the dot', 'gold', 'clock', { size: 2.6, heal: 1 })),
   // the ones who come with a word
   g1: kit('g1', flurry('再来一组|One more set', 'gold', 'anvil', { size: 0.4 }), dash('火箭冲刺|Rocket sprint', 'fire', 'rocket'), rise('喷气升空|Jets', 'fire', 'rocket'), shoot('哑铃出手|Dumb-bell, airborne', 'white', 'anvil', { size: 0.7 }), dive('正义从天而降|Justice, from above', 'gold'), ram('大轿车压场|The saloon arrives', 'white', 'car:sedan')),
-  g2: kit('g2', flurry('猫爪连挠|Scratch scratch scratch', 'gold', 'hookclaw'), slash('钩索拉近|Claw on a rope', 'gold', undefined, long({ fx: 'arm', size: 0.16, push: 1, up: 6 })), rise('喵跳|Up like a cat', 'gold', 'hookclaw'), mine('一个 bug|One bug', 'green', 'fly'), lob('热更新|Hotfix', 'blue', 'scroll'), ram('小电车静音偷袭|You never heard it', 'green', 'car:ev')),
+  g2: kit('g2', flurry('猫爪连挠|Scratch scratch scratch', 'gold', 'hookclaw'), slash('钩索拉近|Claw on a rope', 'gold', undefined, long({ fx: 'claw', size: 0.16, push: 1, up: 6 })), rise('喵跳|Up like a cat', 'gold', 'hookclaw'), mine('一个 bug|One bug', 'green', 'fly'), lob('热更新|Hotfix', 'blue', 'scroll'), ram('小电车静音偷袭|You never heard it', 'green', 'car:ev')),
   g3: kit('g3', blink('传送到背后|Took the gate', 'blue'), dash('穿门一拳|A fist through the door', 'blue', 'boomerang'), toss('传送到天上|To: the sky', 'violet'), drop('从别的地图掉下来|From another map', 'gold', 'cube'), dive('任意门落地|The exit was up here', 'blue'), ram('黄色跑车过弯|The yellow one, late on the brakes', 'gold', 'car:forme', { size: 1.1 })),
   g4: kit('g4', whirl('指挥棒三挥|Traffic, directed', 'red', 'item:saber'), shoot('贴罚单|A ticket', 'white', 'ticket'), toss('靠边停车|Pull over', 'blue'), mine('路障|Road closed', 'gold', 'anvil'), dive('下车检查|Step out, please', 'blue'), ram('坦克开进来了|He brought the tank', 'green', 'car:tank', { size: 1.1 })),
   g5: kit('g5', flurry('枕头连打|Pillow fight', 'white', 'pillow'), slash('背包抡过去|The bag, swung', 'violet', 'sack'), toss('掀被子|Blanket, off', 'white', 'pillow'), mine('背包里掏出来的|Out of the bag', 'violet', 'sack'), dive('倒头就睡|Asleep on the way down', 'blue', 'pillow'), giant('床从天上来|The bed comes to him', 'blue', 'bed', { size: 1.7, heal: 2 })),

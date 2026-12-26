@@ -33,7 +33,7 @@
 .base .base-pocket button.on {
   box-shadow: 0 0 14px var(--c), inset 0 0 12px var(--c);
 }
-.base-pocket kbd {
+.base-pocket kbd { white-space: nowrap;
   position: absolute;
   right: -2px;
   bottom: -5px;

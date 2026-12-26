@@ -31,7 +31,8 @@ export function effectsOf(g: Game): Effect[] {
   const door = g.props.find((q) => q.kind === 'door')
   if (door) out.push({ id: 'door', name: l('折叠门开着', 'A door stands open'), on: l('走进去就到别处', 'Walk in and be somewhere else'), left: 9 - door.t, whole: 9 })
   if (g.jet > 0) out.push({ id: 'jet', name: l('喷气中', 'Jets burning'), on: l('只有你：烧完自己落地', 'Only you: down again when it is out'), left: g.jet, whole: 2.6 })
-  if (g.area.side && g.side.power >= FULL) out.push({ id: 'full', name: l('气满了', 'Full of energy'), on: l('下一招是大招', 'Your next one can be the big one') })
+  if (g.area.side && g.side.cheat) out.push({ id: 'cheat', name: l('作弊码生效中', 'Cheating'), on: l('只有你：不掉血、大招随便放。再输一次关掉', 'Only you: hearts and energy never run out. Same again to stop') })
+  else if (g.area.side && g.side.power >= FULL) out.push({ id: 'full', name: l('气满了', 'Full of energy'), on: l('下一招是大招', 'Your next one can be the big one') })
   return out
 }
 export function Effects({ game }: { game: Game }) {

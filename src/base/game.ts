@@ -495,6 +495,7 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
     const flew = this.up || this.alt > 0.05
     Object.assign(this, { car: null, ride: 0, parked: null, crawl: false, winged: false, tuned: null, flip: null, surge: 0, rush: 0, boost: 1, fly: false, alt: 0, jet: 0, glide: null, hook: null, aiming: null, cast: null, bed: null, act: null, bite: null, feast: null, stray: null, cash: null, shroom: false, hidden: false, path: [], goal: null, pace: 0, run: false, hop: { y: 0, v: 0, twice: false, spin: 1 }, bulk: { to: 1, left: 0, now: 1 } })
     this.rod.phase = 'idle'
+    this.side.claw = null
     if (this.area.deep || this.area.drive || this.area.side) return
     // put down on the nearest ground there is, if it was over a roof or stuck where a car had been
     if (!flew && this.free(this.x, this.z, RADIUS, false)) return
@@ -510,6 +511,7 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
   touchDown() {
     this.fly = false
     this.path = []
+    if (this.area.side) return
     for (let i = 0; i < 400; i++) {
       const [a, r] = [i * 2.4, Math.sqrt(i) * 0.32]
       const [x, z] = [this.x + Math.cos(a) * r, this.z + Math.sin(a) * r]
@@ -640,9 +642,13 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
         if (Math.abs(this.x - tx) < 0.2 && s.ground && Math.abs(s.y - ty) < 1.4) { this.path = []; this.arrive() } else ({ go, jump, down } = steer(s, this.x, tx, ty))
       }
       this.tapped = false
+      if (this.path.length && s.claw?.mode === 'hang') s.claw = null
+      Object.assign(s, { fly: this.fly, jet: this.jet })
       const { x, news } = s.step(dt, this.x, go, jump, down, this.run)
       this.x = x
       this.z = 0
+      Object.assign(this, { fly: s.fly, jet: s.jet })
+      if (s.won) this.gone.delete('bout2'); else this.gone.add('bout2')
       news.forEach(this.onSide)
       this.pace += (Math.min(1, Math.abs(s.vx) / 4) * (s.ground ? 1 : 0.25) - this.pace) * Math.min(1, dt * 12)
       const was = Math.floor(this.stride / Math.PI)
@@ -689,7 +695,25 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
     if (was < hit && c.t >= hit) this.onCast('hit')
     if (c.t >= end) this.cast = null
   }
+  /** in the world that only goes sideways: up and down as well */
+  over: () => readonly [number, number] | null = () => null
+  slant(): { dx: number; dy: number; far: number } {
+    const s = this.side
+    const pull = this.aiming?.pull
+    let [dx, dy] = Array.isArray(pull) ? pull : [0, 0]
+    const to = pull === 'face' || Array.isArray(pull) ? null : this.over()
+    if (to) [dx, dy] = [to[0] - this.x, to[1] - s.y - 1]
+    const n = Math.hypot(dx, dy)
+    if (n < 0.05) [dx, dy] = s.guess(this.x); else { dx /= n; dy /= n }
+    return { dx, dy, far: s.probe(this.x, dx, dy) }
+  }
+  /** off to the ring, whatever has happened there before */
+  bout() {
+    this.x = this.side.bout()
+    Object.assign(this, { path: [], goal: null, fly: false, jet: 0, aiming: null })
+  }
   reachFor(): boolean {
+    if (this.area.side) { const { dx, dy } = this.slant(); this.path = []; this.goal = null; return this.side.toss(this.x, dx, dy) }
     const { yaw, far } = this.sight()
     if (!far) return false
     this.path = []

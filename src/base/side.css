@@ -64,3 +64,5 @@
 @media (max-width: 600px) { .side-list { left: 50%; top: calc(182px + env(safe-area-inset-top)); bottom: auto; display: grid; grid-template-columns: repeat(2, auto); width: max-content; max-width: calc(100vw - 24px); } .side-list li { grid-template-columns: auto auto; align-items: center; justify-items: start; } .side-list small { font-size: 13px; } }
 @media (max-width: 600px) { .base:has(.side-list) .side-combo { top: calc(330px + env(safe-area-inset-top)); } .base:has(.side-list) .side-said { top: calc(408px + env(safe-area-inset-top)); } .base:has(.side-list) .effects { top: calc(284px + env(safe-area-inset-top)) !important; } }
 @media (prefers-reduced-motion: reduce) { .side-said, .side-cut, .side-cut b { animation: none; } }
+/* under the hearts and the two bars, not across them */
+.base:has(.side-top) .base-toast { top: calc(160px + env(safe-area-inset-top)); padding-block: 8px }

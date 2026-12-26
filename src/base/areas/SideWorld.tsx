@@ -215,11 +215,23 @@ export default function SideWorld({ game, who, kit }: { game: Game; who: { id: H
       <Spin f={(g, t) => { const k = game.side.car / CAR.hits; const j = game.side.hit < 0.15 && Math.abs(game.x - CAR.x) < 2.7 && k > 0 ? Math.sin(t * 90) * 0.04 : 0; g.position.set(CAR.x + j, 0, -1.25); g.rotation.z = (1 - k) * 0.09; g.scale.set(1 + (1 - k) * 0.08, 0.35 + k * 0.65, 1) }}><Solid rough={0.3} metal={0.2} build={carBody} /></Spin>
       {/* the shutter that opens for a winner */}
       <Spin f={(g) => { const q = game.side.rival; g.position.set(GATE + 0.25, game.side.won ? Math.min(6, q.t * 3) : 0, 0) }}><Solid rough={0.5} build={() => Array.from({ length: 9 }, (_, i) => put(block(0.42, 0.42, DEEP - 0.3, 0.04), i % 2 ? '#e8b83a' : '#2a2c38', [0, 0.24 + i * 0.46, MID]))} /></Spin>
+      <Pad x={-44.7} />
+      <Spin f={(g) => { g.visible = game.side.won }}><Pad x={34} /></Spin>
       <Rival game={game} />
       <FightFx game={game} who={who} kit={kit} />
       {SCROLLERS.map((f) => <One key={f.id} who={f} game={game} move={ACTS[f.id][1]}><Solid rough={0.6} build={ACTS[f.id][0]} /></One>)}
       <Chatter game={game} cast={SCROLLERS} />
     </>
+  )
+}
+/** in here, out in the ring: two fists over a ring of light */
+function Pad({ x }: { x: number }) {
+  return (
+    <group position={[x, 0, -0.7]}>
+      <Solid rough={0.4} build={() => [put(new THREE.CylinderGeometry(0.95, 1.1, 0.14, 8), '#39424f', [0, 0.07, 0]), ...[-1, 1].map((s) => put(block(0.16, 2.3, 0.2, 0.05), '#c8402c', [s * 1.05, 1.15, -0.2])), put(block(2.5, 0.3, 0.26, 0.06), '#c8402c', [0, 2.35, -0.2]), ...[-1, 1].flatMap((s) => [put(block(0.34, 0.3, 0.3, 0.08), '#ffd23a', [s * 0.3, 2.78, -0.15]), put(block(0.2, 0.2, 0.22, 0.04), '#e8a020', [s * 0.62, 2.74, -0.15])])]} />
+      <Lit color={[3, 1.3, 0.4]} build={() => [put(new THREE.TorusGeometry(0.78, 0.045, 6, 28), '#fff', [0, 0.16, 0], 1, [PI / 2, 0, 0])]} />
+      {[0, 1, 2].map((i) => <Spin key={i} f={(g, t) => { const u = (t * 0.45 + i / 3) % 1; g.position.y = 0.2 + u * 1.9; g.scale.setScalar(0.95 - u * 0.35) }}><Lit color={[2.2, 0.9, 0.3]} build={() => [put(new THREE.TorusGeometry(0.75, 0.018, 5, 28), '#fff', [0, 0, 0], 1, [PI / 2, 0, 0])]} /></Spin>)}
+    </group>
   )
 }
 /** the two who hit back: the same joints as you have */

@@ -1,0 +1,11 @@
+.cheat { position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; background: rgba(4, 8, 20, 0.45); touch-action: manipulation }
+.cheat > div { position: relative; width: min(420px, calc(100% - 28px)); box-sizing: border-box; padding: 20px 22px 24px; color: #f4f7ff; background: rgba(10, 14, 28, 0.94); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16), 0 20px 70px rgba(0, 0, 0, 0.5) }
+.cheat p { margin: 0 0 16px; font-size: 16px; font-weight: 300; letter-spacing: 0.12em }
+.cheat ol { display: grid; grid-template-columns: repeat(8, 1fr); gap: 7px; margin: 0; padding: 0; list-style: none }
+.cheat li { display: grid; place-items: center; height: 46px; font: 500 22px/1 ui-monospace, Menlo, Consolas, monospace; color: #ffd83a; border-bottom: 1px solid rgba(255, 255, 255, 0.3) } .cheat li.now { border-color: #ffd83a; box-shadow: 0 1px 0 #ffd83a }
+.cheat .no ol { animation: ch-no 0.4s } .cheat .no li { color: #ff5a6a; border-color: #ff5a6a } @keyframes ch-no { 20%, 60% { transform: translateX(-8px) } 40%, 80% { transform: translateX(8px) } }
+.ch-pad { display: flex; justify-content: space-between; align-items: center; margin-top: 22px } .ch-pad > div:first-child { display: grid; grid-template: repeat(3, 48px) / repeat(3, 48px) } .ch-pad > div:last-child { display: flex; gap: 14px }
+.base .ch-pad button { display: grid; place-items: center; width: 48px; height: 48px; font-size: 21px; color: #fff; background: rgba(255, 255, 255, 0.1) } .base .ch-pad button:active { background: rgba(255, 255, 255, 0.35) }
+.base .ch-pad .ch-U { grid-area: 1 / 2 } .base .ch-pad .ch-L { grid-area: 2 / 1 } .base .ch-pad .ch-R { grid-area: 2 / 3 } .base .ch-pad .ch-D { grid-area: 3 / 2 }
+.base .ch-pad .ch-A, .base .ch-pad .ch-B { width: 62px; height: 62px; border-radius: 50%; background: #c8303c } .base .ch-pad .ch-A { transform: translateY(-14px) }
+@media (max-height: 420px) { .cheat > div { padding-block: 10px 12px } .cheat p { margin-bottom: 6px } .ch-pad { margin-top: 10px } .ch-pad > div:first-child { grid-template-rows: repeat(3, 44px) } .base .ch-pad button { height: 44px } }

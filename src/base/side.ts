@@ -18,6 +18,9 @@ export const side: AreaRules = {
   nofly: [{ x: 0, z: 0, r: 99 }],
   spots: [
     { id: 'home', x: -46.6, z: 0, r: 0.7, h: 2.6, name: l('回飞船', 'Back to the ship'), act: { go: 'ship' } },
+    // straight to the fight: one by the way in, one in the ring for whoever has just won
+    { id: 'bout', x: -44.7, z: 0, r: 0.5, h: 2.7, name: l('传送阵：直达格斗赛', 'Straight to the fight'), act: { say: [l('嗡——', 'Hmmm')] } },
+    { id: 'bout2', x: 34, z: 0, r: 0.6, h: 2.7, name: l('再打一场', 'Fight again'), act: { say: [l('嗡——', 'Hmmm')] } },
     ...spotsOf(SCROLLERS).map((s) => ({ ...s, y: floor(s.h), r: 0.9, see: see(s.x, floor(s.h)) })),
 ...([['pipe', -25.2, 2.1, '钻进绿色水管', 'Into the green pipe'], ['pipe2', -37.2, 1.5, '钻进绿色水管', 'Into the green pipe'], ['pipe3', -37.5, DEN + 1.4, '钻回地面', 'Back up the pipe'], ['pipe4', -20, DEN + 1.4, '钻回地面', 'Back up the pipe']] as const).map(([id, x, y, zh, en]) => say(id, x, y, 0.55, 1.6, l(zh, en), l('（咕咚）', '(gulp)'))),
     say('ore', 2.6, CAVE, 0.7, 2.4, l('发亮的矿石', 'A shining ore'), l('你的镐等级不够。', 'Your pickaxe is not good enough.'), l('做更好的镐，需要先挖到这块矿。', 'For a better pickaxe you need this ore.')),

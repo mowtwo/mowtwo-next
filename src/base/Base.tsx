@@ -82,6 +82,7 @@ import { BOONS, type Did, DOG, feed, levelOf, nextPlot, reclaim, ripeAt, SEED, t
 import { FarmPanel, type FarmTab } from './FarmPanel'
 import { Mouthful, Stray } from './Eating'
 import { TRICK } from './trick'
+import { POUND } from './ball'
 import { type Cash, FULL_PURSE, lasts, Storm, WORTH } from './cash'
 import { HURRY, LONG, SAID } from './climb'
 import { Money } from './Money'
@@ -437,6 +438,7 @@ function Target({ game }: { game: Game }) {
 
 const glideOf = (game: Game) => (game.up ? Math.min(1, game.alt / 1.5) : game.swim ? 0.7 : 0)
 /** shut in: there is nobody to see */
+const PILE: L = { en: 'Pile driver!', zh: '重力坠击！' }
 const inside = (game: Game) => (game.car === 'roll' && !!game.ride) || (!!game.area.drive && game.own === 'roll')
 function You({ arm, sfx, plain, guest, game, hero, mode, fox, pet, saddle, onMount, grown, capped, form, hands, rite }: { arm: ArmId | null; sfx: Sfx; /** what somebody in no other shape is wearing */ plain: number; rite: boolean; guest: GuestId | null; mode: number; fox: number; saddle: Saddle | null; onMount: (on: boolean) => void; hands: ItemId[]; game: Game; hero: HeroId; pet: PetId | null; grown: boolean; capped: boolean; form: FormId | null }) {
   const cap = useRef<THREE.Group>(null)
@@ -1741,12 +1743,12 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     return () => window.clearTimeout(id)
   }, [area, ready, warp, grove, fell])
   const onLegion = useCallback((n: 'fire' | 'down' | 'over', s?: Shell) => {
-    if (n === 'over') return setLegion(null)
+    if (n === 'over') { setLegion(null); return tell({ life: game.life, sound: 'mark', say: { en: 'That is all of them. My brother needs his sleep', zh: '打完收工，我哥得休息了' } }) }
     if (n === 'fire') { sfx.ding('swing'); if (game.area.side) game.side.shell(game.x, Math.floor(Math.random() * 99)); return }
     if (!s) return
     if (range.on) range.blow(s.x, s.z, 1.7, 30, '#ff9a4a')
     sfx.ding('slap')
-  }, [game, sfx, range])
+  }, [game, sfx, range, tell])
   const closeTrees = useCallback(() => { game.close = null; setAbout((w) => (w === 'trees' ? null : w)) }, [game])
   const cutThis = useCallback((t: Tree) => { closeTrees(); game.busy = false; fell(t) }, [closeTrees, game, fell])
   const onTree = useCallback((n: 'chop' | 'fall' | 'land' | 'lost' | 'slam', t?: Tree) => {
@@ -1760,6 +1762,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const rang = useRef(0)
   useEffect(() => setLegion(null), [area])
   const wieldGear = useCallback((id: GearId) => {
+    if (id !== 'bed') game.bed = null
     if (game.stuck) return
     if (id === 'yu' && old.current) id = 'zero'
     const { name, say } = GEAR[id]
@@ -1842,7 +1845,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     if (id === 'army') {
       const now = performance.now() / 1000
       if (game.morph || game.swim || game.area.deep || game.up || game.ride) return no({ en: 'Feet on the ground first', zh: '先站稳再打电话' })
-      if (now < rang.current) return no({ en: `He is on his way back. ${Math.ceil(rang.current - now)} s`, zh: `我哥刚走，再等 ${Math.ceil(rang.current - now)} 秒` })
+      if (now < rang.current) return no({ en: `My brother needs his rest. ${Math.ceil(rang.current - now)} s`, zh: `我哥得休息，${Math.ceil(rang.current - now)} 秒后再叫他` })
       // a tap is not aiming
       const to = game.aiming && game.aiming.t > 0.22 ? game.sight() : null
       // not pointed at anything: at whoever is nearest, else a little way ahead
@@ -1881,7 +1884,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       return tell({ life: game.life, say: { en: 'Air. Just air', zh: '冷气推进，走——' } })
     }
     if (isVehicle(id)) {
-      if (game.car === id) { if (id !== 'roll') return lockUp(); game.ride = 0; game.car = null; return sfx.ding('back') }
+      if (game.car === id) { if (id !== 'roll') return lockUp(); game.unroll(); return sfx.ding('back') }
+      if (id === 'roll' && game.rollFree > performance.now() / 1000) { const s = Math.ceil(game.rollFree - performance.now() / 1000); return no({ en: `The ball is being mended. ${s} s`, zh: `球还在修，再等 ${s} 秒` }) }
       if (game.area.roof) return no({ en: 'Not indoors!', zh: '屋里不能开车！' })
       if (game.area.deep || game.swim) return no({ en: 'It does not float', zh: '它不会游泳' })
       if (game.up || (game.ride && !game.car)) return no({ en: 'Get down first', zh: '先下来再说' })
@@ -1896,6 +1900,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     game.act = null
     if (id === 'bed') {
       if (game.bed) { game.bed = null; return }
+      const up = game.awake - performance.now() / 1000
+      if (up > 0) return no({ en: `Wide awake. ${Math.ceil(up)} s`, zh: `刚醒，还不困，再等 ${Math.ceil(up)} 秒` })
       if (game.area.deep || game.swim || game.up) return no({ en: 'The bed floats away', zh: '床漂走了' })
       game.path = []
       game.bed = { x: game.x, z: game.z, yaw: game.yaw, t: 0 }
@@ -2292,12 +2298,34 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   }, [game, sfx])
   // fighters by trade, and anybody who has changed into something
   useEffect(() => { game.nimble = !!form || (guest ? NIMBLE_GUESTS.includes(guest.id) : NIMBLE.includes(hero)) }, [game, form, guest, hero])
+  // what becomes of the ball: it lands on people, it runs out, or they break it
+  useEffect(() => {
+    range.shell = () => { const b = game.ball; if (!b || !game.ride) return false; if (b.crack()) game.unroll('burst'); else sfx.ding('clang'); return true }
+    game.onBall = (n) => {
+      if (n === 'over') return tell({ life: game.life, sound: 'back', say: { en: 'Dizzy. That is enough rolling', zh: '滚晕了，先出来歇会儿' } })
+      if (n === 'burst') return tell({ life: game.life, sound: 'clang', big: true, say: { en: 'They broke the ball!', zh: '球被打破了！' } })
+      const { x, z } = game
+      sfx.ding('boom')
+      game.props = [...game.props.filter((q) => q.kind !== 'ring'), { kind: 'ring', x, z, y: game.alt, yaw: 0, t: 0 }]
+      if (!range.on) return
+      range.blow(x, z, POUND.wide, POUND.hurt, '#ffb04a')
+      // and what it leaves behind
+      for (let i = 0; i < 6; i++) window.setTimeout(() => { if (range.on) range.blow(x + Math.sin(i * 1.05) * 2.6, z + Math.cos(i * 1.05) * 2.6, 1.6, 45, '#5ab4ff') }, 380 + i * 60)
+    }
+    return () => { range.shell = null; game.onBall = () => {} }
+  }, [game, range, sfx, tell])
   /** the last move on the list: the one everybody waits for */
   const big = MOVES_OF[kitFor(hero, form, form ? null : guest?.id, mode)].ult
   const unleash = useCallback(() => {
     if (game.cast || game.busy || game.stuck) return
     const no = (say: L) => tell({ life: game.life, sound: 'miss', say })
+    // any skill is the end of a nap
+    game.bed = null
     // at the wheel it is the car's turn
+    if (game.car === 'roll' && game.ride && game.ball) {
+      if (game.ball.slam(game.hop)) return tell({ life: game.life, sound: 'launch', big: true, say: PILE })
+      return game.ball.pound ? undefined : no({ en: `Not again yet. ${Math.ceil(game.ball.tired)} s`, zh: `再等 ${Math.ceil(game.ball.tired)} 秒` })
+    }
     if (game.car && game.ride && game.car !== 'roll') {
       if (game.car === 'volt') return wieldGear('wingkit')
       const k = TRICK[game.car]
@@ -2403,13 +2431,13 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   // walk out of the hall and it is empty hands again
   useEffect(() => { if (area !== 'arena' || fight) { range.drop(); setToy(null) } }, [area, fight, range])
   /** at the wheel the big button belongs to the car */
-  const show = wheel && drives ? (drives === 'volt' ? { zh: '喷气空翻', en: 'Over it goes' } : TRICK[drives]?.name ?? null) : null
+  const show = wheel && drives ? (drives === 'roll' ? PILE : drives === 'volt' ? { zh: '喷气空翻', en: 'Over it goes' } : TRICK[drives]?.name ?? null) : null
   const tools = useMemo<Tool[]>(() => [
     ...(toy ? [
       { id: 'fire', key: 'J', name: { en: `${TOYS[toy].name.en} (hold; or the mouse)`, zh: `${TOYS[toy].name.zh}（按住连发，或按住鼠标左键）` }, d: 'M12 3v5M12 16v5M3 12h5M16 12h5M12 11.500v1', color: TOYS[toy].color, on: false, use: () => {}, hold: (on: boolean) => { range.hold = on; if (on) range.until = range.t + 0.05 } },
       { id: 'lay', key: '4', name: { en: 'Put it back', zh: '放回去' }, d: 'M12 4v10M8 10l4 4 4-4M5 19h14', color: '#9fb4cc', on: false, use: () => { range.drop(); setToy(null); sfx.ding('back') } },
     ] : []),
-    ...(area === 'road' ? [] : (guest?.gear ?? []).filter((id) => !PASSIVE.includes(id)).map((id, i) => ({ id, key: String(i + 1), name: GEAR[id].name, d: GEAR[id].d, color: GEAR[id].color, on: id === 'rifle' && !!arm, use: () => wieldGear(id), ...(id === 'sins' ? { wait: () => sins.free - performance.now() / 1000 } : id === 'army' ? { wait: () => rang.current - performance.now() / 1000 } : {}), ...(id === 'hook' ? { aim: aimer('no') } : id === 'print' ? { aim: aimer('no', 7) } : id === 'army' ? { aim: aimer('yes', FAR) } : {}) })).filter((x) => area !== 'side' || ['hook', 'jets', 'can', 'army', 'bed', 'sins'].includes(x.id))),
+    ...(area === 'road' ? [] : (guest?.gear ?? []).filter((id) => !PASSIVE.includes(id)).map((id, i) => ({ id, key: String(i + 1), name: GEAR[id].name, d: GEAR[id].d, color: GEAR[id].color, on: id === 'rifle' && !!arm, use: () => wieldGear(id), ...(id === 'sins' ? { wait: () => sins.free - performance.now() / 1000 } : id === 'roll' ? { wait: () => game.rollFree - performance.now() / 1000 } : id === 'bed' ? { wait: () => game.awake - performance.now() / 1000 } : id === 'army' ? { wait: () => rang.current - performance.now() / 1000 } : {}), ...(id === 'hook' ? { aim: aimer('no') } : id === 'print' ? { aim: aimer('no', 7) } : id === 'army' ? { aim: aimer('yes', FAR) } : {}) })).filter((x) => area !== 'side' || ['hook', 'jets', 'can', 'army', 'bed', 'sins'].includes(x.id))),
     ...(arm && !toy && !wheel && !['side', 'road', 'farm'].includes(area) ? [
       { id: 'fire', key: 'J', name: { en: 'Fire (hold)', zh: '开火（按住连发）' }, d: 'M12 3v5M12 16v5M3 12h5M16 12h5M12 11.500v1', color: '#ff7a5a', on: false, use: () => {}, hold: (on: boolean) => { if (game.gun) { game.gun.hold = on; if (on) game.gun.until = performance.now() + 40 } } },
       { id: 'arm', key: '4', name: { en: `Another gun (${RACK[arm].name.en})`, zh: `换一把（现在：${RACK[arm].name.zh}）` }, d: 'M4 9h13l-3-3M20 15H7l3 3', color: RACK[arm].color, on: false, use: nextArm },
@@ -3006,6 +3034,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       game.stick = { x, y }
     }
     const down = (e: KeyboardEvent) => {
+      if (e.code === 'KeyJ' && game.bed && !game.busy) game.bed = null
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && game.area.side && (e.code === 'KeyK' || e.key.toLowerCase() === 'k')) {
         // the browser has plans for this one as well
         e.preventDefault()
@@ -3474,7 +3503,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
 
       {ready && !map && !talk && !about && !warp && !playing && !changing && <Status guest={guest} hero={hero} form={form} next={nextOf(hero, forms)} modes={modes} touch={touch} onChange={turnInto} onShape={() => shift()} held={form === 'sin'} left={form === 'sin' ? <SinLeft sins={sins} /> : null} />}
       {ready && area === 'arena' && !fight && !map && !about && <RangeHud range={range} best={life.waves} />}
-      {ready && !map && !talk && !about && !warp && !playing && !changing && !climbing && <Pocket onJump={['side', 'road', 'deep'].includes(area) || aloft || mounted ? null : jump} cash={cash} tools={tools} onMoves={() => setAbout('moves')} life={form === 'sin' ? { ...life, hands: life.hands.filter((i) => i === 'copter') } : life} touch={touch} flies={flies} up={aloft} mount={saddle && form !== 'sin' ? mounted : null} onPals={() => setAbout('pals')} onRide={() => mount()} onUse={wield} onFly={toggleFly} onOpen={() => setAbout('bag')} />}
+      {ready && !map && !talk && !about && !warp && !playing && !changing && !climbing && <Pocket onJump={['side', 'road', 'deep'].includes(area) || aloft || (mounted && drives !== 'roll') ? null : jump} cash={cash} tools={tools} onMoves={() => setAbout('moves')} life={form === 'sin' ? { ...life, hands: life.hands.filter((i) => i === 'copter') } : life} touch={touch} flies={flies} up={aloft} mount={saddle && form !== 'sin' ? mounted : null} onPals={() => setAbout('pals')} onRide={() => mount()} onUse={wield} onFly={toggleFly} onOpen={() => setAbout('bag')} />}
       {about === 'code' && <Suspense fallback={null}><Cheat ding={ding} onClose={() => setAbout(null)} onRight={() => {
         const on = (game.side.cheat = !game.side.cheat)
         setAbout(null)

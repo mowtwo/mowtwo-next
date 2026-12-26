@@ -223,8 +223,11 @@ export class Range {
     for (const p of this.sparks) p.t += dt
     this.sparks = this.sparks.filter((p) => p.t < 0.14)
   }
+  /** something round you that takes it first: true if it did */
+  shell: (() => boolean) | null = null
   private ouch() {
     if (this.safe > 0 || !this.on) return
+    if (this.shell?.()) { this.safe = 0.7; return }
     this.hearts--; this.safe = 1.1; this.says.push('ouch')
     if (this.hearts <= 0) { this.stop(); this.hearts = 0; this.says.push('over') }
   }

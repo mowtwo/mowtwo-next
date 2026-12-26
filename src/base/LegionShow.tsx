@@ -5,9 +5,18 @@ import type { Frame } from './acts'
 import type { Game } from './game'
 import { Hero } from './Hero'
 import { AIR, COME, LAST, type Legion, type Shell, WIDE } from './legion'
-import { block, bone, prism, put } from './shape'
+import { ball, block, bone, prism, put, torus } from './shape'
 import { Solid } from './areas/shared'
 
+/** a tube on two legs and a plate, a sight, a wheel to turn, and the box it came in with what is left */
+const mortar = () => [
+  put(prism(0.115, 0.13, 0.86, 12), '#55623f', [0, 0.52, 0.1], 1, [0.42, 0, 0]), put(prism(0.15, 0.15, 0.07, 12), '#d8a83a', [0, 0.86, 0.253], 1, [0.42, 0, 0]), put(prism(0.142, 0.142, 0.05, 12), '#2c3024', [0, 0.7, 0.182], 1, [0.42, 0, 0]), put(prism(0.145, 0.145, 0.05, 12), '#2c3024', [0, 0.36, 0.03], 1, [0.42, 0, 0]), put(prism(0.09, 0.09, 0.02, 12), '#14160f', [0, 0.955, 0.294], 1, [0.42, 0, 0]),
+  put(ball, '#2c3024', [0, 0.13, -0.075], 0.1), put(prism(0.25, 0.31, 0.06, 8), '#3a4230', [0, 0.05, -0.11]), ...[0, 1, 2, 3].map((i) => put(block(0.05, 0.05, 0.24, 0.01), '#2c3024', [sin(i * PI / 2 + PI / 4) * 0.18, 0.085, -0.11 + cos(i * PI / 2 + PI / 4) * 0.18], 1, [0, i * PI / 2 + PI / 4, 0])),
+  ...[-1, 1].flatMap((s) => [bone('#3a4230', [s * 0.05, 0.68, 0.21], [s * 0.27, 0.03, 0.52], 0.03, 0.022), put(prism(0.05, 0.065, 0.03, 8), '#2c3024', [s * 0.27, 0.02, 0.52])]), bone('#8a8f98', [-0.17, 0.32, 0.385], [0.17, 0.32, 0.385], 0.014, 0.014), bone('#8a8f98', [0.12, 0.66, 0.17], [0.24, 0.66, 0.17], 0.012, 0.012), put(torus(0.055, 0.014), '#c83a28', [0.245, 0.66, 0.17], 1, [0, PI / 2, 0]),
+  put(block(0.06, 0.12, 0.06, 0.012), '#1a1c22', [-0.17, 0.72, 0.17]), put(prism(0.022, 0.022, 0.05, 8), '#7ad0ff', [-0.17, 0.75, 0.21], 1, [PI / 2, 0, 0]),
+  put(block(0.36, 0.2, 0.26, 0.018), '#7a6a3e', [0.6, 0.1, -0.12]), ...[-0.13, 0.13].map((x) => put(block(0.03, 0.21, 0.27, 0.006), '#4a4024', [0.6 + x, 0.102, -0.12])), put(block(0.36, 0.03, 0.26, 0.01), '#8a794a', [0.6, 0.27, -0.27], 1, [-1.15, 0, 0]),
+  ...[-0.09, 0, 0.09].flatMap((x) => [put(prism(0.012, 0.036, 0.1, 8), '#d8a83a', [0.6 + x, 0.26, -0.12]), put(prism(0.036, 0.036, 0.06, 8), '#55623f', [0.6 + x, 0.19, -0.12])]),
+]
 /** The big brother, four mortars and the people who feed them, and what comes down. */
 const { sin, cos, min, max, PI } = Math
 const TOP = 6.5
@@ -80,25 +89,26 @@ export function LegionShow({ game, legion, side, onNews }: { game: Game; legion:
         {[0, 1, 2, 3].map((i) => <mesh key={i} rotation={[-PI / 2, 0, (i * PI) / 2]} renderOrder={3}><ringGeometry args={[WIDE * 0.5, WIDE * 0.55, 20, 1, 0.3, 0.9]} /><meshBasicMaterial color={[3.4, 0.7, 0.35]} toneMapped={false} transparent opacity={0.6} depthWrite={false} side={THREE.DoubleSide} /></mesh>)}
       </group>
       {legion.posts.map(([x, z], n) => (
-        <Hero key={n} id={n ? 'war-trooper-0' : 'elder'} pose={(g) => {
+        <Hero key={n} id={n ? 'crew' : 'elder'} mode={n ? n - 1 : 0} pose={(g) => {
           const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
           const [t, u] = [legion.t, here(legion, n)]
           // they come out of the sky on their feet, and go the same way
           g.position.set(ox + x, oy + ground(game) + (1 - u) ** 2 * 5, oz + z)
           g.rotation.y = legion.yaw
-          g.scale.setScalar(max(0.01, min(1, u * 3)) * (n ? 0.94 : 1.12))
+          g.scale.setScalar(max(0.01, min(1, u * 3)) * (n ? 0.96 : 1.16))
           const busy = t > COME && t < COME + LAST
           const mine = legion.shells.filter((s) => s.from === n).at(-1)
           const drop = mine ? max(0, 1 - mine.t / 0.3) : 0
-          const frame: Frame = u < 1 ? { arms: [[-2.6, 0.5], [-2.6, 0.5]], legs: [[-0.5, 0.1], [0.4, 0.1]] }
+          const tired = t > COME + LAST + 0.15
+          const frame: Frame = tired ? (n ? { arms: [[-2.7, 0.35 + sin(t * 11 + n) * 0.3], [0, 0.1]], legs: [[0.05, 0.1], [-0.05, 0.1]], head: [-0.1, 0] } : { lean: -0.04, arms: [[-2.35, 0.95], [0, 0.05]], legs: [[0, 0.07], [0, 0.07]], head: [0, 0] }) : u < 1 ? { arms: [[-2.6, 0.5], [-2.6, 0.5]], legs: [[-0.5, 0.1], [0.4, 0.1]] }
             : n ? { y: -0.12, lean: 0.3, arms: [[-1.9 + drop * 1.2, -0.25], [-1.9 + drop * 1.2, -0.25]], legs: [[-0.9, 0.12], [0.7, 0.12]], head: [0.15 - drop * 0.4, 0] }
-              : { lean: -0.06, arms: (busy ? [[-1.62 + sin(t * 9) * 0.08, 0.05], [-0.35, 0.75]] : [[-2.2, 0.75], [0, 0.08]]), legs: [[0.06, 0.16], [-0.06, 0.16]], head: [-0.08, sin(t * 2) * 0.2] }
+              : { lean: -0.06, arms: (busy ? [[-1.55 + sin(t * 9) * 0.05, 0.02], [0.1, 0.12]] : [[-2.2, 0.75], [0, 0.08]]), legs: [[0.06, 0.16], [-0.06, 0.16]], head: [-0.08, sin(t * 2) * 0.2] }
           return { pace: 0, show: u > 0.02 && !game.away, frame }
         }} />
       ))}
       {legion.posts.slice(1).map((_, n) => (
         <group key={n} ref={(e) => void (guns.current[n] = e)} visible={false}>
-          <Solid build={() => [put(prism(0.13, 0.15, 0.95, 10), '#4a5438', [0, 0.52, 0.1], 1, [0.42, 0, 0]), put(prism(0.16, 0.16, 0.08, 10), '#2c3024', [0, 0.95, 0.29], 1, [0.42, 0, 0]), put(block(0.5, 0.07, 0.42, 0.02), '#2c3024', [0, 0.04, -0.12]), bone('#3a4230', [0.03, 0.72, 0.2], [0.24, 0, 0.5], 0.03, 0.025), bone('#3a4230', [-0.03, 0.72, 0.2], [-0.24, 0, 0.5], 0.03, 0.025), put(block(0.3, 0.2, 0.2, 0.02), '#6a5a34', [0.55, 0.1, -0.15])]} />
+          <Solid build={mortar} />
         </group>
       ))}
     </>

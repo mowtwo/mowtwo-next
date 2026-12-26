@@ -68,7 +68,6 @@ export class Own {
     }
     // something heavy at speed: a ball, a car, or you on the end of a rope
     this.bump -= dt
-    if (me.car === 'roll') range.safe = Math.max(range.safe, 0.2)
     if (me.hook) { range.safe = Math.max(range.safe, 0.4); range.touch(me.x, me.z, 1.1, 40, this.hits(me.hook), '#d8dce4') }
     else if (me.car && me.pace > 0.25 && this.bump <= 0 && range.touch(me.x, me.z, me.car === 'roll' ? 1.05 : 1.4, me.car === 'roll' ? 38 : 45, new Set(), '#ffb04a')) this.bump = 0.3
   }

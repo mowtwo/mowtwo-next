@@ -45,8 +45,8 @@ export function Wrecker({ game, feed }: { /** none: a model of one, standing */ 
     if (game) {
       const far = game.area.drive ? game.race.speed * dt : Math.min(0.6, Math.hypot(game.x - q.x, game.z - q.z))
       q.x = game.x; q.z = game.z
-      q.still = Math.abs(far) > 0.002 ? 0 : q.still + dt
-      const open = q.still > 0.3 && !game.area.drive
+      q.still = Math.abs(far) > 0.002 || game.hop.y > 0 ? 0 : q.still + dt
+      const open = q.still > 0.3 && !game.area.drive && game.hop.y <= 0
       q.open = Math.min(1, Math.max(0, q.open + (open ? 2.6 : -5) * dt))
       q.turn += far / R
       // the right way up before anybody opens the lid

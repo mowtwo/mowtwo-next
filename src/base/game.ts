@@ -1,6 +1,7 @@
 import { AGAIN, busyWith, poseOf, SHELL, STILL, TRICK } from './trick.ts'
 import type { SeedId } from './farm.ts'
 import { aloft, type Flight, IN, SEAT, watch } from './flight.ts'
+import { Ball } from './ball.ts'
 import { Cash, type Storm } from './cash.ts'
 import { type Climb, eyeOn, LONG, stepOf, whereOn } from './climb.ts'
 import type { Move } from './kits.ts'
@@ -131,6 +132,8 @@ export type Prop = { /** which thing did it, and how high */ id?: ItemId; y?: nu
 
 /** in a car you need more room */
 const WIDER = 0.58
+/** once you are up, you are up for this long */
+export const WAKE = 12
 export class Game {
   /** what you were asked to do with your body, and for how long now */
   act: { id: ActId; t: number } | null = null
@@ -150,7 +153,12 @@ export class Game {
   /** seconds of flame left */
   jet = 0
   hook: { x: number; z: number; fx: number; fz: number; t: number } | null = null
-  bed: { x: number; z: number; yaw: number; t: number } | null = null
+  private lying: { x: number; z: number; yaw: number; t: number } | null = null
+  /** not tired again until then, in seconds */
+  awake = 0
+  get bed() { return this.lying }
+  /** however it ends, walking off, a blow, a skill or a door, it is a while before the next one */
+  set bed(b: { x: number; z: number; yaw: number; t: number } | null) { if (!b && this.lying) this.awake = performance.now() / 1000 + WAKE; this.lying = b }
   /** the last square of chalk you stood on */
   private hopped = -1
   onHop: (n: number) => void = () => {}
@@ -274,8 +282,16 @@ export class Game {
   storm: Storm | null = null
   /** the fruit that turns up for one person only */
   stray: { x: number; z: number; t: number } | null = null
+  ball: Ball | null = null
+  /** when there is another one, in seconds */
+  rollFree = 0
+  onBall: (n: 'land' | 'over' | 'burst') => void = () => {}
+  /** out of it, for whatever reason */
+  unroll(why?: 'over' | 'burst') { this.ride = 0; this.car = null; if (this.ball) { this.rollFree = performance.now() / 1000 + this.ball.price; this.ball = null } if (why) this.onBall(why) }
   /** anybody can; those who fight for a living can do it again in the air. 1: off the ground, 2: again */
   jumpUp(): 0 | 1 | 2 {
+    // a ball bounces, once
+    if (this.car === 'roll' && this.ride && !this.busy && !this.up && !this.area.side && !this.area.drive) { if (this.hop.y > 0) return 0; Object.assign(this.hop, { v: 6.4, y: 0.01, twice: true, spin: 1 }); return 1 }
     if (this.busy || this.ride || this.up || this.swim || this.hook || this.cast || this.bed || this.act || this.jet > 0 || this.alt > 0.05 || this.fly || this.shroom || this.trek.riding || this.area.side || this.area.drive || this.area.deep) return 0
     const h = this.hop
     if (h.y > 0) {
@@ -331,13 +347,20 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
       for (let i = 0; i < 3; i++) { const [nx, nz] = [this.x + (Math.sin(this.yaw) * go) / 3, this.z + (Math.cos(this.yaw) * go) / 3]; if (this.free(nx, nz)) [this.x, this.z] = [nx, nz]; else this.surge = 0 }
     }
     this.showing(dt)
+    // the ball: only while you are in it, and not for ever
+    if (this.car === 'roll' && this.ride) {
+      this.ball ??= new Ball()
+      const n = this.ball.step(dt, this.hop)
+      if (n === 'land') this.onBall('land')
+      if (n === 'over') this.unroll('over')
+    } else if (this.ball) { this.rollFree = performance.now() / 1000 + this.ball.price; this.ball = null }
     if (this.car !== 'volt' && (this.winged || this.flip !== null)) { this.winged = false; if (!this.trick) this.surge = 0; this.flip = this.tuned = null }
     const h = this.hop
     h.spin = Math.min(1, h.spin + dt / 0.46)
     if (h.y > 0) {
       h.v -= 17 * dt
       h.y = Math.max(0, h.y + h.v * dt)
-      if (this.up || this.ride) h.y = 0
+      if (this.up || (this.ride && this.car !== 'roll')) h.y = 0
     }
     this.side.fed = { quick: this.rush > 0 ? 1.3 : 1, high: this.spring > 0 ? 1.22 : 1 }
     if ((this.area.side || this.area.drive) && this.rush > 0) { this.rush = Math.max(0, this.rush - dt); if (!this.rush) this.boost = 1.9 }

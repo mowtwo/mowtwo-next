@@ -3,7 +3,8 @@ import { FAIRY } from './fairy3d'
 import { FORMS } from './forms'
 import type { FormId } from './game'
 import type { Look } from './Hero'
-import { MASK_ALL } from './people3d'
+import { OWN } from './own3d'
+import { GOLD } from './people3d'
 import { block, bone, eye, type G, hull, pair, plate, prism, put, repaint, solid, type V3 } from './shape'
 
 /** What the other shapes of a change look like: mostly the same armour, repainted and added to. */
@@ -67,7 +68,10 @@ const MADE: Partial<Record<FormId, (() => Look)[]>> = {
   armor: ARMOUR.slice(1),
   fairy: FAIRY.slice(1),
   asura: ASURA.slice(1),
-  mask: [MASK_ALL],
+  mask: OWN.mask,
+  drake: OWN.drake,
+  tails: OWN.tails,
+  gears: OWN.gears,
   flame: [dragon],
   light: [wolf],
   beetle: [
@@ -91,11 +95,12 @@ const MADE: Partial<Record<FormId, (() => Look)[]>> = {
     () => plus(painted(FORMS.giant.look(), { '#c8322e': '#6a62d8', '#3a4aa8': '#4a52b8' }), { head: [blade('#8b96aa', [[-0.014, 0.42, 0.04], [0.014, 0.42, 0.04], [0, 0.52, 0], [0, 0.4, -0.12], [0, 0.6, -0.34]])] }),
   ],
   gold: [
+    GOLD,
     // it simply does not stop at the shoulders
-    () => plus(FORMS.gold.look(), {
+    () => plus(GOLD(), {
       head: ([[0, 0.42, -0.2, 0, -0.72, -0.62, 0.17], [0.16, 0.42, -0.18, 0.28, -0.56, -0.6, 0.13], [-0.16, 0.42, -0.18, -0.28, -0.56, -0.6, 0.13], [0.24, 0.36, -0.12, 0.46, -0.3, -0.42, 0.1], [-0.24, 0.36, -0.12, -0.46, -0.3, -0.42, 0.1], [0.08, 0.3, -0.24, 0.12, -0.62, -0.74, 0.12], [-0.08, 0.3, -0.24, -0.12, -0.62, -0.74, 0.12]] as number[][]).map(([a, b, c, d, e, f, w], i) => blade(i % 2 ? '#ffe37a' : '#ffd23a', [[a - w, b, c], [a + w, b, c], [a, b + 0.1, c], [(a + d) / 2, (b + e) / 2, (c + f) / 2 - 0.1], [(a + d) / 2 + w * 0.8, (b + e) / 2, (c + f) / 2], [(a + d) / 2 - w * 0.8, (b + e) / 2, (c + f) / 2], [d, e, f]])),
     }),
-    () => ({ ...painted(FORMS.gold.look(), { '#ffd23a': '#2fb4f4', '#ffe37a': '#7fe0ff' }), glowColor: [0.6, 2.1, 3] }),
+    () => ({ ...painted(GOLD(), { '#ffd23a': '#2fb4f4', '#ffe37a': '#7fe0ff' }), glowColor: [0.6, 2.1, 3] }),
   ],
 }
 export const lookOf = (id: FormId, mode: number): Look => (mode && MADE[id]?.[mode - 1] ? MADE[id]![mode - 1]() : FORMS[id].look())

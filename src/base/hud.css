@@ -21,6 +21,11 @@
 .base .base-me { position: absolute; left: calc(16px + env(safe-area-inset-left)); bottom: calc(14px + env(safe-area-inset-bottom)); display: flex; align-items: flex-end; gap: 12px; padding: 0; text-align: left; text-shadow: 0 1px 5px rgba(0, 0, 0, 0.75) }
 .base-me .face { position: relative; display: block; flex: none; width: 92px; height: 92px; box-shadow: 0 0 0 1.5px var(--c), 0 0 0 4px rgba(8, 16, 34, 0.5), 0 0 20px color-mix(in srgb, var(--c), transparent 60%) }
 .base-me .face.small { width: 46px; height: 46px; margin-left: -4px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.75), 0 0 0 3px rgba(8, 16, 34, 0.5) }
+.base .base-me button { position: relative; padding: 0; text-align: left; color: inherit }
+.base-me [data-name]::after { content: attr(data-name); position: absolute; left: 0; bottom: calc(100% + 9px); padding: 3px 8px; font-size: 13px; white-space: nowrap; background: rgba(8, 16, 34, 0.86); opacity: 0; pointer-events: none; transition: opacity 0.15s } .base-me [data-name]:focus-visible::after { opacity: 1 } @media (hover: hover) { .base-me [data-name]:hover::after { opacity: 1 } }
+.base-me .face-of { display: block; flex: none } .base .base-me .shape-of { display: flex; align-items: center; gap: 7px; min-height: 34px; margin-top: 3px; font-size: 14px }
+.shape-of em { font-style: normal; color: color-mix(in srgb, var(--c), white 35%); white-space: nowrap } .shape-of u { display: flex; gap: 4px; text-decoration: none } .shape-of u i { width: 6px; height: 6px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6) } .shape-of u i.on { background: var(--c); box-shadow: 0 0 7px var(--c) }
+.base-me .shape-of kbd { display: grid; place-items: center; min-width: 19px; height: 19px; font: 500 12px/1 inherit; font-family: inherit; color: #fff; background: rgba(8, 16, 34, 0.75) }
 .base-me .face kbd { position: absolute; top: 0; left: 0; display: grid; place-items: center; min-width: 19px; height: 19px; font: 500 12px/1 inherit; font-family: inherit; color: #fff; background: rgba(8, 16, 34, 0.75) }
 .base-me span b { display: block; font-size: 16px; font-weight: 400; letter-spacing: 0.06em } .base-me span small { display: block; margin-top: 3px; font-size: 13px; color: color-mix(in srgb, var(--c), white 35%) }
 /* at work on you: a name, a clock, and the rest when you ask */

@@ -1,7 +1,7 @@
 import { withTables } from '../play/where.ts'
 import { fairyRules } from '../fairy.ts'
 import { toys } from '../toys.ts'
-import { type Act, type AreaId, type AreaRules, type CardId, CREW, type HeroId, type PetId, type Spot } from '../game.ts'
+import { type Act, type AreaId, type AreaRules, type CardId, CREW, type FormId, type HeroId, type PetId, type Spot } from '../game.ts'
 import { spotsOf } from '../cast.ts'
 import { FOLK, GOLD, GOLD_BLOCKS, VILLAS } from '../gold.ts'
 import { LEAGUE, LEAGUE_BLOCKS } from '../league.ts'
@@ -24,7 +24,7 @@ import { foot, peak } from '../peak.ts'
 import { stadium } from '../stadium.ts'
 import { front } from '../war/yard.ts'
 import { MOOR_BLOCKS } from '../stones.ts'
-import { PEOPLE } from '../people.ts'
+import { FORM_NAMES, isForm, PEOPLE } from '../people.ts'
 import type { L } from '../../i18n/types.ts'
 import { GIANTS, giantSees, MASKS, maskSees } from '../gallery.ts'
 import { ODD, oddSees, outSees, VIEWS_OUT } from '../lookout.ts'
@@ -42,14 +42,14 @@ export const PODS = [-4.6, -1.9, 0.8, 3.5]
 /** where everybody stands in the changing room */
 /** the sandbank to the east of the island */
 export const SHOAL = { x: 18.8, z: 2, r: 4.9 }
-export const STANDS: { hero: HeroId; x: number; z: number; turn: number }[] = [
-  ...(['goggles', 'catcher', 'duel', 'sage', 'biker', 'scout', 'ninja', 'pirate', 'fighter', 'jumper', 'sword', 'pioneer'] as const).map((hero, i) => ({ hero, x: (i - 5.5) * 1.86, z: -5.7, turn: 0 })),
+export const STANDS: { hero: HeroId | FormId; x: number; z: number; turn: number }[] = [
+  ...(['goggles', 'catcher', 'duel', 'sage', 'biker', 'scout', 'tails', 'gears', 'gold', 'jumper', 'sword', 'pioneer'] as const).map((hero, i) => ({ hero, x: (i - 5.5) * 1.86, z: -5.7, turn: 0 })),
   ...(['tin', 'mole', 'elf', 'nova'] as const).map((hero, i) => ({ hero, x: -11.6, z: -3.1 + i * 2.35, turn: Math.PI / 2 })),
   ...(['carton', 'sheet', 'frog', 'cube'] as const).map((hero, i) => ({ hero, x: 11.6, z: -3.1 + i * 2.35, turn: -Math.PI / 2 })),
-  ...(['doc', 'boy', 'crimson'] as const).map((hero, i) => ({ hero, x: 4.4 + i * 1.8, z: 5.75, turn: Math.PI })),
-  ...(['reaper', 'frost'] as const).map((hero, i) => ({ hero, x: -4.4 - i * 1.8, z: 5.75, turn: Math.PI })),
+  ...(['doc', 'boy', 'moon'] as const).map((hero, i) => ({ hero, x: 4.4 + i * 1.8, z: 5.75, turn: Math.PI })),
+  ...(['mask', 'drake'] as const).map((hero, i) => ({ hero, x: -4.4 - i * 1.8, z: 5.75, turn: Math.PI })),
 ]
-const become = (hero: HeroId): Pick<Spot, 'name' | 'act'> => ({ name: { en: `Dress as: ${PEOPLE[hero].name.en}`, zh: `换成${PEOPLE[hero].name.zh}` }, act: { hero } })
+const become = (hero: HeroId | FormId): Pick<Spot, 'name' | 'act'> => (isForm(hero) ? { name: { en: `Change into: ${FORM_NAMES[hero].en}`, zh: `变身：${FORM_NAMES[hero].zh}` }, act: { form: hero } } : { name: { en: `Dress as: ${PEOPLE[hero].name.en}`, zh: `换成${PEOPLE[hero].name.zh}` }, act: { hero } })
 /** the round table of toys, slowly turning */
 export const TOYS = { x: -4.3, z: 4.5 }
 /** a model on the deck that is also the way in */

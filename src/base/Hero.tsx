@@ -163,7 +163,7 @@ export const skin = new THREE.MeshPhysicalMaterial({ emissive: '#ffffff', emissi
 
 /** somebody standing still, in two pieces: a room full of them costs little */
 const still = new Map<string, { solid: G; glow: G; color: V3 }>()
-export function statue(id: HeroId | GuestId) {
+export function statue(id: HeroId | GuestId | FormId) {
   let s = still.get(id)
   if (!s) {
     const { look, body, head, glow, arms, legs } = parts(id)

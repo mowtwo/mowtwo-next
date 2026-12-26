@@ -9,7 +9,7 @@ import type { L } from '../i18n/types'
 
 /** What is in the hands, always in sight; and the backpack, when it is open. */
 export type Tool = { id: string; name: L; d: string; color: string; on: boolean; use: () => void; /** goes on for as long as it is held */ hold?: (on: boolean) => void; /** its own key, if not its number */ key?: string; /** held down it takes aim, let go it goes off; given how far the pointer has been pulled, and whether by a mouse */ aim?: { start: () => void; pull: (dx: number, dy: number, mouse: boolean) => void; stop: () => void } }
-export function Pocket({ onJump, cash, tools, onMoves, life, touch, flies, up, mount, shape, onShape, onUse, onFly, onOpen, onPals, onRide }: { /** always there, in the corner; null where nobody jumps */ onJump: (() => void) | null; /** money in the bag, while it lasts */ cash: number; /** what a guest has brought */ tools: Tool[]; onMoves: () => void; /** the partner here can carry you: are you up? */ mount: boolean | null; /** the next shape of this change, if it has one */ shape: string | null; onShape: () => void; onPals: () => void; onRide: () => void; life: Life; touch: boolean; flies: boolean; up: boolean; onUse: (id: ItemId) => void; onFly: () => void; onOpen: () => void }) {
+export function Pocket({ onJump, cash, tools, onMoves, life, touch, flies, up, mount, onUse, onFly, onOpen, onPals, onRide }: { /** always there, in the corner; null where nobody jumps */ onJump: (() => void) | null; /** money in the bag, while it lasts */ cash: number; /** what a guest has brought */ tools: Tool[]; onMoves: () => void; /** the partner here can carry you: are you up? */ mount: boolean | null;  onPals: () => void; onRide: () => void; life: Life; touch: boolean; flies: boolean; up: boolean; onUse: (id: ItemId) => void; onFly: () => void; onOpen: () => void }) {
   const { t } = useLocale()
   const tap = (f: () => void) => (e: React.MouseEvent<HTMLButtonElement>) => { e.currentTarget.blur(); f() }
   const from = useRef<[number, number] | null>(null)
@@ -43,12 +43,6 @@ export function Pocket({ onJump, cash, tools, onMoves, life, touch, flies, up, m
           {key(k ? 'T' : 'R')}
         </button>
       ))}
-      {shape && (
-        <button aria-label={t({ en: `Shift: ${shape}`, zh: `切换成${shape}` })} data-name={t({ en: `Shift: ${shape}`, zh: `切换成${shape}` })} style={{ '--c': '#ffd76a' } as React.CSSProperties} onClick={tap(onShape)}>
-          <svg viewBox="0 0 24 24" aria-hidden><path d="M5 9h12l-3.5-3.5M19 15H7l3.5 3.5" /></svg>
-          {key('X')}
-        </button>
-      )}
       {mount !== null && (
         <button className={mount ? 'on' : ''} aria-label={t(mount ? { en: 'Get off', zh: '下来' } : { en: 'Ride', zh: '骑上去' })} data-name={t(mount ? { en: 'Get off', zh: '下来' } : { en: 'Ride', zh: '骑上去' })} style={{ '--c': '#9dffb8' } as React.CSSProperties} onClick={tap(onRide)}>
           <svg viewBox="0 0 24 24" aria-hidden><path d="M4 19v-5l3-3h8l3-5 3 2-1 3-2 1v7M8 19v-4M14 19v-4M9 11c0-3 4-3 4 0" /></svg>

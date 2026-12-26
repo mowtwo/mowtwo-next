@@ -1,9 +1,10 @@
 import type { L } from '../i18n/types'
 import type { Look } from './Hero'
 import type { FormId } from './game'
+import { FORM_NAMES } from './people'
 import { ARMOUR, ASURA } from './armour3d'
 import { FAIRY } from './fairy3d'
-import { GOLD, MASK, SUN } from './people3d'
+import { MORE, SUN } from './people3d'
 import { block, bone, eye, type G, hull, pair, plate, prism, put, repaint, solid, star, type V3 } from './shape'
 
 /**
@@ -15,9 +16,9 @@ const SUIT = '#1c2030'
 const blade = (c: string, pts: V3[]): G => put(solid(pts), c)
 const mir = (s: number, pts: V3[]): V3[] => pts.map(([x, y, z]) => [x * s, y, z])
 export const FORMS: Record<FormId, { name: L; color: V3; hex: string; look: () => Look }> = {
-  fairy: { name: { en: 'Slacker Fairy', zh: '摸仙' }, color: [2.8, 0.9, 1.8], hex: '#ff8ac8', look: FAIRY[0] },
+  fairy: { name: FORM_NAMES.fairy, color: [2.8, 0.9, 1.8], hex: '#ff8ac8', look: FAIRY[0] },
   flame: {
-    name: { en: 'Warrior of Flame', zh: '火之斗士' },
+    name: FORM_NAMES.flame,
     color: [2.9, 1.1, 0.3],
     hex: '#ff7a2c',
     look: () => ({
@@ -46,7 +47,7 @@ export const FORMS: Record<FormId, { name: L; color: V3; hex: string; look: () =
     }),
   },
   light: {
-    name: { en: 'Wolf Warrior of Light', zh: '光之狼斗士' },
+    name: FORM_NAMES.light,
     color: [0.8, 1.7, 3],
     hex: '#6fb4ff',
     look: () => ({
@@ -78,7 +79,7 @@ export const FORMS: Record<FormId, { name: L; color: V3; hex: string; look: () =
     }),
   },
   beetle: {
-    name: { en: 'Night Beetle', zh: '夜行甲虫' },
+    name: FORM_NAMES.beetle,
     color: [0.5, 2.6, 1.3],
     hex: '#4fe09a',
     look: () => ({
@@ -104,7 +105,7 @@ export const FORMS: Record<FormId, { name: L; color: V3; hex: string; look: () =
   },
   // somebody from very far away, who can only stay a short while
   giant: {
-    name: { en: 'Visitor of light', zh: '光之访客' },
+    name: FORM_NAMES.giant,
     color: [0.8, 1.7, 3],
     hex: '#7fc0ff',
     look: () => ({
@@ -121,10 +122,10 @@ export const FORMS: Record<FormId, { name: L; color: V3; hex: string; look: () =
       leg: () => [put(block(0.15, 0.2, 0.16), '#c9d2de', [0, 0.02, 0]), put(block(0.13, 0.14, 0.14), '#3a4aa8', [0, -0.12, 0]), put(hull([[0.075, -0.17, 0.08], [0.075, -0.17, -0.08], [0.1, -0.36, 0.19], [0.1, -0.36, -0.12]]), '#c8322e')],
     }),
   },
-  sun: { name: { en: 'Rider of the sun', zh: '太阳骑手' }, color: [0.5, 2.6, 1.1], hex: '#4fe07a', look: SUN },
+  sun: { name: FORM_NAMES.sun, color: [0.5, 2.6, 1.1], hex: '#4fe07a', look: SUN },
   // the visitor's cousin, red all over, with two horns
   horn: {
-    name: { en: 'Horned visitor', zh: '双角巨人' },
+    name: FORM_NAMES.horn,
     color: [3, 1.1, 0.6],
     hex: '#ff6a4a',
     look: () => {
@@ -139,8 +140,12 @@ export const FORMS: Record<FormId, { name: L; color: V3; hex: string; look: () =
       }
     },
   },
-  gold: { name: { en: 'Super golden-haired fighter', zh: '超级金发战士' }, color: [3, 2.2, 0.5], hex: '#ffd23d', look: GOLD },
-  armor: { name: { en: 'Armour of the five', zh: '五行铠甲' }, color: [3, 1.6, 0.4], hex: '#ff5a3a', look: ARMOUR[0] },
-  asura: { name: { en: 'Three-tempered Asura', zh: '三相修罗' }, color: [1.9, 1, 3], hex: '#b08aff', look: ASURA[0] },
-  mask: { name: { en: 'The mask comes down', zh: '死神·虚面' }, color: [3, 0.5, 0.4], hex: '#ff4a4a', look: MASK },
+  armor: { name: FORM_NAMES.armor, color: [3, 1.6, 0.4], hex: '#ff5a3a', look: ARMOUR[0] },
+  asura: { name: FORM_NAMES.asura, color: [1.9, 1, 3], hex: '#b08aff', look: ASURA[0] },
+  tails: { name: FORM_NAMES.tails, color: [3, 1.3, 0.4], hex: '#ff8a1e', look: MORE.ninja },
+  gears: { name: FORM_NAMES.gears, color: [3, 0.9, 0.5], hex: '#ffcf4a', look: MORE.pirate },
+  gold: { name: FORM_NAMES.gold, color: [3, 2.2, 0.5], hex: '#ff8a2a', look: MORE.fighter },
+  moon: { name: FORM_NAMES.moon, color: [2.2, 0.8, 3.2], hex: '#c8283c', look: MORE.crimson },
+  mask: { name: FORM_NAMES.mask, color: [3, 0.9, 0.4], hex: '#ff8a2c', look: MORE.reaper },
+  drake: { name: FORM_NAMES.drake, color: [0.5, 2.3, 3], hex: '#8fd8f0', look: MORE.frost },
 }

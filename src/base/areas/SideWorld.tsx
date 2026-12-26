@@ -6,7 +6,7 @@ import { rivalFrame } from '../acts'
 import { Hero } from '../Hero'
 import { plate, rock, solid } from '../shape'
 import { SCROLLERS } from '../side'
-import { BOXES, CAR, CAVE, COINS, DEN, DUMMY, END, FLAG, GATE, PLANKS, SLABS, snap, SNAPPER } from '../sideways'
+import { BOXES, CAR, CAVE, COINS, DEN, DUMMY, END, FLAG, GATE, RIM, PLANKS, SLABS, snap, SNAPPER } from '../sideways'
 import { FightFx } from './FightFx'
 import { PropModel } from './FightProps'
 import type { KitId } from '../kits'
@@ -216,6 +216,12 @@ export default function SideWorld({ game, who, kit }: { game: Game; who: { id: H
       <Spin f={(g, t) => { const k = game.side.car / CAR.hits; const j = game.side.hit < 0.15 && Math.abs(game.x - CAR.x) < 2.7 && k > 0 ? Math.sin(t * 90) * 0.04 : 0; g.position.set(CAR.x + j, 0, -1.25); g.rotation.z = (1 - k) * 0.09; g.scale.set(1 + (1 - k) * 0.08, 0.35 + k * 0.65, 1) }}><Solid rough={0.3} metal={0.2} build={carBody} /></Spin>
       {/* the shutter that opens for a winner */}
       <Spin f={(g) => { const q = game.side.rival; g.position.set(GATE + 0.25, game.side.won ? Math.min(6, q.t * 3) : 0, 0) }}><Solid rough={0.5} build={() => Array.from({ length: 9 }, (_, i) => put(block(0.42, 0.42, DEEP - 0.3, 0.04), i % 2 ? '#e8b83a' : '#2a2c38', [0, 0.24 + i * 0.46, MID]))} /></Spin>
+      {/* and the wall of light on the near side, for as long as somebody is fighting */}
+      <Spin f={(g, t) => { const q = game.side; g.visible = q.fighting; g.position.set(RIM, 0, MID); const hit = Math.max(0, 1 - q.rim * 2.5); g.children.forEach((c, i) => { const mat = (c as THREE.Mesh).material as THREE.MeshBasicMaterial; mat.opacity = i ? 0.55 + hit * 0.45 : 0.13 + Math.sin(t * 2.4) * 0.03 + hit * 0.45 }) }}>
+        <mesh position={[0, 4, 0]} rotation={[0, PI / 2, 0]}><planeGeometry args={[DEEP - 0.3, 8]} /><meshBasicMaterial color={[0.5, 1.6, 2.6]} transparent opacity={0.14} side={THREE.DoubleSide} depthWrite={false} toneMapped={false} blending={THREE.AdditiveBlending} /></mesh>
+        {[0.06, 1.4, 2.8, 4.2, 5.6].map((y) => <mesh key={y} position={[0, y, 0]}><boxGeometry args={[0.05, 0.05, DEEP - 0.3]} /><meshBasicMaterial color={[0.8, 2.2, 3]} transparent opacity={0.6} depthWrite={false} toneMapped={false} /></mesh>)}
+        {[-1, 1].map((k) => <mesh key={k} position={[0, 4, k * (DEEP / 2 - 0.2)]}><boxGeometry args={[0.09, 8, 0.09]} /><meshBasicMaterial color={[0.8, 2.2, 3]} transparent opacity={0.6} depthWrite={false} toneMapped={false} /></mesh>)}
+      </Spin>
       <Pad x={-44.7} />
       <Spin f={(g) => { g.visible = game.side.won }}><Pad x={34} /></Spin>
       <Rival game={game} />

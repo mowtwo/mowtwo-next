@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import * as THREE from 'three'
-import type { HeroId } from '../game'
+import type { FormId, HeroId } from '../game'
+import { FORMS } from '../forms'
 import { skin, statue } from '../Hero'
 import { PEOPLE } from '../people'
 import { STANDS } from './rules'
@@ -10,7 +11,7 @@ import { ball, box, cyl, flat, Gate, type G, Lit, painted, put, Solid, Spin, tor
 const PI = Math.PI
 const [HX, HZ, H] = [13, 7.1, 5.4]
 
-function Standing({ id }: { id: HeroId }) {
+function Standing({ id }: { id: HeroId | FormId }) {
   const s = statue(id)
   return (
     <>
@@ -76,7 +77,7 @@ export default function Room({ hero, crew }: { hero: HeroId; crew: HeroId[] }) {
           for (const { hero: h, x, z, turn } of STANDS) {
             const [s, c] = [Math.sin(turn), Math.cos(turn)]
             const at = (a: number, y: number, b: number): V3 => [x + a * c + b * s, y, z - a * s + b * c]
-            out.push(put(cyl, '#2b2436', [x, 0.1, z], [0.78, 0.2, 0.78]), put(cyl, PEOPLE[h].color, [x, 0.205, z], [0.7, 0.03, 0.7]), put(cyl, '#2b2436', [x, 0.215, z], [0.62, 0.03, 0.62]))
+            out.push(put(cyl, '#2b2436', [x, 0.1, z], [0.78, 0.2, 0.78]), put(cyl, (h in PEOPLE ? PEOPLE[h as HeroId].color : FORMS[h as FormId].hex), [x, 0.205, z], [0.7, 0.03, 0.7]), put(cyl, '#2b2436', [x, 0.215, z], [0.62, 0.03, 0.62]))
             for (const a of [-0.82, 0.82]) out.push(put(box, '#d8b078', at(a, 1.35, -0.92), [0.1, 2.7, 0.1]))
             out.push(put(box, '#d8b078', at(0, 2.7, -0.92), turn ? [0.1, 0.1, 1.74] : [1.74, 0.1, 0.1]))
           }

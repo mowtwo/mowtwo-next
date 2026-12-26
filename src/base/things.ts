@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { PrizeId, ThingId } from './fall'
 import { unmasked } from './seethrough'
-import type { HeroId } from './game'
+import type { FormId, HeroId } from './game'
 import type { GuestId } from './guests'
 import { faceOf, statue } from './Hero'
 import { block, bone, hull, pair, plate, prism, rock, solid } from './shape'
@@ -39,7 +39,7 @@ const curve = Uint8ClampedArray.from({ length: 256 }, (_, i) => { const v = i / 
 /** one of them, on nothing, as a picture. Taken once */
 export const shot = (gl: THREE.WebGLRenderer, id: ThingId | PrizeId) => photo(gl, id, () => mergeGeometries(THINGS[id]()))
 /** somebody's face, for the page where you choose who to be */
-export const mug = (gl: THREE.WebGLRenderer, id: HeroId | GuestId) => photo(gl, `who-${id}`, () => {
+export const mug = (gl: THREE.WebGLRenderer, id: HeroId | GuestId | FormId) => photo(gl, `who-${id}`, () => {
   const { solid, glow, color } = statue(id)
   const lit = glow.clone()
   const c = lit.getAttribute('color')

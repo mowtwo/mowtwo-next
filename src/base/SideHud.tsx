@@ -11,7 +11,7 @@ const TINT: Record<Hue, string> = { gold: '#ffd83a', blue: '#6ac8ff', fire: '#ff
 const along = (keys: Key[], seq: string) => { let n = 0; while (n < seq.length && keys[n] === seq[n]) n++; return n === seq.length ? n : 0 }
 
 /** hearts, coins, two bars while somebody is hitting back, a list of what to press, and buttons for thumbs */
-export function SideHud({ game, touch, near, onHit }: { game: Game; touch: boolean; near: string | null; onHit: (b: Button) => void }) {
+export function SideHud({ game, touch, near, onHit, onLeave }: { /** had enough of this fight */ onLeave: () => void; game: Game; touch: boolean; near: string | null; onHit: (b: Button) => void }) {
   const { t } = useLocale()
   const [s, set] = useState({ hearts: HEARTS, coins: 0, hp: -1, most: 1, ko: false, power: 0, combo: 0, seq: '', kit: 'plain' as KitId, did: '', said: null as { name: L; hue: Hue } | null, cut: null as { name: L; hue: Hue } | null, flip: false })
   const key = useRef('')
@@ -36,6 +36,7 @@ export function SideHud({ game, touch, near, onHit }: { game: Game; touch: boole
       {s.combo > 0 && <p key={`combo-${s.combo}`} className="side-combo"><b>{s.combo}</b>{t({ en: 'hits', zh: '连击' })}</p>}
       {s.said && !s.cut && <p key={`said-${s.said.name.zh}`} className="side-said" style={{ color: TINT[s.said.hue] }}>{t(s.said.name)}</p>}
       {s.hp >= 0 && <div className="side-vs" aria-hidden><i><i style={{ transform: `scaleX(${s.hearts / HEARTS})` }} /></i><b>VS</b><i><i style={{ transform: `scaleX(${s.hp / s.most})` }} /></i></div>}
+      {s.hp >= 0 && !s.ko && <button className="side-quit" onClick={(e) => { e.currentTarget.blur(); onLeave() }}>{t({ en: 'Leave the fight', zh: '退出对战' })}</button>}
       {s.cut && <div className="side-cut" style={{ color: TINT[s.cut.hue] }}><i /><b>{t(s.cut.name)}</b></div>}
       {s.ko && <p className="side-ko" role="status">K.O.</p>}
       {s.hp >= 0 && (

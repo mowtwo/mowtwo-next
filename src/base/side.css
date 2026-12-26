@@ -5,6 +5,8 @@
 .side-top b { display: flex; align-items: center; gap: 6px; margin-left: 10px; font-weight: 400; font-size: 17px; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7); }
 .side-top b i { width: 9px; height: 14px; background: #ffd23a; border: 1px solid #a86a10; }
 .side-vs { position: absolute; top: calc(66px + env(safe-area-inset-top)); left: 50%; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; width: min(520px, calc(100vw - 40px)); transform: translateX(-50%); pointer-events: none; }
+/* the way out: under the two bars */
+.base .side-quit { position: absolute; z-index: 1; top: calc(92px + env(safe-area-inset-top)); left: 50%; min-height: 40px; padding: 6px 14px; font-size: 14px; letter-spacing: 0.06em; text-shadow: 0 1px 3px #000; background: rgba(8, 16, 34, 0.62); transform: translateX(-50%); opacity: 0.9 } .base .side-quit:hover { opacity: 1 }
 .side-vs > i { height: 9px; background: #b8202a; border: 1px solid #fff; }
 .side-vs > i > i { display: block; height: 100%; background: #ffd83a; transform-origin: right; transition: transform 0.12s; }
 .side-vs > i:last-child > i { transform-origin: left; }
@@ -68,4 +70,5 @@
 .base:has(.side-top) .base-toast { top: calc(160px + env(safe-area-inset-top)); padding-block: 8px }
 
 /* the move list says enough; the face stays */
-.base:has(.side-list) .base-me span { display: none; }
+.base:has(.side-list) .base-me span > :not(.shape-of), .base:has(.side-list) .shape-of :is(em, u) { display: none; }
+.base.by-touch:has(.side-list) .base-me .shape-of { width: 44px; min-height: 44px; margin: 0; background: rgba(8, 16, 34, 0.6) } .base.by-touch:has(.side-list) .shape-of::before { content: '⇄'; margin: auto; font-size: 20px; color: var(--c) }

@@ -47,7 +47,7 @@ type Props = {
   onHero: (h: HeroId) => void
   /** somebody hidden you have met before */
   onMet: (g: Guest | null) => void
-  pic: (id: HeroId | GuestId) => string
+  pic: (id: HeroId | GuestId | FormId) => string
   /** what you can turn into, and what you are now; the same one again changes you back */
   ways: FormId[]
   form: FormId | null
@@ -153,7 +153,7 @@ export function Phone(p: Props) {
       if (e.code === 'Escape') { used(); if (!e.repeat) back(); return }
       if (writing) return e.stopImmediatePropagation()
       const digit = /^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1]
-      const to: App | null | undefined = e.code === 'BracketLeft' || e.code === 'KeyJ' ? 'swap' : e.code === 'BracketRight' || e.code === 'KeyK' ? 'dial' : undefined
+      const to: App | null | undefined = e.code === 'BracketLeft' ? 'swap' : e.code === 'BracketRight' ? 'dial' : undefined
       if (!['Tab', 'Enter', 'Space', 'NumpadEnter'].includes(e.code) && !e.code.startsWith('Arrow')) used()
       if (digit) press(digit)
       else if (e.code === 'KeyP') onClose()
@@ -214,7 +214,7 @@ export function Phone(p: Props) {
                   ))}
                 </Rows>
               )}
-              {app === 'swap' && <Everybody hero={p.hero} guest={p.guest} pic={p.pic} onHero={p.onHero} onGuest={p.onMet} onSay={() => setApp('dial')} onSame={onClose} />}
+              {app === 'swap' && <Everybody hero={p.hero} guest={p.guest} form={p.form} ways={p.ways} onForm={p.onForm} pic={p.pic} onHero={p.onHero} onGuest={p.onMet} onSay={() => setApp('dial')} onSame={onClose} />}
               {app === 'album' && <Album life={p.life} />}
               {app === 'dial' && <Contacts text={n} onText={(v) => { setN(v); setSay(null) }} onCall={(k) => void call(k)} say={say} busy={busy} ready={!!shut} book={book} guest={p.guest} now={start === 'dial' || !touch} pic={p.pic} onMet={p.onMet} ways={p.ways} form={p.form} onForm={p.onForm} />}
               {app === 'camera' && (

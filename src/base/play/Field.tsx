@@ -16,7 +16,7 @@ import { type Badminton, type Kick, type Man, type Pong, PITCH, PONG, type Sport
 /** Everything that moves while a match is on: two people, a ball, rings on the floor, and the camera. */
 const PI = Math.PI
 const { min, max, sin, abs } = Math
-export const RIVAL: Record<Sport, HeroId> = { badminton: 'ninja', pong: 'sage', hoops: 'biker', kick: 'scout' }
+export const RIVAL: Record<Sport, HeroId | FormId> = { badminton: 'tails', pong: 'sage', hoops: 'biker', kick: 'scout' }
 /** the racket hand: how far up it is, by seconds since the swing */
 const arc = (t: number, hard = 0.24) => (t < hard ? -3.3 + (t / hard) * 2.9 : t < hard + 0.25 ? -0.4 - ((t - hard) / 0.25) * 0.85 : -1.25)
 export function frameFor(sport: Sport, m: Man, t: number, has: boolean): Frame | null {

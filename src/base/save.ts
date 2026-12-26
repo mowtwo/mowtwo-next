@@ -38,6 +38,7 @@ export const FRESH: Save = { v: 1, hero: 'tin', crew: CREW, forms: [], form: nul
 
 const one = <T extends string>(all: readonly T[], x: unknown, or: T): T => all.find((a) => a === x) ?? or
 const when = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x > 0 ? x : 0)
+const MOVED: Record<string, FormId | undefined> = { ninja: 'tails', pirate: 'gears', fighter: 'gold', crimson: 'moon', reaper: 'mask', frost: 'drake' }
 /** files and servers can hold anything: keep what we know, drop the rest */
 export function clean(x: unknown): Save | null {
   if (typeof x !== 'object' || x === null) return null
@@ -45,12 +46,15 @@ export function clean(x: unknown): Save | null {
   if (typeof s.hero !== 'string') return null
   const pet = PETS.find((p) => p === s.pet) ?? null
   const grown = PETS.filter((p) => Array.isArray(s.grown) && s.grown.includes(p))
+  // six of the people became changes: whoever was one of them still is
+  const was = MOVED[s.hero]
   return {
     v: 1,
     hero: one(HEROES, s.hero, FRESH.hero),
     crew: cleanCrew(s.crew),
-    forms: CHANGES.filter((f) => Array.isArray(s.forms) && s.forms.includes(f)),
-    form: CHANGES.find((f) => f === s.form) ?? null,
+    // in the order they were last used
+    forms: Array.isArray(s.forms) ? [...new Set(s.forms as unknown[])].filter((f): f is FormId => CHANGES.some((c) => c === f)) : [],
+    form: CHANGES.find((f) => f === s.form) ?? was ?? null,
     guest: cleanGuest(s.guest),
     modes: cleanModes(s.modes),
     pet,

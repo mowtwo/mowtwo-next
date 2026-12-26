@@ -148,7 +148,7 @@ export function FightFx({ game, who, kit }: { game: Game; who: { id: HeroId | Fo
       </group>
       <mesh ref={moon} geometry={m.arc} visible={false}><meshBasicMaterial transparent depthWrite={false} toneMapped={false} side={THREE.DoubleSide} blending={THREE.AdditiveBlending} /></mesh>
       <FightProps key={kit} game={game} kit={kit} />
-      {who.id === 'ninja' && ([1, -1] as const).map((k) => <Hero key={k} id="ninja" pose={twin(k)} />)}
+      {who.id === 'tails' && ([1, -1] as const).map((k) => <Hero key={k} id="tails" mode={who.mode} pose={twin(k)} />)}
     </>
   )
 }

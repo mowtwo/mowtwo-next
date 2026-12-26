@@ -21,7 +21,7 @@ import { ROPE_PRIZES } from './beat'
 import { Conduct, RopeHud } from './Conduct'
 import { PEOPLE } from './people'
 import { CrewPanel } from './CrewPanel'
-import { Status, waysOf, WHERE } from './Status'
+import { Status, waysOf } from './Status'
 import { Light } from './areas/light'
 import Ship from './areas/Ship'
 import Arcade from './arcade/Arcade'
@@ -983,7 +983,7 @@ function Shutter({ at }: { at: RefObject<() => string | null> }) {
   return null
 }
 /** who can jump again in the air */
-const NIMBLE: HeroId[] = ['fighter', 'ninja', 'pirate', 'jumper', 'sword', 'crimson', 'elf', 'biker']
+const NIMBLE: HeroId[] = ['jumper', 'sword', 'elf', 'biker']
 const NIMBLE_GUESTS: string[] = ['g1', 'g3', 'g4', 'g9', 'g15', 'g17']
 const OUTSIDE: AreaId[] = ['isle', 'pets', 'quay', 'gold', 'peak', 'foot', 'toys', 'farm']
 /** some shapes need no propeller */
@@ -1429,11 +1429,14 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       return
     }
     game.form = to
+    setForm(to)
+    // the last one used is the one the key brings back
+    setForms((f) => [...f.filter((x) => x !== to), to])
+    // in the middle of a fight, or of a war, nobody waits for you
+    if (game.area.side || game.area.id === 'front') return tell({ life: game.life, sound: 'morph', big: true, say: FORMS[to].name })
     if (game.view === 'classic') game.yaw = 0
     game.morph = { form: to, t: 0, watch }
     game.close = { look: [game.x, 0.85, game.z], eye: [game.x, 1.9, game.z + 3.5], you: true }
-    setForm(to)
-    setForms((f) => (f.includes(to) ? f : [...f, to]))
     setMorphing(true)
     const rite = riteOf(game.morph)
     if (to === 'fairy') {
@@ -1469,7 +1472,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     setWho((w) => ({ ...w, hero: h }))
     tell({ life: game.life, sound: 'pop', say: PEOPLE[h].say })
   }, [anew, away, game, tell])
-  const face = useCallback((id: HeroId | GuestId) => (lens.current ? mug(lens.current, id) : ''), [])
+  const face = useCallback((id: HeroId | GuestId | FormId) => (lens.current ? mug(lens.current, id) : ''), [])
   const give = useCallback((id: ItemId, wait = 0) => {
     const got = take(game.life, id)
     if (got === game.life) return
@@ -1725,8 +1728,14 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     setAbout(null)
     game.shifted = 0
     setModes(next)
-    tell({ life: game.life, sound: 'gold', say: { en: `${FORMS[form].name.en}: ${s.name.en}`, zh: `${FORMS[form].name.zh} · ${s.name.zh}` }, big: true })
+    tell({ life: game.life, sound: 'gold', say: s.cry ?? { en: `${FORMS[form].name.en}: ${s.name.en}`, zh: `${FORMS[form].name.zh} · ${s.name.zh}` }, big: true })
   }, [game, form, modes, tell])
+  /** F, and the portrait: into the last change you used, or out of this one; the first time you choose */
+  const turnInto = useCallback(() => {
+    if (game.form) return change(null)
+    const to = forms.at(-1) ?? PEOPLE[hero].form
+    if (to) change(to); else setAbout('people')
+  }, [game, change, forms, hero])
   /** grown up, or small again */
   const evolve = useCallback((where: 'altar' | 'card') => {
     if (!pet) return
@@ -2037,7 +2046,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   // fighters by trade, and anybody who has changed into something
   useEffect(() => { game.nimble = !!form || (guest ? NIMBLE_GUESTS.includes(guest.id) : NIMBLE.includes(hero)) }, [game, form, guest, hero])
   /** the last move on the list: the one everybody waits for */
-  const big = MOVES_OF[kitFor(hero, form, form ? null : guest?.id)].ult
+  const big = MOVES_OF[kitFor(hero, form, form ? null : guest?.id, mode)].ult
   const unleash = useCallback(() => {
     if (game.cast || game.busy) return
     const no = (say: L) => tell({ life: game.life, sound: 'miss', say })
@@ -2597,7 +2606,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     game.reached = performance.now()
   }, [game])
   // whose moves you have, and who fights beside you
-  useEffect(() => { game.side.kit = kitFor(hero, form, form ? null : guest?.id); game.side.pal = pet }, [game, hero, form, guest, pet, area])
+  useEffect(() => { game.side.kit = kitFor(hero, form, form ? null : guest?.id, mode); game.side.pal = pet }, [game, hero, form, guest, mode, pet, area])
   useEffect(() => {
     game.onSide = (n) => {
       const heard: Partial<Record<SideNews, Sound>> = { jump: 'boing', coin: 'coin', heart: 'plant', bump: 'clang', stomp: 'pop', lost: 'miss', wreck: 'boom', fire: 'beam', ko: 'boom', charge: 'hum', blast: 'beam', leap: 'boing', spear: 'whirr', bite: 'clang', reel: 'whirr', pipe: 'back', full: 'mark', skill: 'swing', pal: 'whirr' }
@@ -2729,11 +2738,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         else if (!map) act(game.near)
       } else if (e.code === 'KeyV') turnView()
       else if (e.code === 'KeyF' && !game.busy) {
-        // F: into your own change or the last one you learnt; F again: out
-        const ways = waysOf(hero, forms)
-        if (game.form) change(null)
-        else if (ways.length) change(PEOPLE[hero].form ?? ways[ways.length - 1])
-        else { const f = CHANGES.find((x) => !forms.includes(x)) ?? 'flame'; tell({ life: game.life, sound: 'miss', say: { en: `Nothing to change into yet. Try: ${WHERE[f].en}`, zh: `还不会变身。可以去：${WHERE[f].zh}` } }) }
+        turnInto()
       }
       else if (e.code === 'KeyX' && !game.busy) shift()
       else if (e.code === 'KeyG' && flies) toggleFly()
@@ -2753,8 +2758,6 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         if (id) wield(id)
         else if (e.code === 'KeyR' && flies) toggleFly()
       }
-      else if (e.code === 'KeyJ' && !game.busy) setAbout('people')
-      else if (e.code === 'KeyK' && !game.busy) { e.preventDefault(); setAbout('say') }
       else if (e.code === 'KeyP' && !game.busy) setAbout('phone')
       else if (e.code === 'Tab' && !game.busy && !e.shiftKey && !['side', 'road'].includes(game.area.id)) { e.preventDefault(); if (!e.repeat) nextMini() }
       else if (e.code === 'KeyM') setMap((m) => !m && !talk && !about)
@@ -2794,7 +2797,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       window.removeEventListener('blur', blur)
       game.stick = { x: 0, y: 0 }
     }
-  }, [game, act, chat, next, turnView, about, talk, map, playing, reel, duel, singing, hero, forms, change, flies, toggleFly, wield, life.hands, saddle, mount, shift, hosed, suck, fist, sfx, drive, tools, moving, fish, swapCar, honk, shine])
+  }, [game, act, chat, next, turnView, about, talk, map, playing, reel, duel, singing, turnInto, flies, toggleFly, wield, life.hands, saddle, mount, shift, hosed, suck, fist, sfx, drive, tools, moving, fish, swapCar, honk, shine])
 
   // music: a song per place and one for the console, started by the first click or key
   const song = playing ? 'arcade' : (station ?? area)
@@ -2923,7 +2926,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
             {area === 'deep' && <DeepSea game={game} />}
             {area === 'road' && <RoadWorld game={game} />}
             {!['side', 'road'].includes(area) && <Suspense fallback={null}><CastFx key={big.id} game={game} move={big} /></Suspense>}
-            {area === 'side' && <SideWorld game={game} who={{ id: form ?? hero, mode }} kit={kitFor(hero, form, form ? null : guest?.id)} />}
+            {area === 'side' && <SideWorld game={game} who={{ id: form ?? hero, mode }} kit={kitFor(hero, form, form ? null : guest?.id, mode)} />}
             {area === 'street' && <Street game={game} duel={bout} />}
             {(area === 'lab' || area === 'couch' || area === 'den') && <Toons key={area} id={area} game={game} />}
             {area === 'arena' && <ArenaGround game={game} />}
@@ -2976,11 +2979,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
             <Icon d="M8 3.500h8a1.200 1.200 0 0 1 1.200 1.200v14.600a1.200 1.200 0 0 1-1.200 1.200H8a1.200 1.200 0 0 1-1.200-1.200V4.700A1.200 1.200 0 0 1 8 3.500ZM10.800 18h2.400" />
             {!touch && <kbd>P</kbd>}{word.count > 0 && area !== 'farm' && <i className="has-news">{word.count}</i>}
           </button>
-          <button aria-label={t({ en: 'Change the view', zh: '切换视角' })} data-name={t(VIEWS.find((v) => v.id === view)!.name)} onClick={(e) => { e.currentTarget.blur(); turnView() }}>
-            <Icon d={VIEWS.find((v) => v.id === view)!.d} />
-          </button>
           <button aria-label={t({ en: 'Menu', zh: '菜单' })} data-name={t({ en: 'Menu', zh: '菜单' })} onClick={(e) => { e.currentTarget.blur(); setAbout('menu') }}>
-            <Icon d="M4 7.5h16M8 12h12M12 16.5h8" />
+            <Icon d="M4 7.5h16M8 12h12M12 16.5h8" />{!touch && <kbd>Esc</kbd>}
           </button>
         </div>
       )}
@@ -3076,7 +3076,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
           pic={face}
           onHero={pickHero}
           onMet={pickGuest}
-          ways={over || area === 'side' ? [] : waysOf(hero, forms)}
+          ways={over ? [] : waysOf(hero, forms)}
           form={form}
           onForm={(f) => change(f === form ? null : f)}
           guest={guest}
@@ -3111,6 +3111,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
                 <button key={v.id} className={view === v.id ? 'on' : ''} aria-pressed={view === v.id} onClick={() => look(v.id)}>
                   <Icon d={v.d} />
                   {t(v.name)}
+                  {view === v.id && !touch && <kbd>V</kbd>}
                 </button>
               ))}
             </div>
@@ -3152,8 +3153,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         </>
       )}
 
-      {ready && !map && !talk && !about && !warp && !playing && !changing && <Status guest={guest} hero={hero} form={form} modes={modes} touch={touch} onOpen={() => setAbout('people')} />}
-      {ready && !map && !talk && !about && !warp && !playing && !changing && !climbing && <Pocket onJump={['side', 'road', 'deep'].includes(area) || aloft || mounted ? null : jump} cash={cash} tools={tools} onMoves={() => setAbout('moves')} life={life} touch={touch} flies={flies} up={aloft} mount={saddle ? mounted : null} shape={form && SHAPES[form].length > 1 ? t(shapeOf(form, nextShape(form, modes)).name) : null} onShape={() => shift()} onPals={() => setAbout('pals')} onRide={() => mount()} onUse={wield} onFly={toggleFly} onOpen={() => setAbout('bag')} />}
+      {ready && !map && !talk && !about && !warp && !playing && !changing && <Status guest={guest} hero={hero} form={form} modes={modes} touch={touch} onChange={turnInto} onShape={() => shift()} />}
+      {ready && !map && !talk && !about && !warp && !playing && !changing && !climbing && <Pocket onJump={['side', 'road', 'deep'].includes(area) || aloft || mounted ? null : jump} cash={cash} tools={tools} onMoves={() => setAbout('moves')} life={life} touch={touch} flies={flies} up={aloft} mount={saddle ? mounted : null} onPals={() => setAbout('pals')} onRide={() => mount()} onUse={wield} onFly={toggleFly} onOpen={() => setAbout('bag')} />}
       {about === 'code' && <Suspense fallback={null}><Cheat ding={ding} onClose={() => setAbout(null)} onRight={() => {
         const on = (game.side.cheat = !game.side.cheat)
         setAbout(null)
@@ -3172,7 +3173,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       {(about === 'bag' || about === 'bench') && <BagPanel cash={cash} onBasket={() => { setField({ tab: 'bins', plot: null }); setAbout('farm') }} key={'bag-' + about} open={about === 'bench'} life={life} onMake={(laid) => { const b = build(game.life, laid); if (b) tell({ life: b.life, sound: b.got ? 'gold' : 'coin', say: b.got ? { en: `Made it: ${ITEMS[b.got].name.en}`, zh: `做好了：${ITEMS[b.got].name.zh}` } : { en: 'Swapped for shells', zh: '换成贝壳了' } }) }} onHold={(i) => { const h = hold(game.life, i); tell({ life: h }); sfx.ding(h.hands.includes(i) ? 'pick' : 'back') }} onUse={wield} onClose={() => setAbout(null)} />}
       {area === 'deep' && !map && !talk && !about && !warp && !changing && <SeaHud game={game} touch={touch} />}
       {area === 'road' && !map && !talk && !about && !warp && !changing && <RaceHud game={game} touch={touch} near={near ? t(nameOf(near)) : null} owned={1 + Object.keys(life.wins).filter((k) => k.startsWith('car-')).length} onUse={drive} onAnswer={(yes) => game.race.answer(yes)} />}
-      {area === 'side' && !map && !talk && !about && !warp && !changing && <SideHud game={game} touch={touch} near={near ? t(nameOf(near)) : null} onHit={(b) => (b === 'J' && near ? act(near) : fist(b))} />}
+      {area === 'side' && !map && !talk && !about && !warp && !changing && <SideHud game={game} touch={touch} near={near ? t(nameOf(near)) : null} onLeave={() => { game.concede(); tell({ life: game.life, sound: 'back', say: { en: 'Fight called off. He is still in there', zh: '不打了，先出来。对手还在里面等着' } }) }} onHit={(b) => (b === 'J' && near ? act(near) : fist(b))} />}
       {area === 'planet' && geared && !riding && !map && !talk && !about && !warp && !changing && (
         <button className={`base-suck ${sucking ? 'on' : ''}`} aria-label={t({ en: 'Hold to pull up the ground', zh: '按住吸土' })} onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); suck(true) }} onPointerUp={() => suck(false)} onPointerCancel={() => suck(false)} onContextMenu={(e) => e.preventDefault()}>
           <svg viewBox="0 0 24 24" aria-hidden><path d="M4 4l5 6v4l-5 6M20 12h-8M12 12l3-3M12 12l3 3M17 7.500h2M17 16.500h2" /></svg>

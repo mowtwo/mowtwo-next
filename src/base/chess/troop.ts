@@ -1,44 +1,50 @@
 import type { L } from '../../i18n/types.ts'
-import { CHANGES, type FormId, HEROES, type HeroId } from '../game.ts'
+import { CHANGES, FAMOUS, type FormId, HEROES, type HeroId } from '../game.ts'
 import type { Guest, GuestId } from '../guests.ts'
 import { type Hue, kitFor, KITS, type Move } from '../kits.ts'
-import { PEOPLE } from '../people.ts'
+import { FORM_NAMES, PEOPLE } from '../people.ts'
+import { SHAPES } from '../shapes.ts'
 import { type Style, styleOf } from '../sign.ts'
 
 /**
  * Everybody there is, as a piece on a board. Nothing here has to be written for somebody new: what
  * they are is read off the one big move they already have. The tables below only add flavour.
  */
-export type Who = HeroId | GuestId
+export type Famous = (typeof FAMOUS)[number]
+export type Who = HeroId | GuestId | Famous
 export type Body = Who | FormId
 export type Role = 'blade' | 'guard' | 'shooter' | 'mage'
 export type Kin = 'can' | 'change' | 'heat' | 'card' | 'spook' | 'trek' | 'cosmos' | 'pal'
-export type Troop = { id: Who; name: L; color: string; cost: number; role: Role; kin: Kin[]; style: Style; hue: Hue; ult: Move; form: FormId | null }
+export type Troop = { id: Who; name: L; color: string; cost: number; role: Role; kin: Kin[]; style: Style; hue: Hue; ult: Move; /** what they turn into, and which shape of it */ form: FormId | null; mode: number }
 const l = (zh: string, en: string): L => ({ zh, en })
 const ROLE: Record<Style, Role> = { rush: 'blade', kick: 'blade', ride: 'guard', giant: 'guard', ball: 'shooter', beam: 'shooter', rain: 'mage' }
 const COST: Partial<Record<Who, number>> = {
   tin: 1, mole: 1, elf: 1, nova: 1, carton: 1, cube: 1, frog: 1, sheet: 2, boy: 2, goggles: 2, catcher: 2, jumper: 2, doc: 2,
-  duel: 3, pioneer: 3, ninja: 3, sword: 3, scout: 3, sage: 4, biker: 4, pirate: 4, frost: 4, fighter: 5, crimson: 5, reaper: 5,
+  duel: 3, pioneer: 3, tails: 3, sword: 3, scout: 3, sage: 4, biker: 4, gears: 4, drake: 4, gold: 5, moon: 5, mask: 5,
 }
 const KINS: Partial<Record<Who, Kin[]>> = {
   tin: ['can'], carton: ['can'], cube: ['can', 'trek'], pioneer: ['can', 'trek'], doc: ['can', 'cosmos'], mole: ['trek'], jumper: ['trek'], sword: ['trek'], elf: ['spook'], sheet: ['spook'], frog: ['spook'], boy: ['spook', 'trek'],
-  nova: ['cosmos'], scout: ['cosmos', 'change'], goggles: ['change', 'heat'], biker: ['change'], fighter: ['change', 'heat'], reaper: ['change', 'spook'], ninja: ['heat'], pirate: ['heat', 'trek'], crimson: ['heat', 'spook'], frost: ['heat'], duel: ['card'], sage: ['card'], catcher: ['card'],
+  nova: ['cosmos'], scout: ['cosmos', 'change'], goggles: ['change', 'heat'], biker: ['change'], gold: ['change', 'heat'], mask: ['change', 'spook'], tails: ['heat'], gears: ['heat', 'trek'], moon: ['heat', 'spook'], drake: ['heat'], duel: ['card'], sage: ['card'], catcher: ['card'],
 }
 /** somebody nobody has thought about yet falls in with whoever they are built like */
 const BUILT: Record<'tin' | 'mole' | 'elf' | 'nova', Kin> = { tin: 'can', mole: 'trek', elf: 'spook', nova: 'cosmos' }
 export function troopOf(id: Who, guest?: Guest): Troop {
   const own = id in PEOPLE ? PEOPLE[id as HeroId] : null
-  const form = own?.form ?? null
-  const ult = KITS[kitFor((own ? id : 'tin') as HeroId, null, own ? null : (id as GuestId))].ult
+  const star = (FAMOUS as readonly string[]).includes(id) ? (id as Famous) : null
+  // the famous go on to the last of their own shapes
+  const mode = star ? SHAPES[star].length - 1 : 0
+  const form = star ? (mode ? star : null) : own?.form ?? null
+  const ult = KITS[kitFor((own ? id : 'tin') as HeroId, star, own || star ? null : (id as GuestId))].ult
   const style = styleOf(ult)
   return {
-    id, name: own?.name ?? guest?.name ?? l('一位朋友', 'A friend'), color: own?.color ?? '#ffe27a', cost: COST[id] ?? (form ? 4 : own ? 2 : 3), role: ROLE[style], kin: KINS[id] ?? (own ? [BUILT[own.kit], ...(form ? ['change' as const] : [])] : ['pal']),
-    style, hue: ult.hue ?? 'gold', ult, form,
+    id, name: own?.name ?? (star && FORM_NAMES[star]) ?? guest?.name ?? l('一位朋友', 'A friend'), color: own?.color ?? (star && TINT[star]) ?? '#ffe27a', cost: COST[id] ?? (form ? 4 : own ? 2 : 3), role: ROLE[style], kin: KINS[id] ?? (own ? [BUILT[own.kit], ...(form ? ['change' as const] : [])] : ['pal']),
+    style, hue: ult.hue ?? 'gold', ult, form, mode,
   }
 }
-export const bigOf = (form: FormId) => KITS[kitFor('tin', form)].ult
+const TINT: Record<Famous, string> = { mask: '#ff8a2c', drake: '#8fd8f0', tails: '#ff8a1e', gears: '#ffcf4a', gold: '#ff8a2a', moon: '#c8283c' }
+export const bigOf = (form: FormId, mode = 0) => KITS[kitFor('tin', form, null, mode)].ult
 /** everybody, and those of your friends whose word you know */
-export const cast = (friends: Guest[] = []): Troop[] => [...HEROES.map((h) => troopOf(h)), ...friends.map((g) => troopOf(g.id, g))]
+export const cast = (friends: Guest[] = []): Troop[] => [...[...HEROES, ...FAMOUS].map((h) => troopOf(h)), ...friends.map((g) => troopOf(g.id, g))]
 export const isForm = (b: Body): b is FormId => (CHANGES as readonly string[]).includes(b)
 export const HUE: Record<Hue, string> = { gold: '#ffc83a', blue: '#5ab4ff', fire: '#ff7a3a', violet: '#b87aff', green: '#6ae07a', white: '#eef4ff', red: '#ff5a5a' }
 export const ROLES: Record<Role, { name: L; d: string }> = {

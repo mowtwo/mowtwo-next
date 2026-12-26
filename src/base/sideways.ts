@@ -65,6 +65,8 @@ const JUGGLE = 6
 export type Shot = { x: number; y: number; /** up or down, metres a second */ vy?: number; /** may land this often again, and not before then */ left?: number; next?: number; dir: 1 | -1; t: number; kind: NonNullable<Move['shot']>; hue: Hue; size: number; move: Move; pal?: true }
 export type Ember = { x: number; y: number; vx: number; vy: number; t: number; life: number; size: number; hue: Hue }
 export type Arc = { x: number; y: number; dir: 1 | -1; roll: number; t: number; size: number; hue: Hue }
+/** where the wall of light stands while somebody is fighting */
+export const RIM = 27.2
 export class Side {
   y = 0
   vy = 0
@@ -94,6 +96,8 @@ export class Side {
   /** the picture stops, and goes dark, for the big one */
   cut: { name: L; hue: Hue; t: number } | null = null
   combo = { n: 0, since: 9 }
+  /** the named ones already in this string: each may be used once */
+  strung: string[] = []
   /** fills up as you give and take */
   power = 0
   shots: Shot[] = []
@@ -170,6 +174,14 @@ export class Side {
     Object.assign(this, { y: 0, vx: 0, vy: 0, dir: 1, ground: true, hearts: HEARTS, power: 0, shots: [], wave: null, move: null, buf: [], seq: '', said: null, cut: null, warp: null, claw: null, fly: false, jet: 0, sore: 9, save: 3, cleared: false, car: CAR.hits })
     return 29.2
   }
+  /** enough for today: he goes back to waiting, and you are outside the light */
+  leave(): number {
+    this.rival = stand(this.rival.who)
+    Object.assign(this, { y: 0, vx: 0, vy: 0, dir: -1, ground: true, shots: [], wave: null, move: null, buf: [], seq: '', claw: null, sore: 9 })
+    return RIM - 2.4
+  }
+  /** since something last ran into the wall of light, and where */
+  rim = 9
   /** the claw's own business. True: it has you, and your legs do not matter */
   private haul(dt: number, x: number, news: SideNews[]): number | null {
     const c = this.claw
@@ -271,9 +283,11 @@ export class Side {
     if (now) {
       // what landed can be cut short: by something heavier, or by the next light one
       const over = now.met && now.n > (now.m.more?.length ?? 0)
-      if (!(over && (next.rank > now.m.rank || (next.rank === 0 && now.m.rank === 0 && now.t > now.from + 0.07)))) return
+      if (!(over && (next.rank > now.m.rank || (next.rank === 0 && now.m.rank === 0 && now.t > now.from + 0.07) || (next.rank >= 2 && now.m.rank >= 2 && next.rank < 4 && now.m.rank < 4 && !this.strung.includes(next.id))))) return
     }
     this.buf.shift()
+    if (this.combo.since > 1.1) this.strung = []
+    if (next.rank >= 2) this.strung.push(next.id)
     const r = this.rival
     if (this.fighting && r.mode !== 'down' && r.x !== x && (Math.abs(r.x - x) < 2.4 || q.lean === 'f')) this.dir = r.x > x ? 1 : -1
     this.seq = q.b === 'J' && next.rank < 2 && next !== COMMON.sweep && next !== COMMON.kick && next !== COMMON.spin && next !== COMMON.upper ? this.seq + 'J' : ''
@@ -534,14 +548,22 @@ export class Side {
       if (this.vy <= 0 && !this.drop) for (const [a, b, y] of PLANKS) if (x > a - HALF && x < b + HALF && was >= y - 0.001 && ny <= y) { this.y = y; this.vy = 0; this.ground = true }
     }
     }
+    // nobody is thrown out of a fight: a wall of light on this side, the gate on the other
+    this.rim += dt
+    if (this.fighting && this.rival.mode !== 'down' && x < RIM + HALF) {
+      if (this.rim > 0.4 && Math.abs(this.vx) > 3) { this.puff(10, RIM, this.y + 0.9, 'blue', 4, 0.16); this.rim = 0 }
+      x = RIM + HALF
+      this.vx = Math.max(0, -this.vx * 0.35)
+    }
     COINS.forEach(([a, b], i) => { if (!this.coins.has(i) && Math.abs(a - x) < 0.7 && b > this.y - 0.4 && b < this.y + TALL + 0.5) { this.coins.add(i); news.push('coin') } })
     SAVES.forEach(([a, y], i) => { if (i > this.save && x > a && this.ground && Math.abs(this.y - y) < 0.1) this.save = i })
     if (!this.calm) this.others(dt, x, news)
     const fell = this.y < -11 && this.y > -15
     if (fell || this.hearts <= 0) {
+      const ring = this.fighting
       if (fell && !this.cheat) this.hearts--
       if (this.hearts <= 0) { this.hearts = HEARTS; if (this.fighting) this.rival = stand(this.rival.who) }
-      ;[x, this.y] = SAVES[this.save]
+      ;[x, this.y] = ring ? [RIM + 2, 0] : SAVES[this.save]
       Object.assign(this, { vx: 0, vy: 0, sore: 0, wave: null, shots: [], move: null, buf: [], seq: '', claw: null })
       news.push('lost')
     }
@@ -639,8 +661,6 @@ export class Side {
     const to = d < 0 ? -1 : 1
     r.t += dt
     const set = (mode: Rival['mode']) => Object.assign(r, { mode, t: 0 })
-    // you walked away: he goes back to waiting, and gets his breath back
-    if (this.fighting && x < 26) { this.rival = stand(r.who); this.wave = null; return }
     // his weight
     if (r.y > 0 || r.vy > 0) { r.vy -= 22 * dt; r.y = Math.max(0, r.y + r.vy * dt); if (!r.y) r.vy = 0 }
     r.x += r.vx * dt

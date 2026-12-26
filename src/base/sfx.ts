@@ -29,7 +29,7 @@ const SHOES = {
   block: [0.75, 0.7, 1.25, 165],
   armour: [1.15, 1.4, 1.35, 240],
 } satisfies Record<string, Shoe>
-const WEARS: Partial<Record<HeroId, keyof typeof SHOES>> = { tin: 'tin', mole: 'boot', elf: 'soft', nova: 'boot', sage: 'clog', biker: 'boot', scout: 'boot', ninja: 'soft', pirate: 'clog', sword: 'boot', pioneer: 'boot', carton: 'paper', sheet: 'soft', frog: 'flap', cube: 'block' }
+const WEARS: Partial<Record<HeroId, keyof typeof SHOES>> = { tin: 'tin', mole: 'boot', elf: 'soft', nova: 'boot', sage: 'clog', biker: 'boot', scout: 'boot', sword: 'boot', pioneer: 'boot', carton: 'paper', sheet: 'soft', frog: 'flap', cube: 'block' }
 export function floorAt(area: AreaId, x: number, z: number): Floor {
   if (area === 'ship') return 'metal'
   if (area === 'quay' || area === 'room' || area === 'hat' || area === 'cafe' || area === 'couch' || area === 'den') return 'wood'

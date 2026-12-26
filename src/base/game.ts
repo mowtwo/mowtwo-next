@@ -23,13 +23,15 @@ import { type Life, NEW_LIFE, Rod } from './life.ts'
 
 /** The secret base's rules, free of rendering: where you can walk, what you can use, how you get there. */
 export type View = 'classic' | 'third' | 'first'
-export const HEROES = ['tin', 'mole', 'elf', 'nova', 'goggles', 'catcher', 'duel', 'sage', 'biker', 'scout', 'ninja', 'pirate', 'fighter', 'jumper', 'sword', 'pioneer', 'carton', 'sheet', 'frog', 'cube', 'doc', 'boy', 'crimson', 'reaper', 'frost'] as const
+export const HEROES = ['tin', 'mole', 'elf', 'nova', 'goggles', 'catcher', 'duel', 'sage', 'biker', 'scout', 'jumper', 'sword', 'pioneer', 'carton', 'sheet', 'frog', 'cube', 'doc', 'boy'] as const
 export type HeroId = (typeof HEROES)[number]
 /** the four who wait by the door until you say otherwise */
 export const CREW: HeroId[] = ['tin', 'mole', 'elf', 'nova']
 /** what you can turn into yourself */
-export const CHANGES = ['flame', 'light', 'beetle', 'giant', 'sun', 'horn', 'gold', 'armor', 'asura', 'fairy', 'mask'] as const
+export const CHANGES = ['flame', 'light', 'beetle', 'giant', 'sun', 'horn', 'gold', 'armor', 'asura', 'fairy', 'mask', 'drake', 'tails', 'gears', 'moon'] as const
 export type FormId = (typeof CHANGES)[number]
+/** whole people to change into, each with shapes of their own; everybody knows these from the start */
+export const FAMOUS = ['mask', 'drake', 'tails', 'gears', 'gold', 'moon'] as const satisfies readonly FormId[]
 /** how long a car stands where you locked it */
 export const LEFT = 9
 /** how long that takes, in seconds */
@@ -712,6 +714,11 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
   bout() {
     this.x = this.side.bout()
     Object.assign(this, { path: [], goal: null, fly: false, jet: 0, aiming: null })
+  }
+  /** had enough: out of the ring */
+  concede() {
+    this.x = this.side.leave()
+    Object.assign(this, { path: [], goal: null })
   }
   reachFor(): boolean {
     if (this.area.side) { const { dx, dy } = this.slant(); this.path = []; this.goal = null; return this.side.toss(this.x, dx, dy) }

@@ -22,6 +22,7 @@ import { library } from '../library.ts'
 import { studio } from '../studio.ts'
 import { foot, peak } from '../peak.ts'
 import { stadium } from '../stadium.ts'
+import { front } from '../war/yard.ts'
 import { MOOR_BLOCKS } from '../stones.ts'
 import { PEOPLE } from '../people.ts'
 import type { L } from '../../i18n/types.ts'
@@ -451,7 +452,7 @@ const gold: AreaRules = {
     enter(say('home6', VILLAS[1].x, -0.3, 0.55, 2.8, { en: 'The house next door', zh: '隔壁那家' }, { en: 'Also five people and a sofa. They say it is a coincidence. There is a chicken in the hall.', zh: '也是一家人加一张沙发，他们说纯属巧合。玄关里站着一只公鸡。' }), 'den'),
   ],
 }
-export const AREAS: Record<AreaId, AreaRules> = withTables({ farm: farmland, stadium, ship, room, isle, quay, cards, pets, arena, planet, city, gold, peak, foot, dorm, dorm4, lesson, canteen, library, studio, b117, dark, street, side, road, deep, toys, fairy: fairyRules, ...ROOMS })
+export const AREAS: Record<AreaId, AreaRules> = withTables({ front, farm: farmland, stadium, ship, room, isle, quay, cards, pets, arena, planet, city, gold, peak, foot, dorm, dorm4, lesson, canteen, library, studio, b117, dark, street, side, road, deep, toys, fairy: fairyRules, ...ROOMS })
 
 /** the star map; without `go` the gate is still being built */
 export const STARS: { id: string; go?: AreaId; /** through a door, not through the gate */ door?: true; /** never mentioned: you find it yourself */ secret?: true; x: number; y: number; color: string; name: L; note: L }[] = [
@@ -488,6 +489,7 @@ export const STARS: { id: string; go?: AreaId; /** through a door, not through t
   { id: 'lab', go: 'lab', door: true, x: 0, y: 0, color: '#8af05a', name: { en: 'Grandpa’s garage', zh: '外公的车库' }, note: { en: 'Twenty minutes, in and out', zh: '二十分钟就出来' } },
   { id: 'couch', go: 'couch', door: true, x: 0, y: 0, color: '#ffd84a', name: { en: 'The sofa for five', zh: '有五个人的沙发' }, note: { en: 'Nobody here has aged since 1989', zh: '1989 年起没人长大过' } },
   { id: 'den', go: 'den', door: true, x: 0, y: 0, color: '#9ac8f0', name: { en: 'The living room that cuts away', zh: '随时会切画面的客厅' }, note: { en: 'Mind the chicken', zh: '小心那只鸡' } },
+  { id: 'front', go: 'front', x: 13, y: 51, color: '#ffb04a', name: { en: 'The paint yard', zh: '彩弹战场' }, note: { en: 'Iron sights, four a side. Capsules turn you into somebody', zh: '机瞄枪战四对四，捡胶囊变英雄' } },
   { id: 'stadium', go: 'stadium', x: 44, y: 68, color: '#6ab8ff', name: { en: 'The stadium', zh: '全民体育场' }, note: { en: 'Four ball games and three boards', zh: '羽毛球、乒乓球、篮球、足球，还有三张棋桌' } },
   { id: 'arena', go: 'arena', x: 87, y: 62, color: '#7fa8ff', name: { en: 'The arena', zh: '竞技场' }, note: { en: 'A storm, three worlds and a cart', zh: '风暴三界' } },
 ]

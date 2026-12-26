@@ -38,7 +38,7 @@ export function Status({ hero, guest, form, modes, touch, onOpen }: { hero: Hero
   )
 }
 
-export function StatePanel({ hero, guest, form, forms, modes, onShape, onChange, onClose }: { hero: HeroId; guest: Guest | null; form: FormId | null; forms: FormId[]; modes: Modes; onShape: (i: number) => void; onChange: (f: FormId | null) => void; onClose: () => void }) {
+export function StatePanel({ hero, guest, form, forms, modes, onShape, onChange, onSwap, onClose }: { hero: HeroId; guest: Guest | null; form: FormId | null; forms: FormId[]; modes: Modes; onShape: (i: number) => void; onChange: (f: FormId | null) => void; onSwap: () => void; onClose: () => void }) {
   const { t } = useLocale()
   const mine = waysOf(hero, forms)
   return (
@@ -48,7 +48,7 @@ export function StatePanel({ hero, guest, form, forms, modes, onShape, onChange,
           <svg viewBox="0 0 24 24" aria-hidden><path d="M6 6l12 12M18 6 6 18" /></svg>
         </button>
         <h2>{t({ en: 'Right now', zh: '现在的状态' })}</h2>
-        <div className="state-now"><span>{t({ en: 'Dressed as', zh: '衣服' })}</span><b>{t(guest ? guest.name : PEOPLE[hero].name)}</b></div>
+        <div className="state-now"><span>{t({ en: 'Dressed as', zh: '衣服' })}</span><b>{t(guest ? guest.name : PEOPLE[hero].name)} <button className="state-swap" onClick={onSwap}>{t({ en: 'Be somebody else', zh: '换人' })}</button></b></div>
         <div className="state-now"><span>{t({ en: 'Change', zh: '变身' })}</span><b>{form ? t(FORMS[form].name) : t({ en: 'None', zh: '没有' })}</b></div>
         {form && SHAPES[form].length > 1 && (
           <>

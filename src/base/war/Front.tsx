@@ -1,0 +1,354 @@
+import { useFrame } from '@react-three/fiber'
+import { useMemo, useRef } from 'react'
+import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { flat, Lit, painted, put, Solid, Spin } from '../areas/shared'
+import type { Game } from '../game'
+import { Hero } from '../Hero'
+import { lookPast } from '../seethrough'
+import { ball, block, bone, type G, prism, rock, torus, type V3 } from '../shape'
+import { BOXES, floorAt, HALF } from './ground'
+import { GUNS, SWORD } from './guns'
+import { HEROES, type KitId, KITS } from './kits'
+import type { WarId } from './looks'
+import type { Match } from './match'
+import { dirOf, eyeOf } from './war'
+
+/** The paint yard: what the match looks like from behind your own eyes. */
+const PI = Math.PI
+const { sin, cos, min, max } = Math
+const rnd = (i: number) => { const v = sin(i * 91.7 + 3.3) * 43758.5453; return v - Math.floor(v) }
+export const PAINT = ['#3a9aff', '#ff5a3a'] as const
+const RGB: V3[] = [[0.5, 1.7, 3.4], [3.4, 1, 0.5]]
+
+/* ------------------------------------------------------------- the place */
+const place = (): G[] => {
+  const out: G[] = []
+  BOXES.forEach((b, i) => {
+    const { x, z, w, d, h } = b
+    if (b.k === 'steel') {
+      const c = x < 0 ? '#3f78a8' : '#c2683a'
+      const long = w > d
+      const L = long ? w : d
+      const D = long ? d : w
+      const r = long ? 0 : PI / 2
+      const at = (a: number, y: number, s: number): V3 => long ? [x + a, y, z + s] : [x + s, y, z - a]
+      out.push(put(block(L, h, D, 0.05), c, [x, h / 2, z], 1, [0, r, 0]))
+      for (let k = 0; k < Math.floor(L / 0.28); k++) for (const s of [-1, 1]) out.push(put(block(0.12, h - 0.34, 0.05, 0.012), x < 0 ? '#4f8cc0' : '#d87c4a', at(-L / 2 + 0.25 + k * 0.28, h / 2, s * D / 2), 1, [0, r, 0]))
+      for (const a of [-1, 1]) for (const s of [-1, 1]) out.push(put(block(0.13, h + 0.03, 0.13, 0.02), '#2c3a48', at((a * L) / 2 - a * 0.05, h / 2, (s * D) / 2 - s * 0.05), 1, [0, r, 0]))
+      for (const s of [-0.5, 0.5]) out.push(bone('#dfe4ea', at(L / 2 + 0.03, 0.3, s * D * 0.3), at(L / 2 + 0.03, h - 0.2, s * D * 0.3), 0.022, 0.022))
+    } else if (b.k === 'crate') {
+      out.push(put(block(w * 0.94, h * 0.96, d * 0.94, 0.03), '#a87a48', [x, h / 2, z]))
+      for (const y of [0.06, h - 0.06]) for (const s of [-1, 1]) out.push(put(block(w, 0.12, 0.07, 0.015), '#7c5630', [x, y, z + (s * d) / 2 - s * 0.02]), put(block(0.07, 0.12, d, 0.015), '#7c5630', [x + (s * w) / 2 - s * 0.02, y, z]))
+      for (const s of [-1, 1]) out.push(put(block(0.1, Math.hypot(w, h) * 0.86, 0.05, 0.012), '#8c6438', [x, h / 2, z + (s * d) / 2], 1, [0, 0, s * 0.78]), put(block(0.05, Math.hypot(d, h) * 0.86, 0.1, 0.012), '#8c6438', [x + (s * w) / 2, h / 2, z], 1, [s * 0.78, 0, 0]))
+    } else if (b.k === 'bag') {
+      const long = w > d
+      const L = long ? w : d
+      const n = Math.round(L / 0.55)
+      for (let y = 0; y < 3; y++) for (let k = 0; k < n - (y % 2); k++) { const a = -L / 2 + (k + 0.5 + (y % 2) * 0.5) * (L / n); const t = (rnd(i * 50 + y * 9 + k) - 0.5) * 0.16; out.push(put(ball, ['#c4a878', '#b4976a', '#cdb488'][(k + y + i) % 3], long ? [x + a, 0.15 + y * 0.26, z] : [x, 0.15 + y * 0.26, z + a], long ? [0.33, 0.17, 0.34] : [0.34, 0.17, 0.33], [0, t, 0])) }
+    } else if (b.k === 'wall') {
+      out.push(put(block(w, h, d, 0.025), '#e4d2b0', [x, h / 2, z]), put(block(w + 0.05, 0.3, d + 0.05, 0.02), '#a8643c', [x, 0.15, z]), put(block(w + 0.08, 0.1, d + 0.08, 0.02), '#b89468', [x, h, z]))
+      // where the plaster has come off
+      for (let k = 0; k < 3; k++) { const long = w > d; const a = (rnd(i * 7 + k) - 0.5) * ((long ? w : d) - 0.8); const y = 0.6 + rnd(i * 3 + k) * max(0, h - 1.2); for (const s of [-1, 1]) out.push(put(block(0.5, 0.2, 0.03, 0.006), '#b06a44', long ? [x + a, y, z + s * (d / 2 + 0.005)] : [x + s * (w / 2 + 0.005), y, z + a], 1, [0, long ? 0 : PI / 2, 0])) }
+    } else {
+      out.push(put(block(w, h, d, 0.06), '#a8a090', [x, h / 2, z]), put(block(w - 0.24, 0.03, d - 0.24, 0.01), '#c4bca8', [x, h + 0.004, z]))
+      for (const s of [-1, 1]) out.push(put(block(w * 0.98, 0.07, 0.04, 0.01), '#e8b83a', [x, h - 0.05, z + (s * d) / 2]))
+    }
+  })
+  // round the outside: a wall of tyres and boards, lamps, a tower at each end
+  const [hx, hz] = HALF
+  for (const s of [-1, 1]) {
+    out.push(put(block(hx * 2 + 1.4, 2.6, 0.5, 0.05), '#8a7a62', [0, 1.3, s * (hz + 0.3)]), put(block(0.5, 2.6, hz * 2 + 0.6, 0.05), s < 0 ? '#4a6c8c' : '#a05a3c', [s * (hx + 0.3), 1.3, 0]))
+    for (let k = 0; k < 13; k++) out.push(put(block(0.16, 2.9, 0.62, 0.03), '#5c5040', [-hx + (k / 12) * hx * 2, 1.45, s * (hz + 0.3)]))
+    for (let k = 0; k < 9; k++) out.push(put(block(0.62, 2.9, 0.16, 0.03), s < 0 ? '#34506a' : '#7c4028', [s * (hx + 0.3), 1.45, -hz + (k / 8) * hz * 2]))
+    for (let k = 0; k < 10; k++) { const x = -hx + 1.4 + rnd(k + s * 20) * (hx * 2 - 2.8); if (Math.abs(x) < 1.5) continue; for (let y = 0; y < 1 + Math.floor(rnd(k * 3 + s) * 3); y++) out.push(put(torus(0.26, 0.11), '#26262c', [x, 0.12 + y * 0.22, s * (hz - 0.05)], 1, flat)) }
+    // the towers, out of reach
+    const tx = s * (hx + 3.4)
+    out.push(...[-1, 1].flatMap((a) => [-1, 1].map((b) => bone('#6a5a44', [tx + a * 1.2, 0, b * 1.2], [tx + a * 0.9, 5.4, b * 0.9], 0.11, 0.1))), put(block(2.7, 0.2, 2.7, 0.03), '#8a7454', [tx, 5.4, 0]), put(block(2.7, 0.8, 0.1, 0.02), '#8a7454', [tx, 5.9, 1.3]), put(block(2.7, 0.8, 0.1, 0.02), '#8a7454', [tx, 5.9, -1.3]), put(prism(0.2, 2.1, 0.9, 4), s < 0 ? '#3f78a8' : '#c2683a', [tx, 7.9, 0], 1, [0, PI / 4, 0]), ...[-1, 1].flatMap((a) => [-1, 1].map((b) => bone('#6a5a44', [tx + a * 1.1, 5.4, b * 1.1], [tx + a * 1.1, 7.5, b * 1.1], 0.06, 0.06))))
+  }
+  // hills and a town that is only fronts
+  for (let k = 0; k < 26; k++) { const a = (k / 26) * PI * 2; const r = 30 + rnd(k) * 9; const h = 3 + rnd(k + 5) * 6; out.push(put(k % 3 ? block(4 + rnd(k + 8) * 3, h, 3, 0.05) : rock, k % 3 ? ['#c8a884', '#b89478', '#d4b894'][k % 3] : '#a88a6a', [cos(a) * r * 1.15, k % 3 ? h / 2 : 0, sin(a) * r], k % 3 ? 1 : [7, 5, 7], [0, -a + PI / 2, 0])) }
+  return out
+}
+const ground = () => painted(1440, 1120, (x) => {
+  x.fillStyle = '#c4aa84'; x.fillRect(0, 0, 1440, 1120)
+  for (let i = 0; i < 900; i++) { x.fillStyle = ['rgba(150,122,88,.16)', 'rgba(230,212,176,.16)', 'rgba(120,98,74,.12)'][i % 3]; x.beginPath(); x.ellipse(rnd(i) * 1440, rnd(i + 999) * 1120, 8 + rnd(i + 4) * 46, 5 + rnd(i + 6) * 22, rnd(i) * 3, 0, 7); x.fill() }
+  // slabs under the middle, a lane down each side
+  x.fillStyle = 'rgba(158,150,136,.85)'; x.fillRect(480, 340, 480, 440); x.fillRect(0, 130, 1440, 118); x.fillRect(0, 872, 1440, 118)
+  x.strokeStyle = 'rgba(96,88,76,.35)'; x.lineWidth = 3
+  for (let i = 0; i <= 12; i++) { x.strokeRect(480 + (i % 4) * 120, 340 + Math.floor(i / 4) * 110, 120, 110) } for (let i = 0; i < 12; i++) { x.strokeRect(i * 120, 130, 120, 118); x.strokeRect(i * 120, 872, 120, 118) }
+  for (const [px, c] of [[26, PAINT[0]], [1396, PAINT[1]]] as const) { x.fillStyle = c; x.globalAlpha = 0.75; x.fillRect(px, 100, 18, 920); x.globalAlpha = 1 }
+  // other people's afternoons
+  for (let i = 0; i < 70; i++) { x.globalAlpha = 0.35; x.fillStyle = PAINT[i % 2]; const [px, py, r] = [rnd(i + 70) * 1440, rnd(i + 170) * 1120, 5 + rnd(i + 3) * 13]; x.beginPath(); x.arc(px, py, r, 0, 7); x.fill(); for (let k = 0; k < 6; k++) { x.beginPath(); x.arc(px + cos(k + i) * r * 1.8, py + sin(k * 1.7 + i) * r * 1.7, r * 0.25, 0, 7); x.fill() } }
+  x.globalAlpha = 1
+})
+const heaven = () => painted(16, 256, (x) => { const g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, '#4f8fd0'); g.addColorStop(0.36, '#a4cbe6'); g.addColorStop(0.5, '#f4dcb4'); g.addColorStop(1, '#d8b88c'); x.fillStyle = g; x.fillRect(0, 0, 16, 256) })
+function Yard() {
+  const [map, sky] = useMemo(() => [ground(), heaven()], [])
+  return (
+    <>
+      <mesh><sphereGeometry args={[70, 24, 16]} /><meshBasicMaterial map={sky} side={THREE.BackSide} toneMapped={false} fog={false} /></mesh>
+      <mesh rotation={flat} position={[0, -0.02, 0]}><circleGeometry args={[60, 32]} /><meshLambertMaterial color="#b89a74" /></mesh>
+      <mesh rotation={flat} receiveShadow><planeGeometry args={[HALF[0] * 2, HALF[1] * 2]} /><meshStandardMaterial map={map} roughness={0.95} /></mesh>
+      <Solid rough={0.85} build={place} />
+    </>
+  )
+}
+
+/* ------------------------------------------------------------- the people */
+const guns = new Map<KitId, { body: THREE.BufferGeometry; lit: THREE.BufferGeometry | null; glow: THREE.Color }>()
+function gun(id: KitId) {
+  let g = guns.get(id)
+  if (!g) { const m = GUNS[id]; g = { body: mergeGeometries(m.body), lit: m.lit ? mergeGeometries(m.lit.map((q) => put(q, '#fff'))) : null, glow: new THREE.Color(...(m.glow ?? [1, 1, 1])) }; guns.set(id, g) }
+  return g
+}
+const Weapon = ({ kit }: { kit: KitId }) => { const g = gun(kit); return <><mesh geometry={g.body} castShadow><meshStandardMaterial vertexColors roughness={0.45} metalness={0.25} side={THREE.DoubleSide} /></mesh>{g.lit && <mesh geometry={g.lit}><meshBasicMaterial color={g.glow} toneMapped={false} side={THREE.DoubleSide} /></mesh>}</> }
+/** one of the other seven, in whichever of the seven bodies they have on */
+function Man({ match, n }: { match: Match; n: number }) {
+  const refs = useRef<Partial<Record<KitId, THREE.Group | null>>>({})
+  const carried = useRef<Partial<Record<KitId, THREE.Group | null>>>({})
+  const sign = useRef<THREE.Mesh>(null)
+  const shield = useRef<THREE.Mesh>(null)
+  const side = match.war.men[n].team
+  useFrame(() => {
+    const m = match.war.men[n]
+    const me = match.war.me
+    const gone = m.dead > 0 && m.dead < 1.2
+    for (const k of Object.keys(KITS) as KitId[]) { const g = refs.current[k]; if (g) g.visible = m.kit === k && !gone }
+    const g = carried.current[m.kit]
+    if (g) { g.visible = !m.dead; g.position.set(m.x, m.y + 0.86, m.z); g.rotation.set(-m.pitch, m.yaw, 0, 'YXZ'); if (KITS[m.kit].gun.melee) g.rotation.x -= m.shot < 0.4 ? 1.2 * (1 - m.shot / 0.4) * -1 + 0.9 : 0 }
+    if (sign.current) {
+      // friends always have a mark over them; the others only when you have the glasses on
+      const seen = side === 0 || (me.kit === 'scope' && me.on > 0)
+      sign.current.visible = seen && !m.dead
+      sign.current.position.set(m.x, m.y + 1.95 + sin(match.war.t * 3 + n) * 0.03, m.z)
+      sign.current.rotation.y = match.war.t * 2
+    }
+    if (shield.current) { shield.current.visible = m.up && !m.dead; shield.current.position.set(m.x + sin(m.yaw) * 0.95, m.y + 1, m.z + cos(m.yaw) * 0.95); shield.current.rotation.y = m.yaw; (shield.current.material as THREE.MeshBasicMaterial).opacity = 0.16 + 0.22 * max(0, m.shield / 450) }
+  })
+  return (
+    <>
+      {(Object.keys(KITS) as KitId[]).map((kit) => (
+        <group key={kit}>
+          <group ref={(o) => void (refs.current[kit] = o)} visible={false}>
+            <Hero id={`war-${kit}-${side}` as WarId} pose={(g, t) => {
+              const m = match.war.men[n]
+              g.position.set(m.x, m.y, m.z)
+              g.rotation.set(0, m.yaw, 0)
+              if (m.dead) { const k = min(1, (3.6 - m.dead) * 3); return { pace: 0, frame: { y: 0.1 * k, lean: -1.5 * k, arms: [[-2.6, 0.7], [-2.2, 0.9]], legs: [[0.2, 0.2], [-0.2, 0.25]] } } }
+              if (m.stun) return { pace: 0, frame: { y: 0.05, lean: -1.1, arms: [[-2, 0.8], [-2, 0.8]], legs: [[0.5, 0.2], [0.2, 0.2]] } }
+              const s = sin(match.war.t * 9.5 + n) * min(1, m.pace)
+              const up = m.ground ? 0 : 0.5
+              const lift = -1.42 - m.pitch
+              const swing = KITS[m.kit].gun.melee || (m.kit === 'blade' && m.on) ? (m.shot < 0.35 ? -2.4 + (m.shot / 0.35) * 2 : -0.9) : lift + max(0, 0.1 - m.shot) * -2
+              return { pace: 0, frame: { y: Math.abs(s) * 0.04, lean: 0.1 * min(1, m.pace) + (m.dash ? 0.5 : 0), turn: 0.12, arms: [[swing, 0.02], [swing + 0.08, -0.38]], legs: [[s * 0.8 - up, 0], [-s * 0.8 + up, 0]], head: [-m.pitch * 0.7, -0.1], ...(t < 0 && { roll: 0 }) } }
+            }} />
+          </group>
+          <group ref={(o) => void (carried.current[kit] = o)} visible={false}><group position={[-0.12, 0, 0.42]} scale={1.25}><Weapon kit={kit} /></group></group>
+        </group>
+      ))}
+      <mesh ref={sign} geometry={rock} scale={[0.07, 0.11, 0.07]} renderOrder={20}><meshBasicMaterial color={PAINT[side]} depthTest={false} transparent toneMapped={false} /></mesh>
+      <mesh ref={shield} visible={false}><boxGeometry args={[2.5, 2, 0.05]} /><meshBasicMaterial color={side ? '#ff9a6a' : '#7ac8ff'} transparent opacity={0.3} depthWrite={false} side={THREE.DoubleSide} toneMapped={false} /></mesh>
+    </>
+  )
+}
+
+/* ------------------------------------------------------------- what flies about */
+const TRAILS = 40
+const SPOTS = 90
+const BITS = 120
+const BOOMS = 14
+type Trail = { a: THREE.Vector3; b: THREE.Vector3; t: number; side: number; fat: number }
+type Bit = { p: THREE.Vector3; v: THREE.Vector3; t: number; c: number; s: number }
+function Air({ match }: { match: Match }) {
+  const [trails, spots, bits, booms, bolts, rings] = [useRef<THREE.InstancedMesh>(null), useRef<THREE.InstancedMesh>(null), useRef<THREE.InstancedMesh>(null), useRef<THREE.Group>(null), useRef<THREE.InstancedMesh>(null), useRef<THREE.Group>(null)]
+  const s = useMemo(() => ({ trails: [] as Trail[], bits: [] as Bit[], booms: [] as { p: V3; r: number; t: number; side: number }[], spot: 0, d: new THREE.Object3D(), c: new THREE.Color(), glow: RGB.map((c) => new THREE.Color(...c)), paint: PAINT.map((c) => new THREE.Color(c)), stick: new THREE.CylinderGeometry(1, 1, 1, 5, 1).rotateX(PI / 2).translate(0, 0, 0.5) }), [])
+  useFrame(({ camera }, dt) => {
+    const w = match.war
+    if (!trails.current || !spots.current || !bits.current || !booms.current || !bolts.current || !rings.current) return
+    const { d } = s
+    const splash = (x: number, y: number, z: number, side: number, n: number, force: number) => { for (let i = 0; i < n; i++) s.bits.push({ p: new THREE.Vector3(x, y, z), v: new THREE.Vector3((Math.random() - 0.5) * force, Math.random() * force * 0.8, (Math.random() - 0.5) * force), t: 0, c: side, s: 0.02 + Math.random() * 0.045 }); if (s.bits.length > BITS) s.bits.splice(0, s.bits.length - BITS) }
+    for (const n of match.drawn) {
+      if (n.k === 'shot') {
+        const by = w.men[n.by]
+        const side = by.team
+        const a = new THREE.Vector3(n.from.x, n.from.y - 0.12, n.from.z)
+        const b = new THREE.Vector3(n.to.x, n.to.y, n.to.z)
+        // out of the barrel, not out of the eye
+        const f = dirOf(by.yaw, by.pitch)
+        a.addScaledVector(new THREE.Vector3(f.x, f.y, f.z), 0.75).add(new THREE.Vector3(-cos(by.yaw), 0, sin(by.yaw)).multiplyScalar(n.by === 0 ? 0.12 * (1 - by.aim) : 0.12))
+        if (a.distanceTo(b) > 0.6) s.trails.push({ a, b, t: 0, side, fat: n.kit === 'scope' ? 0.028 : 0.011 })
+        if (s.trails.length > TRAILS) s.trails.shift()
+        splash(b.x, b.y, b.z, side, 4, 2.4)
+        // and it stays on the ground where it lands
+        if (n.to.y < 0.06 || Math.abs(n.to.y - floorAt(n.to.x, n.to.z, n.to.y + 0.05)) < 0.03) { d.position.set(n.to.x, n.to.y + 0.012, n.to.z); d.rotation.set(-PI / 2, 0, Math.random() * 6); d.scale.setScalar(0.07 + Math.random() * 0.1); d.updateMatrix(); spots.current.setMatrixAt(s.spot % SPOTS, d.matrix); spots.current.setColorAt(s.spot++ % SPOTS, s.paint[side]); spots.current.count = min(SPOTS, s.spot); spots.current.instanceMatrix.needsUpdate = true; if (spots.current.instanceColor) spots.current.instanceColor.needsUpdate = true }
+      }
+      if (n.k === 'boom') { const side = w.men[n.by].team; s.booms.push({ p: [n.at.x, n.at.y, n.at.z], r: n.r, t: 0, side }); if (s.booms.length > BOOMS) s.booms.shift(); splash(n.at.x, n.at.y + 0.2, n.at.z, side, 22, 8) }
+      if (n.k === 'clink') splash(n.at.x, n.at.y, n.at.z, w.me.team, 5, 3)
+      if (n.k === 'down') { const m = w.men[n.who]; splash(m.x, m.y + 0.9, m.z, w.men[n.by].team, 26, 6) }
+      if (n.k === 'blink' || n.k === 'rewind') { const m = w.men[n.by]; splash(m.x, m.y + 0.8, m.z, m.team, 14, 4) }
+    }
+    match.drawn.length = 0
+    // --- straight ones: a streak that runs from one end to the other
+    let i = 0
+    for (const q of s.trails) {
+      q.t += dt
+      const len = q.a.distanceTo(q.b)
+      const head = min(1, (q.t * 130 + 2) / len)
+      const tail = max(0, head - max(0.12, 4 / len) - (q.fat > 0.02 ? 0.8 : 0))
+      d.position.lerpVectors(q.a, q.b, tail); d.lookAt(q.b)
+      const fat = q.fat * max(0, 1 - q.t / (q.fat > 0.02 ? 0.5 : 0.2))
+      d.scale.set(fat, fat, max(0.001, (head - tail) * len)); d.updateMatrix()
+      trails.current.setMatrixAt(i, d.matrix); trails.current.setColorAt(i++, s.glow[q.side])
+    }
+    s.trails = s.trails.filter((q) => q.t < (q.fat > 0.02 ? 0.5 : 0.2))
+    trails.current.count = i; trails.current.instanceMatrix.needsUpdate = true; if (trails.current.instanceColor) trails.current.instanceColor.needsUpdate = true
+    // --- drops
+    i = 0
+    d.rotation.set(0, 0, 0)
+    for (const b of s.bits) { b.t += dt; b.v.y -= 11 * dt; b.p.addScaledVector(b.v, dt); if (b.p.y < 0.02) { b.p.y = 0.02; b.v.set(0, 0, 0) } d.position.copy(b.p); d.scale.setScalar(b.s * max(0, 1 - b.t / 0.9)); d.updateMatrix(); bits.current.setMatrixAt(i, d.matrix); bits.current.setColorAt(i++, s.paint[b.c]) }
+    s.bits = s.bits.filter((b) => b.t < 0.9)
+    bits.current.count = i; bits.current.instanceMatrix.needsUpdate = true; if (bits.current.instanceColor) bits.current.instanceColor.needsUpdate = true
+    // --- bangs
+    booms.current.children.forEach((g, k) => { const b = s.booms[k]; g.visible = !!b; if (!b) return; b.t += dt; const u = min(1, b.t / 0.42); g.position.set(...b.p); g.scale.setScalar(b.r * (0.25 + 0.75 * (1 - (1 - u) ** 3))); const m = (g as THREE.Mesh).material as THREE.MeshBasicMaterial; m.color.copy(s.glow[b.side]).multiplyScalar(0.4); m.opacity = (g.position.distanceTo(camera.position) < b.r ? 0.12 : 0.42) * (1 - u) })
+    s.booms = s.booms.filter((b) => b.t < 0.42)
+    // --- things thrown
+    i = 0
+    for (const b of w.bolts) { if (i >= 48) break; d.position.set(b.x, b.y, b.z); d.lookAt(b.x + b.vx, b.y + b.vy, b.z + b.vz + 1e-4); const k = b.kind === 'star' ? [0.09, 0.02, 0.09] : b.kind === 'rocket' || b.kind === 'trio' || b.kind === 'rain' ? [0.07, 0.07, 0.24] : [0.09, 0.09, 0.09]; d.scale.set(k[0], k[1], k[2]); d.updateMatrix(); bolts.current.setMatrixAt(i, d.matrix); bolts.current.setColorAt(i++, s.c.copy(s.glow[w.men[b.by].team]).multiplyScalar(b.kind === 'nade' || b.kind === 'sticky' ? 0.5 + (sin(b.age * 28) > 0 ? 0.8 : 0) : 1)) }
+    bolts.current.count = i; bolts.current.instanceMatrix.needsUpdate = true; if (bolts.current.instanceColor) bolts.current.instanceColor.needsUpdate = true
+    // --- rings on the floor: the ones that mend and the ones that do not
+    rings.current.children.forEach((g, k) => { const r = w.rings[k]; g.visible = !!r; if (!r) return; g.position.set(r.x, r.y + 0.05, r.z); g.scale.set(r.r, r.heal ? 0.5 : 1.5, r.r); const m = (g as THREE.Mesh).material as THREE.MeshBasicMaterial; m.color.set(r.heal ? '#ffe27a' : '#b45aff'); m.opacity = min(1, r.t) * (r.heal ? 0.3 : 0.34) * (0.85 + sin(w.t * 7) * 0.15) })
+  })
+  return (
+    <>
+      <instancedMesh ref={trails} args={[s.stick, undefined, TRAILS]} frustumCulled={false}><meshBasicMaterial toneMapped={false} /></instancedMesh>
+      <instancedMesh ref={spots} args={[undefined, undefined, SPOTS]} frustumCulled={false} count={0}><circleGeometry args={[1, 9]} /><meshBasicMaterial transparent opacity={0.8} depthWrite={false} polygonOffset polygonOffsetFactor={-2} /></instancedMesh>
+      <instancedMesh ref={bits} args={[rock, undefined, BITS]} frustumCulled={false}><meshBasicMaterial /></instancedMesh>
+      <instancedMesh ref={bolts} args={[ball, undefined, 48]} frustumCulled={false}><meshBasicMaterial toneMapped={false} /></instancedMesh>
+      <group ref={booms}>{Array.from({ length: BOOMS }, (_, i) => <mesh key={i} geometry={ball} visible={false}><meshBasicMaterial transparent depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} /></mesh>)}</group>
+      <group ref={rings}>{Array.from({ length: 8 }, (_, i) => <mesh key={i} visible={false}><cylinderGeometry args={[1, 1, 1, 28, 1, true]} /><meshBasicMaterial transparent depthWrite={false} side={THREE.DoubleSide} toneMapped={false} /></mesh>)}</group>
+    </>
+  )
+}
+/** capsules, each with somebody small inside, and boxes of plasters */
+function Pickups({ match }: { match: Match }) {
+  return (
+    <>
+      {match.war.pads.map((p, i) => (
+        <group key={i} position={[p.x, p.y, p.z]}>
+          <Solid rough={0.4} metal={0.3} build={() => [put(prism(0.5, 0.62, 0.12, 10), '#3a4254', [0, 0.06, 0])]} />
+          <Lit color={[2.6, 1.7, 0.5]} build={() => [put(torus(0.52, 0.02), '#fff', [0, 0.13, 0], 1, flat)]} />
+          <Spin f={(g, t) => { g.visible = !p.wait; g.position.y = 0.42 + sin(t * 2 + i) * 0.05; g.rotation.y = t }}>
+            {HEROES.map((k) => <Spin key={k} f={(g) => void (g.visible = p.kit === k)}><group scale={0.5}><Hero id={`war-${k}-0` as WarId} pose={(g) => { g.position.set(0, 0, 0); return { pace: 0 } }} /></group></Spin>)}
+            <mesh position={[0, 0.34, 0]} scale={[0.4, 0.52, 0.4]} geometry={ball}><meshBasicMaterial color="#ffe0a0" transparent opacity={0.2} depthWrite={false} /></mesh>
+          </Spin>
+        </group>
+      ))}
+      {match.war.packs.map((p, i) => <Spin key={i} f={(g, t) => { g.visible = !p.wait; g.position.set(p.x, p.y + 0.3 + sin(t * 2.4 + i) * 0.05, p.z); g.rotation.y = t * 0.8 }}><Solid rough={0.5} build={() => [put(block(0.46, 0.34, 0.24, 0.05), '#f4f6fa', [0, 0, 0]), ...[-1, 1].flatMap((s) => [put(block(0.2, 0.07, 0.02, 0.004), '#3ac86a', [0, 0, s * 0.122]), put(block(0.07, 0.2, 0.02, 0.004), '#3ac86a', [0, 0, s * 0.122])]), put(torus(0.07, 0.014, PI), '#3a4254', [0, 0.17, 0])]} /></Spin>)}
+    </>
+  )
+}
+
+/* ------------------------------------------------------------- your own two hands, and your own two eyes */
+function Mine({ match, game }: { match: Match; game: Game }) {
+  const hold = useRef<THREE.Group>(null)
+  const parts = useRef<Partial<Record<KitId | 'sword' | 'left', THREE.Group | null>>>({})
+  const flash = useRef<THREE.Mesh>(null)
+  const lamp = useRef<THREE.PointLight>(null)
+  const v = useMemo(() => ({ walk: 0, sway: [0, 0], was: [0, 0], fov: 62, eye: new THREE.Vector3(), land: 0, air: false, at: new THREE.Vector3(), sword: mergeGeometries(SWORD.body), edge: mergeGeometries(SWORD.lit.map((q) => put(q, '#fff'))) }), [])
+  useFrame(({ camera, size, gl }, dt) => {
+    const cam = camera as THREE.PerspectiveCamera
+    const w = match.war
+    match.step(min(dt, 0.1))
+    const m = w.me
+    // the rest of the base thinks you are standing here: the shadows come along
+    Object.assign(game, { x: m.x, z: m.z })
+    // and nobody is: you are behind these eyes
+    game.close = { look: [m.x, 1, m.z + 1], eye: [m.x, 1.3, m.z], quick: true, hide: true }
+    const kit = KITS[m.kit]
+    const e = eyeOf(m)
+    const f = dirOf(m.yaw, m.pitch)
+    const near = 1 - Math.exp(-dt * 20)
+    v.walk += dt * 9.5 * m.pace * (m.ground ? 1 : 0)
+    if (v.air && m.ground) v.land = 1
+    v.air = !m.ground
+    v.land *= Math.exp(-dt * 9)
+    const slim = size.width / size.height < 0.8
+    if (m.dead) {
+      // up and back, to see who it was
+      const by = w.men[max(0, m.by)]
+      cam.position.lerp(v.at.set(m.x - sin(m.yaw) * 2.4, m.y + 2.7, m.z - cos(m.yaw) * 2.4), 1 - Math.exp(-dt * 4))
+      cam.lookAt(by.n ? by.x : m.x, by.n ? by.y + 1 : m.y, by.n ? by.z : m.z)
+      v.fov += (62 - v.fov) * near
+    } else {
+      v.eye.set(e.x, e.y + Math.abs(sin(v.walk)) * 0.035 * m.pace * (1 - m.aim * 0.8) - v.land * 0.09, e.z)
+      cam.position.copy(v.eye)
+      cam.up.set(0, 1, 0)
+      cam.lookAt(v.eye.x + f.x, v.eye.y + f.y, v.eye.z + f.z)
+      cam.rotateZ((Math.random() - 0.5) * 0.02 * match.ouch)
+      const base = (slim ? 78 : 62) + (m.will.run && m.pace > 1 ? 5 : 0) + (m.dash ? 9 : 0)
+      v.fov += (base + (kit.gun.zoom * (slim ? 1.2 : 1) - base) * (kit.gun.melee ? 0 : m.aim) - v.fov) * (1 - Math.exp(-dt * 26))
+    }
+    cam.fov = v.fov; cam.near = 0.03; cam.far = 120
+    cam.updateProjectionMatrix(); cam.updateMatrixWorld()
+    lookPast(cam, gl, v.eye, 0, false, 0, 1)
+    // --- the gun: at the hip, or lifted until the sights are on the line you look along
+    const g = hold.current
+    if (!g) return
+    const glass = m.kit === 'scope' && m.aim > 0.86
+    g.visible = !m.dead && !glass
+    const turnBy = [Math.atan2(sin(m.yaw - v.was[0]), cos(m.yaw - v.was[0])), m.pitch - v.was[1]]
+    v.was = [m.yaw, m.pitch]
+    v.sway = [v.sway[0] + (max(-0.06, min(0.06, turnBy[0] * 0.5)) - v.sway[0]) * near * 0.5, v.sway[1] + (max(-0.05, min(0.05, turnBy[1] * 0.5)) - v.sway[1]) * near * 0.5]
+    const sword = m.kit === 'blade' && m.on > 0
+    const melee = !!kit.gun.melee || sword
+    const model = GUNS[m.kit]
+    const a = melee ? 0 : m.aim * m.aim * (3 - 2 * m.aim)
+    const free = 1 - a * 0.92
+    const down = m.load > 0 ? sin(min(1, m.load / kit.gun.load) * PI) : 0
+    const run = m.will.run && m.pace > 0.9 && !m.will.fire && a < 0.1 ? 1 : 0
+    const [hx, hy, hz] = model.hip
+    const kick = match.kick * (1 - a * 0.45)
+    const hit = melee ? max(0, 1 - m.shot / (sword ? 0.3 : 0.42)) : 0
+    const bob = [cos(v.walk) * 0.011 * m.pace, -Math.abs(sin(v.walk)) * 0.012 * m.pace]
+    // right is minus x when you look down +z
+    g.position.set(-(hx * (slim ? 0.62 : 1)) * (1 - a) + bob[0] * free + v.sway[0] * free * 0.7 + hit * 0.16, hy * (1 - a) + bob[1] * free - v.sway[1] * free * 0.6 - down * 0.17 + (m.vy > 1 ? -0.012 : 0) - v.land * 0.03 * free, hz + (model.sight - hz) * a - kick * 0.045)
+    g.rotation.set(down * 0.7 - kick * 0.05 * free + run * 0.3 + (melee ? 0.35 - hit * 0.2 + sin(hit * PI) * 1.25 : 0), v.sway[0] * free * 1.4 + run * 0.55 + (sword ? -0.5 + sin(hit * PI) * 1.5 : 0) + (1 - a) * 0.05, (sword ? 0.7 : 0) + down * 0.45)
+    for (const [k, o] of Object.entries(parts.current)) if (o) o.visible = k === 'sword' ? sword : k === 'left' ? m.kit === 'flash' : k === m.kit && !sword
+    if (flash.current && lamp.current) {
+      const lit = m.shot < 0.045 && !melee && !kit.gun.fly && m.ammo < kit.gun.mag
+      flash.current.visible = lit
+      flash.current.position.set(...model.mouth)
+      flash.current.rotation.z = Math.random() * 6
+      flash.current.scale.setScalar((0.045 + Math.random() * 0.03) * (1 - a * 0.35))
+      lamp.current.intensity = lit ? 1.6 : 0
+    }
+    const root = g.parent!
+    root.position.copy(cam.position)
+    root.rotation.set(-m.pitch, m.yaw, 0, 'YXZ')
+  })
+  return (
+    <group>
+      <group ref={hold}>
+        {(Object.keys(KITS) as KitId[]).map((k) => <group key={k} ref={(o) => void (parts.current[k] = o)} visible={false}><Weapon kit={k} /></group>)}
+        <group ref={(o) => void (parts.current.left = o)} position={[0.32, 0, 0]} scale={[-1, 1, 1]} visible={false}><Weapon kit="flash" /></group>
+        <group ref={(o) => void (parts.current.sword = o)} visible={false}><mesh geometry={v.sword}><meshStandardMaterial vertexColors roughness={0.4} side={THREE.DoubleSide} /></mesh><mesh geometry={v.edge}><meshBasicMaterial color={[0.5, 3, 0.9]} toneMapped={false} side={THREE.DoubleSide} /></mesh></group>
+        <mesh ref={flash} visible={false}><circleGeometry args={[1, 5]} /><meshBasicMaterial color={[1.9, 1.3, 0.6]} toneMapped={false} side={THREE.DoubleSide} transparent opacity={0.9} /></mesh>
+        <pointLight ref={lamp} position={[0, 0.1, 1]} color="#ffc070" distance={5} intensity={0} />
+      </group>
+    </group>
+  )
+}
+export default function Front({ match, game }: { match: Match; game: Game }) {
+  if (import.meta.env.DEV) Object.assign(window, { m2war: match })
+  return (
+    <>
+      <color attach="background" args={['#a4cbe6']} />
+      <Yard />
+      <Pickups match={match} />
+      {[1, 2, 3, 4, 5, 6, 7].map((n) => <Man key={n} match={match} n={n} />)}
+      <Air match={match} />
+      <Mine match={match} game={game} />
+    </>
+  )
+}

@@ -59,7 +59,7 @@ const lodgers = (d: Dig): Spot[] => {
     ]
     : [
       spot('sights', 1.7, -4, 2.3, l('501 · 右边靠门的床位', '501 · right, by the door'), [3.2, -4.2, 0.5, 1.1], l('这个床位住着一位开镜之前先憋气的人。', 'Somebody who holds their breath before aiming sleeps here.'), l('桌上两个头盔：一个打仗戴，一个骑电动车戴。', 'Two helmets on the desk: one for the war, one for the scooter.')),
-      spot('crate', -0.9, -8.7, 1.7, l('战地补给箱', 'A supply crate'), [-0.9, -9.6, 0.45, 0.35], l('里面是泡面。这在 501 就是弹药。', 'Instant noodles. In 501 that counts as ammunition.'), l('箱底贴着一张纸：枪战世界正在施工，先练练瞄准。', 'A slip at the bottom: the shooting world is being built. Practise your aim.')),
+      spot('crate', -0.9, -8.7, 1.7, l('战地补给箱', 'A supply crate'), [-0.9, -9.6, 0.45, 0.35], l('里面是泡面。这在 501 就是弹药。', 'Instant noodles. In 501 that counts as ammunition.'), l('箱底贴着一张纸：战场开了，星图上「彩弹战场」。四对四，缺你一个。', 'A slip at the bottom: the paint yard is open, it is on the star map. Four a side, and they are one short.')),
       spot('charge', 0.7, -3.5, 1.4, l('正在充电的电瓶', 'A battery, charging'), [1.2, -3.1, 0.2, 0.2], l('门口贴着“禁止飞线充电”。这根线确实没有飞，它是爬进来的。', 'The notice says no flying leads. This one did not fly. It crawled.')),
     ]
 }

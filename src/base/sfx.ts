@@ -40,6 +40,7 @@ export function floorAt(area: AreaId, x: number, z: number): Floor {
   if (area === 'isle') return Math.hypot(x, z) > 11.9 ? 'water' : Math.hypot(x, z) > 9.9 ? 'sand' : 'grass'
   if (area === 'city') return x > 4.6 && z < 1.2 ? 'sand' : 'stone'
   if (area === 'studio') return 'wood'
+  if (area === 'front') return 'stone'
   if (area === 'library') return Math.hypot(x, z) < 1.9 || (Math.abs(x) < 0.8 && z > 0) ? 'cloth' : 'wood'
   if (area === 'stadium') return Math.abs(x - 13.4) < 4.4 && Math.abs(z + 1.6) < 6.8 ? 'grass' : Math.abs(x + 13.6) < 4.8 && z < 2.2 ? 'wood' : 'cloth'
   if (area === 'peak') return (Math.abs(x + 13) < 2 && z > 3) || (x > 19 && z < 0) ? 'stone' : 'grass'
@@ -230,6 +231,25 @@ export class Sfx {
     o.connect(h).connect(c.destination)
     o.start(at)
     o.stop(at + 0.45)
+  }
+  /** a gun going off: a crack, the thump under it, and the yard answering. How loud, how deep, and from which side */
+  bang(deep: number, loud: number, side = 0) {
+    const c = this.live
+    if (!c || !this.hiss || loud < 0.02) return
+    const at = c.currentTime
+    const pan = c.createStereoPanner()
+    pan.pan.value = Math.max(-0.8, Math.min(0.8, side))
+    pan.connect(c.destination)
+    for (const [type, from, to, v, len, after] of [['highpass', 1900 / deep, 900, 0.34, 0.05, 0], ['lowpass', 2600 / deep, 180, 0.6, 0.11 + deep * 0.04, 0], ['bandpass', 700, 300, 0.09, 0.32 + deep * 0.1, 0.05]] as const) {
+      const [src, f, g] = [c.createBufferSource(), c.createBiquadFilter(), c.createGain()]
+      src.buffer = this.hiss; f.type = type; f.frequency.setValueAtTime(from, at + after); f.frequency.exponentialRampToValueAtTime(to, at + after + len)
+      g.gain.setValueAtTime(v * loud, at + after); g.gain.exponentialRampToValueAtTime(0.0004, at + after + len)
+      src.connect(f).connect(g).connect(pan); src.start(at + after, Math.random() * 0.1, len + 0.02)
+    }
+    const [o, h] = [c.createOscillator(), c.createGain()]
+    o.frequency.setValueAtTime(170 / deep, at); o.frequency.exponentialRampToValueAtTime(38, at + 0.09 * deep)
+    h.gain.setValueAtTime(0.4 * loud, at); h.gain.exponentialRampToValueAtTime(0.0005, at + 0.12 * deep)
+    o.connect(h).connect(pan); o.start(at); o.stop(at + 0.13 * deep + 0.02)
   }
   /** a wooden bar, struck */
   tone(hz: number, len = 0.5, loud = 1) {

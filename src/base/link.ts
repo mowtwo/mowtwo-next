@@ -37,6 +37,8 @@ const NAMES: Record<string, Omit<Link, 'view'>> = {
   farm: { area: 'farm' },
   农场: { area: 'farm' },
   体育场: { area: 'stadium' },
+  枪战: { area: 'front' },
+  枪战世界: { area: 'front' },
   运动场: { area: 'stadium' },
   宿舍: { area: 'dorm' },
   教学楼: { area: 'lesson' },

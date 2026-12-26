@@ -173,7 +173,7 @@ export function Phone(p: Props) {
                   ))}
                 </Rows>
               )}
-              {app === 'word' && <Words guest={p.guest} onGuest={p.onGuest} />}
+              {app === 'word' && <><Words guest={p.guest} onGuest={p.onGuest} />{p.guest && <button className="words-back" onClick={() => p.onGuest(null)}>{t({ en: 'Be yourself again', zh: '变回自己' })}</button>}</>}
               {app === 'album' && <Album life={p.life} />}
               {app === 'dial' && <Numbers n={n} say={say} book={book} ready={!!shut} />}
               {app === 'camera' && (

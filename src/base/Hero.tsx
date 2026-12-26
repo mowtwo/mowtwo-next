@@ -11,6 +11,7 @@ import { isOut, swingOf } from './blades.ts'
 import { isBig, Thing } from './Held'
 import type { Frame } from './acts'
 import { type FighterId, FRIENDS } from './friends3d'
+import { type WarId, warLook } from './war/looks'
 import type { GuestId } from './guests'
 import { useRobot } from '../robot/Robot'
 import type { ItemId } from './items'
@@ -149,10 +150,10 @@ const diver = (): Look => {
 }
 const LEG_Y = 0.36
 const cache = new Map<string, { body: G; head: G; glow: G; arms: G[]; legs: G[]; look: Look }>()
-function parts(id: HeroId | FormId | GuestId | FighterId, mode = 0) {
+function parts(id: HeroId | FormId | GuestId | FighterId | WarId, mode = 0) {
   let p = cache.get(id + mode)
   if (!p) {
-    const look = id in FORMS ? lookOf(id as FormId, mode) : id in FRIENDS ? FRIENDS[id as GuestId](mode) : id === 'tin' && mode === DIVING ? diver() : LOOKS[id as HeroId]()
+    const look = id.startsWith('war-') ? warLook(id as WarId) : id in FORMS ? lookOf(id as FormId, mode) : id in FRIENDS ? FRIENDS[id as GuestId](mode) : id === 'tin' && mode === DIVING ? diver() : LOOKS[id as HeroId]()
     p = { look, body: mergeGeometries(look.body), head: mergeGeometries(look.head), glow: mergeGeometries(look.glow), arms: ([1, -1] as const).map((s) => mergeGeometries(look.arm(s))), legs: ([1, -1] as const).map((s) => mergeGeometries(look.leg(s))) }
     cache.set(id + mode, p)
   }
@@ -161,8 +162,8 @@ function parts(id: HeroId | FormId | GuestId | FighterId, mode = 0) {
 export const skin = new THREE.MeshPhysicalMaterial({ emissive: '#ffffff', emissiveIntensity: 0, vertexColors: true, metalness: 0.3, roughness: 0.32, clearcoat: 0.7, clearcoatRoughness: 0.22, side: THREE.DoubleSide })
 
 /** somebody standing still, in two pieces: a room full of them costs little */
-const still = new Map<HeroId, { solid: G; glow: G; color: V3 }>()
-export function statue(id: HeroId) {
+const still = new Map<string, { solid: G; glow: G; color: V3 }>()
+export function statue(id: HeroId | GuestId) {
   let s = still.get(id)
   if (!s) {
     const { look, body, head, glow, arms, legs } = parts(id)
@@ -177,7 +178,7 @@ export function statue(id: HeroId) {
   return s
 }
 /** how high up a face is, and how much of it there is */
-export function faceOf(id: HeroId | FormId | GuestId | FighterId, mode = 0) {
+export function faceOf(id: HeroId | FormId | GuestId | FighterId | WarId, mode = 0) {
   const { head, look } = parts(id, mode)
   head.computeBoundingBox()
   const { min, max } = head.boundingBox!
@@ -191,7 +192,7 @@ function Mask() {
   return <group position={[0, 0.34, 0.02]} scale={0.36}><primitive object={model} /></group>
 }
 const mix = (a: number, b: number, k: number) => a + (b - a) * k
-export function Hero({ id, mode = 0, held = NONE, whirl = false, pose }: { id: HeroId | FormId | GuestId | FighterId; /** which shape of the change */ mode?: number; held?: ItemId[]; /** the propeller is on */ whirl?: boolean; pose: (root: THREE.Group, t: number) => Pose }) {
+export function Hero({ id, mode = 0, held = NONE, whirl = false, pose }: { id: HeroId | FormId | GuestId | FighterId | WarId; /** which shape of the change */ mode?: number; held?: ItemId[]; /** the propeller is on */ whirl?: boolean; pose: (root: THREE.Group, t: number) => Pose }) {
   const root = useRef<THREE.Group>(null)
   const whole = useRef<THREE.Group>(null)
   const moves = useRef<{ k: number; f: Frame | null }>({ k: 0, f: null })
@@ -292,7 +293,7 @@ export function Hero({ id, mode = 0, held = NONE, whirl = false, pose }: { id: H
 const bare = skin.clone()
 bare.onBeforeCompile = () => { /* these are your own: never thinned out */ }
 /** Your own two arms, in first person. Drawn small and close, so that they never go into a wall. */
-export function OwnArms({ id, mode = 0, held = NONE, game }: { id: HeroId | FormId | GuestId | FighterId; mode?: number; held?: ItemId[]; game: Game }) {
+export function OwnArms({ id, mode = 0, held = NONE, game }: { id: HeroId | FormId | GuestId | FighterId | WarId; mode?: number; held?: ItemId[]; game: Game }) {
   const root = useRef<THREE.Group>(null)
   const arms = useRef<(THREE.Group | null)[]>([])
   const p = useMemo(() => parts(id, mode), [id, mode])

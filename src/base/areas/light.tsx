@@ -189,6 +189,18 @@ export function Light({ area }: { area: AreaId }) {
         </Environment>
       </>
     )
+  if (area === 'front')
+    return (
+      <>
+        {/* the last hour of a dry afternoon: hard sun, long shade, dust in between */}
+        <hemisphereLight args={['#dcecff', '#a8876a', 1.7]} />
+        <Sun at={[-9, 13, 7]} power={3.1} color="#ffe2b4" reach={20} />
+        <Environment key="front" resolution={128} frames={1} environmentIntensity={0.45}>
+          <Lightformer form="rect" intensity={3} color="#ffe0b0" position={[-5, 4, 3]} scale={[4, 2, 1]} target={[0, 0, 0]} />
+          <Lightformer form="rect" intensity={1.4} color="#a8d0ff" position={[4, 5, -3]} scale={[8, 4, 1]} target={[0, 0, 0]} />
+        </Environment>
+      </>
+    )
   if (area === 'stadium')
     return (
       <>

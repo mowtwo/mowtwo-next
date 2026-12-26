@@ -7,13 +7,13 @@ const PI = Math.PI
 const BLACK = '#0b0f18'
 const INK = '#1b1a20'
 const at = (s: number, p: V3[]) => p.map(([x, y, z]): V3 => [x * s, y, z])
-const chest = (c: string, w = 1) => put(hull([[0.19 * w, 0.83, 0.12], [0.19 * w, 0.83, -0.13], [0.25 * w, 0.69, 0.15], [0.25 * w, 0.67, -0.17], [0.2, 0.46, 0.13], [0.2, 0.46, -0.13], [0, 0.7, 0.19]]), c)
-const hips = (c: string, belt: string) => [put(hull([[0.21, 0.5, 0.14], [0.21, 0.5, -0.15], [0.235, 0.37, 0.15], [0.235, 0.37, -0.16]]), c), put(block(0.46, 0.055, 0.33), belt, [0, 0.5, 0])]
-const arm = (sleeve: string, fore: string, hand: string, cuff: string, w = 1) => (s: 1 | -1): G[] => [
+export const chest = (c: string, w = 1) => put(hull([[0.19 * w, 0.83, 0.12], [0.19 * w, 0.83, -0.13], [0.25 * w, 0.69, 0.15], [0.25 * w, 0.67, -0.17], [0.2, 0.46, 0.13], [0.2, 0.46, -0.13], [0, 0.7, 0.19]]), c)
+export const hips = (c: string, belt: string) => [put(hull([[0.21, 0.5, 0.14], [0.21, 0.5, -0.15], [0.235, 0.37, 0.15], [0.235, 0.37, -0.16]]), c), put(block(0.46, 0.055, 0.33), belt, [0, 0.5, 0])]
+export const arm = (sleeve: string, fore: string, hand: string, cuff: string, w = 1) => (s: 1 | -1): G[] => [
   put(block(0.14 * w, 0.13 * w, 0.17 * w), sleeve, [s * 0.02, -0.01, 0], 1, [0, 0, -s * 0.25]), put(block(0.1 * w, 0.17, 0.11 * w), fore, [s * 0.045, -0.13, 0], 1, [0, 0, s * 0.12]), put(block(0.12, 0.06, 0.125), cuff, [s * 0.06, -0.21, 0], 1, [0, 0, s * 0.12]), put(block(0.11, 0.11, 0.12), hand, [s * 0.07, -0.29, 0.01]),
 ]
-const leg = (c: string, shoe: string, sole: string) => (): G[] => [put(block(0.17, 0.22, 0.19), c, [0, -0.05, 0]), put(block(0.14, 0.06, 0.14), c, [0, -0.18, 0]), put(hull([[0.09, -0.18, -0.1], [0.11, -0.31, -0.12], [0.12, -0.31, 0.21], [0.09, -0.24, 0.22], [0.07, -0.18, 0.06]]), shoe), put(block(0.26, 0.05, 0.38), sole, [0, -0.335, 0.05])]
-const skull = (c: string, w = 1) => put(hull([[0.3 * w, 0.44, 0.1], [0.32 * w, 0.4, -0.2], [0.33 * w, 0.24, 0.1], [0.27 * w, 0.08, -0.14], [0.2 * w, 0.08, 0.16], [0.09, 0, 0.21], [0.16 * w, 0.4, 0.27], [0.15 * w, 0.2, 0.29]]), c)
+export const leg = (c: string, shoe: string, sole: string) => (): G[] => [put(block(0.17, 0.22, 0.19), c, [0, -0.05, 0]), put(block(0.14, 0.06, 0.14), c, [0, -0.18, 0]), put(hull([[0.09, -0.18, -0.1], [0.11, -0.31, -0.12], [0.12, -0.31, 0.21], [0.09, -0.24, 0.22], [0.07, -0.18, 0.06]]), shoe), put(block(0.26, 0.05, 0.38), sole, [0, -0.335, 0.05])]
+export const skull = (c: string, w = 1) => put(hull([[0.3 * w, 0.44, 0.1], [0.32 * w, 0.4, -0.2], [0.33 * w, 0.24, 0.1], [0.27 * w, 0.08, -0.14], [0.2 * w, 0.08, 0.16], [0.09, 0, 0.21], [0.16 * w, 0.4, 0.27], [0.15 * w, 0.2, 0.29]]), c)
 const whiskers = (y: number) => pair((s) => [0, 1].map((i) => bone('#fff6e0', [s * 0.13, y - i * 0.035, 0.29], [s * 0.42, y + 0.02 - i * 0.08, 0.2], 0.007, 0.004)))
 
 /** somebody whose looks have not been decided: a plain suit, no face yet, and one colour of their own */

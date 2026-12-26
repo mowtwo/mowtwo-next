@@ -2,6 +2,9 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { PrizeId, ThingId } from './fall'
 import { unmasked } from './seethrough'
+import type { HeroId } from './game'
+import type { GuestId } from './guests'
+import { faceOf, statue } from './Hero'
 import { block, bone, hull, pair, plate, prism, rock, solid } from './shape'
 import { ball, flat, type G, put, torus, type V3 } from './areas/shared'
 
@@ -34,7 +37,16 @@ const shots = new Map<string, string>()
 let set: { scene: THREE.Scene; cam: THREE.PerspectiveCamera; at: THREE.Mesh; to: THREE.WebGLRenderTarget } | null = null
 const curve = Uint8ClampedArray.from({ length: 256 }, (_, i) => { const v = i / 255; return 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055) })
 /** one of them, on nothing, as a picture. Taken once */
-export function shot(gl: THREE.WebGLRenderer, id: ThingId | PrizeId): string {
+export const shot = (gl: THREE.WebGLRenderer, id: ThingId | PrizeId) => photo(gl, id, () => mergeGeometries(THINGS[id]()))
+/** somebody's face, for the page where you choose who to be */
+export const mug = (gl: THREE.WebGLRenderer, id: HeroId | GuestId) => photo(gl, `who-${id}`, () => {
+  const { solid, glow, color } = statue(id)
+  const lit = glow.clone()
+  const c = lit.getAttribute('color')
+  if (c) for (let i = 0; i < c.count; i++) c.setXYZ(i, ...(color.map((v) => Math.min(1, v * 0.6 + 0.2)) as V3))
+  return mergeGeometries([solid, lit])
+}, faceOf(id))
+function photo(gl: THREE.WebGLRenderer, id: string, make: () => G, face?: { y: number; size: number }): string {
   const had = shots.get(id)
   if (had) return had
   if (!set) {
@@ -46,7 +58,7 @@ export function shot(gl: THREE.WebGLRenderer, id: ThingId | PrizeId): string {
     set = { scene, cam: new THREE.PerspectiveCamera(16, 1, 0.5, 30), at, to: new THREE.WebGLRenderTarget(SIDE, SIDE, { samples: 4 }) }
   }
   const { scene, cam, at, to } = set
-  const g = mergeGeometries(THINGS[id]())
+  const g = make()
   g.computeBoundingSphere()
   const { center, radius } = g.boundingSphere!
   at.geometry = g
@@ -55,6 +67,11 @@ export function shot(gl: THREE.WebGLRenderer, id: ThingId | PrizeId): string {
   center.applyAxisAngle(new THREE.Vector3(0, 1, 0), -0.35)
   cam.position.set(center.x, center.y + far * 0.3, center.z + far * 0.95)
   cam.lookAt(center)
+  if (face) {
+    const d = (Math.max(0.42, face.size) * 1.42) / (2 * Math.tan((8 * PI) / 180))
+    cam.position.set(d * 0.1, face.y + d * 0.06, d)
+    cam.lookAt(0, face.y - face.size * 0.05, 0)
+  }
   const [was, tone, clear, alpha] = [gl.getRenderTarget(), gl.toneMapping, gl.getClearColor(new THREE.Color()), gl.getClearAlpha()]
   gl.setRenderTarget(to)
   gl.toneMapping = THREE.NoToneMapping

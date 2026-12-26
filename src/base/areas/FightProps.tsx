@@ -79,7 +79,7 @@ const MODELS: Record<Stuff, Model> = {
   ghost: { solid: () => [put(ball, '#eef2fc', [0, 0.14, 0], [0.34, 0.34, 0.32]), put(prism(0.33, 0.46, 0.5, 9), '#eef2fc', [0, -0.16, 0]), ...pair((s) => [put(rock, '#1c2030', [0.3, 0.18, s * 0.12], [0.06, 0.09, 0.06])])] },
   ear: { solid: () => pair((s) => [put(solid([[-0.2, 0, s * 0.1], [-0.2, 0.16, s * 0.18], [-0.2, -0.1, s * 0.2], [0.1, 0.1, s * 0.22], [0.6, 0.18, s * 0.34]]), '#f4c8a0')]) },
 }
-function PropModel({ id }: { id: Prop }) {
+export function PropModel({ id }: { id: Prop }) {
   if (id.startsWith('item:')) return <group rotation={[0, PI / 2, 0]}><Thing id={id.slice(5) as ItemId} /></group>
   const car = id.slice(4)
   if (id.startsWith('car:') && isVehicle(car)) return <group rotation={[0, PI / 2, 0]} scale={0.8}><Vehicle3D id={car} /></group>

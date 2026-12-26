@@ -2,6 +2,8 @@ import type { SeedId } from './farm.ts'
 import { aloft, type Flight, IN, SEAT, watch } from './flight.ts'
 import { Cash } from './cash.ts'
 import { type Climb, eyeOn, LONG, stepOf, whereOn } from './climb.ts'
+import type { Move } from './kits.ts'
+import { type Cast, goes, liftAt, partAt, styleOf, TIMES } from './sign.ts'
 import { type ActId, ACTS, type Hop, hopOf } from './acts.ts'
 import { type Choir, Planks, Rope, type RopeNews } from './beat.ts'
 import { RIDE, type Vehicle } from './gear.ts'
@@ -231,7 +233,7 @@ export class Game {
   stray: { x: number; z: number; t: number } | null = null
   /** anybody can; those who fight for a living can do it again in the air. 1: off the ground, 2: again */
   jumpUp(): 0 | 1 | 2 {
-    if (this.busy || this.ride || this.up || this.swim || this.hook || this.bed || this.act || this.jet > 0 || this.alt > 0.05 || this.fly || this.shroom || this.trek.riding || this.area.side || this.area.drive || this.area.deep) return 0
+    if (this.busy || this.ride || this.up || this.swim || this.hook || this.cast || this.bed || this.act || this.jet > 0 || this.alt > 0.05 || this.fly || this.shroom || this.trek.riding || this.area.side || this.area.drive || this.area.deep) return 0
     const h = this.hop
     if (h.y > 0) {
       if (h.twice || !this.nimble) return 0
@@ -338,7 +340,7 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
   /** something is moving that you are steering, whether or not your hands are */
   get going() {
     const { drive, side, deep } = this.area
-    if (this.pace > 0.05 || this.morph || this.choir || (this.area.id === 'street' && this.rope.inside) || this.away || this.glide || this.mate.since < 2 || this.act || this.hop.y > 0 || this.bulk.now !== 1 || this.feast || this.tuned !== null || this.flip !== null || this.stray || this.parked || this.jet > 0 || this.hook || this.aiming || this.still % 7 < 2.4 || this.rod.phase === 'reel' || this.stick.x || this.stick.y || this.leaping) return true
+    if (this.pace > 0.05 || this.morph || this.choir || (this.area.id === 'street' && this.rope.inside) || this.away || this.glide || this.mate.since < 2 || this.act || this.hop.y > 0 || this.bulk.now !== 1 || this.feast || this.tuned !== null || this.flip !== null || this.stray || this.parked || this.jet > 0 || this.hook || this.aiming || this.cast || this.still % 7 < 2.4 || this.rod.phase === 'reel' || this.stick.x || this.stick.y || this.leaping) return true
     if (this.flight) return true
     return drive ? this.race.mode !== 'free' || Math.abs(this.race.speed) > 0.5 : side ? this.side.fighting : !!deep && (this.sea.swims || this.sea.out || this.sea.jumped < 14)
   }
@@ -438,7 +440,7 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
     if (area.deep) this.sea = new Deep()
     if (area.drive) this.race = Object.assign(new Race(), { car: this.race.car, beaten: this.race.beaten })
     // from above you arrive facing the viewer
-    Object.assign(this, { flight: null, climb: null, x, z, yaw: this.view === 'classic' ? yaw + Math.PI : yaw, pace: 0, path: [], goal: null, fresh: true, close: null, hidden: false, hover: null, shroom: false, ride: 0, extra: [], fly: false, alt: 0, act: null, still: 0, car: null, jet: 0, hook: null, bed: null, glide: null, props: [], stray: null, cash: null, bite: null, feast: null, winged: false, tuned: null, flip: null, surge: 0, parked: null, hop: { y: 0, v: 0, twice: false, spin: 1 } })
+    Object.assign(this, { flight: null, climb: null, x, z, yaw: this.view === 'classic' ? yaw + Math.PI : yaw, pace: 0, path: [], goal: null, fresh: true, close: null, hidden: false, hover: null, shroom: false, ride: 0, extra: [], fly: false, alt: 0, act: null, still: 0, car: null, jet: 0, hook: null, aiming: null, cast: null, bed: null, glide: null, props: [], stray: null, cash: null, bite: null, feast: null, winged: false, tuned: null, flip: null, surge: 0, parked: null, hop: { y: 0, v: 0, twice: false, spin: 1 } })
     this.rod.phase = 'idle'
     this.look.yaw = yaw
     this.tip = { yaw: 0, up: area.disc ? 0.5 : 0.6, zoom: 1 }
@@ -491,7 +493,7 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
   /** somebody else from here on: nothing the last one was in, on or up to comes along */
   anew() {
     const flew = this.up || this.alt > 0.05
-    Object.assign(this, { car: null, ride: 0, parked: null, crawl: false, winged: false, tuned: null, flip: null, surge: 0, rush: 0, boost: 1, fly: false, alt: 0, jet: 0, glide: null, hook: null, aiming: null, bed: null, act: null, bite: null, feast: null, stray: null, cash: null, shroom: false, hidden: false, path: [], goal: null, pace: 0, run: false, hop: { y: 0, v: 0, twice: false, spin: 1 }, bulk: { to: 1, left: 0, now: 1 } })
+    Object.assign(this, { car: null, ride: 0, parked: null, crawl: false, winged: false, tuned: null, flip: null, surge: 0, rush: 0, boost: 1, fly: false, alt: 0, jet: 0, glide: null, hook: null, aiming: null, cast: null, bed: null, act: null, bite: null, feast: null, stray: null, cash: null, shroom: false, hidden: false, path: [], goal: null, pace: 0, run: false, hop: { y: 0, v: 0, twice: false, spin: 1 }, bulk: { to: 1, left: 0, now: 1 } })
     this.rod.phase = 'idle'
     if (this.area.deep || this.area.drive || this.area.side) return
     // put down on the nearest ground there is, if it was over a roof or stuck where a car had been
@@ -543,7 +545,7 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
       const k = Math.max(0, Math.min(1, (this.offshore() - BEACH) / 1.1))
       if (k > 0) return this.ride + this.alt - k * (0.96 + Math.sin(performance.now() / 520) * 0.04)
     }
-    return this.ride + this.alt + this.hop.y + this.flipUp + (this.area.islet && !this.up ? this.trek.dig.at(this.x, this.z) : 0) + Math.max(0, ...(this.area.steps ?? []).map((s) => (Math.hypot(this.x - s.x, this.z - s.z) < s.r ? s.h : 0))) + (this.trek.riding ? 0.3 : 0)
+    return this.ride + this.alt + this.hop.y + this.lift + this.flipUp + (this.area.islet && !this.up ? this.trek.dig.at(this.x, this.z) : 0) + Math.max(0, ...(this.area.steps ?? []).map((s) => (Math.hypot(this.x - s.x, this.z - s.z) < s.r ? s.h : 0))) + (this.trek.riding ? 0.3 : 0)
   }
   private clear(a: [number, number], b: [number, number]) {
     const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.12)
@@ -658,6 +660,35 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
     this.path = []
   }
   /** as far as the claw gets in the way you face: over low things, not through walls */
+  /** the big move, under way */
+  cast: Cast | null = null
+  /** and how high it has you off the ground */
+  get lift() { return this.cast ? liftAt(this.cast) : 0 }
+  onCast: (n: 'go' | 'hit') => void = () => {}
+  /** lets it loose, the way you are aiming */
+  unleash(m: Move): boolean {
+    const style = styleOf(m)
+    const { yaw, far } = this.sight(10, style === 'beam' ? 'full' : goes(style) ? 'no' : 'yes')
+    if (!far) return false
+    this.path = []; this.goal = null; this.act = null
+    this.yaw = yaw
+    this.cast = { m, style, t: 0, yaw, far, fx: this.x, fz: this.z }
+    return true
+  }
+  private casts(dt: number) {
+    const c = this.cast
+    if (!c) return
+    if (this.morph || this.ride || this.busy) { this.cast = null; return }
+    const { go, hit, end } = TIMES[c.style]
+    const was = c.t
+    c.t += dt
+    this.path = []
+    this.yaw = c.yaw
+    if (goes(c.style)) { const k = partAt(c) * c.far; this.x = c.fx + Math.sin(c.yaw) * k; this.z = c.fz + Math.cos(c.yaw) * k }
+    if (was < go && c.t >= go) this.onCast('go')
+    if (was < hit && c.t >= hit) this.onCast('hit')
+    if (c.t >= end) this.cast = null
+  }
   reachFor(): boolean {
     const { yaw, far } = this.sight()
     if (!far) return false
@@ -667,11 +698,11 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
     return true
   }
   /** taking aim: for how long, what with, and which way a thumb has pulled it. 'face': wherever you are looking */
-  aiming: { t: number; key: string; pull: [number, number] | 'face' | null } | null = null
+  aiming: { t: number; key: string; pull: [number, number] | 'face' | null; /** what is in the way does not matter to it; 'full': nor how far off you point */ through?: 'no' | 'yes' | 'full' } | null = null
   /** where on the ground the mouse is; null without one */
   cursor: () => readonly [number, number] | null = () => null
   /** which way, and how far it gets: 0 for nowhere */
-  sight(most = 10): { yaw: number; far: number } {
+  sight(most = 10, through = this.aiming?.through ?? 'no'): { yaw: number; far: number } {
     let yaw = this.view === 'first' ? this.look.yaw : this.yaw
     let far = most
     const pull = this.aiming?.pull
@@ -685,6 +716,7 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
       const to = this.cursor()
       if (to) { yaw = Math.atan2(to[0] - this.x, to[1] - this.z); far = Math.min(most, Math.hypot(to[0] - this.x, to[1] - this.z)) }
     }
+    if (through !== 'no') return { yaw, far: through === 'full' ? most : Math.max(2, far) }
     const [dx, dz] = [Math.sin(yaw), Math.cos(yaw)]
     let [best, gap] = [0, 0]
     for (let d = 0.2; d <= far; d += 0.2) {
@@ -739,8 +771,9 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
     if (this.climb) return this.climbs(this.climb, dt)
     let [vx, vz] = [0, 0]
     this.limbs(dt)
+    this.casts(dt)
     this.digest(dt)
-    const { x: sx, y: sy } = this.hook ? { x: 0, y: 0 } : this.stick
+    const { x: sx, y: sy } = this.hook || this.cast ? { x: 0, y: 0 } : this.stick
     this.wall.t += dt
     this.mate.since += dt
     this.shifted += dt

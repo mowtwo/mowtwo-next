@@ -1,3 +1,4 @@
+import { TIMES } from './sign.ts'
 import { feastFrame } from './feast.ts'
 import type { L } from '../i18n/types.ts'
 import type { Game } from './game.ts'
@@ -139,6 +140,13 @@ export function frameOf(g: Game, t: number): Frame | null {
   if (g.feast) return feastFrame(g.feast)
   if (g.bed) return { y: 0.52, lean: -PI / 2, arms: [[0, 0.1], [-0.6, -0.2]], legs: STILL, head: [0.1, 0.2] }
   if (g.ride || g.area.drive) return null
+  if (g.cast) {
+    const { m, style, t: q } = g.cast
+    const { go, end } = TIMES[style]
+    // forearms crossed, one up and one across: whatever it is comes off the edge of the hand
+    if (m.id === 'ray-ult' || m.id === 'horn-ult') return q < go ? { lean: -0.06, turn: 0.5 * (1 - q / go), arms: [[-1.2 - q * 1.6, 1.3 * (1 - q / go)], [-1.2, 1.3 * (1 - q / go)]], legs: [[-0.35, 0.16], [0.35, 0.16]] } : { lean: 0.12 + sin(q * 70) * 0.012, arms: [[-2.15, -0.42], [-1.35, -0.62]], legs: [[-0.45, 0.18], [0.45, 0.18]] }
+    return blow(m.pose, q < go ? 0 : max(0, 1 - max(0, q - end + 0.35) / 0.35), min(1, q / end), min(1, q / go), q, true)
+  }
   if (g.hook) return { lean: 0.3, arms: [[-1.6, 0], [0.5, 0.3]], legs: [[0.6, 0.1], [0.3, 0.1]], head: [-0.3, 0] }
   if (g.jet > 0) return { lean: 0.12, arms: [[0.35, 0.75], [0.35, 0.75]], legs: [[0.35, 0.05], [0.15, 0.05]] }
   if (g.hop.y > 0 && g.hop.spin < 1) return { arms: [[-1.3, 0.25], [-1.3, 0.25]], legs: [[-1.9, 0.08], [-1.7, 0.08]], head: [0.5, 0] }

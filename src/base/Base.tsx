@@ -39,7 +39,8 @@ import { Duel } from './Duel'
 import { DISH, PLAYERS } from './street'
 import { SCROLLERS } from './side'
 import { SideHud } from './SideHud'
-import { kitFor } from './kits'
+import { kitFor, KITS as MOVES_OF } from './kits'
+import { goes, styleOf } from './sign'
 import { RaceHud } from './RaceHud'
 import { SeaHud } from './SeaHud'
 import { carOf, type Guest, type GuestId } from './guests'
@@ -141,6 +142,7 @@ const RoadWorld = lazy(() => import('./areas/RoadWorld'))
 const ArenaGround = lazy(() => import('./areas/Arena'))
 const Partners = lazy(() => import('./areas/Partners'))
 const Table = lazy(() => import('./play/Table'))
+const CastFx = lazy(() => import('./Burst'))
 const Agent = lazy(() => import('./agent/Agent'))
 const Field = lazy(() => import('./play/Field'))
 const Score = lazy(() => import('./play/Score'))
@@ -1945,12 +1947,28 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   }, [game, sfx])
   // fighters by trade, and anybody who has changed into something
   useEffect(() => { game.nimble = !!form || (guest ? NIMBLE_GUESTS.includes(guest.id) : NIMBLE.includes(hero)) }, [game, form, guest, hero])
+  /** the last move on the list: the one everybody waits for */
+  const big = MOVES_OF[kitFor(hero, form, form ? null : guest?.id)].ult
+  const unleash = useCallback(() => {
+    if (game.cast || game.busy) return
+    const no = (say: L) => tell({ life: game.life, sound: 'miss', say })
+    if (game.ride || game.up || game.swim || game.hook || game.jet > 0 || game.bed || game.shroom || game.hop.y > 0) return no({ en: 'Both feet on the ground first', zh: '先站稳，再放大招' })
+    if (!game.unleash(big)) return no({ en: 'No room that way', zh: '那边没地方，换个方向' })
+    tell({ life: game.life, sound: 'hum', big: true, say: big.name })
+  }, [game, big, tell])
+  useEffect(() => {
+    const kind = styleOf(big)
+    game.onCast = (n) => sfx.ding(n === 'hit' ? 'boom' : kind === 'beam' ? 'beam' : kind === 'ride' ? 'horn' : 'swing')
+    return () => { game.onCast = () => {} }
+  }, [game, big, sfx])
+  /** held it shows where it would go; a thumb pulls it round */
+  const aimer = useCallback((through: 'no' | 'yes' | 'full') => ({
+    start: () => { if (!game.busy && !game.ride && !game.up && !game.area.deep && !game.hook && !game.cast) game.aiming = { t: 0, key: '', pull: 'face' as const, through } },
+    pull: (dx: number, dy: number, mouse: boolean) => { if (game.aiming && Math.hypot(dx, dy) > 14) game.aiming.pull = mouse && game.view === 'classic' ? null : [dx / 90, -dy / 90] },
+    stop: () => { game.aiming = null },
+  }), [game])
   const tools = useMemo<Tool[]>(() => [
-    ...(area === 'side' || area === 'road' ? [] : (guest?.gear ?? []).map((id) => ({ id, name: GEAR[id].name, d: GEAR[id].d, color: GEAR[id].color, on: false, use: () => wieldGear(id), ...(id === 'hook' ? { aim: {
-      start: () => { if (!game.busy && !game.ride && !game.up && !game.area.deep && !game.hook) game.aiming = { t: 0, key: '', pull: 'face' } },
-      pull: (dx: number, dy: number, mouse: boolean) => { if (game.aiming && Math.hypot(dx, dy) > 14) game.aiming.pull = mouse && game.view === 'classic' ? null : [dx / 90, -dy / 90] },
-      stop: () => { game.aiming = null },
-    } } : {}) }))),
+    ...(area === 'side' || area === 'road' ? [] : (guest?.gear ?? []).map((id) => ({ id, name: GEAR[id].name, d: GEAR[id].d, color: GEAR[id].color, on: false, use: () => wieldGear(id), ...(id === 'hook' ? { aim: aimer('no') } : {}) }))),
     ...(fish && (wheel || area === 'road') ? [{ id: 'swap', name: { en: 'The other car (Z)', zh: '换另一台车（Z）' }, d: 'M4 9h13l-3-3M20 15H7l3 3', color: '#3ad08a', on: old.current, use: swapCar }] : []),
     ...(blue && (wheel || area === 'road') ? [{ id: 'gear', name: crawl ? { en: 'Quick gear', zh: '切到加速模式' } : { en: 'Idle gear', zh: '切到怠速模式' }, d: crawl ? 'M4 17a8 8 0 1 1 16 0M12 17 7 12' : 'M4 17a8 8 0 1 1 16 0M12 17l5-5', color: crawl ? '#c79bff' : '#5a8aff', on: crawl, use: () => { game.crawl = !game.crawl; setCrawl(game.crawl); tell({ life: game.life, sound: game.crawl ? 'back' : 'launch', say: game.crawl ? { en: 'Idle. It has started to sing', zh: '怠速模式：它开始自己哼歌了，路人都在回头' } : { en: 'Quick gear. Hold on', zh: '加速模式：坐稳了' } }) } }] : []),
     ...(blue && wheel && area !== 'road' ? [{ id: 'lock', name: { en: 'Out, and lock it', zh: '下车锁车' }, d: 'M6 11h12v9H6ZM8.500 11V8a3.500 3.500 0 0 1 7 0v3M12 14.500v2.500', color: '#9dffb8', on: false, use: lockUp }] : []),
@@ -1961,7 +1979,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       { id: 'tidy', name: { en: 'See to every bed', zh: '一键打理' }, d: 'M4 20 14 10M14 10l3-6 3 3-6 3ZM4 6h6M4 10h4M14 20h6', color: '#9dffb8', on: false, use: tidy },
       { id: 'barn', name: { en: 'Seeds and barn', zh: '种子和仓库' }, d: 'M4 11 12 4l8 7v9H4ZM9 20v-6h6v6', color: '#ffb46a', on: false, use: () => { setField({ tab: 'seeds', plot: null }); setAbout('farm') } },
     ] : []),
-  ], [area, guest, wieldGear, fond, life.pyjamas, life.red, game, tell, tidy, blue, wheel, crawl, lockUp, fish, swapCar])
+    ...(['side', 'road', 'farm'].includes(area) || game.area.deep ? [] : [{ id: 'ult', key: 'Q', name: { en: `${big.name!.en} (Q)`, zh: `大招：${big.name!.zh}` }, d: 'M12 2.500 14.300 9 21 9.300 15.700 13.400 17.600 20 12 16.200 6.400 20 8.300 13.400 3 9.300 9.700 9Z', color: '#ffe27a', on: false, use: unleash, aim: aimer(styleOf(big) === 'beam' ? 'full' : goes(styleOf(big)) ? 'no' : 'yes') }]),
+  ], [big, unleash, aimer, area, guest, wieldGear, fond, life.pyjamas, life.red, game, tell, tidy, blue, wheel, crawl, lockUp, fish, swapCar])
   const act = useCallback((s: Spot | null) => {
     if (!s || game.busy) return
     const a = s.act
@@ -2534,6 +2553,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   useEffect(() => {
     // kept from one listener to the next: a key that is down stays down when a button changes
     const held = keysDown.current
+    const toolOf = (code: string) => (code === 'KeyQ' ? tools.find((x) => x.key === 'Q') : tools[Number(code[5]) - 1])
     const steer = () => {
       let [x, y] = [0, 0]
       for (const k of held) [x, y] = [x + MOVES[k][0], y + MOVES[k][1]]
@@ -2584,8 +2604,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       else if (e.code === 'KeyX' && !game.busy) shift()
       else if (e.code === 'KeyG' && flies) toggleFly()
       else if (e.code === 'KeyC' && !game.busy && saddle) mount()
-      else if (/^Digit[1-7]$/.test(e.code) && !game.busy) {
-        const tool = tools[Number(e.code[5]) - 1]
+      else if ((/^Digit[1-7]$/.test(e.code) || e.code === 'KeyQ') && !game.busy) {
+        const tool = toolOf(e.code)
         if (tool?.aim) tool.aim.start()
         // held by a key it follows the mouse; what cannot be aimed right now says why
         if (tool?.aim && game.aiming) Object.assign(game.aiming, { key: e.code, pull: null }); else tool?.use()
@@ -2610,7 +2630,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       }
     }
     const up = (e: KeyboardEvent) => {
-      if (game.aiming && game.aiming.key === e.code) { if (!game.busy) tools[Number(e.code[5]) - 1]?.use(); game.aiming = null }
+      if (game.aiming && game.aiming.key === e.code) { if (!game.busy) toolOf(e.code)?.use(); game.aiming = null }
       if (e.key === 'Shift') game.run = false
       if (e.code === 'Space') game.leap = false
       if (e.code === 'KeyR') suck(false)
@@ -2759,6 +2779,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
             {area === 'dark' && <Dark game={game} />}
             {area === 'deep' && <DeepSea game={game} />}
             {area === 'road' && <RoadWorld game={game} />}
+            {!['side', 'road'].includes(area) && <Suspense fallback={null}><CastFx key={big.id} game={game} move={big} /></Suspense>}
             {area === 'side' && <SideWorld game={game} who={{ id: form ?? hero, mode }} kit={kitFor(hero, form, form ? null : guest?.id)} />}
             {area === 'street' && <Street game={game} duel={bout} />}
             {(area === 'lab' || area === 'couch' || area === 'den') && <Toons key={area} id={area} game={game} />}

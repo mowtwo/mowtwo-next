@@ -85,7 +85,7 @@ const FAR = ['#0d1024', '#0c0f22', '#101329', '#090b18']
 const HAZE = new THREE.Color('#5f8fa0')
 const BACKDROP = { side: THREE.BackSide, depthWrite: false }
 
-export function Seaside({ live, time, narrow }: { live: Live; time: Time; narrow: boolean }) {
+export function Seaside({ live, time, narrow, wide }: { live: Live; time: Time; narrow: boolean; /** there is sea behind you as well */ wide?: boolean }) {
   const sky = useLive(live, SKY, BACKDROP)
   const water = useLive(live, WATER)
   const slabs = useLive(live, SLABS)
@@ -144,6 +144,7 @@ export function Seaside({ live, time, narrow }: { live: Live; time: Time; narrow
       <mesh material={water} position={[0, SEA, -10]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[90, 62]} />
       </mesh>
+      {wide && <mesh material={water} position={[0, SEA, 36]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[90, 30]} /></mesh>}
       <mesh material={slabs} position={[0, GROUND - 0.5, QUAY - 4.5]}>
         <boxGeometry args={[19, 1, 9]} />
       </mesh>

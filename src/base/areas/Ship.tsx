@@ -7,8 +7,10 @@ import { CREW, type Game, type HeroId } from '../game'
 import Gallery from './Gallery'
 import Lookout from './Lookout'
 import Drifters from './Drifters'
+import Hangar from './Hangar'
 import Mural from './Mural'
 import { ball, box, cone, cyl, flat, type G, Gate, Lit, painted, put, Solid, Spin, torus, type V3 } from './shared'
+import { DOOR } from '../hangar'
 import { PODS } from './rules'
 
 /** The teleport deck. Walls and ceiling only show their inside, so the classic view looks straight in. */
@@ -85,7 +87,7 @@ function Shell() {
     f.wrapS = f.wrapT = THREE.RepeatWrapping
     f.repeat.set(2.8, 2)
     const wall = (rx: number, ry = 1) => { const t = panels(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); return t }
-    return { f, side: wall(2), south: wall(3), end: wall(0.5), sky: planet(), posters: POSTERS.map((p) => painted(256, 340, p)) }
+    return { f, side: wall(2), south: wall(1), end: wall(0.5), sky: planet(), posters: POSTERS.map((p) => painted(256, 340, p)) }
   }, [])
   const stars = useMemo(() => {
     const p = new Float32Array(900)
@@ -110,9 +112,16 @@ function Shell() {
           <meshStandardMaterial map={m.side} roughness={0.6} metalness={0.2} />
         </mesh>
       ))}
-      <mesh position={[0, H / 2, HZ]} rotation={[0, PI, 0]}>
-        <planeGeometry args={[HX * 2, H]} />
-        <meshStandardMaterial map={m.south} roughness={0.6} metalness={0.2} />
+      {/* cut round the doors to the hangar */}
+      {[-1, 1].map((s) => (
+        <mesh key={s} position={[s * (HX + DOOR.w) / 2, H / 2, HZ]} rotation={[0, PI, 0]}>
+          <planeGeometry args={[HX - DOOR.w, H]} />
+          <meshStandardMaterial map={m.south} roughness={0.6} metalness={0.2} />
+        </mesh>
+      ))}
+      <mesh position={[0, (H + DOOR.h) / 2, HZ]} rotation={[0, PI, 0]}>
+        <planeGeometry args={[DOOR.w * 2, H - DOOR.h]} />
+        <meshStandardMaterial color="#e6dfcd" roughness={0.6} />
       </mesh>
       {[-1, 1].map((s) => (
         <mesh key={s} position={[s * (HX + wx) / 2, H / 2, -HZ]}>
@@ -338,6 +347,7 @@ export default function Ship({ game, hero, crew, machine }: { game: Game; hero: 
       <color attach="background" args={['#070b1c']} />
       <pointLight ref={lamp} position={[0, 1.8, -0.6]} color="#5fe6ff" intensity={16} distance={8} />
       <Shell />
+      <Hangar game={game} />
       <Lookout />
       <Mural hx={HX} hz={HZ} />
       <Drifters />

@@ -37,6 +37,8 @@ export type AreaRules = {
   name: L
   /** half size of the walkable rectangle */
   half: [number, number]
+  /** how far it really goes north, if that is less: the picture from above stops there */
+  north?: number
   /** a round island: walkable radius */
   disc?: number
   /** a round island you can swim round: how far out */

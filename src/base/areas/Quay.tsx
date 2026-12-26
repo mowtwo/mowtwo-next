@@ -7,6 +7,7 @@ import { Actor } from '../../robot/Actor'
 import { useSkin } from '../../robot/store'
 import { Seaside, StoneHouse } from '../../spring/Village'
 import { ball, box, cone, cyl, Gate, Lit, put, Solid } from './shared'
+import Pier from './Pier'
 import { AREAS } from './rules'
 import { air } from '../air'
 
@@ -23,7 +24,7 @@ export default function Quay({ time }: { time: Time }) {
   })
   return (
     <>
-      <Seaside live={live} time={time} narrow={false} />
+      <Seaside live={live} time={time} narrow={false} wide />
       <group position={AREAS.quay.origin}>
         {/* the slabs are a shader; this only catches shadows */}
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]} receiveShadow>
@@ -48,9 +49,10 @@ export default function Quay({ time }: { time: Time }) {
             put(box, '#a5673c', [5.8, 0.55, 0.6], [1, 0.08, 0.6]), ...[-1, 1].map((s) => put(box, '#7a4e2c', [5.8 + s * 0.42, 0.27, 0.6], [0.08, 0.54, 0.5])),
             put(cone, '#58d0a0', [5.6, 0.8, 0.6], [0.24, 0.42, 0.24]), put(cyl, '#d8f4ff', [5.6, 1.05, 0.6], [0.06, 0.22, 0.06]), put(ball, '#ff9ac0', [6.08, 0.75, 0.62], 0.17), put(cyl, '#d8f4ff', [6.08, 0.98, 0.62], [0.05, 0.2, 0.05]),
             // crates and a mooring post
-            put(box, '#b98a54', [-2.9, 0.3, -1.6], [0.6, 0.6, 0.6], [0, 0.3, 0]), put(box, '#a87a48', [-2.8, 0.8, -1.62], [0.45, 0.42, 0.45], [0, 0.7, 0]), ...[-2, 1.4, 7.6].map((x) => put(cyl, '#5a5048', [x, 0.22, 3.9], [0.16, 0.44, 0.16])),
+            put(box, '#b98a54', [-2.9, 0.3, -1.6], [0.6, 0.6, 0.6], [0, 0.3, 0]), put(box, '#a87a48', [-2.8, 0.8, -1.62], [0.45, 0.42, 0.45], [0, 0.7, 0]), ...[-2.4, 2.4, 7.6].map((x) => put(cyl, '#5a5048', [x, 0.22, 3.9], [0.16, 0.44, 0.16])),
           ]}
         />
+        <Pier glow={glow} />
         <Lit color={[0.6, 2.4, 1.6]} build={() => [0, 1, 2].map((i) => put(ball, '#fff', [5.56 + i * 0.05, 1.28 + i * 0.13, 0.6], 0.035 + i * 0.008))} />
         <Actor id={skin} time={time} beat={0.7} move={(g, t) => { g.visible = true; g.position.set(0, 1.35 + Math.sin(t * 1.2) * 0.06, -2.4); g.rotation.y = Math.sin(t * 0.5) * 0.35; g.scale.setScalar(0.62) }} />
         <Actor id={skin === 'cat' ? 'rabbit' : 'cat'} time={time} beat={0.7} move={(g, t) => { g.visible = true; g.position.set(-2.2, 0.62 + Math.abs(Math.sin(t * 2.2)) * 0.07, 0.2); g.rotation.y = 0.2 + Math.sin(t * 0.7) * 0.3; g.scale.setScalar(0.45) }} />

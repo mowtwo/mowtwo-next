@@ -4,6 +4,8 @@ import { FOLK, GOLD, GOLD_BLOCKS } from '../gold.ts'
 import { LEAGUE, LEAGUE_BLOCKS } from '../league.ts'
 import { b117 } from '../b117.ts'
 import { dorm, dorm4 } from '../dorm.ts'
+import { HANGAR_BLOCKS, HANGAR_SPOTS } from '../hangar.ts'
+import { PIER_BLOCKS, PIER_SPOTS } from '../pier.ts'
 import { PEAK, PEAK_BLOCKS, PEAK_SPOTS } from '../peak.ts'
 import { MOOR_BLOCKS } from '../stones.ts'
 import { PEOPLE } from '../people.ts'
@@ -33,7 +35,8 @@ export const TOYS = { x: -4.3, z: 4.5 }
 const ship: AreaRules = {
   id: 'ship',
   name: { en: 'Teleport deck', zh: '传送舱' },
-  half: [9.4, 6.6],
+  half: [9.4, 18.6],
+  north: 6.6,
   roof: 5.2,
   steps: [{ x: 0, z: -0.6, r: 2.1, h: 0.19 }],
   spawn: [0, 3.4, Math.PI],
@@ -48,8 +51,10 @@ const ship: AreaRules = {
     { x: -5, z: -5.8, r: 0.75 },
     { x: 2.6, z: -6.1, r: 0.35 },
     { x: TOYS.x, z: TOYS.z, r: 1.05 },
+    ...HANGAR_BLOCKS,
   ],
   spots: [
+    ...HANGAR_SPOTS,
     { id: 'gate', x: 0, z: -0.6, r: 1.5, h: 2.7, name: { en: 'Teleporter', zh: '传送门' }, act: { map: true } },
     { id: 'helm', x: 0, z: -3.9, r: 0.7, h: 1.9, name: { en: 'Lookout', zh: '瞭望台' }, act: { tour: VIEWS_OUT.map((v) => v.say), sees: outSees } },
     { id: 'odd', x: 2.6, z: -5.25, r: 0.5, h: 1.8, name: { en: 'Lost in space', zh: '宇宙走失名单' }, act: { tour: ODD.map((v) => v.say), sees: oddSees }, at: { x: 2.6, z: -6.1, w: 0.4, d: 0.5, h: 1.6 } },
@@ -153,7 +158,8 @@ const isle: AreaRules = {
 const quay: AreaRules = {
   id: 'quay',
   name: { en: "M2's quay", zh: 'M2 的码头' },
-  half: [8.6, 4.2],
+  half: [8.6, 16.9],
+  north: 4.2,
   origin: [0, -2.1, -2],
   spawn: [0, 2.6, Math.PI],
   blocks: [
@@ -163,8 +169,10 @@ const quay: AreaRules = {
     { x: -2.2, z: 0.2, r: 0.4 },
     { x: 3.2, z: 0, r: 0.4 },
     { x: 5.8, z: 0.6, r: 0.4 },
+    ...PIER_BLOCKS,
   ],
   spots: [
+    ...PIER_SPOTS,
     { id: 'home', x: -6.4, z: 1.6, r: 0.9, h: 2.2, name: { en: 'Back to the ship', zh: '回飞船' }, act: { go: 'ship' } },
     { id: 'site', x: 0, z: -1.2, r: 0.7, h: 2.7, name: { en: 'Go to the main site', zh: '去官网首页' }, act: { href: '/' } },
     { id: 'blog', x: 3.2, z: 0.75, r: 0.65, h: 2, name: { en: 'Open the letterbox: blog', zh: '打开信箱：博客' }, act: { href: '/blog' } },

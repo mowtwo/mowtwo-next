@@ -157,7 +157,7 @@ function Rig({ game, world, landed }: { game: Game; world: RefObject<THREE.Group
       const halfW = wide * d
       const edge = area.sea && !game.swim && !game.up && game.x < 11.5 ? area.disc! + 1.4 : area.half[1]
       const lx = lim((area.sea && !game.swim && !game.up && game.x < 11.5 ? area.disc! + 1.4 : area.half[0]) + 0.6, halfW)
-      v.look.set(ox + THREE.MathUtils.clamp(game.x, -lx, lx), oy + 0.9, oz + THREE.MathUtils.clamp(game.z, -edge + 5.4, edge - (area.roof ? 5.3 : 4.4)) - (area.disc ? 2.6 : 0))
+      v.look.set(ox + THREE.MathUtils.clamp(game.x, -lx, lx), oy + 0.9, oz + THREE.MathUtils.clamp(game.z, -(area.north ?? edge) + 5.4, edge - (area.roof ? 5.3 : 4.4)) - (area.disc ? 2.6 : 0))
       const tilt = area.disc ? 0.5 : 0.6
       v.want.set(v.look.x, v.look.y + d * tilt, v.look.z + d * Math.sqrt(1 - tilt * tilt))
     } else {
@@ -616,6 +616,7 @@ const GUIDE: Record<AreaId, L[]> = {
   ship: [
     { en: 'Welcome aboard. Step onto the big ring and I will open the star map.', zh: '欢迎登船！站到中间的大圆台上，我就给你打开星图。' },
     { en: 'Four people wait in the pods. There are many more through the door past the last one.', zh: '墙边四个角色舱可以直接换人，最后一个旁边有扇门，里面还有一屋子。' },
+    { en: 'Turn round: the big doors at the back open on to the hangar.', zh: '回头看，后面那扇大门通向机库，走近会自己开。' },
     { en: 'You can see this place three ways. Tap the icon at the top right to change.', zh: '这里有三种视角可以看，点右上角的图标就能换。' },
   ],
   room: [
@@ -680,6 +681,7 @@ const GUIDE: Record<AreaId, L[]> = {
   quay: [
     { en: 'I live here. That big mask on the plinth is me, on my serious days.', zh: '这里是我家。台子上那个大面具也是我，上班时的样子。' },
     { en: 'The letterbox goes to the blog, the flasks go to the Giggle Lab.', zh: '信箱通向博客，那排瓶子通向 Giggle Lab。' },
+    { en: 'Follow the pier out to sea. The festivals are kept at the end of it.', zh: '沿着栈桥一直往海里走，节日的东西都收在尽头。' },
   ],
 }
 /** sets the pace: no more frames than asked for, and shadows only every few of them */

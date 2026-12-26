@@ -3,6 +3,7 @@ import { Arena } from './arena.ts'
 import { Combine } from './gallery.ts'
 import { City } from './city.ts'
 import { Trek } from './planet.ts'
+import type { Shape } from './shapes.ts'
 import { type Life, NEW_LIFE, Rod } from './life.ts'
 
 /** The secret base's rules, free of rendering: where you can walk, what you can use, how you get there. */
@@ -139,6 +140,10 @@ export class Game {
   shroom = false
   /** wearing a warrior's shape: a third faster on your feet */
   form: FormId | null = null
+  /** what its present shape can do */
+  shape: Shape | null = null
+  /** since it last took another shape */
+  shifted = 9
   /** the place is out of sight while you change */
   away = false
   /** in the middle of changing */
@@ -317,6 +322,7 @@ export class Game {
     const { x: sx, y: sy } = this.stick
     this.wall.t += dt
     this.mate.since += dt
+    this.shifted += dt
     if (this.ride && (this.shroom || this.trek.riding || this.morph)) this.ride = 0
     for (const p of this.props) p.t += dt
     this.props = this.props.filter((p) => p.kind === 'block' || p.t < (p.kind === 'door' ? 9 : p.kind === 'bubbles' ? 5 : 3))
@@ -362,7 +368,7 @@ export class Game {
     if (v > 0.2 && Math.floor(this.stride / Math.PI) !== was && !this.trek.riding && !this.up) this.onFoot()
     if (v > 0.01) {
       this.fresh = false
-      const speed = SPEED * (this.trek.riding ? 2 : this.ride ? 1.8 : this.form ? 1.35 : 1) * (this.up ? 1.5 : this.swim ? 0.62 : 1) * (this.rush > 0 ? 1.9 : 1)
+      const speed = SPEED * (this.trek.riding ? 2 : this.ride ? 1.8 : this.form ? (this.shape?.quick ?? 1.35) : 1) * (this.up ? 1.5 : this.swim && !(this.form && this.shape?.swims) ? 0.62 : 1) * (this.rush > 0 ? 1.9 : 1)
       const nx = this.x + vx * speed * dt
       const nz = this.z + vz * speed * dt
       // slide along whatever is in the way

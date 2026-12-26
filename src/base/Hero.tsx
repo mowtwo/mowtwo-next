@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { block, eye, type G, hull, pair, plate, prism, put, solid, star, type V3 } from './shape'
 import { FORMS } from './forms'
+import { lookOf } from './shapes3d'
 import type { FormId, HeroId } from './game'
 import { MORE } from './people3d'
 import { isBig, Thing } from './Held'
@@ -13,7 +14,7 @@ import type { ItemId } from './items'
  * Four people to be, about 1.5 tall, facing +Z. Silhouettes and colours follow the web games
  * we grew up with; the build (plates, visor, slits of light) is the site's own robot's.
  */
-export type Look = { body: G[]; head: G[]; glow: G[]; glowColor: V3; arm: (s: 1 | -1) => G[]; leg: (s: 1 | -1) => G[]; headY: number; armAt: V3; legX: number }
+export type Look = { body: G[]; head: G[]; glow: G[]; glowColor: V3; arm: (s: 1 | -1) => G[]; leg: (s: 1 | -1) => G[]; headY: number; armAt: V3; legX: number; /** the hind legs of somebody on four feet */ legZ?: number; four?: true }
 const BLACK = '#0b0f18'
 const LOOKS: Record<HeroId, () => Look> = {
   ...MORE,
@@ -114,13 +115,13 @@ const LOOKS: Record<HeroId, () => Look> = {
   }),
 }
 const LEG_Y = 0.36
-const cache = new Map<HeroId | FormId, { body: G; head: G; glow: G; arms: G[]; legs: G[]; look: Look }>()
-function parts(id: HeroId | FormId) {
-  let p = cache.get(id)
+const cache = new Map<string, { body: G; head: G; glow: G; arms: G[]; legs: G[]; look: Look }>()
+function parts(id: HeroId | FormId, mode = 0) {
+  let p = cache.get(id + mode)
   if (!p) {
-    const look = id in FORMS ? FORMS[id as FormId].look() : LOOKS[id as HeroId]()
+    const look = id in FORMS ? lookOf(id as FormId, mode) : LOOKS[id as HeroId]()
     p = { look, body: mergeGeometries(look.body), head: mergeGeometries(look.head), glow: mergeGeometries(look.glow), arms: ([1, -1] as const).map((s) => mergeGeometries(look.arm(s))), legs: ([1, -1] as const).map((s) => mergeGeometries(look.leg(s))) }
-    cache.set(id, p)
+    cache.set(id + mode, p)
   }
   return p
 }
@@ -144,7 +145,7 @@ export function statue(id: HeroId) {
 }
 export type Pose = { pace: number; /** hidden in first person */ show?: boolean; /** 0 … 4: legs, body, arms, head snap on one after the other */ built?: number; /** arms out: flying, or swimming */ /** astride something */ sit?: boolean; glide?: number }
 const NONE: ItemId[] = []
-export function Hero({ id, held = NONE, whirl = false, pose }: { id: HeroId | FormId; held?: ItemId[]; /** the propeller is on */ whirl?: boolean; pose: (root: THREE.Group, t: number) => Pose }) {
+export function Hero({ id, mode = 0, held = NONE, whirl = false, pose }: { id: HeroId | FormId; /** which shape of the change */ mode?: number; held?: ItemId[]; /** the propeller is on */ whirl?: boolean; pose: (root: THREE.Group, t: number) => Pose }) {
   const root = useRef<THREE.Group>(null)
   const torso = useRef<THREE.Group>(null)
   const chest = useRef<THREE.Mesh>(null)
@@ -152,7 +153,7 @@ export function Hero({ id, held = NONE, whirl = false, pose }: { id: HeroId | Fo
   const limbs = useRef<(THREE.Group | null)[]>([])
   const walked = useRef(0)
   const blades = useRef<THREE.Group>(null)
-  const p = useMemo(() => parts(id), [id])
+  const p = useMemo(() => parts(id, mode), [id, mode])
   useFrame(({ clock }, dt) => {
     if (!root.current || !torso.current || !head.current) return
     const t = clock.elapsedTime
@@ -175,7 +176,7 @@ export function Hero({ id, held = NONE, whirl = false, pose }: { id: HeroId | Fo
       // the first thing goes in the right hand, the second in the left
       const full = i < 2 && !!held[i ? 0 : 1]
       g.rotation.x = Math.sin(w) * s * (i < 2 ? 0.65 : -0.75) * pace * (1 - glide * 0.6) * (full ? 0.4 : 1) - (full ? 0.55 : 0) + (i > 1 ? glide * 0.5 : 0)
-      if (i < 2) g.rotation.z = s * (0.14 + Math.sin(t * 2.1) * 0.02 + glide * 0.9)
+      if (i < 2) g.rotation.z = p.look.four ? 0 : s * (0.14 + Math.sin(t * 2.1) * 0.02 + glide * 0.9)
       if (i > 1) g.rotation.z = sit ? s * 0.55 : 0
       if (sit) g.rotation.x = i > 1 ? -1.15 : -0.75
       if (i < 2 && lift) g.rotation.set(-2.95 + Math.sin(w) * 0.05 * pace, 0, s * -0.12)
@@ -204,7 +205,7 @@ export function Hero({ id, held = NONE, whirl = false, pose }: { id: HeroId | Fo
         {held[0] && isBig(held[0]) && <group position={[0, look.headY + top + 0.04, 0]}><Thing id={held[0]} /></group>}
       </group>
       {p.legs.map((g, i) => (
-        <group key={i} ref={(o) => void (limbs.current[i + 2] = o)} position={[look.legX * (i ? -1 : 1), LEG_Y, 0]}>
+        <group key={i} ref={(o) => void (limbs.current[i + 2] = o)} position={[look.legX * (i ? -1 : 1), LEG_Y, look.legZ ?? 0]}>
           <mesh geometry={g} material={skin} castShadow />
         </group>
       ))}

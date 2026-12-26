@@ -1,9 +1,8 @@
 import type { L } from '../i18n/types'
 import type { Look } from './Hero'
 import type { FormId } from './game'
-import * as THREE from 'three'
 import { GOLD, SUN } from './people3d'
-import { block, bone, eye, type G, hull, pair, plate, prism, put, solid, star, type V3 } from './shape'
+import { block, bone, eye, type G, hull, pair, plate, prism, put, repaint, solid, star, type V3 } from './shape'
 
 /**
  * Two warriors to turn into, after the season in which the children became the monsters
@@ -127,16 +126,7 @@ export const FORMS: Record<FormId, { name: L; color: V3; hex: string; look: () =
     hex: '#ff6a4a',
     look: () => {
       const l = FORMS.giant.look()
-      const swap = (g: G) => {
-        const c = g.getAttribute('color') as THREE.BufferAttribute
-        const [silver, red, blue] = ['#c9d2de', '#c8322e', '#3a4aa8'].map((h) => new THREE.Color(h))
-        const near = (k: THREE.Color, i: number) => Math.abs(k.r - c.getX(i)) + Math.abs(k.g - c.getY(i)) + Math.abs(k.b - c.getZ(i)) < 0.02
-        for (let i = 0; i < c.count; i++) {
-          const to = near(silver, i) ? red : near(red, i) || near(blue, i) ? silver : null
-          if (to) c.setXYZ(i, to.r, to.g, to.b)
-        }
-        return g
-      }
+      const swap = (g: G) => repaint(g, { '#c9d2de': '#c8322e', '#c8322e': '#c9d2de', '#3a4aa8': '#c9d2de' })
       return {
         ...l,
         body: [...l.body.map(swap), ...pair((s) => [put(solid(mir(s, [[0.01, 0.98, 0.12], [0.26, 1.0, 0.02], [0.26, 0.95, 0.08], [0.02, 0.86, 0.18], [0.1, 0.94, 0.16]])), '#e8c04a')])],

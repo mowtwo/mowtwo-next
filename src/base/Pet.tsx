@@ -2,7 +2,7 @@ import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { bone, type G, hull, pair, plate, put, rock, solid, star, type V3 } from './shape'
+import { bone, type G, hull, pair, plate, put, repaint, rock, solid, star, torus, type V3 } from './shape'
 import { type Figure, FIGURES } from './areas/Figures'
 import type { PetId } from './game'
 
@@ -13,6 +13,7 @@ import type { PetId } from './game'
  */
 type Look = { body: G[]; glow?: G[]; light?: V3 }
 const DARK = '#1b1822'
+const PI = Math.PI
 const gem = (c: string, p: V3, s: V3, r?: V3) => put(rock, c, p, s, r)
 const flip = (s: number, pts: [number, number][]) => pts.map(([a, b]) => [a * s, b] as [number, number])
 const eyes = (x: number, y: number, z: number, k = 1, turn = 0.3, iris = DARK): G[] => pair((s) => [put(plate([[0, 0.058], [0.036, 0.026], [0.036, -0.03], [0, -0.056], [-0.036, -0.03], [-0.036, 0.026]], 0.02, 0.004), iris, [s * x, y, z], k, [0, s * turn, 0]), put(plate([[0, 0.016], [0.014, 0], [0, -0.016], [-0.014, 0]], 0.01, 0.002), '#fff', [s * x + 0.01 * k, y + 0.024 * k, z + 0.016 * k], k, [0, s * turn, 0])])
@@ -54,11 +55,22 @@ function both(pts: V3[]) {
   return (s: 1 | -1) => solid(pts.map(([x, y, z]) => [x * s, y, z] as V3))
 }
 
+/** the other foxes: new coat, new tails, and something to know it by */
+const COAT = ['#a8642f', '#4a2c1c', '#f6ead0', '#fff8e6', '#c98a52', '#5a3420', '#ff7a3c', '#ffd23d', '#4fb4f0']
+const coat = (...to: string[]) => (g: G) => repaint(g, Object.fromEntries(COAT.map((c, i) => [c, to[i]])))
+const ring = (r: number, at: V3, turn: V3): G => put(torus(r, r * 0.1), '#fff', at, 1, turn)
+const FOX: (() => Look)[] = [
+  GROWN.fox,
+  () => { const l = GROWN.fox(); return { body: [...l.body.map(coat('#c79be0', '#8a5fb4', '#f7ecfb', '#ffffff', '#e2bdf0', '#6a4a96', '#f4a0c8', '#fbe3f2', '#b48ae8')), ...pair((s) => [bone('#f7ecfb', [s * 0.14, 1.0, 0.3], [s * 0.36, 0.86, 0.2], 0.05, 0.004), bone('#f7ecfb', [s * 0.14, 0.95, 0.3], [s * 0.32, 0.74, 0.22], 0.045, 0.004)])], glow: [put(rock, '#fff', [0, 1.1, 0.42], [0.045, 0.06, 0.035])], light: [3, 0.6, 1.1] } },
+  () => { const l = GROWN.fox(); return { body: l.body.map(coat('#262a36', '#14161e', '#343948', '#2c303d', '#3a4050', '#14161e', '#262a36', '#343948', '#262a36')), glow: [ring(0.055, [0, 1.09, 0.42], [-0.5, 0, 0]), ...pair((s) => [ring(0.075, [s * 0.12, 0.34, 0.27], [PI / 2, 0, 0]), ring(0.075, [s * 0.12, 0.34, -0.21], [PI / 2, 0, 0]), ring(0.075, [s * 0.185, 1.26, 0.2], [PI / 2 - 0.2, 0, 0])]), ...[-0.42, 0, 0.42].map((a) => ring(0.12, [Math.sin(a) * 0.33, 0.92, -0.4 - Math.cos(a) * 0.33], [PI / 2 - 0.7, 0, a]))], light: [2.9, 2.3, 0.4] } },
+  () => { const l = GROWN.fox(); return { body: [...l.body.map(coat('#e2582c', '#8f2a18', '#ffd45a', '#ffe9a8', '#f58a4a', '#8f2a18', '#ffd45a', '#fff0b0', '#ffd45a')), ...([[0, 1.1, 0.26, 0, 1.44, 0.08], [0.08, 1.06, 0.2, 0.16, 1.3, 0], [-0.08, 1.06, 0.2, -0.16, 1.3, 0], [0.16, 0.84, 0.16, 0.36, 0.98, 0], [-0.16, 0.84, 0.16, -0.36, 0.98, 0], [0.16, 0.66, 0.2, 0.36, 0.62, 0.04], [-0.16, 0.66, 0.2, -0.36, 0.62, 0.04]] as number[][]).map(([a, b, c, d, e, f], i) => bone(i % 2 ? '#ffb43c' : '#ffd45a', [a, b, c], [d, e, f], 0.09, 0.004))], glow: l.glow, light: [3, 1.2, 0.3] } },
+  () => { const l = GROWN.fox(); return { body: [...l.body.map(coat('#8fd0ee', '#3f86c0', '#f2fbff', '#ffffff', '#c2e8f8', '#3f86c0', '#5ab4e8', '#d8f3ff', '#5ab4e8')), ...pair((s) => [bone('#3f86c0', [s * 0.12, 1.06, 0.38], [s * 0.3, 0.66, 0.36], 0.035, 0.05)]), ...[-0.07, 0, 0.07].map((x, i) => bone('#d8f3ff', [x, 1.08, 0.36], [x * 1.8, i === 1 ? 1.36 : 1.25, 0.3], 0.035, 0.003))], glow: [put(plate([[0, 0.07], [0.045, 0], [0, -0.07], [-0.045, 0]], 0.03, 0.004), '#fff', [0, 1.09, 0.425], 1, [-0.5, 0, 0])], light: [0.8, 2, 3] } },
+]
 /** how long the change takes, and when one shape has become the other */
 const CHANGE = 1.7
-export function Pet({ id, grown = false, pose }: { id: PetId; grown?: boolean; pose: (g: THREE.Group, t: number, dt: number) => void }) {
+export function Pet({ id, kind = 0, grown = false, pose }: { id: PetId; /** which of the foxes */ kind?: number; grown?: boolean; pose: (g: THREE.Group, t: number, dt: number) => void }) {
   const [g, a, b, ring] = [useRef<THREE.Group>(null), useRef<THREE.Group>(null), useRef<THREE.Group>(null), useRef<THREE.Mesh>(null)]
-  const look = useMemo(() => [SMALL[id], GROWN[id]].map((f) => { const l = f(); return { body: mergeGeometries(l.body), glow: l.glow && mergeGeometries(l.glow), light: l.light } }), [id])
+  const look = useMemo(() => [SMALL[id], id === 'fox' ? FOX[kind] : GROWN[id]].map((f) => { const l = f(); return { body: mergeGeometries(l.body), glow: l.glow && mergeGeometries(l.glow), light: l.light } }), [id, kind])
   const skin = useMemo(() => new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.16, clearcoat: 0.45, side: THREE.DoubleSide, emissive: '#ffffff', emissiveIntensity: 0 }), [])
   const st = useRef({ id, grown, since: -9 })
   useFrame(({ clock }, dt) => {

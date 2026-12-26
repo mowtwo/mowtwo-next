@@ -12,7 +12,10 @@
   right: calc(22px + env(safe-area-inset-right));
   bottom: calc(80px + env(safe-area-inset-bottom));
   display: flex;
+  flex-wrap: wrap-reverse;
+  justify-content: flex-end;
   gap: 10px;
+  max-width: min(330px, calc(100vw - 44px));
 }
 .base .base-pocket button {
   position: relative;
@@ -170,4 +173,11 @@
 }
 .base .bag-bench button:disabled {
   opacity: 0.4;
+}
+
+/* the left half of a phone is for walking */
+@media (max-width: 560px) {
+  .base .base-pocket {
+    max-width: 210px;
+  }
 }

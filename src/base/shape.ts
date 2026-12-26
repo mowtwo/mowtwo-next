@@ -84,3 +84,13 @@ export const star = (r: number, q: number, n = 5): [number, number][] => Array.f
 /** a slanted slit of light, like the robot's own eyes */
 export const eye = (s: 1 | -1, x: number, y: number, z: number, w: number, h: number, tilt: number, turn = 0.25) =>
   put(plate([[-w / 2, -h / 2], [w / 2, -h * 0.32], [w / 2, h / 2], [-w / 2, h * 0.3]].map(([a, b]) => [a * s, b] as [number, number]), 0.02, 0.004), '#fff', [s * x, y, z], 1, [0, s * turn, s * tilt])
+/** the same thing in other colours: whatever has one of the old ones gets its new one */
+export function repaint(g: G, to: Record<string, string>): G {
+  const c = g.getAttribute('color')
+  const list = Object.entries(to).map(([a, b]) => [new THREE.Color(a), new THREE.Color(b)])
+  for (let i = 0; i < c.count; i++) {
+    const hit = list.find(([a]) => Math.abs(a.r - c.getX(i)) + Math.abs(a.g - c.getY(i)) + Math.abs(a.b - c.getZ(i)) < 0.02)
+    if (hit) c.setXYZ(i, hit[1].r, hit[1].g, hit[1].b)
+  }
+  return g
+}

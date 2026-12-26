@@ -8,7 +8,7 @@ import { type Carrier, PALS } from './pals'
 import { block, type G, plate, prism, put, star } from './shape'
 
 /** Somebody comes out of what they rest in, or goes back. */
-export type Toss = { n: number; id: PetId; out: boolean; grown: boolean; x: number; y: number; z: number }
+export type Toss = { n: number; id: PetId; out: boolean; grown: boolean; kind: number; x: number; y: number; z: number }
 const PI = Math.PI
 /** when it opens, and when it is all over */
 export const OPEN = 0.45
@@ -51,13 +51,41 @@ export function Tossed({ toss, game }: { toss: Toss; game: Game }) {
         <icosahedronGeometry args={[0.7, 0]} />
         <meshBasicMaterial color={PALS[toss.id].color} transparent depthWrite={false} toneMapped={false} />
       </mesh>
-      {!toss.out && <Pet id={toss.id} grown={toss.grown} pose={(g) => {
+      {!toss.out && <Pet id={toss.id} kind={toss.kind} grown={toss.grown} pose={(g) => {
         const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
         const s = Math.max(0, 1 - t.current / OPEN)
         g.visible = !game.hidden && s > 0.01
         g.scale.setScalar(Math.max(0.01, s))
         g.position.set(ox + toss.x, oy + toss.y + (1 - s) * 0.35, oz + toss.z)
       }} />}
+    </>
+  )
+}
+/** a burst round you when you take another shape */
+export function Shift({ game }: { game: Game }) {
+  const [burst, ring] = [useRef<THREE.Mesh>(null), useRef<THREE.Mesh>(null)]
+  useFrame(() => {
+    const u = game.shifted / 0.55
+    const [b, r] = [burst.current, ring.current]
+    if (!b || !r) return
+    b.visible = r.visible = u < 1 && !game.hidden && !!game.form
+    if (!b.visible) return
+    const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
+    b.position.set(ox + game.x, oy + game.height + 0.8, oz + game.z)
+    b.scale.setScalar(0.7 + u * 0.9)
+    b.rotation.y = u * 4
+    r.position.set(ox + game.x, oy + game.height + 0.05, oz + game.z)
+    r.scale.setScalar(0.5 + u * 2.4)
+    for (const m of [b, r]) {
+      const k = m.material as THREE.MeshBasicMaterial
+      k.color.set(game.shape?.hex ?? '#ffe9b0')
+      k.opacity = (1 - u) * (m === b ? 0.5 : 0.9)
+    }
+  })
+  return (
+    <>
+      <mesh ref={burst} visible={false}><icosahedronGeometry args={[1, 0]} /><meshBasicMaterial transparent depthWrite={false} toneMapped={false} /></mesh>
+      <mesh ref={ring} rotation={[-PI / 2, 0, 0]} visible={false}><ringGeometry args={[0.86, 1, 24]} /><meshBasicMaterial transparent depthWrite={false} toneMapped={false} side={THREE.DoubleSide} /></mesh>
     </>
   )
 }

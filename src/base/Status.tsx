@@ -3,6 +3,7 @@ import type { L } from '../i18n/types'
 import { FORMS } from './forms'
 import { CHANGES, type FormId, type HeroId } from './game'
 import { PEOPLE } from './people'
+import { type Modes, shapeOf, SHAPES } from './shapes'
 
 /** what you can turn into: what you have learnt, and what whoever you are was born with */
 export const waysOf = (hero: HeroId, forms: FormId[]) => CHANGES.filter((f) => forms.includes(f) || PEOPLE[hero].form === f)
@@ -17,21 +18,21 @@ const WHERE: Partial<Record<FormId, L>> = {
   gold: { en: 'Be the martial artist', zh: '换成武道家' },
 }
 
-export function Status({ hero, form, touch, onOpen }: { hero: HeroId; form: FormId | null; touch: boolean; onOpen: () => void }) {
+export function Status({ hero, form, modes, touch, onOpen }: { hero: HeroId; form: FormId | null; modes: Modes; touch: boolean; onOpen: () => void }) {
   const { t } = useLocale()
   const p = PEOPLE[hero]
   return (
     <button className={`base-status ${form ? 'changed' : ''}`} style={{ '--c': form ? FORMS[form].hex : p.color } as React.CSSProperties} onClick={(e) => { e.currentTarget.blur(); onOpen() }}>
       <span>
         <b>{t(form ? FORMS[form].name : p.name)}</b>
-        <small>{form ? t({ en: `Changed · ${p.name.en}`, zh: `变身中 · ${p.name.zh}` }) : t({ en: 'Not changed', zh: '未变身' })}{!touch && ' · F'}</small>
+        <small>{form ? t({ en: `${SHAPES[form].length > 1 ? shapeOf(form, modes).name.en : 'Changed'} · ${p.name.en}`, zh: `${SHAPES[form].length > 1 ? shapeOf(form, modes).name.zh : '变身中'} · ${p.name.zh}` }) : t({ en: 'Not changed', zh: '未变身' })}{!touch && ' · F'}</small>
       </span>
       <i aria-hidden />
     </button>
   )
 }
 
-export function StatePanel({ hero, form, forms, onChange, onClose }: { hero: HeroId; form: FormId | null; forms: FormId[]; onChange: (f: FormId | null) => void; onClose: () => void }) {
+export function StatePanel({ hero, form, forms, modes, onShape, onChange, onClose }: { hero: HeroId; form: FormId | null; forms: FormId[]; modes: Modes; onShape: (i: number) => void; onChange: (f: FormId | null) => void; onClose: () => void }) {
   const { t } = useLocale()
   const mine = waysOf(hero, forms)
   return (
@@ -43,6 +44,12 @@ export function StatePanel({ hero, form, forms, onChange, onClose }: { hero: Her
         <h2>{t({ en: 'Right now', zh: '现在的状态' })}</h2>
         <div className="state-now"><span>{t({ en: 'Dressed as', zh: '衣服' })}</span><b>{t(PEOPLE[hero].name)}</b></div>
         <div className="state-now"><span>{t({ en: 'Change', zh: '变身' })}</span><b>{form ? t(FORMS[form].name) : t({ en: 'None', zh: '没有' })}</b></div>
+        {form && SHAPES[form].length > 1 && (
+          <>
+            <h2>{t({ en: 'Shape (X)', zh: '形态（按 X 切换）' })}</h2>
+            <div className="crew-all">{SHAPES[form].map((s, i) => { const on = i === (modes[form] ?? 0); return <button key={i} className={on ? 'on' : ''} disabled={on} style={{ '--c': s.hex ?? FORMS[form].hex } as React.CSSProperties} onClick={() => onShape(i)}>{t(s.name)}</button> })}</div>
+          </>
+        )}
         <h2>{t({ en: 'Changes', zh: '变身' })}</h2>
         <div className="crew-all">
           {form && <button style={{ '--c': '#ffffff' } as React.CSSProperties} onClick={() => onChange(null)}>{t({ en: 'Change back', zh: '解除变身' })}</button>}

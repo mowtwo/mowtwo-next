@@ -8,8 +8,9 @@ import type { L } from '../i18n/types'
 import { BASE_SEO } from '../data/seo'
 import { AREAS, setCrew, STARS } from './areas/rules'
 import { CALLS, CLUES, COMBO_CLUES, known, PAIRS, RUSH, TRICKS } from './numbers'
-import { type Toss, OPEN, Tossed } from './Carrier'
-import { isPal, join as joinPals, PACK, PALS, type Saddle, saddleOf } from './pals'
+import { type Toss, OPEN, Shift, Tossed } from './Carrier'
+import { type Modes, nextShape, shapeOf, SHAPES } from './shapes'
+import { FOXES, foxFor, isPal, join as joinPals, PACK, palName, PALS, type Saddle, saddleOf } from './pals'
 import { PalsPanel } from './PalsPanel'
 import { DISHES, type FishId, hooked, sizeOf } from './fishing'
 import { Kitchen } from './Kitchen'
@@ -228,7 +229,7 @@ function Target({ game }: { game: Game }) {
 }
 
 const glideOf = (game: Game) => (game.up ? Math.min(1, game.alt / 1.5) : game.swim ? 0.7 : 0)
-function You({ game, hero, pet, saddle, onMount, grown, capped, form, hands }: { saddle: Saddle | null; onMount: (on: boolean) => void; hands: ItemId[]; game: Game; hero: HeroId; pet: PetId | null; grown: boolean; capped: boolean; form: FormId | null }) {
+function You({ game, hero, mode, fox, pet, saddle, onMount, grown, capped, form, hands }: { mode: number; fox: number; saddle: Saddle | null; onMount: (on: boolean) => void; hands: ItemId[]; game: Game; hero: HeroId; pet: PetId | null; grown: boolean; capped: boolean; form: FormId | null }) {
   const cap = useRef<THREE.Group>(null)
   const worn = form
   useFrame(({ clock }) => {
@@ -251,7 +252,8 @@ function You({ game, hero, pet, saddle, onMount, grown, capped, form, hands }: {
     const d = game.props.some((p) => p.kind === 'door')
     if (d !== down) setDown(d)
   })
-  const inHand = hands.filter((i) => !(i === 'door' && down) && !(i === 'copter' && (up || !!form)))
+  const four = !!worn && !!SHAPES[worn][mode]?.four
+  const inHand = four ? [] : hands.filter((i) => !(i === 'door' && down) && !(i === 'copter' && (up || !!form)))
   return (
     <>
       <Hero
@@ -271,13 +273,14 @@ function You({ game, hero, pet, saddle, onMount, grown, capped, form, hands }: {
       {worn && (
         <Hero
           id={worn}
+          mode={mode}
           held={inHand}
           pose={(g) => {
             const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
             g.position.set(ox + game.x, oy + game.height, oz + game.z)
             g.rotation.y = game.yaw
             const u = game.morph ? game.morph.t / MORPH : 1
-            return { pace: game.ride ? 0 : game.pace, sit: !!game.ride, glide: game.ride ? 0 : glideOf(game), built: game.morph ? Math.max(0, (u - 0.46) * 11) : 4, show: (!!game.morph || game.view !== 'first') && !game.hidden && !game.shroom && u >= 0.46 }
+            return { pace: game.ride ? 0 : game.pace, sit: !!game.ride, glide: game.ride ? 0 : glideOf(game), built: game.morph ? Math.max(0, (u - 0.46) * 11) : Math.min(4, game.shifted * 9), show: (!!game.morph || game.view !== 'first') && !game.hidden && !game.shroom && u >= 0.46 }
           }}
         />
       )}
@@ -291,6 +294,7 @@ function You({ game, hero, pet, saddle, onMount, grown, capped, form, hands }: {
       {pet && (
         <Pet
           id={pet}
+          kind={fox}
           grown={grown}
           pose={(g, t, dt) => {
             const p = game.mate
@@ -645,7 +649,6 @@ function Shutter({ at }: { at: RefObject<() => string | null> }) {
 }
 const OUTSIDE: AreaId[] = ['isle', 'pets', 'quay']
 /** some shapes need no propeller */
-const FLIERS: FormId[] = ['giant', 'horn', 'gold']
 /** which of the things in the way stand higher than you fly */
 function survey(game: Game, world: THREE.Object3D) {
   const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
@@ -699,7 +702,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   useEffect(() => void (import.meta.env.DEV && Object.assign(window, { m2base: game, m2air: air, m2mine: mine })), [game])
   const [area, setArea] = useState<AreaId>(first.area)
   const [view, setView] = useState<View>(first.view)
-  const [{ hero, pet, pals, grown }, setWho] = useState(() => ({ hero: first.hero, pet: first.pet, pals: first.pals, grown: first.grown }))
+  const [{ hero, pet, pals, grown, fox }, setWho] = useState(() => ({ hero: first.hero, pet: first.pet, pals: first.pals, grown: first.grown, fox: first.fox }))
   const [toss, setToss] = useState<Toss | null>(null)
   const [mounted, setMounted] = useState(false)
   const [crew, setTeam] = useState(first.crew)
@@ -721,6 +724,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   /** what is on the line right now */
   const [reel, setReel] = useState<FishId | null>(null)
   const [capped, setCapped] = useState(false)
+  const [modes, setModes] = useState<Modes>(first.modes)
   const [form, setForm] = useState<FormId | null>(() => (game.form = first.form))
   const [forms, setForms] = useState(first.forms)
   const world = useRef<THREE.Group>(null)
@@ -813,7 +817,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     setMuted(s.muted)
     game.life = s.life
     setLife(s.life)
-    setWho({ hero: s.hero, pet: s.pet, pals: s.pals, grown: s.grown })
+    setWho({ hero: s.hero, pet: s.pet, pals: s.pals, grown: s.grown, fox: s.fox })
+    setModes(s.modes)
     game.ride = 0
     setToss(null)
     setCrew(s.crew)
@@ -825,13 +830,13 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const cloud = useCloud(kept, apply)
   const { touch: upload, other } = cloud
   useEffect(() => {
-    const now: Save = { ...kept.current, hero, crew, forms, form, pet, pals, grown, view, area, muted, life }
+    const now: Save = { ...kept.current, hero, crew, forms, form, modes, pet, pals, grown, fox, view, area, muted, life }
     if (sameGame(now, kept.current)) return
     kept.current = { ...now, at: Date.now() }
     writeSave(kept.current)
     setSaved(kept.current)
     upload()
-  }, [hero, crew, forms, form, pet, pals, grown, view, area, muted, life, upload])
+  }, [hero, crew, forms, form, modes, pet, pals, grown, fox, view, area, muted, life, upload])
   // two different saves: this needs an answer, so show it
   useEffect(() => {
     if (other) setAbout('save')
@@ -937,11 +942,11 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       Object.assign(game.mate, game.free(x, z) ? { x, z } : { x: game.x, z: game.z }, { y: game.up ? game.alt - 0.2 : 0, since: 0, area: game.area })
     }
     const { x, y, z } = game.mate
-    setToss((n) => ({ n: (n?.n ?? 0) + 1, id: who, out: !!id, grown: grown.includes(who), x, y, z }))
+    setToss((n) => ({ n: (n?.n ?? 0) + 1, id: who, out: !!id, grown: grown.includes(who), kind: fox, x, y, z }))
     setWho((w) => ({ ...w, pet: id }))
-    const { name } = PALS[who]
+    const name = palName(who, grown, fox)
     tell({ life: game.life, sound: 'pop', say: id ? { en: `${name.en}, out you come!`, zh: `就决定是你了，${name.zh}！` } : { en: `Have a good rest, ${name.en}`, zh: `辛苦了，${name.zh}，回来歇会儿` } })
-  }, [game, pet, grown, tell])
+  }, [game, pet, grown, fox, tell])
   /** into the pack for good, if there is a place left */
   const adopt = useCallback((id: PetId) => {
     const all = joinPals(pals, id)
@@ -972,6 +977,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     }
     if (!seat || !id) return
     if (game.area.roof) return no({ en: 'Too cramped in here. Ride outside', zh: '屋里太挤了，去外面再骑' })
+    if (game.form && game.shape?.four) return no({ en: 'You have four feet of your own', zh: '你自己就有四条腿，还骑什么' })
     if (game.trek.riding || game.shroom || game.up) return no({ en: 'Not like this', zh: '现在这样没法骑' })
     if (id !== pet) {
       setToss(null)
@@ -1004,6 +1010,22 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     setAloft(true)
     sfx.ding('whirr')
   }, [game, sfx, tell])
+  const mode = form ? modes[form] ?? 0 : 0
+  useEffect(() => void (game.shape = form ? shapeOf(form, modes) : null), [game, form, modes])
+  /** another shape of the same change: quick, on the spot */
+  const shift = useCallback((to?: number) => {
+    if (!form || SHAPES[form].length < 2 || game.morph) return
+    const next = to === undefined ? nextShape(form, modes) : { ...modes, [form]: to }
+    const s = shapeOf(form, next)
+    if (s.four && game.ride) {
+      if (game.up) return tell({ life: game.life, sound: 'miss', say: { en: 'Land first', zh: '先落地再说' } })
+      game.ride = 0
+    }
+    setAbout(null)
+    game.shifted = 0
+    setModes(next)
+    tell({ life: game.life, sound: 'gold', say: { en: `${FORMS[form].name.en}: ${s.name.en}`, zh: `${FORMS[form].name.zh} · ${s.name.zh}` }, big: true })
+  }, [game, form, modes, tell])
   /** the verb of whatever is in the hand */
   const wield = useCallback((id: ItemId) => {
     if (game.busy && !about) return
@@ -1061,7 +1083,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       say({ en: 'Knock, knock, knock. A bow', zh: '咚，咚，咚。鞠躬。' })
     }
   }, [game, about, sfx, tell, go, give, pet, pals, callPal, toggleFly])
-  const flies = life.hands.includes('copter') || (!!form && FLIERS.includes(form)) || (mounted && !!saddle?.flies)
+  const flies = life.hands.includes('copter') || (!!form && !!shapeOf(form, modes).flies) || (mounted && !!saddle?.flies)
   // the wings are gone: come down
   useEffect(() => {
     if (flies || !game.fly) return
@@ -1193,7 +1215,12 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     }
     else if ('pet' in a) (pals.includes(a.pet) ? release : adopt)(a.pet)
     else if ('grow' in a) {
-      if (pet) setWho((w) => ({ ...w, grown: w.grown.includes(pet) ? w.grown.filter((p) => p !== pet) : [...w.grown, pet] }))
+      if (pet) {
+        const up = !grown.includes(pet)
+        const kind = pet === 'fox' && up ? foxFor(game.area.id === 'cards' ? 'card' : 'altar', game.form, air.hour) : fox
+        setWho((w) => ({ ...w, fox: kind, grown: up ? [...w.grown, pet] : w.grown.filter((p) => p !== pet) }))
+        if (pet === 'fox' && up) tell({ life: game.life, sound: 'gold', say: { en: `It grew into: ${FOXES[kind].en}`, zh: `它长成了${FOXES[kind].zh}` }, big: true })
+      }
       else setTalk({ name: s.name, lines: a.grow, i: 0 })
     } else if ('say' in a) setTalk({ name: s.name, lines: a.say, i: 0, then: a.then })
     else if ('draw' in a) setTalk({ name: s.name, lines: [a.draw[Math.floor(Math.random() * a.draw.length)]], i: 0 })
@@ -1203,7 +1230,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       ;(pals.includes(id) ? release : adopt)(id)
     } else if ('summon' in a) setCalled((c) => (c.includes(a.summon) ? c.filter((x) => x !== a.summon) : [...c, a.summon]))
     else setTalk({ name: s.name, lines: [{ en: 'This door leads out of the base.', zh: '从这扇门出去，就离开基地了。' }], i: 0, href: a.href })
-  }, [game, go, pet, pals, called, adopt, release, machine, sfx, tell, change, give])
+  }, [game, go, pet, pals, grown, fox, called, adopt, release, machine, sfx, tell, change, give])
   /** what happens when somebody picks up */
   const rich = useRef(false)
   const lastCall = useRef({ n: '', at: 0 })
@@ -1405,6 +1432,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         else if (ways.length) change(PEOPLE[hero].form ?? ways[ways.length - 1])
         else setAbout('state')
       }
+      else if (e.code === 'KeyX' && !game.busy) shift()
       else if (e.code === 'KeyG' && flies) toggleFly()
       else if (e.code === 'KeyC' && !game.busy && saddle) mount()
       else if (e.code === 'KeyN' && (!about || about === 'pals') && !talk && !map) setAbout(about ? null : 'pals')
@@ -1441,7 +1469,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       window.removeEventListener('blur', blur)
       game.stick = { x: 0, y: 0 }
     }
-  }, [game, act, chat, next, turnView, about, talk, map, playing, reel, hero, forms, change, flies, toggleFly, wield, life.hands, saddle, mount])
+  }, [game, act, chat, next, turnView, about, talk, map, playing, reel, hero, forms, change, flies, toggleFly, wield, life.hands, saddle, mount, shift])
 
   // music: a song per place and one for the console, started by the first click or key
   const song = playing ? 'arcade' : (station ?? area)
@@ -1555,8 +1583,9 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
           <Marks game={game} />
           <Target game={game} />
           </group>
+          <Shift game={game} />
           {toss && <Tossed key={toss.n} toss={toss} game={game} />}
-          <You game={game} hero={hero} pet={pet} saddle={saddle} onMount={setMounted} grown={!!pet && grown.includes(pet)} capped={capped} form={form} hands={life.hands} />
+          <You game={game} hero={hero} mode={mode} fox={fox} pet={pet} saddle={saddle} onMount={setMounted} grown={!!pet && grown.includes(pet)} capped={capped} form={form} hands={life.hands} />
           <Morph game={game} world={world} />
           <Hands game={game} onUse={() => act(game.near)} pal={pal} onPal={chat} stick={stick} onTouch={onTouch} onHover={setHover} />
           <EffectComposer key={spec.msaa} multisampling={spec.msaa}>
@@ -1686,9 +1715,9 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         </>
       )}
 
-      {ready && !map && !talk && !about && !warp && !playing && !changing && <Status hero={hero} form={form} touch={touch} onOpen={() => setAbout('state')} />}
-      {ready && !map && !talk && !about && !warp && !playing && !changing && <Pocket life={life} touch={touch} flies={flies} up={aloft} mount={saddle ? mounted : null} onPals={() => setAbout('pals')} onRide={() => mount()} onUse={wield} onFly={toggleFly} onOpen={() => setAbout('bag')} />}
-      {about === 'pals' && <PalsPanel pals={pals} pet={pet} grown={grown} riding={mounted} onClose={() => setAbout(null)} onLeave={release} onCall={(id) => { setAbout(null); callPal(id) }} onRide={(id) => { setAbout(null); mount(id) }} />}
+      {ready && !map && !talk && !about && !warp && !playing && !changing && <Status hero={hero} form={form} modes={modes} touch={touch} onOpen={() => setAbout('state')} />}
+      {ready && !map && !talk && !about && !warp && !playing && !changing && <Pocket life={life} touch={touch} flies={flies} up={aloft} mount={saddle ? mounted : null} shape={form && SHAPES[form].length > 1 ? t(shapeOf(form, nextShape(form, modes)).name) : null} onShape={() => shift()} onPals={() => setAbout('pals')} onRide={() => mount()} onUse={wield} onFly={toggleFly} onOpen={() => setAbout('bag')} />}
+      {about === 'pals' && <PalsPanel pals={pals} pet={pet} grown={grown} fox={fox} riding={mounted} onClose={() => setAbout(null)} onLeave={release} onCall={(id) => { setAbout(null); callPal(id) }} onRide={(id) => { setAbout(null); mount(id) }} />}
       {about === 'bag' && <BagPanel life={life} onMake={(i) => tell({ life: make(game.life, i), sound: 'gold', say: { en: `Made it: ${ITEMS[i].name.en}`, zh: `做好了：${ITEMS[i].name.zh}` } })} onHold={(i) => { const h = hold(game.life, i); tell({ life: h }); sfx.ding(h.hands.includes(i) ? 'pick' : 'back') }} onUse={wield} onClose={() => setAbout(null)} />}
       {area === 'planet' && <i ref={gauge} className="base-air" aria-hidden><b>{t({ en: 'Air', zh: '氧气' })}</b></i>}
       {toast && !talk && !map && !about && <p key={toast.id} className={`base-toast ${toast.big ? 'big' : ''}`} role="status">{t(toast.say)}</p>}
@@ -1736,7 +1765,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         </div>
       )}
 
-      {about === 'state' && <StatePanel hero={hero} form={form} forms={forms} onClose={() => setAbout(null)} onChange={change} />}
+      {about === 'state' && <StatePanel modes={modes} onShape={shift} hero={hero} form={form} forms={forms} onClose={() => setAbout(null)} onChange={change} />}
       {about === 'crew' && <CrewPanel crew={crew} onClose={() => setAbout(null)} onCrew={(c) => { setCrew(c); setTeam(c); sfx.ding('pick') }} />}
 
       {map && (

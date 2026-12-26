@@ -1,5 +1,5 @@
 import type { L } from '../i18n/types.ts'
-import { type PetId, PETS } from './game.ts'
+import { type FormId, type PetId, PETS } from './game.ts'
 
 /** The partner pack: up to six friends, each resting in a thing of its own. Pure rules. */
 export const PACK = 6
@@ -20,6 +20,14 @@ export const PALS: Record<PetId, Pal> = {
   wyrm: { name: { en: 'White dragon', zh: '白龙' }, say: { en: 'Only three of it were ever printed. This is the fourth.', zh: '据说全世界只印了三张，这是第四张。' }, in: 'card', color: '#9cc8ff', from: 'cards', ride: { h: 0.72, z: 0.36, size: 1.4, lean: 0.95, flies: true } },
   mage: { name: { en: 'Mage', zh: '魔法师' }, say: { en: 'Will wait a whole game face down for you.', zh: '愿意为你盖在场上，盖一整局。' }, in: 'card', color: '#b48aff', from: 'cards' },
 }
+/** The fox can grow up to be several things. Nobody says which, or why. */
+export const FOXES: L[] = [{ en: 'Three-tailed fox', zh: '三尾狐' }, { en: 'Dawn fox', zh: '晨光狐' }, { en: 'Night fox', zh: '夜影狐' }, { en: 'Flame fox', zh: '火焰狐' }, { en: 'Frost fox', zh: '霜雪狐' }]
+export function foxFor(where: 'altar' | 'card', form: FormId | null, hour: number): number {
+  if (form === 'flame') return 3
+  if (form === 'light') return 4
+  return where === 'card' ? 0 : hour >= 6 && hour < 18 ? 1 : 2
+}
+export const palName = (id: PetId, grown: PetId[], fox: number): L => (id === 'fox' && grown.includes('fox') ? FOXES[fox] : PALS[id].name)
 export const isPal = (id: string): id is PetId => id in PALS
 /** what a save may hold. Older ones knew only the one walking with you, and those that had grown. */
 export function cleanPals(pals: unknown, pet: PetId | null, grown: PetId[]): PetId[] {

@@ -1,24 +1,32 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocale } from '../i18n/context'
+import type { L } from '../i18n/types'
 import type { Game } from './game'
-import { FULL, HEARTS, RIVAL_HP } from './sideways'
+import { type Hue, type Key, type KitId, KITS, listOf } from './kits'
+import { type Button, FULL, HEARTS, RIVAL_HP } from './sideways'
 import './side.css'
 
-/** hearts, coins, two bars while somebody is hitting back, and two buttons for thumbs */
-export function SideHud({ game, touch, near, onHit, onBlast }: { game: Game; touch: boolean; near: string | null; onHit: () => void; onBlast: () => void }) {
+const TINT: Record<Hue, string> = { gold: '#ffd83a', blue: '#6ac8ff', fire: '#ff8a3a', violet: '#b88aff', green: '#6af09a', white: '#ffffff', red: '#ff7a6a' }
+/** which rows are under way: as far as you have got in each */
+const along = (keys: Key[], seq: string) => { let n = 0; while (n < seq.length && keys[n] === seq[n]) n++; return n === seq.length ? n : 0 }
+
+/** hearts, coins, two bars while somebody is hitting back, a list of what to press, and buttons for thumbs */
+export function SideHud({ game, touch, near, onHit }: { game: Game; touch: boolean; near: string | null; onHit: (b: Button) => void }) {
   const { t } = useLocale()
-  const [s, set] = useState({ hearts: HEARTS, coins: 0, hp: -1, most: 1, ko: false, power: 0, combo: 0 })
+  const [s, set] = useState({ hearts: HEARTS, coins: 0, hp: -1, most: 1, ko: false, power: 0, combo: 0, seq: '', kit: 'plain' as KitId, did: '', said: null as { name: L; hue: Hue } | null, cut: null as { name: L; hue: Hue } | null, flip: false })
   const key = useRef('')
   useEffect(() => {
     const id = window.setInterval(() => {
-      const { hearts, coins, rival: r, fighting, power, combo } = game.side
-      const now = { hearts, coins: coins.size, hp: fighting ? Math.max(0, r.hp) : -1, most: RIVAL_HP[r.who], power, combo: combo.since < 1.3 && combo.n > 1 ? combo.n : 0, ko: r.mode === 'down' && r.t < 2.2 }
+      const { hearts, coins, rival: r, fighting, power, combo, seq, kit, said, cut } = game.side
+      const now = { hearts, coins: coins.size, hp: fighting ? Math.max(0, r.hp) : -1, most: RIVAL_HP[r.who], power: Math.round(power), combo: combo.since < 1.3 && combo.n > 1 ? combo.n : 0, ko: r.mode === 'down' && r.t < 2.2, seq, kit, did: said && said.t < 0.7 ? said.id : '', said: said && said.t < 1.1 ? { name: said.name, hue: said.hue } : null, cut: cut && { name: cut.name, hue: cut.hue }, flip: fighting && r.x < game.x }
       const k = JSON.stringify(now)
       if (k !== key.current) { key.current = k; set(now) }
-    }, 80)
+    }, 50)
     return () => { window.clearInterval(id); game.leap = false }
   }, [game])
   const leap = (on: boolean) => (e: React.PointerEvent) => { e.preventDefault(); if (on) (e.currentTarget as Element).setPointerCapture(e.pointerId); game.leap = on }
+  const cap = (k: Key) => (k === '→' && s.flip ? '←' : !touch ? k : k === 'J' ? t({ en: 'light', zh: '轻' }) : k === 'K' ? t({ en: 'heavy', zh: '重' }) : k === 'L' ? '⚡' : k)
+  const own = KITS[s.kit].own
   return (
     <>
       <p className="side-top" aria-label={t({ en: `${s.hearts} hearts, ${s.coins} coins`, zh: `${s.hearts} 颗心，${s.coins} 枚金币` })}>
@@ -26,14 +34,31 @@ export function SideHud({ game, touch, near, onHit, onBlast }: { game: Game; tou
         <b><i aria-hidden />{s.coins}</b>
       </p>
       {s.power > 0 && <i className={`side-power ${s.power >= FULL ? 'full' : ''}`} aria-hidden><i style={{ transform: `scaleX(${s.power / FULL})` }} /></i>}
-      {s.combo > 0 && <p key={s.combo} className="side-combo"><b>{s.combo}</b>{t({ en: 'hits', zh: '连击' })}</p>}
+      {s.combo > 0 && <p key={`combo-${s.combo}`} className="side-combo"><b>{s.combo}</b>{t({ en: 'hits', zh: '连击' })}</p>}
+      {s.said && !s.cut && <p key={`said-${s.said.name.zh}`} className="side-said" style={{ color: TINT[s.said.hue] }}>{t(s.said.name)}</p>}
       {s.hp >= 0 && <div className="side-vs" aria-hidden><i><i style={{ transform: `scaleX(${s.hearts / HEARTS})` }} /></i><b>VS</b><i><i style={{ transform: `scaleX(${s.hp / s.most})` }} /></i></div>}
+      {s.cut && <div className="side-cut" style={{ color: TINT[s.cut.hue] }}><i /><b>{t(s.cut.name)}</b></div>}
       {s.ko && <p className="side-ko" role="status">K.O.</p>}
+      {own && s.hp >= 0 && (
+        <ol className="side-list" aria-label={t({ en: 'What to press', zh: '连招表' })}>
+          {listOf(s.kit).map((q) => {
+            const ult = q.keys[0] === 'L'
+            const n = along(q.keys, s.seq)
+            return (
+              <li key={q.id} className={`${s.did === q.id ? 'did' : ''} ${ult && s.power < FULL ? 'not' : ''}`}>
+                <span>{q.keys.map((k, i) => <kbd key={i} className={i < n || (ult && s.power >= FULL) ? 'on' : ''}>{cap(k)}</kbd>)}</span>
+                <small>{t(q.name)}</small>
+              </li>
+            )
+          })}
+        </ol>
+      )}
       {touch && (
         <div className="side-pad">
-          {s.power >= FULL && <button className="blast" aria-label={t({ en: 'Everything at once', zh: '大招' })} onPointerDown={(e) => { e.preventDefault(); onBlast() }}><svg viewBox="0 0 24 24" aria-hidden><path d="M13 2 5 13h6l-1 9 9-12h-6Z" /></svg></button>}
-          <button className={near ? 'talk' : ''} aria-label={near ?? t({ en: 'Hit', zh: '出拳' })} onPointerDown={(e) => { if (!near) { e.preventDefault(); onHit() } }} onClick={() => { if (near) onHit() }}>
-            <svg viewBox="0 0 24 24" aria-hidden><path d={near ? 'M4 5.500h16v10h-9l-4 4v-4H4Z' : 'M5 9.500V8a1.700 1.700 0 0 1 3.400 0 1.700 1.700 0 0 1 3.400 0 1.700 1.700 0 0 1 3.400 0 1.700 1.700 0 0 1 3.400 0v6.500a4.500 4.500 0 0 1-4.500 4.500h-3A5.500 5.500 0 0 1 5 14Zm0 0h7a1.800 1.800 0 0 1 0 3.600H9'} /></svg>
+          {s.power >= FULL && <button className="blast" aria-label={t({ en: 'Everything at once', zh: '大招' })} onPointerDown={(e) => { e.preventDefault(); onHit('L') }}><svg viewBox="0 0 24 24" aria-hidden><path d="M13 2 5 13h6l-1 9 9-12h-6Z" /></svg></button>}
+          <button className="hard" aria-label={t({ en: 'Heavy', zh: '重拳' })} onPointerDown={(e) => { e.preventDefault(); onHit('K') }}><b>{t({ en: 'H', zh: '重' })}</b></button>
+          <button className={near ? 'talk' : ''} aria-label={near ?? t({ en: 'Light', zh: '轻拳' })} onPointerDown={(e) => { if (!near) { e.preventDefault(); onHit('J') } }} onClick={() => { if (near) onHit('J') }}>
+            {near ? <svg viewBox="0 0 24 24" aria-hidden><path d="M4 5.500h16v10h-9l-4 4v-4H4Z" /></svg> : <b>{t({ en: 'L', zh: '轻' })}</b>}
             {near && <span>{near}</span>}
           </button>
           <button aria-label={t({ en: 'Jump', zh: '跳' })} onPointerDown={leap(true)} onPointerUp={leap(false)} onPointerCancel={leap(false)} onContextMenu={(e) => e.preventDefault()}>

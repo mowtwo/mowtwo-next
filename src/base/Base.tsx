@@ -36,6 +36,7 @@ import { Duel } from './Duel'
 import { DISH, PLAYERS } from './street'
 import { SCROLLERS } from './side'
 import { SideHud } from './SideHud'
+import { kitFor } from './kits'
 import { RaceHud } from './RaceHud'
 import { SeaHud } from './SeaHud'
 import { carOf, type Guest, type GuestId } from './guests'
@@ -48,7 +49,7 @@ import { Anywhere, Moves } from './Tools'
 import { type DeepNews, FISHES, SURFACE } from './deep'
 import { type CarId, CAR, CARS, type RaceNews } from './race'
 import type { Sound } from './life'
-import { BOXES, COINS, DEN, type SideNews } from './sideways'
+import { BOXES, COINS, DEN, type Button, type SideNews } from './sideways'
 import { VILLAINS } from './dark'
 import { craft, HOUSE, KITS, lay, mined, ORES } from './planet'
 import { Capped } from './areas/Life'
@@ -259,8 +260,11 @@ function Rig({ game, world, landed }: { game: Game; world: RefObject<THREE.Group
     if (jump) cam.userData.look = v.look.clone()
     const l = (cam.userData.look ??= v.look.clone()) as THREE.Vector3
     l.lerp(v.look, k)
-    const jolt = area.side ? game.side.jolt : 0
-    if (jolt > 0) { const q = performance.now(); v.eye.set(l.x + Math.sin(q * 0.083) * jolt * 0.55, l.y + Math.sin(q * 0.117) * jolt * 0.75, l.z); cam.lookAt(v.eye) } else cam.lookAt(l)
+    // a blow is felt: the picture goes with it, rattles, and closes in for a moment
+    const calm = CALM.matches ? 0.25 : 1
+    const [jolt, shove, zoom] = area.side ? [game.side.jolt * calm, game.side.shove * calm, game.side.zoom * calm] : [0, 0, 0]
+    if (jolt > 0.001 || Math.abs(shove) > 0.002) { const q = performance.now(); const k = Math.min(1, jolt * 3); v.eye.set(l.x + shove + Math.sin(q * 0.083) * jolt * 0.6 * k, l.y + Math.sin(q * 0.117) * jolt * 0.85 * k, l.z); cam.lookAt(v.eye); cam.rotateZ(Math.sin(q * 0.071) * jolt * 0.045 * k) } else cam.lookAt(l)
+    fov -= zoom * 4.5
     if (Math.abs(cam.fov - fov) > 0.05) {
       cam.fov += (fov - cam.fov) * (jump ? 1 : 1 - Math.exp(-dt * 8))
       cam.updateProjectionMatrix()
@@ -271,6 +275,7 @@ function Rig({ game, world, landed }: { game: Game; world: RefObject<THREE.Group
   return null
 }
 
+const CALM = window.matchMedia('(prefers-reduced-motion: reduce)')
 /** a small light above everything you can use; the one in reach is bigger */
 function Marks({ game }: { game: Game }) {
   const mesh = useRef<THREE.InstancedMesh>(null)
@@ -431,6 +436,17 @@ function You({ guest, game, hero, mode, fox, pet, saddle, onMount, grown, capped
               g.visible = !game.hidden && !game.away && game.view !== 'first'
               g.rotation.set(saddle.lean ?? 0, game.yaw, 0, 'YXZ')
               g.position.set(ox + p.x - Math.sin(game.yaw) * saddle.z * saddle.size, oy + p.y + run, oz + p.z - Math.cos(game.yaw) * saddle.z * saddle.size)
+              return
+            }
+            // in a fight it has better things to do than follow
+            const ally = game.side.ally
+            if (game.area.side && ally.mode !== 'rest') {
+              const to = game.side.rival.x > ally.x ? 1 : -1
+              Object.assign(p, { x: ally.x, z: 0.25, y: ally.y })
+              g.visible = !game.hidden && !game.away
+              g.position.set(ally.x, ally.y, 0.25)
+              g.rotation.set(ally.mode === 'go' && !ally.done ? 0.35 : 0, (ally.mode === 'back' ? -to : to) * 1.57, 0, 'YXZ')
+              g.scale.setScalar(1.15)
               return
             }
             const [dx, dz] = [game.x - p.x, game.z - p.z]
@@ -747,7 +763,7 @@ const GUIDE: Record<AreaId, L[]> = {
     { en: 'If the phone rings you may hang up. Most people do.', zh: '电话响了可以挂掉，大多数人都会挂。' },
   ],
   side: [
-    { en: 'You can only go left and right here. Space jumps, down drops through planks, J or E hits.', zh: '这里只能左右走。空格跳，按下穿过木板，J 或 E 出拳。' },
+    { en: 'You can only go left and right here. Space jumps, down drops through planks. J light, K heavy, L when full; hold a direction for more.', zh: '这里只能左右走。空格跳，按下穿过木板，J 轻拳，K 重拳，气满按 L；按着方向再出拳，招式不一样。' },
     { en: 'Pipes, then a mine under a hole, then a street. The one in white is waiting at the end.', zh: '先是水管，然后洞里有矿，最后是街头。穿白衣服的那个人在尽头等你。' },
   ],
   street: [
@@ -1875,25 +1891,27 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
 
   // the world seen from the side has a way of looking of its own; yours comes back when you leave
   useEffect(() => { if (area === 'side' || area === 'road') game.view = 'classic'; else if (game.view !== view) game.setView(view) }, [area, view, game])
-  const fist = useCallback((blast = false) => {
+  const fist = useCallback((b: Button = 'J') => {
     if (game.busy) return
-    const news: SideNews[] = []
-    game.side.punch(news, game.x, { down: game.stick.y < -0.6, run: game.run, blast })
-    if (news.length) game.reached = performance.now()
-    news.forEach((n) => game.onSide(n))
+    game.side.press(b, game.x, game.stick.x, game.stick.y)
+    game.reached = performance.now()
   }, [game])
+  // whose moves you have, and who fights beside you
+  useEffect(() => { game.side.kit = guest ? 'plain' : kitFor(hero, form); game.side.pal = pet }, [game, hero, form, guest, pet, area])
   useEffect(() => {
     game.onSide = (n) => {
-      const heard: Partial<Record<SideNews, Sound>> = { jump: 'boing', coin: 'coin', heart: 'plant', bump: 'clang', stomp: 'pop', lost: 'miss', wreck: 'boom', fire: 'beam', ko: 'boom', charge: 'hum', blast: 'beam', leap: 'boing', spear: 'whirr', pipe: 'back', full: 'mark' }
+      const heard: Partial<Record<SideNews, Sound>> = { jump: 'boing', coin: 'coin', heart: 'plant', bump: 'clang', stomp: 'pop', lost: 'miss', wreck: 'boom', fire: 'beam', ko: 'boom', charge: 'hum', blast: 'beam', leap: 'boing', spear: 'whirr', pipe: 'back', full: 'mark', skill: 'swing', pal: 'whirr' }
       if (heard[n]) sfx.ding(heard[n]!)
       if (n === 'punch' || n === 'blow') sfx.hit(0)
       else if (n === 'hit' || n === 'crack') sfx.hit(1)
       else if (n === 'heavy' || n === 'hurt') sfx.hit(2)
       else if (n === 'ko' || n === 'wreck') sfx.hit(3)
       else if (n === 'guard') sfx.hit(1, true)
+      // a phone can be felt as well as heard
+      if (touch && (n === 'heavy' || n === 'hurt' || n === 'ko' || n === 'blast')) navigator.vibrate?.(n === 'ko' ? [40, 40, 90] : n === 'heavy' ? 22 : 45)
       const s = game.side
-      if (n === 'next') tell({ life: game.life, sound: 'shout', say: s.rival.who ? { en: 'Round two. Somebody in yellow drops in', zh: '第二回合！一个穿黄衣服的从天上掉了下来' } : touch ? { en: 'Round one! Hit three times for an uppercut · hold down to block · hit in the air to kick', zh: '第一回合！连按三下升龙 · 摇杆往下推格挡 · 跳起来打是飞踢' } : { en: 'Round one! J ×3: uppercut · S: block · S+J: sweep · J in the air: kick · Shift+J: spin', zh: '第一回合！J 连按三下升龙 · S 格挡 · S+J 扫堂腿 · 空中 J 飞踢 · 跑着 J 回旋踢' } })
-      if (n === 'full') tell({ life: game.life, say: touch ? { en: 'Full of energy! A new button lights up', zh: '气满了！旁边亮了一颗新按钮' } : { en: 'Full of energy! Press K', zh: '气满了！按 K 放大招' } })
+      if (n === 'next') tell({ life: game.life, sound: 'shout', say: s.rival.who ? { en: 'Round two. Somebody in yellow drops in', zh: '第二回合！一个穿黄衣服的从天上掉了下来' } : touch ? { en: 'Round one! Light and heavy · push the stick and press heavy for more · down blocks', zh: '第一回合！轻拳接重拳 · 推着摇杆按重拳出招 · 往下推格挡' } : { en: 'Round one! J light, K heavy · hold a direction with K for more · S blocks', zh: '第一回合！J 轻拳，K 重拳 · 方向键加 K 出招 · 按住 S 格挡' } })
+      if (n === 'full') tell({ life: game.life, say: touch ? { en: 'Full of energy! A new button lights up', zh: '气满了！旁边亮了一颗新按钮' } : { en: 'Full of energy! Press L', zh: '气满了！按 L 放大招' } })
       if (n === 'spear') tell({ life: game.life, say: { en: 'GET OVER HERE!', zh: '「给我过来！」' } })
       if (n === 'lost') tell({ life: game.life, say: { en: 'Back to the last safe place', zh: '回到上一个安全的地方' } })
       if (n === 'wreck') tell({ life: game.life, sound: 'boom', say: { en: 'Bonus stage: perfect. The owner is on his way', zh: '奖励关完成。车主正在赶来' } })
@@ -1980,7 +1998,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       if (game.area.side && !game.busy && !(e.target instanceof HTMLElement && e.target.closest('a, button') && e.code === 'Space')) {
         if (e.code === 'Space') { e.preventDefault(); game.leap = true; return }
         if (!e.repeat && (e.code === 'KeyJ' || (e.code === 'KeyE' && !game.near))) return fist()
-        if (!e.repeat && e.code === 'KeyK') return fist(true)
+        if (!e.repeat && (e.code === 'KeyK' || e.code === 'KeyL')) return fist(e.code === 'KeyK' ? 'K' : 'L')
       }
       if (e.code === 'KeyR' && hosed()) return suck(true)
       if (e.repeat) return
@@ -2153,7 +2171,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
             {area === 'dark' && <Dark game={game} />}
             {area === 'deep' && <DeepSea game={game} />}
             {area === 'road' && <RoadWorld game={game} />}
-            {area === 'side' && <SideWorld game={game} />}
+            {area === 'side' && <SideWorld game={game} who={{ id: form ?? hero, mode }} />}
             {area === 'street' && <Street game={game} duel={bout} />}
             {(area === 'lab' || area === 'couch' || area === 'den') && <Toons key={area} id={area} game={game} />}
             {area === 'arena' && <ArenaGround game={game} />}
@@ -2322,7 +2340,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       {(about === 'bag' || about === 'bench') && <BagPanel key={'bag-' + about} open={about === 'bench'} life={life} onMake={(laid) => { const b = build(game.life, laid); if (b) tell({ life: b.life, sound: b.got ? 'gold' : 'coin', say: b.got ? { en: `Made it: ${ITEMS[b.got].name.en}`, zh: `做好了：${ITEMS[b.got].name.zh}` } : { en: 'Swapped for shells', zh: '换成贝壳了' } }) }} onHold={(i) => { const h = hold(game.life, i); tell({ life: h }); sfx.ding(h.hands.includes(i) ? 'pick' : 'back') }} onUse={wield} onClose={() => setAbout(null)} />}
       {area === 'deep' && !map && !talk && !about && !warp && !changing && <SeaHud game={game} touch={touch} />}
       {area === 'road' && !map && !talk && !about && !warp && !changing && <RaceHud game={game} touch={touch} near={near ? t(nameOf(near)) : null} owned={1 + Object.keys(life.wins).filter((k) => k.startsWith('car-')).length} onUse={drive} onAnswer={(yes) => game.race.answer(yes)} />}
-      {area === 'side' && !map && !talk && !about && !warp && !changing && <SideHud game={game} touch={touch} near={near ? t(nameOf(near)) : null} onHit={() => (near ? act(near) : fist())} onBlast={() => fist(true)} />}
+      {area === 'side' && !map && !talk && !about && !warp && !changing && <SideHud game={game} touch={touch} near={near ? t(nameOf(near)) : null} onHit={(b) => (b === 'J' && near ? act(near) : fist(b))} />}
       {area === 'planet' && geared && !riding && !map && !talk && !about && !warp && !changing && (
         <button className={`base-suck ${sucking ? 'on' : ''}`} aria-label={t({ en: 'Hold to pull up the ground', zh: '按住吸土' })} onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); suck(true) }} onPointerUp={() => suck(false)} onPointerCancel={() => suck(false)} onContextMenu={(e) => e.preventDefault()}>
           <svg viewBox="0 0 24 24" aria-hidden><path d="M4 4l5 6v4l-5 6M20 12h-8M12 12l3-3M12 12l3 3M17 7.500h2M17 16.500h2" /></svg>

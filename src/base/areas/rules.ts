@@ -37,7 +37,7 @@ export const STANDS: { hero: HeroId; x: number; z: number; turn: number }[] = [
   ...(['goggles', 'catcher', 'duel', 'sage', 'biker', 'scout', 'ninja', 'pirate', 'fighter', 'jumper', 'sword', 'pioneer'] as const).map((hero, i) => ({ hero, x: (i - 5.5) * 1.86, z: -5.7, turn: 0 })),
   ...(['tin', 'mole', 'elf', 'nova'] as const).map((hero, i) => ({ hero, x: -11.6, z: -3.1 + i * 2.35, turn: Math.PI / 2 })),
   ...(['carton', 'sheet', 'frog', 'cube'] as const).map((hero, i) => ({ hero, x: 11.6, z: -3.1 + i * 2.35, turn: -Math.PI / 2 })),
-  ...(['doc', 'boy'] as const).map((hero, i) => ({ hero, x: 5 + i * 1.9, z: 5.75, turn: Math.PI })),
+  ...(['doc', 'boy', 'crimson'] as const).map((hero, i) => ({ hero, x: 4.4 + i * 1.8, z: 5.75, turn: Math.PI })),
 ]
 const become = (hero: HeroId): Pick<Spot, 'name' | 'act'> => ({ name: { en: `Dress as: ${PEOPLE[hero].name.en}`, zh: `换成${PEOPLE[hero].name.zh}` }, act: { hero } })
 /** the round table of toys, slowly turning */

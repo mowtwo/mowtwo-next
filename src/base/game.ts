@@ -17,7 +17,7 @@ import { type Life, NEW_LIFE, Rod } from './life.ts'
 
 /** The secret base's rules, free of rendering: where you can walk, what you can use, how you get there. */
 export type View = 'classic' | 'third' | 'first'
-export const HEROES = ['tin', 'mole', 'elf', 'nova', 'goggles', 'catcher', 'duel', 'sage', 'biker', 'scout', 'ninja', 'pirate', 'fighter', 'jumper', 'sword', 'pioneer', 'carton', 'sheet', 'frog', 'cube', 'doc', 'boy'] as const
+export const HEROES = ['tin', 'mole', 'elf', 'nova', 'goggles', 'catcher', 'duel', 'sage', 'biker', 'scout', 'ninja', 'pirate', 'fighter', 'jumper', 'sword', 'pioneer', 'carton', 'sheet', 'frog', 'cube', 'doc', 'boy', 'crimson'] as const
 export type HeroId = (typeof HEROES)[number]
 /** the four who wait by the door until you say otherwise */
 export const CREW: HeroId[] = ['tin', 'mole', 'elf', 'nova']

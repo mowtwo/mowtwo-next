@@ -1,6 +1,7 @@
 import type { L } from '../i18n/types.ts'
 import type { Game } from './game.ts'
-import { MOVES, type Rival, type Side } from './sideways.ts'
+import type { PoseId } from './kits.ts'
+import type { Rival, Side } from './sideways.ts'
 
 /**
  * What a body does besides walking. Everybody has the same joints: two arms, two legs, a head and
@@ -62,23 +63,42 @@ const FIDGETS: ((u: number) => Frame)[] = [
 const ready = (t: number): Frame => ({ y: abs(sin(t * 6)) * 0.03, turn: 0.35, lean: 0.06, arms: [[-1.35, -0.2], [-1.05, -0.1]], legs: [[-0.35, 0.14], [0.35, 0.14]] })
 /** out fast, back slowly */
 const snapTo = (t: number, at: number, end: number) => (t < at ? (t / at) ** 2 : max(0, 1 - ((t - at) / (end - at)) ** 1.6))
-const blow = (id: 'jab' | 'cross' | 'upper' | 'kick' | 'sweep' | 'spin', k: number, u: number): Frame => {
+/** `k`: how far out it is; `u`: how much of it is over; `w`: winding up, 0 to 1; `t`: seconds since it began */
+const blow = (id: PoseId, k: number, u: number, w: number, t: number, big: boolean): Frame => {
   if (id === 'jab') return { z: 0.18 * k, turn: 0.35 - 0.95 * k, lean: 0.1 + 0.1 * k, arms: [[-1.35 - 0.25 * k, -0.2 + 0.1 * k], [-0.9 + k * 0.9, 0.1]], legs: [[0.4, 0.12], [-0.55 * k - 0.1, 0.12]] }
   if (id === 'cross') return { z: 0.24 * k, turn: 0.35 + 0.75 * k, lean: 0.12 + 0.14 * k, arms: [[-0.8 + k * 0.9, 0.15], [-1.3 - 0.3 * k, -0.15]], legs: [[-0.6 * k - 0.1, 0.12], [0.5, 0.12]] }
   if (id === 'upper') return { y: 0.42 * k, z: 0.15 * k, turn: -0.5 * k + 0.2, lean: 0.25 - 0.45 * k, arms: [[0.6 - 3.5 * k, 0.05], [-0.7, 0.3]], legs: [[-0.9 * k, 0.05], [0.35, 0.1]], head: [-0.35 * k, 0] }
   if (id === 'kick') return { z: 0.2 * k, turn: -0.4 * k, lean: -0.42 * k, arms: [[0.6 * k, 0.6], [-0.7, 0.4]], legs: [[-1.55 * k, 0], [0.9 * k, 0.1]] }
   if (id === 'sweep') return { y: -0.1 * k, turn: u * PI * 2, lean: 0.3 * k, arms: [[0.5, 0.8], [-0.4, 0.8]], legs: [[-1.35 * k, 0.1], [0.1, 0.25]] }
+  if (id === 'smash') return w < 1 ? { lean: -0.12 * w, turn: 1.1 * w, z: -0.12 * w, arms: [[-0.8, 0.1], [0.9 * w, 0.25]], legs: [[-0.5, 0.15], [0.45, 0.15]] } : { z: 0.42 * k, turn: -0.75 * k, lean: 0.34 * k, arms: [[0.8 * k, 0.3], [-1.55 * k - 0.1, 0.05]], legs: [[0.75 * k, 0.12], [-0.85 * k, 0.12]] }
+  if (id === 'knee') return { y: 0.16 * k, z: 0.2 * k, lean: -0.22 * k, arms: [[0.5 * k - 0.4, 0.2], [0.5 * k - 0.4, 0.2]], legs: [[-1.75 * k, 0], [0.4 * k, 0.05]] }
+  if (id === 'lift') return { y: 0.12 * k - 0.06 * (1 - k), z: 0.18 * k, lean: 0.4 - 0.75 * k, turn: 0.4 - 0.7 * k, arms: [[0.7 - 3.6 * k, 0.1], [0.4 - 2.2 * k, 0.15]], legs: [[-0.5, 0.15], [0.45, 0.15]], head: [-0.3 * k, 0] }
+  if (id === 'rise') return { y: 0.1, turn: u * PI * 4, lean: -0.1, arms: [[-3, 0.05], [0.5, 0.4]], legs: [[-0.75, 0.05], [0.3, 0.05]], head: [-0.3, 0] }
+  if (id === 'axe') return w < 1 ? { lean: -0.3 * w, arms: [[-2.9 * w, 0.1], [-2.9 * w, 0.1]], legs: [[0.6 * w, 0.1], [0.9 * w, 0.1]] } : { lean: 0.55 * k, z: 0.15 * k, arms: [[-2.6 + 2 * k, 0], [-2.6 + 2 * k, 0]], legs: [[-0.5, 0.15], [0.5, 0.15]] }
+  if (id === 'palm') return w < 1 ? { lean: 0.15 * w, turn: 1 * w, y: big ? sin(t * 60) * 0.02 : 0, arms: [[-0.6, 0.3], [0.95 * w, 0.3]], legs: [[-0.55, 0.15], [0.5, 0.15]] } : { z: 0.25, turn: -0.55, lean: 0.42, arms: [[0.9, 0.5], [-1.65, 0]], legs: [[sin(t * 30) * 0.9, 0.08], [-sin(t * 30) * 0.9, 0.08]] }
+  // one side, then the other
+  if (id === 'claw') { const b = sin(t * (big ? 34 : 17)); return { z: 0.16, turn: b * 0.75, lean: 0.24 + abs(b) * 0.12, arms: [[-1.7 - b * 1.1, 0.35 - b * 0.4], [-1.7 + b * 1.1, 0.35 + b * 0.4]], legs: [[-0.6, 0.15], [0.55, 0.15]] } }
+  if (id === 'flurry') { const b = sin(t * 40); return { z: 0.1 + abs(b) * 0.05, turn: b * 0.3, lean: 0.2, arms: [[-1.2 - b * 0.4, -0.05], [-1.2 + b * 0.4, -0.05]], legs: [[-0.65, 0.18], [0.6, 0.18]] } }
+  if (id === 'stretch') return w < 1 ? { lean: -0.2 * w, turn: 1.2 * w, y: big ? sin(t * 60) * 0.025 : 0, arms: [[-1, 0.2], [1.5 * w, 0.3]], legs: [[-0.6, 0.18], [0.5, 0.18]] } : { z: 0.2 * k, lean: 0.3 * k, turn: -0.6 * k, arms: [[0.7 * k, 0.3], [-1.58, 0]], legs: [[0.7, 0.12], [-0.75, 0.12]] }
+  if (id === 'stamp') return w < 1 ? { lean: 0.1, turn: 0.9 * w, arms: [[-0.4, 0.3], [0.7 * w, 0.9]], legs: [[-0.4, 0.2], [0.4, 0.2]] } : { y: -0.06 * k, lean: 0.5 * k, turn: -0.7 * k, arms: [[0.6, 0.4], [-1.1 * k, -0.3]], legs: [[0.6, 0.15], [-0.75, 0.15]] }
+  if (id === 'fly') return w < 1 ? { turn: w * PI * 2, lean: -0.1, arms: [[-0.6, 0.9], [-0.6, 0.9]], legs: [[-1.2 * w, 0.1], [-0.9 * w, 0.1]] } : { y: 0.25, lean: -0.95, turn: -0.35, arms: [[0.5, 0.7], [-0.4, 0.8]], legs: [[-0.75, 0], [0.55, 0.1]], head: [0.5, 0] }
+  if (id === 'beam') return w < 1 ? { y: -0.04 + sin(t * 60) * 0.02, lean: 0.14, turn: 0.75, arms: [[0.75, 0.1], [0.75, 0.1]], legs: [[-0.5, 0.2], [0.5, 0.2]] } : { z: 0.12, lean: 0.24 + sin(t * 70) * 0.015, arms: [[-1.6, -0.35], [-1.6, -0.35]], legs: [[-0.6, 0.15], [0.55, 0.15]] }
   return { y: 0.14 * k, z: 0.1 * k, turn: u * PI * 2, lean: -0.2 * k, arms: [[-0.4, 1.1], [-0.4, 1.1]], legs: [[-1.5 * k, 0.1], [0, 0]] }
 }
 const HURT: Frame = { lean: -0.38, y: 0.04, z: -0.12, arms: [[-0.9, 0.9], [-0.6, 0.8]], legs: [[-0.5, 0.1], [0.2, 0.1]], head: [-0.45, 0.2] }
 const BLOCK: Frame = { y: -0.05, lean: 0.12, z: -0.06, arms: [[-2, -0.5], [-2, -0.5]], legs: [[-0.45, 0.2], [0.4, 0.2]], head: [0.25, 0] }
 export function fightFrame(s: Side, t: number): Frame | null {
   if (s.warp) return { arms: [[-2.9, 0.1], [-2.9, 0.1]], legs: STILL }
-  const m = s.move
-  if (m) {
-    const { at, end } = MOVES[m.id]
-    if (m.id === 'blast') { const go = m.t > at; const shake = sin(t * 60) * 0.02; return go ? { z: 0.12, lean: 0.24, arms: [[-1.6, -0.35], [-1.6, -0.35]], legs: [[-0.6, 0.15], [0.55, 0.15]] } : { y: -0.04 + shake, lean: 0.14, turn: 0.75, arms: [[0.75, 0.1], [0.75, 0.1]], legs: [[-0.45, 0.2], [0.45, 0.2]] } }
-    return blow(m.id, snapTo(m.t, at, end), min(1, m.t / end))
+  const q = s.move
+  if (q) {
+    const { m } = q
+    // a move that lands several times goes out several times
+    const more = [0, ...(m.more ?? [])]
+    const i = min(q.n, more.length - 1)
+    const start = i ? (q.from === 99 ? m.at : q.from) + more[i - 1] : 0
+    const lands = (q.from === 99 ? m.at : q.from) + more[i]
+    const k = q.n > 0 && more.length > 1 && i ? snapTo(max(0, q.t - start), max(0.02, lands - start), max(0.06, lands - start) + 0.2) : snapTo(q.t, m.at, max(m.end, m.at + 0.16))
+    return blow(m.pose, k, min(1, q.t / max(m.end, m.at + more[more.length - 1])), min(1, q.t / m.at), q.t, m.rank > 3)
   }
   if (s.sore < 0.38) return HURT
   if (s.guarding) return BLOCK
@@ -90,7 +110,7 @@ export function rivalFrame(r: Rival, t: number): Frame | null {
   if (r.mode === 'wait') return { arms: [[-0.9, -0.75], [-0.9, -0.75]], legs: [[0, 0.15], [0, 0.15]], y: sin(t * 2) * 0.01 }
   if (r.mode === 'enter') return r.y ? { arms: [[0.9, 0.9], [0.9, 0.9]], legs: [[-0.9, 0.1], [0.5, 0.1]], lean: 0.2 } : { y: -0.05, lean: 0.4, arms: [[-0.4, 0.2], [0.9, 0.5]], legs: [[-0.7, 0.2], [0.6, 0.2]] }
   if (r.mode === 'wind') return r.kind === 'wave' || r.kind === 'spear' ? { lean: 0.1, turn: 0.8, y: sin(t * 60) * 0.02, arms: [[0.8, 0.1], [0.8, 0.1]], legs: [[-0.45, 0.2], [0.45, 0.2]] } : r.kind === 'leap' ? { y: -0.08, lean: 0.4, arms: [[0.9, 0.3], [0.9, 0.3]], legs: [[-0.5, 0.2], [0.5, 0.2]] } : r.kind === 'heavy' ? { lean: -0.25, turn: 0.9, arms: [[-1.3, 0], [1.1, 0.3]], legs: [[-0.7, 0.1], [0.5, 0.1]] } : { lean: -0.1, turn: 0.5, arms: [[-1.2, -0.1], [0.4, 0.3]], legs: [[-0.4, 0.1], [0.4, 0.1]] }
-  if (r.mode === 'blow') return r.kind === 'wave' || r.kind === 'spear' ? { z: 0.12, lean: 0.24, arms: [[-1.6, r.kind === 'wave' ? -0.35 : 0], [r.kind === 'wave' ? -1.6 : 0.5, r.kind === 'wave' ? -0.35 : 0.3]], legs: [[-0.6, 0.15], [0.55, 0.15]] } : r.kind === 'leap' ? blow('kick', 1, 0) : blow(r.kind === 'heavy' ? 'cross' : 'jab', snapTo(u, 0.03, 0.32), 0)
+  if (r.mode === 'blow') return r.kind === 'wave' || r.kind === 'spear' ? { z: 0.12, lean: 0.24, arms: [[-1.6, r.kind === 'wave' ? -0.35 : 0], [r.kind === 'wave' ? -1.6 : 0.5, r.kind === 'wave' ? -0.35 : 0.3]], legs: [[-0.6, 0.15], [0.55, 0.15]] } : r.kind === 'leap' ? blow('kick', 1, 0, 1, 0, false) : blow(r.kind === 'heavy' ? 'smash' : 'jab', snapTo(u, 0.03, 0.32), 0, 1, u, false)
   if (r.mode === 'rest') return { lean: 0.34 + sin(t * 9) * 0.04, arms: [[-0.35, 0.05], [-0.35, 0.05]], legs: [[-0.3, 0.15], [0.3, 0.15]], head: [0.3, 0] }
   if (r.mode === 'hit') return HURT
   if (r.mode === 'guard') return BLOCK

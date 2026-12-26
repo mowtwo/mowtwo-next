@@ -25,5 +25,6 @@ export const PEOPLE: Record<HeroId, Person> = {
   frog: { name: { en: 'Mr Frog', zh: '青蛙先生' }, say: { en: 'Good evening. Has anyone seen a fly?', zh: '晚上好，请问有苍蝇吗' }, kit: 'mole', color: '#5ac04a' },
   cube: { name: { en: 'Building-block person', zh: '积木人' }, say: { en: 'Fell over this morning. Was put back in a different order', zh: '早上散架了一次，拼回来好像少了一块' }, kit: 'tin', color: '#e8b04a' },
   doc: { name: { en: 'Muddled inventor', zh: '迷糊发明家' }, say: { en: 'It works. I only forget what it is for', zh: '做是做出来了，就是忘了要干嘛用' }, kit: 'nova', color: '#d8a03a' },
+  crimson: { name: { en: 'Red hair, crescent moon', zh: '红发月牙' }, say: { en: 'The strap between the knees is fashion. Do not ask.', zh: '两条裤腿中间绑根带子，是潮流，别问' }, kit: 'nova', color: '#c8283c' },
   boy: { name: { en: 'Raincoat apprentice', zh: '雨衣小学徒' }, say: { en: 'It is not raining yet. YET', zh: '现在没下雨，不代表等下不会下' }, kit: 'mole', color: '#37a4ab' },
 }

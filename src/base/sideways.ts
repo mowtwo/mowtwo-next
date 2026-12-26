@@ -2,6 +2,9 @@
  * The world that only goes sideways. Pipes and question marks, then a hole with a mine under it,
  * then a street where somebody in a white suit has been waiting for you.
  */
+import type { L } from '../i18n/types.ts'
+import type { PetId } from './game.ts'
+import { COMMON, HELPS, type Hue, type KitId, KITS, type Move } from './kits.ts'
 export type Slab = [x0: number, x1: number, y0: number, y1: number]
 export const END = 48
 export const CAVE = -6
@@ -37,26 +40,27 @@ const [WALK, RUN, JUMP, DROP, HALF, TALL] = [5.2, 7.4, 11, 27, 0.34, 1.65]
 export const HEARTS = 5
 export type Foe = { kind: 'cap' | 'slime'; x: number; y: number; from: number; to: number; dir: 1 | -1; /** seconds until it is back; 0 = here */ gone: number; /** knocked for six: how fast */ fly: number; vy: number; t: number }
 const foe = (kind: Foe['kind'], x: number, y: number, from: number, to: number): Foe => ({ kind, x, y, from, to, dir: -1, gone: 0, fly: 0, vy: 0, t: 0 })
-export type SideNews = 'jump' | 'coin' | 'heart' | 'bump' | 'stomp' | 'hurt' | 'lost' | 'punch' | 'crack' | 'wreck' | 'wind' | 'blow' | 'fire' | 'ko' | 'clear' | 'hit' | 'heavy' | 'guard' | 'charge' | 'blast' | 'leap' | 'spear' | 'next' | 'pipe' | 'full'
-/** your side of a fight. `at`: when it lands. `up`: how high it sends them. `stop`: how long the world holds its breath. */
-export const MOVES = {
-  jab: { at: 0.07, end: 0.25, reach: 1.75, dmg: 1, up: 0, push: 1.6, stop: 0.05 },
-  cross: { at: 0.08, end: 0.29, reach: 1.85, dmg: 1, up: 0, push: 2.6, stop: 0.06 },
-  upper: { at: 0.11, end: 0.48, reach: 1.8, dmg: 2, up: 8, push: 3, stop: 0.13 },
-  kick: { at: 0.05, end: 0.42, reach: 1.9, dmg: 2, up: 3.5, push: 5.5, stop: 0.1 },
-  sweep: { at: 0.12, end: 0.46, reach: 2.05, dmg: 1, up: 4.5, push: 1.5, stop: 0.09 },
-  spin: { at: 0.12, end: 0.5, reach: 2.1, dmg: 2, up: 5, push: 6.5, stop: 0.12 },
-  blast: { at: 0.42, end: 0.85, reach: 0, dmg: 5, up: 7, push: 8, stop: 0.18 },
-} as const
-export type MoveId = keyof typeof MOVES
+export type SideNews = 'jump' | 'coin' | 'heart' | 'bump' | 'stomp' | 'hurt' | 'lost' | 'punch' | 'crack' | 'wreck' | 'wind' | 'blow' | 'fire' | 'ko' | 'clear' | 'hit' | 'heavy' | 'guard' | 'charge' | 'blast' | 'leap' | 'spear' | 'next' | 'pipe' | 'full' | 'skill' | 'pal'
 export type Kind = 'jab' | 'heavy' | 'wave' | 'leap' | 'spear'
 /** how long he shows what is coming, and what he does in what order */
 const WIND: Record<Kind, number> = { jab: 0.42, heavy: 0.6, wave: 0.75, leap: 0.4, spear: 0.7 }
 const PLAN: Kind[][] = [['jab', 'heavy', 'wave', 'jab', 'leap'], ['jab', 'spear', 'leap', 'heavy', 'spear']]
 export type Rival = { /** two of them, one after the other */ who: 0 | 1; x: number; y: number; vx: number; vy: number; hp: number; mode: 'wait' | 'enter' | 'walk' | 'wind' | 'blow' | 'rest' | 'hit' | 'guard' | 'air' | 'lie' | 'down'; t: number; kind: Kind; n: number; /** how far the rope is out */ rope: number; /** up again and angry: nothing stops the next one */ tough: boolean; /** hits while in the air */ up: number }
-export const RIVAL_HP = [16, 20] as const
+export const RIVAL_HP = [34, 46] as const
 const stand = (who: 0 | 1): Rival => ({ who, x: 36, y: 0, vx: 0, vy: 0, hp: RIVAL_HP[who], mode: 'wait', t: 0, kind: 'jab', n: 0, rope: 0, tough: false, up: 0 })
 export const FULL = 100
+export type Button = 'J' | 'K' | 'L'
+/** which way the stick was, seen from where you look */
+export type Lean = 'f' | 'b' | 'd' | ''
+/** a button counts for this long after you pressed it: nobody hits the exact moment */
+const EARLY = 0.32
+/** a direction counts for this long after you let go of it */
+const FLICK = 0.16
+/** so many times in the air, and he is out of reach until he lands */
+const JUGGLE = 6
+export type Shot = { x: number; y: number; dir: 1 | -1; t: number; kind: 'ball' | 'crawl'; hue: Hue; size: number; move: Move; pal?: true }
+export type Ember = { x: number; y: number; vx: number; vy: number; t: number; life: number; size: number; hue: Hue }
+export type Arc = { x: number; y: number; dir: 1 | -1; roll: number; t: number; size: number; hue: Hue }
 export class Side {
   y = 0
   vy = 0
@@ -69,20 +73,39 @@ export class Side {
   bumped = new Map<number, number>()
   foes = [foe('cap', -32, 0, -35.8, -31), foe('cap', -20, 0, -23.6, -18.6), foe('slime', -3, 0, -5.4, 3), foe('slime', -5, CAVE, -8, 0), foe('slime', 1, CAVE, -4, 3.6), foe('cap', 17, 0, 12.6, 18.4)]
   rival: Rival = stand(0)
-  /** what you are throwing, and whether it has landed */
-  move: { id: MoveId; t: number; done: boolean } | null = null
-  /** pressed a little early */
-  private next = false
-  private chain = 0
+  /** whose moves you have */
+  kit: KitId = 'plain'
+  /** what you are throwing, how many times it has landed, and when it first did */
+  move: { m: Move; t: number; n: number; from: number; met: boolean } | null = null
+  /** pressed, and not yet used */
+  buf: { b: Button; lean: Lean; t: number }[] = []
+  private flick: { lean: Lean; t: number } = { lean: '', t: 9 }
+  /** the light ones so far */
+  seq = ''
+  private idle = 9
+  /** the last one with a name */
+  said: { id: string; name: L; hue: Hue; t: number } | null = null
+  /** the picture stops, and goes dark, for the big one */
+  cut: { name: L; hue: Hue; t: number } | null = null
   combo = { n: 0, since: 9 }
   /** fills up as you give and take */
   power = 0
-  shot: { x: number; y: number; dir: 1 | -1; t: number } | null = null
+  shots: Shot[] = []
   guarding = false
   /** the world stands still for a moment when something lands */
   stop = 0
   /** and shakes */
   jolt = 0
+  /** the picture lurches the way the blow went, and closes in */
+  shove = 0
+  zoom = 0
+  embers: Ember[] = []
+  arcs: Arc[] = []
+  /** somebody at your side */
+  pal: PetId | null = null
+  ally: { mode: 'rest' | 'go' | 'back'; t: number; cool: number; x: number; y: number; done: boolean } = { mode: 'rest', t: 0, cool: 2.5, x: 0, y: 0, done: false }
+  /** jumped again in the air */
+  private twice = false
   sparks: { x: number; y: number; t: number; size: number; blue: boolean }[] = []
   dummy = 9
   /** on your way through a pipe */
@@ -106,79 +129,167 @@ export class Side {
     return [...SLABS, ...BOXES.map((b): Slab => [b.x, b.x + 1, b.y, b.y + 1]), ...(this.won ? [] : [[GATE, GATE + 0.5, 0, 9] as Slab])]
   }
   private inside(x: number, y: number) { return this.solids().find(([a, b, c, d]) => x + HALF > a && x - HALF < b && y + TALL > c && y < d) }
-  begin() { Object.assign(this, new Side()) }
+  begin() { const { kit, pal } = this; Object.assign(this, new Side(), { kit, pal }) }
   private spark(x: number, y: number, size: number, blue = false) {
     this.sparks = [...this.sparks.filter((q) => q.t < 0.35).slice(-4), { x, y, t: 0, size, blue }]
   }
-  /** hit out: what comes of it depends on what you are doing */
-  punch(out: SideNews[], x: number, how: { down?: boolean; run?: boolean; blast?: boolean } = {}) {
-    if (this.warp || this.sore < 0.35) return
-    if (this.move) { if (this.move.t > MOVES[this.move.id].at) this.next = true; return }
-    const r = this.rival
-    // somebody that close is who you mean
-    if (this.fighting && r.mode !== 'down' && Math.abs(r.x - x) < 2.4 && r.x !== x) this.dir = r.x > x ? 1 : -1
-    let id: MoveId
-    if (how.blast) {
-      if (this.power < FULL) return
-      this.power = 0
-      id = 'blast'
-    } else if (!this.ground) id = 'kick'
-    else if (how.down) id = 'sweep'
-    else if (how.run && Math.abs(this.vx) > 4.5) id = 'spin'
-    else {
-      this.chain = this.hit < 0.42 ? (this.chain + 1) % 3 : 0
-      id = (['jab', 'cross', 'upper'] as const)[this.chain]
-    }
-    this.move = { id, t: 0, done: false }
-    this.next = false
-    this.hit = 0
-    if (id === 'spin') this.vx = this.dir * 9
-    else if (id !== 'blast' && this.ground && this.fighting && Math.abs(r.x - x) > 1.2) this.vx += this.dir * 3
-    out.push(id === 'blast' ? 'charge' : 'punch')
+  puff(n: number, x: number, y: number, hue: Hue, fast = 4, size = 0.16, up = 2) {
+    for (let i = 0; i < n; i++) { const a = Math.random() * 6.28; const v = fast * (0.4 + Math.random() * 0.7); this.embers.push({ x: x + Math.cos(a) * 0.1, y: y + Math.sin(a) * 0.1, vx: Math.cos(a) * v, vy: Math.sin(a) * v + up, t: 0, life: 0.25 + Math.random() * 0.35, size: size * (0.6 + Math.random() * 0.8), hue }) }
+    if (this.embers.length > 90) this.embers.splice(0, this.embers.length - 90)
   }
-  private land(out: SideNews[], x: number, id: MoveId) {
-    const m = MOVES[id]
-    if (id === 'blast') { this.shot = { x: x + this.dir * 0.9, y: this.y + 0.8, dir: this.dir, t: 0 }; this.jolt = 0.2; this.vx = -this.dir * 3; return void out.push('blast') }
+  /** a button goes down. It is remembered for a moment, with the direction you held. */
+  press(b: Button, x: number, sx: number, sy: number) {
+    if (this.warp) return
+    const held: Lean = sy < -0.5 && -sy > Math.abs(sx) * 0.8 ? 'd' : Math.abs(sx) > 0.4 ? (Math.sign(sx) === this.toward(x) ? 'f' : 'b') : ''
+    this.buf = [...this.buf.slice(-2), { b, lean: held || (this.flick.t < FLICK ? this.flick.lean : ''), t: 0 }]
+  }
+  /** forward is at him, when there is a him */
+  private toward(x: number) { return this.fighting && this.rival.mode !== 'down' && Math.abs(this.rival.x - x) > 0.05 ? Math.sign(this.rival.x - x) : this.dir }
+  private pick(b: Button, lean: Lean, run: boolean): Move | null {
+    const k = KITS[this.kit]
+    if (b === 'L') return this.power >= FULL ? k.ult : null
+    // from one that took you up with him, straight into the next
+    if (!this.ground && !(b === 'K' && lean === 'f' && this.move?.met)) return b === 'J' ? COMMON.kick : COMMON.axe
+    if (b === 'K') return lean === 'f' ? k.f : lean === 'd' ? k.d : this.seq === 'JJ' ? k.end : this.seq === 'J' ? COMMON.knee : COMMON.smash
+    if (lean === 'd') return COMMON.sweep
+    if (run && Math.abs(this.vx) > 4.5) return COMMON.spin
+    return this.seq === 'J' ? COMMON.cross : this.seq === 'JJ' ? COMMON.upper : COMMON.jab
+  }
+  /** the oldest button still waiting, if now is a time for it */
+  private use(out: SideNews[], x: number, run: boolean) {
+    while (this.buf.length && this.buf[0].t > EARLY) this.buf.shift()
+    const q = this.buf[0]
+    if (!q || this.sore < 0.35) return
+    const next = this.pick(q.b, q.lean, run)
+    if (!next) return void this.buf.shift()
+    const now = this.move
+    if (now) {
+      // what landed can be cut short: by something heavier, or by the next light one
+      const over = now.met && now.n > (now.m.more?.length ?? 0)
+      if (!(over && (next.rank > now.m.rank || (next.rank === 0 && now.m.rank === 0 && now.t > now.from + 0.07)))) return
+    }
+    this.buf.shift()
+    const r = this.rival
+    if (this.fighting && r.mode !== 'down' && r.x !== x && (Math.abs(r.x - x) < 2.4 || q.lean === 'f')) this.dir = r.x > x ? 1 : -1
+    this.seq = q.b === 'J' && next.rank < 2 && next !== COMMON.sweep && next !== COMMON.kick && next !== COMMON.spin && next !== COMMON.upper ? this.seq + 'J' : ''
+    this.move = { m: next, t: 0, n: 0, from: next.seek ? 99 : next.at, met: false }
+    this.guarding = false
+    this.hit = 0
+    if (next.rise) { this.vy = next.rise; this.ground = false }
+    if (next === COMMON.axe) this.vy = -13
+    if (next.name) this.said = { id: next.id, name: next.name, hue: next.hue ?? 'white', t: 0 }
+    if (q.b === 'L') {
+      this.power = 0
+      this.stop = 0.55
+      this.cut = { name: next.name!, hue: next.hue ?? 'gold', t: 0 }
+      this.puff(16, x, this.y + 0.9, next.hue ?? 'gold', 7, 0.2)
+    } else if (!next.dash && this.ground && this.fighting && Math.abs(r.x - x) > 1.2 && Math.abs(r.x - x) < 3) this.vx += this.dir * 3.5
+    out.push(q.b === 'L' ? 'charge' : next.name ? 'skill' : 'punch')
+  }
+  /** one tick of what you are throwing; where it leaves you */
+  private play(dt: number, x: number, news: SideNews[]) {
+    const q = this.move!
+    const { m } = q
+    q.t += dt
+    const last = m.more?.length ?? 0
+    const [from, to] = [m.at, m.at + (m.seek ?? 0)]
+    // the way there
+    if (m.dash && m.pose !== 'fly' && q.t >= from && (m.seek ? q.from === 99 && q.t <= to : q.t < from + 0.12)) this.vx = this.dir * m.dash
+    if (m.pose === 'fly' && q.t >= from && q.from === 99) {
+      // it finds him
+      const r = this.rival
+      const him = this.fighting && Math.abs(r.x - x) < 11
+      if (him && q.t - dt < from) this.dir = r.x > x ? 1 : -1
+      const left = Math.max(0.05, from + 0.26 - q.t)
+      this.vx = him ? (r.x - this.dir * 0.9 - x) / left : this.dir * (m.dash ?? 12)
+      this.vy = him ? Math.max(-22, (r.y + 0.3 - this.y) / left) : -12
+    }
+    if (m.fx === 'flame' || m.fx === 'orb') { const s = m.size ?? 0.8; if (Math.random() < dt * 60) this.puff(1, x + this.dir * (0.4 + Math.random() * 0.5), this.y + 0.5 + Math.random() * 0.9, m.hue ?? 'fire', 2, 0.16 * Math.max(0.7, s)) }
+    if (m.behind && q.n === 0 && q.t >= from - 0.05 && q.t - dt < from - 0.05 && this.fighting && Math.abs(this.rival.x - x) < 6) {
+      const at = Math.max(28.4, Math.min(GATE - 0.9, this.rival.x + this.dir * 1.15))
+      this.puff(10, x, this.y + 0.9, m.hue ?? 'gold', 3)
+      if (!this.inside(at, this.y)) { x = at; this.dir = this.rival.x > x ? 1 : -1; this.y = Math.max(this.y, Math.min(2, this.rival.y)) }
+      this.puff(10, x, this.y + 0.9, m.hue ?? 'gold', 3)
+    }
+    if (m.seek && q.from === 99 && q.t >= from && q.t <= to && this.near(x, m)) { q.from = q.t; this.vx *= 0.2 }
+    if (q.n <= last && q.t >= q.from + (q.n ? m.more![q.n - 1] : 0)) {
+      if (m.shot) {
+        this.shots.push({ x: x + this.dir * 0.9, y: m.shot === 'crawl' ? (this.y < -1 ? this.y : 0) + 0.4 : this.y + 0.85 + (this.fighting && this.rival.mode === 'air' && Math.abs(this.rival.x - x) < 5 ? Math.max(0, this.rival.y - this.y) * 0.8 : 0), dir: this.dir, t: 0, kind: m.shot, hue: m.hue ?? 'gold', size: m.size ?? 1, move: m })
+        this.jolt = Math.max(this.jolt, m.rank > 3 ? 0.25 : 0.08)
+        if (m.rank > 3) this.vx = -this.dir * 3
+        q.met = true
+        news.push(m.rank > 3 ? 'blast' : 'fire')
+      } else {
+        if (m.fx === 'beam' && !q.n) { news.push('blast'); this.vx = -this.dir * 2 }
+        if (this.land(news, x, m, q.n === last)) q.met = true
+      }
+      q.n++
+    }
+    const done = m.seek && q.from === 99 ? to + 0.25 : (q.from === 99 ? to : q.from) + (last ? m.more![last - 1] : 0) + Math.max(0.14, m.end - m.at - (m.seek ? 0 : last ? m.more![last - 1] : 0))
+    if (q.t >= done) { this.move = null; this.idle = 0 }
+    return x
+  }
+  /** is there anybody it would land on */
+  private near(x: number, m: Move) {
+    const reach = (at: number) => { const d = (at - x) * this.dir; return d > -0.5 && d < m.reach }
+    const r = this.rival
+    return (this.fighting && r.mode !== 'down' && r.mode !== 'lie' && r.mode !== 'enter' && reach(r.x) && Math.abs(r.y - this.y) < 2.2) || this.foes.some((f) => !f.gone && reach(f.x) && Math.abs(f.y - this.y) < 1.4) || (Math.abs(DUMMY - x) < m.reach && this.y < 1.6 && this.y > -1)
+  }
+  private land(out: SideNews[], x: number, m: Move, last: boolean) {
+    const heavy = m.rank > 0 && last
     const reach = (at: number) => { const d = (at - x) * this.dir; return d > -0.4 && d < m.reach }
     let met = false
+    if (m.rank > 0 || m.pose === 'sweep') this.arcs = [...this.arcs.filter((q) => q.t < 0.22).slice(-3), { x: x + this.dir * 0.7, y: this.y + (m.pose === 'sweep' ? 0.3 : 0.95), dir: this.dir, roll: m.pose === 'axe' ? -1.2 : m.up > 6 ? 1.1 : m.pose === 'claw' ? [0.7, -0.8, 0.2][this.move?.n ? this.move.n % 3 : 0] : 0, t: 0, size: 0.9 + m.dmg * 0.09, hue: m.hue ?? 'white' }]
     for (const f of this.foes) if (!f.gone && reach(f.x) && Math.abs(f.y - this.y) < 1.4) { Object.assign(f, { gone: 14, t: 0, fly: this.dir * (4 + m.push) }); this.spark(f.x, f.y + 0.5, 1); met = true }
-    if (Math.abs(DUMMY - x) < m.reach + 0.2 && this.y < 1.6 && this.y > -1) { this.dummy = 0; this.spark(DUMMY - this.dir * 0.2, 1.1, 0.8 + m.dmg * 0.2); met = true }
-    if (this.car && Math.abs(CAR.x - x) < 2.4 && this.y > -1 && this.y < 2) { this.car = Math.max(0, this.car - m.dmg); this.spark(x + this.dir * 1.1, this.y + 0.9, 1.2); out.push(this.car ? 'crack' : 'wreck'); met = true }
-    if (this.fighting && reach(this.rival.x) && Math.abs(this.rival.y - this.y) < 1.9 && this.strike(out, m, id === 'jab' || id === 'cross')) met = true
-    if (!met) return
-    out.push(m.dmg > 1 ? 'heavy' : 'hit')
-    this.stop = m.stop
-    this.jolt = m.dmg > 1 ? 0.26 : 0.1
-    if (id === 'kick') this.vy = Math.max(this.vy, 3)
+    if (Math.abs(DUMMY - x) < m.reach + 0.2 && this.y < 1.6 && this.y > -1) { this.dummy = 0; this.spark(DUMMY - this.dir * 0.2, 1.1, 0.8 + Math.min(4, m.dmg) * 0.2); met = true }
+    if (this.car && Math.abs(CAR.x - x) < 2.4 && this.y > -1 && this.y < 2) { this.car = Math.max(0, this.car - Math.min(3, m.dmg)); this.spark(x + this.dir * 1.1, this.y + 0.9, 1.2); out.push(this.car ? 'crack' : 'wreck'); met = true }
+    if (this.fighting && reach(this.rival.x) && Math.abs(this.rival.y - this.y) < 2.2 && this.strike(out, m, this.dir, last)) met = true
+    if (!met) return false
+    this.feel(out, m, this.dir, heavy)
+    if (m.pose === 'kick') this.vy = Math.max(this.vy, 3)
+    return true
+  }
+  /** what makes it feel like something: the pause, the lurch, the bits flying off */
+  private feel(out: SideNews[], m: Move, to: number, heavy: boolean) {
+    out.push(heavy ? 'heavy' : 'hit')
+    this.stop = Math.max(this.stop, heavy ? m.stop : Math.min(m.stop, 0.06))
+    this.jolt = Math.max(this.jolt, heavy ? 0.14 + Math.min(0.3, m.dmg * 0.03) : 0.07)
+    this.shove = to * (heavy ? 0.16 + Math.min(0.4, m.dmg * 0.035) : 0.05)
+    this.zoom = Math.max(this.zoom, heavy ? Math.min(1, 0.3 + m.dmg * 0.06) : 0.1)
   }
   /** something of yours got to him */
-  private strike(out: SideNews[], m: (typeof MOVES)[MoveId], light: boolean) {
+  private strike(out: SideNews[], m: Move, to: number, last: boolean, pal = false) {
     const r = this.rival
-    if (r.mode === 'down' || r.mode === 'lie' || r.mode === 'enter' || (r.mode === 'air' && r.up >= 2)) return false
-    const to = this.dir
+    if (r.mode === 'down' || r.mode === 'lie' || r.mode === 'enter' || (r.mode === 'air' && r.up >= JUGGLE)) return false
+    const light = m.rank === 0 && !m.up && !pal
     // twice in a round he sees it coming; low, high and heavy ones go through
     if (light && r.mode === 'walk' && r.n % 2 === 1 && r.t > 0.1) {
       Object.assign(r, { mode: 'guard', t: 0, vx: to * 2 })
-      this.spark(r.x - this.dir * 0.4, 1.3, 0.8, true)
+      this.spark(r.x - to * 0.4, 1.3, 0.8, true)
       out.push('guard')
       return false
     }
     r.hp -= m.dmg
     this.combo = { n: this.combo.since < 1.1 ? this.combo.n + 1 : 1, since: 0 }
     const was = this.power
-    this.power = Math.min(FULL, this.power + 6 + m.dmg * 3)
+    this.power = Math.min(FULL, this.power + (m.rank > 3 ? 0 : 3 + m.dmg * 2.2))
     if (was < FULL && this.power === FULL) out.push('full')
-    this.spark(r.x - this.dir * 0.3, r.y + 1.15, 0.9 + m.dmg * 0.35)
+    this.spark(r.x - to * 0.3, r.y + 1.15, 0.85 + Math.min(4, m.dmg) * 0.28)
+    this.puff(last ? 5 + Math.min(9, m.dmg) : 3, r.x - to * 0.2, r.y + 1.1, m.hue ?? 'gold', 3 + Math.min(5, m.dmg), 0.13)
     r.rope = 0
     if (r.hp <= 0) {
-      Object.assign(r, { mode: 'down', t: 0, vy: 7, vx: to * 5 })
+      Object.assign(r, { mode: 'down', t: 0, vy: 8, vx: to * 6 })
       this.wave = null
-      this.stop = 0.3
+      this.stop = 0.45
+      this.zoom = 1
       out.push('ko')
-    } else if (r.tough) return true
-    else if (m.up || r.mode === 'air') Object.assign(r, { mode: 'air', t: 0, vy: Math.max(3.4, m.up), vx: to * m.push, up: r.mode === 'air' ? r.up + 1 : 0 })
+    } else if (r.tough && !last) return true
+    // the ones in between hold him where he is
+    else if (!last && (m.more?.length ?? 0) > 0) Object.assign(r, { mode: r.y > 0.05 || r.mode === 'air' ? 'air' : 'hit', t: 0, vx: to * 0.8, vy: r.y > 0.05 ? 2.4 : 0 })
+    else if (r.tough && m.rank < 2) return true
+    else if (m.up || r.mode === 'air') Object.assign(r, { mode: 'air', t: 0, vy: Math.max(3.6, m.up * (1 - 0.09 * (r.mode === 'air' ? r.up : 0))), vx: to * m.push, up: r.mode === 'air' ? r.up + 1 : 0 })
     // a light one does not stop what he has begun
-    else if (r.mode !== 'wind' && r.mode !== 'blow') Object.assign(r, { mode: 'hit', t: 0, vx: to * m.push })
+    else if (m.rank > 0 || (r.mode !== 'wind' && r.mode !== 'blow')) Object.assign(r, { mode: 'hit', t: 0, vx: to * m.push })
     return true
   }
   /** into the pipe you stand on */
@@ -187,6 +298,7 @@ export class Side {
     if (i < 0 || this.warp) return false
     this.warp = { t: 0, from: i, to: PIPES[i].to }
     this.move = null
+    this.buf = []
     return true
   }
   private hurt(out: SideNews[], from: number, x: number) {
@@ -201,6 +313,8 @@ export class Side {
     }
     this.hearts--
     this.move = null
+    this.buf = []
+    this.seq = ''
     this.combo.n = 0
     this.power = Math.min(FULL, this.power + 15)
     this.stop = 0.1
@@ -221,18 +335,28 @@ export class Side {
   private tick(dt: number, x: number, go: number, jump: boolean, down: boolean, run: boolean, news: SideNews[]) {
     for (const q of this.sparks) q.t += dt
     this.jolt = Math.max(0, this.jolt - dt)
+    this.shove *= Math.exp(-dt * 11)
+    this.zoom *= Math.exp(-dt * 6)
     this.combo.since += dt
+    const slow = this.stop > 0 ? dt * 0.25 : dt
+    for (const e of this.embers) { e.t += slow; e.x += e.vx * slow; e.y += e.vy * slow; e.vx *= 1 - 3 * slow; e.vy -= 5 * slow }
+    if (this.embers.length && this.embers[0].t > this.embers[0].life) this.embers = this.embers.filter((e) => e.t < e.life)
+    for (const a of this.arcs) a.t += slow
+    if (this.said) this.said.t += dt
+    if (this.cut && (this.cut.t += dt) > 0.75) this.cut = null
     if (this.stop > 0) { this.stop -= dt; return x }
     this.t += dt
     this.dummy += dt
     if (this.warp) return this.pass(dt, x, news)
-    if (this.move) {
-      const m = this.move
-      m.t += dt
-      if (!m.done && m.t >= MOVES[m.id].at) { m.done = true; this.land(news, x, m.id) }
-      if (this.move && m.t >= MOVES[m.id].end) { this.move = null; this.hit = 0; if (this.next) this.punch(news, x, { down, run: false }) }
-    }
-    if (this.shot) this.fire(dt, news)
+    for (const q of this.buf) q.t += dt
+    this.flick.t += dt
+    if (down) this.flick = { lean: 'd', t: 0 }
+    else if (go) this.flick = { lean: go === this.toward(x) ? 'f' : 'b', t: 0 }
+    this.idle += dt
+    if (!this.move && this.idle > 0.4) this.seq = ''
+    this.use(news, x, run)
+    if (this.move) x = this.play(dt, x, news)
+    this.fire(dt, news)
     this.sore += dt
     this.hit += dt
     this.drop = Math.max(0, this.drop - dt)
@@ -243,8 +367,11 @@ export class Side {
     if (this.guarding && this.fighting && this.rival.x !== x) this.dir = this.rival.x > x ? 1 : -1
     const want = this.guarding || (this.move && this.ground) ? 0 : go * (run ? RUN : WALK)
     // knocked back, you steer a little later
-    this.vx += (want - this.vx) * Math.min(1, dt * (this.sore < 0.35 ? 2 : this.move?.id === 'spin' ? 5 : this.ground ? 16 : 8))
-    if (jump && !this.held && this.ground && !this.move) { this.vy = JUMP; this.ground = false; news.push('jump') }
+    this.vx += (want - this.vx) * Math.min(1, dt * (this.sore < 0.35 ? 2 : this.move?.m.dash ? 5 : this.ground ? 16 : 8))
+    if (this.ground) this.twice = false
+    // off the ground, and once more in the air; a blow that landed can be left by jumping after it
+    if (jump && !this.held && this.ground && (!this.move || (this.move.met && this.move.m.rank < 4))) { this.vy = JUMP; this.ground = false; this.move = null; news.push('jump') }
+    else if (jump && !this.held && !this.ground && !this.twice && !this.move) { this.twice = true; this.vy = JUMP * 0.86; this.puff(6, x, this.y, 'white', 2.5, 0.14, 0); news.push('jump') }
     this.held = jump
     if (down && this.ground && plank && !this.inside(x, this.y - 0.1)) { this.drop = 0.25; this.ground = false; this.vy = -1 }
     this.vy = Math.max(-17, this.vy - (this.vy > 0 && jump ? 18 : DROP) * dt)
@@ -276,7 +403,7 @@ export class Side {
       if (fell) this.hearts--
       if (this.hearts <= 0) { this.hearts = HEARTS; if (this.fighting) this.rival = stand(this.rival.who) }
       ;[x, this.y] = SAVES[this.save]
-      Object.assign(this, { vx: 0, vy: 0, sore: 0, wave: null, shot: null, move: null })
+      Object.assign(this, { vx: 0, vy: 0, sore: 0, wave: null, shots: [], move: null, buf: [], seq: '' })
       news.push('lost')
     }
     if (!this.cleared && x > FLAG) { this.cleared = true; news.push('clear') }
@@ -295,12 +422,45 @@ export class Side {
     return b.x
   }
   private fire(dt: number, news: SideNews[]) {
-    const q = this.shot!
-    q.t += dt
-    q.x += q.dir * 13 * dt
-    for (const f of this.foes) if (!f.gone && Math.abs(f.x - q.x) < 0.8 && Math.abs(f.y + 0.4 - q.y) < 1) { Object.assign(f, { gone: 14, t: 0, fly: q.dir * 12 }); this.spark(f.x, f.y + 0.5, 1.4); news.push('heavy') }
-    if (this.wave && Math.abs(this.wave.x - q.x) < 0.9) { this.spark(q.x, q.y, 1.4, true); this.wave = null }
-    if (this.fighting && Math.abs(this.rival.x - q.x) < 0.8 && Math.abs(this.rival.y + 0.9 - q.y) < 1.4 && this.strike(news, MOVES.blast, false)) { this.shot = null; this.stop = Math.max(this.stop, MOVES.blast.stop); this.jolt = 0.4; news.push('heavy') } else if (q.t > 1.4) this.shot = null
+    for (const q of this.shots) {
+      q.t += dt
+      q.x += q.dir * (q.kind === 'crawl' ? 10 : q.pal ? 11 : 13) * dt
+      if (Math.random() < dt * 45) this.puff(1, q.x - q.dir * 0.3, q.y + (q.kind === 'crawl' ? Math.random() * 0.8 : 0), q.hue, 1.6, 0.17 * q.size, q.kind === 'crawl' ? 3 : 0.5)
+      for (const f of this.foes) if (!f.gone && Math.abs(f.x - q.x) < 0.8 && Math.abs(f.y + 0.4 - q.y) < 1) { Object.assign(f, { gone: 14, t: 0, fly: q.dir * 12 }); this.spark(f.x, f.y + 0.5, 1.4); news.push('heavy') }
+      if (this.wave && !q.pal && Math.abs(this.wave.x - q.x) < 0.9) { this.spark(q.x, q.y, 1.4, true); this.wave = null; if (q.move.rank < 4) q.t = 9 }
+      if (this.fighting && q.t < 2 && Math.abs(this.rival.x - q.x) < 0.8 && Math.abs(this.rival.y + 0.9 - q.y) < (q.kind === 'crawl' ? 3.6 : 1.6) && this.strike(news, q.move, q.dir, true, q.pal)) { q.t = 9; this.feel(news, q.move, q.dir, true) }
+    }
+    if (this.shots.length) this.shots = this.shots.filter((q) => q.t < 1.5)
+  }
+  /** the one at your side takes a turn, every few seconds */
+  private help(dt: number, x: number, news: SideNews[]) {
+    const [a, r] = [this.ally, this.rival]
+    if (!this.pal) return
+    const p = HELPS[this.pal]
+    a.t += dt
+    if (a.mode === 'rest') {
+      if (this.fighting) a.cool -= dt
+      if (a.cool > 0 || !this.fighting || r.mode === 'enter' || r.mode === 'lie' || r.mode === 'down' || Math.abs(r.x - x) > 7) return
+      Object.assign(a, { mode: 'go', t: 0, done: false, x: x - this.dir * 0.9, y: this.y })
+      return void news.push('pal')
+    }
+    const to = r.x > a.x ? 1 : -1
+    const long = p.how === 'leap' ? 0.3 : 0.38
+    if (a.mode === 'go') {
+      if (p.how === 'leap') { a.x += (r.x - to * 0.7 - a.x) * Math.min(1, dt * 11); a.y += (r.y + 0.5 + Math.sin(Math.min(1, a.t / long) * Math.PI) * 0.7 - a.y) * Math.min(1, dt * 14) } else a.y += (this.y + 0.55 - a.y) * Math.min(1, dt * 10)
+      if (a.t < long || a.done) { if (a.done && a.t > long + 0.2) Object.assign(a, { mode: 'back', t: 0 }); return }
+      a.done = true
+      const move: Move = { id: 'pal', pose: 'jab', rank: 1, at: 0, end: 0, reach: 0, dmg: p.dmg, up: 4, push: 3, stop: 0.09, hue: p.hue }
+      this.said = { id: 'pal', name: p.name, hue: p.hue, t: 0 }
+      if (p.how === 'spit') { this.shots.push({ x: a.x + to * 0.4, y: a.y + 0.4, dir: to, t: 0, kind: 'ball', hue: p.hue, size: 0.75, move, pal: true }); return void news.push('fire') }
+      if (r.mode === 'down') return
+      if (p.how === 'bolt') { for (let i = 0; i < 12; i++) this.puff(1, r.x + Math.sin(i * 2.3) * 0.22, r.y + i * 0.42, p.hue, 0.8, 0.3, 0); this.arcs = [...this.arcs.slice(-3), { x: r.x, y: r.y + 1, dir: this.dir, roll: 1.57, t: 0, size: 1.6, hue: p.hue }] }
+      if (this.strike(news, move, to, true, true)) this.feel(news, move, to, true)
+    } else {
+      a.x += (x - this.dir * 0.9 - a.x) * Math.min(1, dt * 7)
+      a.y += (this.y - a.y) * Math.min(1, dt * 7)
+      if (a.t > 0.45) Object.assign(a, { mode: 'rest', t: 0, cool: 4.5 })
+    }
   }
   private others(dt: number, x: number, news: SideNews[]) {
     for (const f of this.foes) {
@@ -321,6 +481,7 @@ export class Side {
     }
     // it only bites when it is out
     if (Math.abs(x - SNAPPER.x) < 0.75 && this.y < SNAPPER.top + snap(this.t) * 1.3 - 0.15 && this.y > DEN - 1 && snap(this.t) > 0.25) this.hurt(news, SNAPPER.x, x)
+    this.help(dt, x, news)
     const r = this.rival
     const d = x - r.x
     const to = d < 0 ? -1 : 1

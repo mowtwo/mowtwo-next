@@ -16,11 +16,11 @@
 .base .side-pad button:active { background: rgba(255, 255, 255, 0.35); }
 .base .side-pad svg { width: 32px; height: 32px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .side-pad span { position: absolute; right: 0; bottom: 100%; margin-bottom: 6px; font-size: 15px; white-space: nowrap; text-shadow: 0 1px 5px #000; }
-.base:has(.side-pad) .base-pocket { bottom: calc(184px + env(safe-area-inset-bottom)); }
+.base:has(.side-pad) .base-pocket { bottom: calc(272px + env(safe-area-inset-bottom)) !important; }
 @media (max-height: 460px) {
   .side-top { top: 128px; }
   .side-pad { bottom: 84px !important; }
-  .base:has(.side-pad) .base-pocket { bottom: 164px; }
+  .base:has(.side-pad) .base-pocket { bottom: 262px !important; }
 }
 .base:has(.side-vs) .base-place { display: none; }
 
@@ -34,3 +34,33 @@
 .base .side-pad .blast { color: #1a1408; background: #ffd83a; box-shadow: 0 0 22px #ffb02a; }
 @media (max-height: 460px) { .side-power { top: 156px; } .side-combo { top: 44%; } }
 @media (prefers-reduced-motion: reduce) { .side-combo, .side-power.full > i { animation: none; } }
+
+/* two rows: heavy over jump, light beside it, the big one on top */
+.side-pad { display: grid; grid-template: repeat(2, 72px) / repeat(2, 72px); gap: 12px; }
+/* each keeps its place, whether or not the big one is there */
+.side-pad > :nth-last-child(3) { grid-area: 1 / 2; }
+.side-pad > :nth-last-child(2) { grid-area: 2 / 1; }
+.side-pad > :nth-last-child(1) { grid-area: 2 / 2; }
+.base .side-pad button b { font-weight: 300; font-size: 25px; pointer-events: none; }
+.base .side-pad .hard { border-width: 1.5px; }
+.side-said { position: absolute; top: calc(30% + 84px); left: 9%; margin: 0; font-size: clamp(20px, 3vw, 30px); font-style: italic; text-shadow: 0 2px 10px #000, 0 0 2px #000; pointer-events: none; animation: side-hit 0.16s ease-out; }
+/* the picture holds its breath */
+.side-cut { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; pointer-events: none; animation: side-dark 0.75s both; }
+.side-cut i { position: absolute; top: 50%; left: -10%; width: 120%; height: clamp(74px, 17vh, 130px); background: rgba(6, 8, 20, 0.78); border-block: 1px solid currentColor; transform: translateY(-50%) rotate(-5deg); }
+.side-cut b { position: relative; padding: 0 20px; color: #fff; font-size: clamp(25px, 6vw, 60px); font-style: italic; font-weight: 500; letter-spacing: 0.06em; text-align: center; text-shadow: 0 0 24px currentColor, 0 2px 8px #000; transform: rotate(-5deg); animation: side-slide 0.75s cubic-bezier(0.1, 0.9, 0.3, 1) both; }
+@keyframes side-dark { 0% { background: #fff; } 12% { background: rgba(4, 6, 16, 0.5); } 75% { background: rgba(4, 6, 16, 0.4); opacity: 1; } 100% { background: transparent; opacity: 0; } }
+@keyframes side-slide { from { opacity: 0; transform: translateX(40%) rotate(-5deg); } }
+.side-list { position: absolute; bottom: calc(18px + env(safe-area-inset-bottom)); left: 50%; display: flex; gap: 4px 22px; justify-content: center; margin: 0; padding: 8px 18px; color: #fff; list-style: none; background: rgba(8, 12, 28, 0.42); border: 0.5px solid rgba(255, 255, 255, 0.35); transform: translateX(-50%); pointer-events: none; }
+.side-list li { display: grid; gap: 4px; justify-items: center; white-space: nowrap; }
+.side-list li.not { opacity: 0.45; }
+.side-list li.did { color: #ffd83a; }
+.side-list span { display: flex; gap: 3px; }
+.side-list kbd { display: grid; place-items: center; box-sizing: border-box; min-width: 23px; height: 23px; padding: 0 4px; font: 400 14px/1 inherit; font-family: inherit; border: 0.5px solid; }
+.side-list kbd.on, .side-list li.did kbd { color: #14182c; background: #ffd83a; border-color: #ffd83a; }
+.side-list small { font-size: 14px; }
+.base:has(.side-list) .base-hint { display: none; }
+@media (max-width: 1100px) { .side-list { left: calc(50% - 56px); gap: 4px 12px; padding: 6px 10px; } }
+@media (max-height: 460px) { .side-list { bottom: 8px; } .side-list small { font-size: 13px; } .side-list kbd { min-width: 20px; height: 20px; font-size: 13px; } .side-said { top: calc(44% + 66px); } }
+@media (max-width: 600px) { .side-list { left: 50%; top: calc(182px + env(safe-area-inset-top)); bottom: auto; display: grid; grid-template-columns: repeat(2, auto); width: max-content; max-width: calc(100vw - 24px); } .side-list li { grid-template-columns: auto auto; align-items: center; justify-items: start; } .side-list small { font-size: 13px; } }
+@media (max-width: 600px) { .base:has(.side-list) .side-combo { top: calc(330px + env(safe-area-inset-top)); } .base:has(.side-list) .side-said { top: calc(408px + env(safe-area-inset-top)); } .base:has(.side-list) .effects { top: calc(284px + env(safe-area-inset-top)) !important; } }
+@media (prefers-reduced-motion: reduce) { .side-said, .side-cut, .side-cut b { animation: none; } }

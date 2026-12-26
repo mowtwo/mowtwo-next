@@ -6,8 +6,6 @@ export type Cloud = {
   /** off: this site has no sign-in set up; out: signed out; in: signed in */
   state: 'off' | 'out' | 'in'
   user: User | null
-  /** keeps the list of secret words */
-  owner: boolean
   sync: 'busy' | 'ok' | 'failed'
   /** both sides changed: the cloud's copy, waiting for the player to choose */
   other: Save | null
@@ -23,7 +21,6 @@ const send = (method: string, path: string, body?: unknown, keepalive = false) =
 export function useCloud(kept: RefObject<Save>, apply: (s: Save) => void): Cloud {
   const [user, setUser] = useState<User | null>(null)
   const [state, setState] = useState<Cloud['state']>('off')
-  const [owner, setOwner] = useState(false)
   const [sync, setSync] = useState<Cloud['sync']>('busy')
   const [other, setOther] = useState<Save | null>(null)
   const timer = useRef(0)
@@ -66,11 +63,10 @@ export function useCloud(kept: RefObject<Save>, apply: (s: Save) => void): Cloud
   const connect = useCallback(async () => {
     try {
       const r = await send('GET', 'me')
-      const me = (await r.json()) as { ready: boolean; user: User | null; owner?: boolean }
+      const me = (await r.json()) as { ready: boolean; user: User | null }
       if (!me.ready) return
       setState(me.user ? 'in' : 'out')
       setUser(me.user)
-      setOwner(me.owner === true)
       if (!me.user) return
       setSync('busy')
       const g = await send('GET', 'save')
@@ -133,5 +129,5 @@ export function useCloud(kept: RefObject<Save>, apply: (s: Save) => void): Cloud
     return true
   }, [kept])
 
-  return { state, user, owner, sync, other, touch, choose, leave }
+  return { state, user, sync, other, touch, choose, leave }
 }

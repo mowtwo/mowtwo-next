@@ -8,14 +8,14 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypt
  *   POST   /api/base/logout
  *   GET / PUT / DELETE  /api/base/save
  *   POST   /api/base/word      does anybody answer to this word
- *   GET / PUT / DELETE  /api/base/words   the list itself, for the owner of the site only
  *
  * No scope is asked for, so GitHub only tells us the public profile. Its token is used once, to
  * read who it is, and thrown away. We keep one small JSON save per account id, nothing else.
  *
  * Environment: GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, and a Redis over REST
  * (KV_REST_API_URL / _TOKEN or UPSTASH_REDIS_REST_URL / _TOKEN, both set by Vercel's integration).
- * Without them `me` answers { ready: false } and the game hides the sign-in button.
+ * BASE_PEOPLE_TOKEN: see people(). Without it no word opens anything.
+ * Without the others `me` answers { ready: false } and the game hides the sign-in button.
  */
 const env = process.env
 const config = () => {
@@ -34,8 +34,6 @@ const SESSION = 'm2_base'
 const FLOW = 'm2_base_flow'
 const DAYS = 30
 const MAX_SAVE = 4096
-/** the GitHub account that keeps the list of words; account numbers are public and never change hands */
-const OWNER = 41664636
 
 /* ------------------------------------------------------- small tools -- */
 
@@ -85,8 +83,6 @@ async function redis(c: Config, ...command: string[]) {
   if (!r.ok) throw new Error(`redis ${r.status}`)
   return ((await r.json()) as { result: string | null }).result
 }
-/** the same, for commands that answer with a list */
-const redisList = async (c: Config, ...command: string[]) => ((await redis(c, ...command)) as unknown as string[] | null) ?? []
 const keyOf = (u: User) => `m2-base:save:${u.id}`
 
 /* ------------------------------------------------------------ routes -- */
@@ -160,12 +156,32 @@ async function save(req: Request, c: Config) {
   return json({ ok: true })
 }
 
-type Word = { word: string; who: string; name: string; say: string }
-const WORDS = 'm2-base:words'
+type Text = { zh: string; en: string }
+type Person = { look: string; words: string[]; name: Text; say: Text; gear: string[] }
+/**
+ * Who answers to which word is kept in people.json in a private repository, not here and not in the
+ * page. BASE_PEOPLE_TOKEN is a key that can read that one repository and do nothing else.
+ */
+const PEOPLE = () => `https://api.github.com/repos/${env.BASE_PEOPLE_REPO ?? 'mowtwo/secret-base-people'}/contents/people.json`
+const FRESH = 5 * 60_000
+let kept: { at: number; list: Person[] } | null = null
+async function people(): Promise<Person[]> {
+  if (kept && Date.now() - kept.at < FRESH) return kept.list
+  try {
+    const r = await fetch(PEOPLE(), { headers: { Accept: 'application/vnd.github.raw+json', Authorization: `Bearer ${env.BASE_PEOPLE_TOKEN}`, 'User-Agent': 'secret-base', 'X-GitHub-Api-Version': '2022-11-28' }, signal: AbortSignal.timeout(6000) })
+    if (!r.ok) throw new Error(`people list: ${r.status}`)
+    kept = { at: Date.now(), list: ((await r.json()) as { people: Person[] }).people }
+    return kept.list
+  } catch (e) {
+    // an old list is better than none
+    if (!kept) throw e
+    console.error('secret base api:', (e as Error).message)
+    kept.at = Date.now() - FRESH + 30_000
+    return kept.list
+  }
+}
 const TRIES = 10
-const plain = (w: string) => w.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ')
-/** filed under a keyed hash, so that a look at the keys gives nothing away */
-const fieldOf = (c: Config, w: string) => mac(c, 'word', plain(w)).toString('base64url')
+const plain = (w: string) => w.normalize('NFKC').trim().toLowerCase().replace(/[\s·・]+/g, '')
 async function bodyOf(req: Request): Promise<Record<string, unknown>> {
   const text = await req.text()
   if (text.length > 1024) return {}
@@ -186,34 +202,18 @@ async function word(req: Request, c: Config) {
   const n = Number(await redis(c, 'INCR', key))
   if (n === 1) await redis(c, 'EXPIRE', key, '120')
   if (n > TRIES) return json({ error: 'slow down' }, 429)
-  const found = JSON.parse((await redis(c, 'HGET', WORDS, fieldOf(c, w))) ?? 'null') as Word | null
+  if (!env.BASE_PEOPLE_TOKEN) return json({ error: 'not set up' }, 503)
+  const said = plain(w)
+  const found = (await people()).find((p) => p.words.some((x) => plain(x) === said))
   if (!found) return json({ error: 'nobody' }, 404)
-  return json({ guest: { id: found.who, name: { zh: found.name, en: found.name }, say: { zh: found.say, en: found.say } } })
+  return json({ guest: { id: found.look, name: found.name, say: found.say, gear: found.gear } })
 }
-async function words(req: Request, c: Config) {
-  if (userOf(req, c)?.id !== OWNER) return json({ error: 'not found' }, 404)
-  if (req.method === 'GET') return json({ words: (await redisList(c, 'HVALS', WORDS)).map((v) => JSON.parse(v) as Word) })
-  if (!ours(req)) return json({ error: 'wrong origin' }, 403)
-  const b = await bodyOf(req)
-  const text = (k: string, most: number) => (typeof b[k] === 'string' && (b[k] as string).length <= most ? (b[k] as string).trim() : '')
-  const w = text('word', 40)
-  if (!plain(w)) return json({ error: 'no word' }, 400)
-  if (req.method === 'DELETE') {
-    await redis(c, 'HDEL', WORDS, fieldOf(c, w))
-    return json({ ok: true })
-  }
-  const entry: Word = { word: w, who: text('who', 4), name: text('name', 20), say: text('say', 60) }
-  if (!/^g\d{1,2}$/.test(entry.who) || !entry.name) return json({ error: 'not an entry' }, 400)
-  await redis(c, 'HSET', WORDS, fieldOf(c, w), JSON.stringify(entry))
-  return json({ ok: true })
-}
-
 async function handle(req: Request): Promise<Response> {
   const action = new URL(req.url).pathname.split('/').pop()
   const c = config()
   if (action === 'me' && req.method === 'GET') {
     const user = c && userOf(req, c)
-    return json({ ready: !!c, user, owner: user?.id === OWNER })
+    return json({ ready: !!c, user })
   }
   if (!c) return json({ error: 'not set up' }, 503)
   try {
@@ -221,7 +221,6 @@ async function handle(req: Request): Promise<Response> {
     if (action === 'callback' && req.method === 'GET') return await callback(req, c)
     if (action === 'logout' && req.method === 'POST') return ours(req) ? json({ ok: true }, 200, [cookie(req, SESSION, '', 0)]) : json({ error: 'wrong origin' }, 403)
     if (action === 'word' && req.method === 'POST') return await word(req, c)
-    if (action === 'words' && req.method !== 'POST') return await words(req, c)
     if (action === 'save' && req.method !== 'POST') return await save(req, c)
     return json({ error: 'not found' }, 404)
   } catch (e) {

@@ -1,0 +1,79 @@
+import type { L } from '../i18n/types.ts'
+import type { Game } from './game.ts'
+
+/**
+ * What a body does besides walking. Everybody has the same joints: two arms, two legs, a head and
+ * the whole of them. A place can ask for a move (hopscotch, water, a jump), and you can ask for one.
+ * Arms and legs: [forward and back, outwards]; negative is forward.
+ */
+type Limb = [number, number]
+export type Frame = { y?: number; lean?: number; roll?: number; turn?: number; arms: [Limb, Limb]; legs: [Limb, Limb]; head?: [number, number] }
+export const ACT_IDS = ['wave', 'bow', 'clap', 'cheer', 'dance', 'sit', 'press', 'lie'] as const
+export type ActId = (typeof ACT_IDS)[number]
+const PI = Math.PI
+const { sin, cos, abs, min, max } = Math
+const DOWN: Limb = [0, 0.14]
+const STILL: [Limb, Limb] = [[0, 0], [0, 0]]
+/** 0 → 1 → 0 over the length of it, quick at both ends */
+const hump = (t: number, long: number, edge = 0.25) => max(0, min(1, t / edge, (long - t) / edge))
+
+/** `long`: seconds until it is over; without it, until you move */
+export const ACTS: Record<ActId, { name: L; d: string; long?: number; f: (t: number) => Frame }> = {
+  wave: { name: { en: 'Wave', zh: '挥手' }, long: 2.4, d: 'M7 12V7a1.500 1.500 0 0 1 3 0v4V5a1.500 1.500 0 0 1 3 0v6V6a1.500 1.500 0 0 1 3 0v8a6 6 0 0 1-11 3l-2-4a1.300 1.300 0 0 1 2-1.500ZM19 4l1.500-1.500M20 8h2', f: (t) => ({ roll: sin(t * 9) * 0.03, arms: [[-0.2, 2.5 + sin(t * 11) * 0.35], DOWN], legs: STILL, head: [0, 0.15] }) },
+  bow: { name: { en: 'Bow', zh: '鞠躬' }, long: 2, d: 'M7 20v-7l7-4M14 9a2.500 2.500 0 1 0 4 1.500M7 13l5 3M7 20h3', f: (t) => { const k = hump(t, 2, 0.5); return { arms: [[-k * 0.2, 0.05], [-k * 0.2, 0.05]], legs: STILL, head: [k * 0.5, 0], lean: k * 0.75 } } },
+  clap: { name: { en: 'Clap', zh: '鼓掌' }, long: 2.6, d: 'm6 13 5-5a1.400 1.400 0 0 1 2 2l5-3M9 16l6-6a1.400 1.400 0 0 1 2 2l-6 7a4 4 0 0 1-6-6M12 3v2M7 4l1 2M17 4l-1 2', f: (t) => { const k = abs(sin(t * 10)); return { arms: [[-1.35, -0.62 + k * 0.6], [-1.35, -0.62 + k * 0.6]], legs: STILL, y: k * 0.015, head: [0.05, 0] } } },
+  cheer: { name: { en: 'Cheer', zh: '欢呼' }, long: 2.6, d: 'M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4M5 4l5 7v4l-2 6M19 4l-5 7v4l2 6', f: (t) => { const k = abs(sin(t * 6)); return { y: k * 0.3, arms: [[-2.7 + k * 0.3, 0.5], [-2.7 + k * 0.3, 0.5]], legs: [[-k * 0.3, k * 0.2], [k * 0.3, k * 0.2]], head: [-0.2, 0] } } },
+  // everybody has seen this one, at a hotpot restaurant, whether they wanted to or not
+  dance: { name: { en: 'That hotpot dance', zh: '科目三' }, d: 'M13 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4M5 9l5-1 4 2 4-3M12 9l-1 5 4 3-1 5M11 14l-4 2-3 4', f: (t) => { const b = t * 7; const s = sin(b); const o = sin(b / 2); return { y: abs(s) * 0.07, roll: o * 0.13, turn: o * 0.35, arms: [[-1.2 + s * 0.55, 0.5 + cos(b) * 0.35], [-1.2 - s * 0.55, 0.5 - cos(b) * 0.35]], legs: [[max(0, s) * 0.5, max(0, s) * 0.55], [max(0, -s) * 0.5, max(0, -s) * 0.55]], head: [abs(s) * 0.1, -o * 0.3] } } },
+  sit: { name: { en: 'Sit down', zh: '坐下' }, d: 'M9 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4M9 8v7h6l3 5M9 15l-2 5M9 10l5 2', f: (t) => ({ y: -0.27, lean: -0.06, arms: [[0.45, 0.3], [0.45, 0.3]], legs: [[-1.5, 0.22 + sin(t * 3) * 0.05], [-1.5, 0.22 - sin(t * 3) * 0.05]], head: [0, sin(t * 0.8) * 0.25] }) },
+  press: { name: { en: 'Push-ups', zh: '俯卧撑' }, d: 'M3 18h18M5 16l5-4 8 1M8 13l-1 5M18 13a2 2 0 1 0 1-4 2 2 0 0 0-1 4', f: (t) => { const k = 0.5 + 0.5 * cos(t * 4); return { y: 0.12, lean: PI / 2 - 0.12 - k * 0.24, arms: [[-1.5 + k * 0.1, 0.2 + (1 - k) * 0.7], [-1.5 + k * 0.1, 0.2 + (1 - k) * 0.7]], legs: [[0.1, 0], [0.1, 0]], head: [-0.4, 0] } } },
+  lie: { name: { en: 'Lie flat', zh: '躺平' }, d: 'M3 17h18M4 14a2 2 0 1 0 4 0 2 2 0 0 0-4 0M9 15l5-2 6 2M15 6h4l-4 4h4', f: (t) => ({ y: 0.24, lean: -PI / 2, arms: [[-2.8, 0.6], [-2.8, 0.6]], legs: [[0, 0.25], [-0.5 + sin(t * 1.6) * 0.15, 0.1]], head: [0.25, 0] }) },
+}
+
+/** squares of chalk: where they are, and how many feet each one wants */
+export type Hop = { x: number; z: number; feet: 1 | 2 }
+/** where you are on them: which square is nearest, and how far through the jump you are (0 and 1 are on the ground) */
+export function hopOf(hops: Hop[] | undefined, x: number, z: number) {
+  if (!hops) return null
+  const [first, last] = [hops[0], hops[hops.length - 1]]
+  const step = (last.z - first.z) / (hops.length - 1)
+  if (abs(x - first.x) > 0.95) return null
+  const at = (z - first.z) / step
+  if (at < -0.45 || at > hops.length - 0.55) return null
+  const n = max(0, min(hops.length - 1, Math.round(at)))
+  return { n, u: at - Math.floor(at), feet: hops[n].feet }
+}
+const hopping = (n: number, u: number, feet: 1 | 2, pace: number, t: number): Frame => {
+  const up = 4 * u * (1 - u) * pace
+  const w = sin(t * 7) * 0.12 * (1 - pace * 0.6)
+  if (feet === 2) return { y: up * 0.4, arms: [[-0.5 * up, 0.7 + up * 0.6], [-0.5 * up, 0.7 + up * 0.6]], legs: [[-0.2 * up, 0.42], [-0.2 * up, 0.42]] }
+  // the other foot next time
+  const [a, b]: [Limb, Limb] = [[-0.25 * up, 0], [1.25, 0.1]]
+  return { y: up * 0.4, roll: w * 0.6 + (n % 2 ? -0.09 : 0.09), arms: [[-0.35 * up, 1.25 + w], [-0.35 * up, 1.25 - w]], legs: n % 2 ? [a, b] : [b, a], head: [0.22, 0] }
+}
+const swimming = (t: number, k: number): Frame => ({ y: 0.1 * k, lean: 0.42 * k, arms: [[-1.5 - sin(t * 5) * 1.5, 0.25], [-1.5 + sin(t * 5) * 1.5, 0.25]], legs: [[sin(t * 9) * 0.45, 0.05], [-sin(t * 9) * 0.45, 0.05]], head: [-0.35 * k, 0] })
+const FIDGETS: ((u: number) => Frame)[] = [
+  (u) => ({ y: u * 0.03, lean: -0.08 * u, arms: [[-3 * u, 0.14 + 0.1 * u], [-3 * u, 0.14 + 0.1 * u]], legs: STILL, head: [-0.25 * u, 0] }),
+  (u) => ({ arms: [[-1.5 * u, -0.35 * u + 0.14], DOWN], legs: STILL, head: [0.4 * u, -0.25 * u] }),
+  (u) => ({ roll: 0.05 * u, turn: 0.2 * u, arms: [[0.1, 0.14], [0.5 * u, 0.5 * u + 0.14]], legs: [[0, 0], [-0.25 * u, 0.1 * u]], head: [0, 0.8 * u] }),
+]
+/** what the place, or you, want the body to do just now; null: only walk */
+export function frameOf(g: Game, t: number): Frame | null {
+  if (g.bed) return { y: 0.52, lean: -PI / 2, arms: [[0, 0.1], [-0.6, -0.2]], legs: STILL, head: [0.1, 0.2] }
+  if (g.ride || g.area.drive) return null
+  if (g.hook) return { lean: 0.3, arms: [[-1.6, 0], [0.5, 0.3]], legs: [[0.6, 0.1], [0.3, 0.1]], head: [-0.3, 0] }
+  if (g.jet > 0) return { lean: 0.12, arms: [[0.35, 0.75], [0.35, 0.75]], legs: [[0.35, 0.05], [0.15, 0.05]] }
+  if (g.act) return ACTS[g.act.id].f(g.act.t)
+  if (g.area.side) {
+    const s = g.side
+    if (s.ground || s.fighting) return null
+    return s.vy > 0 ? { arms: [[-2.7, 0.2], [-0.4, 0.5]], legs: [[-0.95, 0], [0.55, 0]] } : { arms: [[-1.2, 1.5 + sin(t * 18) * 0.2], [-1.2, 1.5 - sin(t * 18) * 0.2]], legs: [[-0.5, 0.1], [0.3, 0.1]] }
+  }
+  if (g.area.deep ? g.sea.y > 0.25 : g.swim) return swimming(t, min(1, 0.25 + g.pace))
+  if (g.up) return null
+  const h = hopOf(g.area.hops, g.x, g.z)
+  if (h && (g.pace > 0.1 || h.feet === 1)) return hopping(h.n, h.u, h.feet, min(1, g.pace), t)
+  // nobody stands quite still for long
+  if (g.still > 7) { const n = Math.floor(g.still / 7); const u = hump(g.still % 7, 2.2, 0.5); if (u > 0) return FIDGETS[n % FIDGETS.length](u) }
+  return null
+}

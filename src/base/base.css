@@ -610,11 +610,16 @@
   font-size: 14px;
   opacity: 0.8;
 }
+.base-sky.brief small {
+  display: none;
+}
+.base .base-sky.brief .base-star {
+  font-size: 14px;
+  line-height: 1.25;
+}
 /* the star map floats over the place you are in */
 .base-sky {
   position: relative;
-  width: min(1080px, 96vw);
-  height: min(680px, 86dvh);
 }
 .base-sky h2 {
   position: absolute;
@@ -643,16 +648,14 @@
 }
 .base .base-star {
   position: absolute;
-  width: 168px;
-  margin: -29px 0 0 -84px;
   text-align: center;
 }
 .base-star i {
   display: block;
   box-sizing: border-box;
-  width: 58px;
-  height: 58px;
-  margin: 0 auto 9px;
+  width: var(--dot);
+  height: var(--dot);
+  margin: 0 auto 6px;
   border: 0.5px solid var(--c);
   border-radius: 50%;
   background: radial-gradient(circle, var(--c) 0 3px, transparent 4px), radial-gradient(circle, color-mix(in srgb, var(--c), transparent 55%), transparent 62%);
@@ -716,24 +719,6 @@
   .base-talk p {
     font-size: 17px;
   }
-  .base-sky {
-    height: min(620px, 80dvh);
-  }
-  .base .base-star {
-    width: 116px;
-    margin: -23px 0 0 -58px;
-  }
-  .base-star i {
-    width: 46px;
-    height: 46px;
-  }
-  .base-star small {
-    text-wrap: balance;
-  }
-  /* no room for what is still being built */
-  .base-star:disabled small {
-    display: none;
-  }
 }
 @media (max-height: 480px) {
   .base-stick {
@@ -748,14 +733,6 @@
   }
   .base-views {
     padding: 4px 0 8px;
-  }
-  .base-star small {
-    display: none;
-  }
-  .base-star i {
-    width: 36px;
-    height: 36px;
-    margin-bottom: 4px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

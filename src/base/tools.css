@@ -1,0 +1,8 @@
+.moves { position: absolute; inset: 0; z-index: 21; background: radial-gradient(circle, rgba(6, 10, 24, 0.55), rgba(6, 10, 24, 0.15) 60%); --r: min(210px, 36vw, 34dvh); }
+.base .moves button { position: absolute; top: 50%; left: 50%; display: grid; justify-items: center; align-content: center; gap: 4px; width: 84px; height: 72px; margin: -36px 0 0 -42px; color: var(--hud, #dff6ff); font-size: 14px; transform: translate(calc(var(--x) * var(--r)), calc(var(--y) * var(--r))); animation: move-in 0.18s ease-out both; }
+.base .moves svg { width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
+.base .moves button:is(:hover, :focus-visible) { color: #ffe066; }
+.moves kbd { margin-left: 5px; opacity: 0.65; font: inherit; font-size: 12px; }
+@keyframes move-in { from { opacity: 0; transform: none; } }
+@media (max-height: 460px) { .moves { --r: 37dvh; } .base .moves button { width: 150px; transform: translate(calc(var(--x) * 38vw), calc(var(--y) * var(--r))); } }
+.base .anywhere .crew-all { max-height: 62dvh; overflow-y: auto; }

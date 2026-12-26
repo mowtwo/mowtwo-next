@@ -1,0 +1,117 @@
+import { useFrame } from '@react-three/fiber'
+import { useRef } from 'react'
+import * as THREE from 'three'
+import { Lit, Solid, Spin, type V3 } from './areas/shared'
+import type { Game } from './game'
+import { RIDE, type Vehicle, VEHICLES } from './gear'
+import { block, bone, type G, hull, pair, prism, put, solid, torus } from './shape'
+
+/** The cars, the bike, the tank; the claw, the flames and the bed. All looking along +Z, open at the top. */
+const PI = Math.PI
+const wheels = (z: number, r: number, x: number, hub: string): G[] => pair((s) => [z, -z].flatMap((q) => [put(prism(r, r, 0.26, 14), '#1c1e26', [s * x, r, q], 1, [0, 0, PI / 2]), put(prism(r * 0.62, r * 0.62, 0.29, 6), hub, [s * x, r, q], 1, [0, 0, PI / 2])]))
+const tub = (c: string, dark: string, nose: number, tail: number, top: number): G[] => [
+  put(hull([[0.86, 0.26, 1.72], [0.9, 0.26, -1.76], [0.94, 0.56, 1.3], [0.94, 0.6, -1.5], [0.72, 0.5, 1.98], [0.8, 0.5, -1.94], [0.84, nose, 0.85], [0.7, nose - 0.12, 1.75], [0.86, tail, -1.1], [0.78, tail, -1.8]]), c),
+  put(solid([[-0.74, top - 0.36, 0.88], [0.74, top - 0.36, 0.88], [-0.62, top, 0.32], [0.62, top, 0.32], [-0.74, top - 0.4, 0.76], [0.74, top - 0.4, 0.76]]), '#5a7a90'), ...pair((s) => [bone(dark, [s * 0.74, top - 0.36, 0.86], [s * 0.62, top + 0.01, 0.3], 0.035, 0.03), put(block(0.12, 0.09, 0.16, 0.02), c, [s * 0.98, top - 0.3, 0.62])]),
+  put(block(1.1, 0.2, 0.7, 0.05), dark, [0, tail + 0.02, -0.45]), put(block(1.05, 0.44, 0.16, 0.05), dark, [0, tail + 0.2, -0.86], 1, [-0.15, 0, 0]), put(block(1.84, 0.1, 2.3, 0.02), dark, [0, 0.27, 0]),
+]
+const MODEL: Record<Vehicle, { body: () => G[]; lit: () => G[]; color: V3 }> = {
+  // yellow, low in front, with a nose full of holes for the wind
+  forme: { color: [2.6, 2.5, 2.2], lit: () => pair((s) => [put(block(0.34, 0.035, 0.04, 0.01), '#fff', [s * 0.6, 0.77, 1.72], 1, [0, s * 0.3, 0]), put(block(0.16, 0.03, 0.04, 0.01), '#fff', [s * 0.68, 0.66, 1.84])]), body: () => [
+    ...tub('#f4c81a', '#17181f', 0.9, 0.98, 1.42), ...wheels(1.22, 0.38, 0.84, '#c8a03a'), ...pair((s) => [put(solid([[s * 0.4, 0.62, 1.93], [s * 0.76, 0.6, 1.8], [s * 0.7, 0.36, 1.86], [s * 0.46, 0.36, 1.98], [s * 0.6, 0.5, 1.7]]), '#17181f'), put(solid([[s * 0.2, 0.93, 1.1], [s * 0.4, 0.9, 1.2], [s * 0.42, 0.93, 0.7], [s * 0.3, 0.96, 0.7]]), '#17181f'), put(block(0.1, 0.24, 0.5, 0.02), '#17181f', [s * 0.8, 1.06, -1.5], 1, [0.3, 0, 0])]), put(block(1.5, 0.05, 0.3, 0.02), '#17181f', [0, 1.2, -1.72]), put(block(1.5, 0.04, 0.04, 0.01), '#e0303a', [0, 0.86, -1.88]),
+    // a flower on the bonnet
+    ...[0, 1, 2, 3, 4].map((i) => put(solid([[0, 0, 0], [0.05, 0.02, 0.05], [-0.05, 0.02, 0.05], [0, 0.03, 0.15]]), '#2f9a5a', [0, 0.84, 1.45], 1, [0.1, (i - 2) * 0.55, 0])),
+  ] },
+  // a proper saloon: tall bars in front, a star, and a back end that hangs low
+  sedan: { color: [2.5, 2.4, 2], lit: () => pair((s) => [put(block(0.36, 0.09, 0.05, 0.02), '#fff', [s * 0.62, 0.7, 1.78], 1, [0, s * 0.35, 0])]), body: () => [
+    ...tub('#5a88c0', '#1f2838', 0.84, 0.92, 1.32), ...wheels(1.2, 0.34, 0.84, '#e8ecf2'), put(hull([[0.42, 0.72, 1.86], [0.36, 0.34, 1.96], [0.42, 0.72, 1.78], [0.36, 0.34, 1.85]]), '#1f2838'), ...[-0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3].map((x) => put(block(0.03, 0.34, 0.04, 0.01), '#e8ecf2', [x, 0.53, 1.95], 1, [-0.2, 0, 0])), put(prism(0.07, 0.07, 0.03, 5), '#ffe066', [0, 0.77, 1.82], 1, [PI / 2, 0, 0]), ...pair((s) => [put(block(0.44, 0.1, 0.05, 0.02), '#e0303a', [s * 0.5, 0.8, -1.88]), put(block(0.03, 0.03, 2.6, 0.01), '#e8ecf2', [s * 0.945, 0.62, -0.1])]),
+    bone('#c8ccd6', [-0.72, 1.06, -1.5], [0.72, 1.06, -1.5], 0.03, 0.03), ...pair((s) => [put(prism(0.24, 0.24, 0.09, 12), '#2a2d38', [s * 0.6, 1.06, -1.5], 1, [0, 0, PI / 2])]),
+  ] },
+  // round at every end, with a duck on the bonnet and its own lead
+  ev: { color: [1.4, 2.6, 2.4], lit: () => [put(block(1.3, 0.035, 0.05, 0.01), '#fff', [0, 0.72, 1.86]), ...pair((s) => [put(prism(0.09, 0.09, 0.05, 10), '#fff', [s * 0.66, 0.64, 1.82], 1, [PI / 2, 0, 0])])], body: () => [
+    ...tub('#4ad0b8', '#22424a', 0.88, 0.96, 1.4), ...wheels(1.2, 0.35, 0.84, '#f4f8f8'), put(block(0.5, 0.14, 0.05, 0.02), '#f4f8f8', [0, 0.46, 1.96]), put(hull([[0.09, 0.98, 1.28], [0.08, 0.98, 1.02], [0.1, 0.88, 1.32], [0.1, 0.88, 1], [0.02, 1.04, 0.96]]), '#ffd83a'), put(prism(0.075, 0.085, 0.13, 8), '#ffd83a', [0, 1.07, 1.24]), put(hull([[0.05, 1.05, 1.31], [0.04, 1.04, 1.4], [0.05, 1.02, 1.31]]), '#ff8a2a'), ...pair((s) => [put(block(0.02, 0.025, 0.02, 0.004), '#17181f', [s * 0.045, 1.1, 1.31]), put(block(0.4, 0.05, 0.05, 0.02), '#e0303a', [s * 0.55, 0.84, -1.87])]),
+    ...Array.from({ length: 9 }, (_, i) => { const p = (k: number): V3 => [0.95 + Math.sin(k * 0.8) * 0.1, 0.62 - k * 0.055, -1.2 - k * 0.11]; return bone('#ff8a2a', p(i), p(i + 1), 0.024, 0.024) }), put(block(0.12, 0.09, 0.16, 0.02), '#f4f8f8', [1.02, 0.12, -2.24]),
+  ] },
+  bike: { color: [2.6, 2.5, 2.2], lit: () => [put(prism(0.1, 0.1, 0.05, 10), '#fff', [0, 0.86, 0.72], 1, [PI / 2, 0, 0])], body: () => [
+    ...[0.78, -0.72].flatMap((z) => [put(torus(0.27, 0.085), '#1c1e26', [0, 0.35, z], 1, [0, PI / 2, 0]), put(prism(0.2, 0.2, 0.05, 6), '#c8ccd6', [0, 0.35, z], 1, [0, 0, PI / 2])]), ...pair((s) => [bone('#c8ccd6', [s * 0.1, 0.35, 0.78], [s * 0.09, 0.96, 0.52], 0.03, 0.03), bone('#17181f', [0, 1, 0.48], [s * 0.36, 1.04, 0.36], 0.024, 0.03), put(block(0.2, 0.3, 0.44, 0.04), '#f6f8fa', [s * 0.3, 0.62, -0.68]), put(block(0.21, 0.07, 0.45, 0.02), '#3fae3a', [s * 0.3, 0.64, -0.68]), bone('#c8ccd6', [s * 0.17, 0.32, 0.1], [s * 0.22, 0.34, -0.95], 0.05, 0.06), bone('#17181f', [s * 0.1, 0.34, 0.1], [s * 0.34, 0.34, 0.12], 0.025, 0.025)]),
+    put(hull([[0.16, 0.86, 0.3], [0.12, 0.78, -0.1], [0.19, 0.62, 0.34], [0.14, 0.6, -0.1], [0.08, 0.9, 0.12]]), '#3fae3a'), put(hull([[0.14, 0.58, 0.3], [0.14, 0.58, -0.3], [0.12, 0.28, 0.26], [0.12, 0.28, -0.22]]), '#3a3e48'), put(hull([[0.15, 0.68, -0.05], [0.14, 0.68, -0.62], [0.12, 0.6, -0.05], [0.12, 0.6, -0.6]]), '#17181f'), put(hull([[0.24, 0.98, 0.52], [0.2, 0.74, 0.7], [0.12, 0.72, 0.8], [0.16, 1, 0.58]]), '#f6f8fa'), put(hull([[0.2, 1, 0.54], [0.15, 1.28, 0.4], [0.2, 1, 0.5], [0.15, 1.28, 0.37]]), '#8ab4c8'), bone('#c8ccd6', [0, 0.7, -0.92], [0, 1.2, -0.96], 0.016, 0.016), put(block(0.24, 0.12, 0.1, 0.02), '#f6f8fa', [0, 0.9, -0.8]),
+  ] },
+  tank: { color: [2.4, 2.2, 1.4], lit: () => pair((s) => [put(prism(0.05, 0.05, 0.04, 8), '#fff', [s * 0.3, 0.4, 0.8], 1, [PI / 2, 0, 0])]), body: () => [
+    put(hull([[0.42, 0.5, 0.62], [0.42, 0.5, -0.66], [0.46, 0.24, 0.82], [0.46, 0.24, -0.78], [0.4, 0.16, 0.64]]), '#6f7f4a'), ...pair((s) => [put(block(0.22, 0.34, 1.62, 0.1), '#33352c', [s * 0.52, 0.2, 0]), ...[-0.55, -0.19, 0.19, 0.55].map((z) => put(prism(0.12, 0.12, 0.24, 10), '#8a9a5e', [s * 0.52, 0.17, z], 1, [0, 0, PI / 2])), ...Array.from({ length: 8 }, (_, i) => put(block(0.23, 0.03, 0.05, 0.005), '#4a4d40', [s * 0.52, 0.375, -0.66 + i * 0.19]))]),
+    put(prism(0.36, 0.44, 0.22, 8), '#7d8e54', [0, 0.6, -0.08]), bone('#59663c', [0, 0.62, 0.24], [0, 0.72, 1.12], 0.055, 0.045), put(prism(0.075, 0.075, 0.13, 8), '#59663c', [0, 0.725, 1.13], 1, [PI / 2 - 0.1, 0, 0]), put(block(0.42, 0.13, 0.03, 0.01), '#f4f0e6', [0, 0.38, 0.79]), put(block(0.3, 0.035, 0.035, 0.005), '#3fae3a', [0, 0.38, 0.81]), bone('#59663c', [0.3, 0.6, -0.4], [0.3, 1.2, -0.46], 0.01, 0.006), put(solid([[0.3, 1.2, -0.46], [0.3, 1.06, -0.45], [0.3, 1.13, -0.68], [0.31, 1.13, -0.5]]), '#d8362a'),
+  ] },
+}
+/** the thing itself, standing still at the origin */
+export const Vehicle3D = ({ id }: { id: Vehicle }) => (
+  <>
+    <Solid key={id} rough={0.35} metal={0.15} build={MODEL[id].body} />
+    <Lit key={`${id}l`} color={MODEL[id].color} build={MODEL[id].lit} />
+    {(id === 'bike') && [1, -1].map((s) => <Spin key={s} f={(g, t) => { g.visible = Math.sin(t * 9) * s > 0 }}><Lit color={s > 0 ? [3, 0.3, 0.3] : [0.3, 0.6, 3]} build={() => [put(block(0.11, 0.08, 0.1, 0.02), '#fff', [s * 0.07, 1.23, -0.96])]} /></Spin>)}
+  </>
+)
+
+/** whatever of it is in use, drawn where you are */
+export function GearInUse({ game }: { game: Game }) {
+  const cars = useRef<(THREE.Group | null)[]>([])
+  const [rope, claw, fire, bed, zs] = [useRef<THREE.Mesh>(null), useRef<THREE.Group>(null), useRef<THREE.Group>(null), useRef<THREE.Group>(null), useRef<THREE.Group>(null)]
+  const v = useRef([new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(0, 1, 0)])
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime
+    const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
+    const seen = !game.hidden && !game.away
+    VEHICLES.forEach((id, i) => {
+      const g = cars.current[i]
+      if (!g) return
+      g.visible = seen && game.car === id && !!game.ride && game.view !== 'first'
+      if (!g.visible) return
+      g.position.set(ox + game.x, oy + game.height - game.ride + Math.abs(Math.sin(t * 15)) * 0.012 * game.pace, oz + game.z)
+      g.rotation.set(0, game.yaw, 0)
+    })
+    const h = game.hook
+    if (rope.current && claw.current) {
+      rope.current.visible = claw.current.visible = !!h && seen
+      if (h) {
+        const [a, b, up] = v.current
+        const k = Math.min(1, h.t / 0.16)
+        a.set(ox + game.x, oy + game.height + 0.75, oz + game.z)
+        b.set(ox + h.fx + (h.x - h.fx) * k, oy + 0.75 - k * 0.45, oz + h.fz + (h.z - h.fz) * k)
+        claw.current.position.copy(b)
+        claw.current.rotation.y = game.yaw
+        rope.current.position.copy(a).add(b).multiplyScalar(0.5)
+        const long = b.sub(a).length()
+        rope.current.scale.set(1, Math.max(0.01, long), 1)
+        rope.current.quaternion.setFromUnitVectors(up, b.normalize())
+      }
+    }
+    if (fire.current) {
+      fire.current.visible = game.jet > 0 && seen
+      fire.current.position.set(ox + game.x - Math.sin(game.yaw) * 0.26, oy + game.height + 0.42, oz + game.z - Math.cos(game.yaw) * 0.26)
+      fire.current.rotation.y = game.yaw
+      fire.current.scale.set(1, 0.75 + Math.abs(Math.sin(t * 31)) * 0.5, 1)
+    }
+    if (bed.current && zs.current) {
+      bed.current.visible = !!game.bed && !game.hidden
+      if (game.bed) {
+        bed.current.position.set(ox + game.bed.x, oy, oz + game.bed.z)
+        bed.current.rotation.y = game.bed.yaw
+        const u = game.bed.t < 0.35 ? game.bed.t / 0.35 : 1
+        bed.current.scale.setScalar(u * (1 + Math.sin(u * PI) * 0.18))
+      }
+      zs.current.children.forEach((z, i) => { const u = (t * 0.32 + i / 3) % 1; z.position.set(0.3 + Math.sin(t * 2 + i) * 0.06, 0.9 + u * 0.8, -1.3 - u * 0.1); z.scale.setScalar(0.5 + u) })
+    }
+  })
+  return (
+    <>
+      {VEHICLES.map((id, i) => <group key={id} ref={(o) => void (cars.current[i] = o)} visible={false} scale={RIDE[id].size}>{<Vehicle3D id={id} />}</group>)}
+      <mesh ref={rope} visible={false}><cylinderGeometry args={[0.018, 0.018, 1, 5]} /><meshStandardMaterial color="#e8d8b8" roughness={0.9} /></mesh>
+      <group ref={claw} visible={false}><Solid build={() => [put(prism(0.09, 0.09, 0.1, 8), '#e8954a', [0, 0, 0], 1, [PI / 2, 0, 0]), ...[-1, 0, 1].map((i) => bone('#fff6e0', [i * 0.06, 0.02, 0.05], [i * 0.1, -0.07, 0.17], 0.032, 0.008))]} /></group>
+      <group ref={fire} visible={false}>
+        <Solid metal={0.3} build={() => [...pair((s) => [put(prism(0.07, 0.09, 0.4, 8), '#2f5a9a', [s * 0.14, 0.2, 0]), put(solid([[s * 0.16, 0.36, 0], [s * 0.62, 0.62, -0.1], [s * 0.6, 0.4, -0.08], [s * 0.2, 0.2, -0.02], [s * 0.3, 0.4, -0.06]]), '#e8b83a')])]} />
+        <Lit color={[3, 1.5, 0.4]} build={() => pair((s) => [put(prism(0.07, 0.005, 0.7, 7), '#fff', [s * 0.14, -0.33, 0])])} />
+      </group>
+      <group ref={bed} visible={false}>
+        <Solid rough={0.8} build={() => [put(block(1.1, 0.16, 2, 0.04), '#8a5a34', [0, 0.2, -0.72]), put(block(1.02, 0.18, 1.92, 0.07), '#f4f0fa', [0, 0.36, -0.72]), put(block(1.1, 0.62, 0.09, 0.03), '#8a5a34', [0, 0.42, -1.74]), put(block(0.66, 0.13, 0.36, 0.06), '#ffffff', [0, 0.49, -1.42]), ...pair((s) => [0.2, -1.64].map((z) => put(block(0.1, 0.2, 0.1, 0.02), '#6a4224', [s * 0.46, 0.1, z]))), put(block(1.1, 0.1, 0.72, 0.05), '#6a4ab8', [0, 0.47, -0.1]), put(block(0.12, 0.012, 0.12, 0.002), '#ffe066', [0.24, 0.525, -0.1], 1, [0, 0.7, 0])]} />
+        <group ref={zs}>{[0, 1, 2].map((i) => <group key={i}><Lit color={[1.4, 1.6, 2.4]} build={() => [put(block(0.15, 0.025, 0.02, 0.004), '#fff', [0, 0.07, 0]), put(block(0.15, 0.025, 0.02, 0.004), '#fff', [0, -0.07, 0]), put(block(0.19, 0.025, 0.02, 0.004), '#fff', [0, 0, 0], 1, [0, 0, 0.75])]} /></group>)}</group>
+      </group>
+    </>
+  )
+}

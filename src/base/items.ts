@@ -13,6 +13,8 @@ export const isArm = (id: string): id is ArmId => (ARM_IDS as readonly string[])
 export const ITEM_IDS = ['copter', 'door', 'gun', 'pick', 'block', 'ball', 'disc', 'fan', 'cane', 'lantern', 'horn', 'mallet', 'bolt', 'peach', 'void', 'stone', 'blue', ...ARM_IDS] as const
 export type ItemId = (typeof ITEM_IDS)[number]
 export const BAG = 20
+/** how much goes in; there is somebody whose bag has no bottom */
+export const roomOf = (life: Life) => (life.sack ? Infinity : BAG)
 export const ITEMS: Record<ItemId, { name: L; say: L; use: L; color: string; d: string; big?: true }> = {
   copter: { name: { en: 'Whirly cap', zh: '旋风帽' }, say: { en: 'Put it on, hold on to your trousers.', zh: '戴上就能飞。起飞前请先系好裤腰带。' }, use: { en: 'Fly', zh: '飞起来' }, color: '#5ad0c4', d: 'M12 6v8M3 6h18M8 19a4 4.500 0 0 1 8 0Z' },
   door: { name: { en: 'Folding door', zh: '折叠门' }, say: { en: 'Unfold it anywhere. What is behind it is up to you.', zh: '走到哪儿都能撑开，门后面是哪里由你定。' }, use: { en: 'Unfold it', zh: '撑开' }, color: '#5ad0c4', d: 'M6 21V9a6 6 0 0 1 12 0v12zM15 13h.500', big: true },
@@ -45,7 +47,7 @@ export const ITEMS: Record<ItemId, { name: L; say: L; use: L; color: string; d: 
 export const PACKED: ItemId[] = ['bolt', 'peach', 'void', 'stone', 'blue']
 export const unpack = (life: Life, roll: number): ItemId | null => {
   const left = PACKED.filter((i) => !life.bag.includes(i))
-  return left.length && life.bag.length < BAG ? left[Math.min(left.length - 1, Math.floor(roll * left.length))] : null
+  return left.length && life.bag.length < roomOf(life) ? left[Math.min(left.length - 1, Math.floor(roll * left.length))] : null
 }
 /** seconds of being fast after a peach, and of standing still for the stone */
 export const PEACH = 20
@@ -53,14 +55,14 @@ export const STILL = 2.4
 /** what comes with the clothes: it goes in the backpack, not in the hands */
 export const GIFT: Partial<Record<HeroId, ItemId>> = { cube: 'pick', catcher: 'ball', duel: 'disc', sage: 'fan', frog: 'cane', doc: 'gun' }
 
-export const cleanBag = (x: unknown): ItemId[] => (Array.isArray(x) ? ITEM_IDS.filter((i) => x.includes(i)).sort((a, b) => x.indexOf(a) - x.indexOf(b)).slice(0, BAG) : [])
+export const cleanBag = (x: unknown): ItemId[] => (Array.isArray(x) ? ITEM_IDS.filter((i) => x.includes(i)).sort((a, b) => x.indexOf(a) - x.indexOf(b)) : [])
 export const cleanHands = (x: unknown, bag: ItemId[]): ItemId[] => {
   const h = cleanBag(x).filter((i) => bag.includes(i))
   const big = h.find((i) => ITEMS[i].big)
   return big ? [big] : h.slice(0, 2)
 }
 /** into the backpack, if there is room and it is not there yet */
-export const take = (life: Life, id: ItemId): Life => (life.bag.includes(id) || life.bag.length >= BAG ? life : { ...life, bag: [...life.bag, id] })
+export const take = (life: Life, id: ItemId): Life => (life.bag.includes(id) || life.bag.length >= roomOf(life) ? life : { ...life, bag: [...life.bag, id] })
 export const drop = (life: Life, id: ItemId): Life => ({ ...life, bag: life.bag.filter((i) => i !== id), hands: life.hands.filter((i) => i !== id) })
 /** into the hands, or back out of them; what no longer fits goes back in the backpack */
 export function hold(life: Life, id: ItemId): Life {

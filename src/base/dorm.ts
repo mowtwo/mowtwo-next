@@ -12,10 +12,10 @@ export const MATES: Folk[] = [
 ]
 /** left from the door, then right: whose is whose */
 const OWNERS: { id: string; s: 1 | -1; z: number; name: Spot['name']; lines: Spot['name'][] }[] = [
-  { id: 'coder', s: -1, z: -3.1, name: l('左边靠门的床位', 'Left, by the door'), lines: [l('这个床位住着一只会编程的猫。', 'A cat who codes lives here.'), l('屏幕上贴着便条：「在我电脑上是好的，喵。」', 'A note on the screen: “Works on my machine, meow.”')] },
+  { id: 'coder', s: 1, z: -3.1, name: l('右边靠门的床位', 'Right, by the door'), lines: [l('这个床位住着一只会编程的猫。', 'A cat who codes lives here.'), l('屏幕上贴着便条：「在我电脑上是好的，喵。」', 'A note on the screen: “Works on my machine, meow.”')] },
   { id: 'me', s: -1, z: -6.2, name: l('左边靠里的床位', 'Left, at the back'), lines: [l('粉红色的沙发，全宿舍就这一张。', 'A pink sofa. The only one in the building.'), l('这个床位的主人，后来做了这个网站。', 'Whoever had this bed went on to make this website.')] },
-  { id: 'lifter', s: 1, z: -3.1, name: l('右边靠门的床位', 'Right, by the door'), lines: [l('这个床位住着一只会举重的鼠。', 'A mouse who lifts lives here.'), l('地上的哑铃没人搬得动，扫地都绕着走。', 'Nobody else can shift the dumbbell. The broom goes round it.')] },
-  { id: 'cop', s: 1, z: -6.2, name: l('右边靠里的床位', 'Right, at the back'), lines: [l('这个床位住着一位喜欢开坦克的交警。', 'A traffic officer with a soft spot for tanks lives here.'), l('桌上的坦克停得很正，压着一张空白罚单。', 'The tank on the desk is parked dead straight, on top of a blank ticket.')] },
+  { id: 'lifter', s: 1, z: -6.2, name: l('右边靠里的床位', 'Right, at the back'), lines: [l('这个床位住着一只会举重的鼠。', 'A mouse who lifts lives here.'), l('地上的哑铃没人搬得动，扫地都绕着走。', 'Nobody else can shift the dumbbell. The broom goes round it.')] },
+  { id: 'cop', s: -1, z: -3.1, name: l('左边靠门的床位', 'Left, by the door'), lines: [l('这个床位住着一位喜欢开坦克的交警。', 'A traffic officer with a soft spot for tanks lives here.'), l('桌上的坦克停得很正，压着一张空白罚单。', 'The tank on the desk is parked dead straight, on top of a blank ticket.')] },
 ]
 const say = (id: string, x: number, z: number, h: number, name: Spot['name'], ...lines: Spot['name'][]): Spot => ({ id, x, z, r: 0.5, h, name, act: { say: lines } })
 const SHUT: Record<string, Spot['name']> = {

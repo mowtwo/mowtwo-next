@@ -2,7 +2,9 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import type { Game } from '../game'
+import { VEHICLES } from '../gear'
 import { CAR, type CarId, CARS, COURSES, HOUSES, offRoad, PLACES, RACERS, TREES, WIDE } from '../race'
+import { Vehicle3D } from '../Ride'
 import { rock, solid } from '../shape'
 import { b, block, bone, hull, INK, mop, pair, person, prism, put, spikes, torus } from './person'
 import { box, flat, type G, Lit, painted, Solid, Spin, type V3 } from './shared'
@@ -174,6 +176,7 @@ const FLAMES = 16
 function Yours({ game }: { game: Game }) {
   const g = useRef<THREE.Group>(null)
   const cars = useRef<(THREE.Group | null)[]>([])
+  const own = useRef<(THREE.Group | null)[]>([])
   const puff = useRef<THREE.InstancedMesh>(null)
   const fire = useRef<THREE.Group>(null)
   const st = useMemo(() => ({ lean: 0, o: new THREE.Object3D(), p: Array.from({ length: FLAMES }, () => ({ x: 0, z: 0, t: 9 })), n: 0, last: 0 }), [])
@@ -182,7 +185,8 @@ function Yours({ game }: { game: Game }) {
     const s = -r.vx * Math.cos(r.yaw) + r.vz * Math.sin(r.yaw)
     st.lean += (THREE.MathUtils.clamp(s * 0.02, -0.12, 0.12) - st.lean) * Math.min(1, dt * 8)
     if (g.current) { g.current.position.set(r.x, Math.abs(Math.sin(t * 17)) * 0.03 * Math.min(1, Math.abs(r.speed) / 6), r.z); g.current.rotation.set(0, r.yaw, st.lean, 'YXZ') }
-    CARS.forEach((id, i) => { const c = cars.current[i]; if (c) c.visible = id === r.car })
+    CARS.forEach((id, i) => { const c = cars.current[i]; if (c) c.visible = !game.own && id === r.car })
+    VEHICLES.forEach((id, i) => { const c = own.current[i]; if (c) c.visible = id === game.own })
     if (fire.current) { fire.current.visible = r.fast; fire.current.scale.set(1, 1, 0.8 + Math.sin(t * 50) * 0.25) }
     st.last += dt
     if (r.slide && Math.abs(s) > 1 && st.last > 0.05) { st.last = 0; const k = st.n++ % 2 ? 1 : -1; st.p[st.n % FLAMES] = { x: r.x - Math.sin(r.yaw) * 1.3 - Math.cos(r.yaw) * k * 0.8, z: r.z - Math.cos(r.yaw) * 1.3 + Math.sin(r.yaw) * k * 0.8, t: 0 } }
@@ -195,6 +199,8 @@ function Yours({ game }: { game: Game }) {
     <>
       <group ref={g}>
         {CARS.map((id, i) => <group key={id} ref={(e) => { cars.current[i] = e }} visible={false}><Solid rough={0.4} metal={id === 'when' ? 0.5 : 0.1} build={BODY[id].body} />{id !== 'stone' && <Lit color={BODY[id].color} build={BODY[id].lit} />}</group>)}
+        {/* somebody who came with a car of their own drives that */}
+        {VEHICLES.map((id, i) => <group key={id} ref={(e) => { own.current[i] = e }} visible={false}><Vehicle3D id={id} /></group>)}
         <group ref={fire} position={[0, 0.45, -1.7]} visible={false}><Lit color={[0.7, 1.6, 3.2]} build={() => pair((s) => [bone('#fff', [s * 0.4, 0, 0], [s * 0.4, 0.05, -1.5], 0.2, 0.01)])} /></group>
       </group>
       <instancedMesh ref={puff} args={[rock, undefined, FLAMES]} frustumCulled={false}><meshBasicMaterial color="#f0f0ec" transparent opacity={0.4} depthWrite={false} /></instancedMesh>

@@ -27,6 +27,8 @@ export type Life = {
   cubes: number
   /** the backpack, and what is out of it and in the hands */
   bag: ItemId[]
+  /** the bag with no bottom */
+  sack?: boolean
   hands: ItemId[]
   /** every kind caught: how many, and the biggest in cm */
   fish: Partial<Record<FishId, { n: number; best: number }>>

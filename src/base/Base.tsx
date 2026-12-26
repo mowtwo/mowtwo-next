@@ -38,8 +38,12 @@ import { SCROLLERS } from './side'
 import { SideHud } from './SideHud'
 import { RaceHud } from './RaceHud'
 import { SeaHud } from './SeaHud'
-import { GuestHero } from './GuestHero'
-import type { Guest, GuestId } from './guests'
+import { carOf, type Guest, type GuestId } from './guests'
+import { type ActId, ACTS, frameOf } from './acts'
+import { GEAR, type GearId, isVehicle, RIDE } from './gear'
+import { GearInUse } from './Ride'
+import { StarMap } from './StarMap'
+import { Anywhere, Moves } from './Tools'
 import { type DeepNews, FISHES } from './deep'
 import { type CarId, CAR, CARS, type RaceNews } from './race'
 import type { Sound } from './life'
@@ -72,7 +76,7 @@ import { floorAt, Sfx } from './sfx'
 import Loading from './Loading'
 import { BagPanel, Pocket } from './Bag'
 import { Props, VOID } from './Held'
-import { BAG, DRAWS, drop as lose, isArm, GIFT, hold, type ItemId, ITEMS, take, PEACH, STILL, unpack } from './items'
+import { DRAWS, roomOf, drop as lose, isArm, GIFT, hold, type ItemId, ITEMS, take, PEACH, STILL, unpack } from './items'
 import './bag.css'
 import { tuneFor } from './tunes'
 import './base.css'
@@ -350,7 +354,8 @@ function You({ guest, game, hero, mode, fox, pet, saddle, onMount, grown, capped
   const [down, setDown] = useState(false)
   useFrame(() => {
     if (game.up !== up) setUp(game.up)
-    if (!!game.ride !== mounted) { setMounted(!!game.ride); onMount(!!game.ride) }
+    const saddled = !!game.ride && !game.car
+    if (saddled !== mounted) { setMounted(saddled); onMount(saddled) }
     const d = game.props.some((p) => p.kind === 'door')
     if (d !== down) setDown(d)
   })
@@ -359,32 +364,32 @@ function You({ guest, game, hero, mode, fox, pet, saddle, onMount, grown, capped
   return (
     <>
       <Hero
-        id={hero}
+        id={guest ?? hero}
         whirl={up && hands.includes('copter')}
         held={inHand}
-        pose={(g) => {
+        pose={(g, t) => {
           const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
           g.position.set(ox + game.x, THREE.MathUtils.lerp(g.position.y, oy + game.height, 0.35), oz + game.z)
           g.rotation.y = game.yaw
           // white all over by the middle; then you are the other one
           const u = game.morph ? game.morph.t / MORPH : 0
           skin.emissiveIntensity = game.morph ? 0.9 * THREE.MathUtils.smoothstep(u, 0.12, 0.4) * (1 - THREE.MathUtils.smoothstep(u, 0.5, 0.9)) : 0
-          return { pace: game.ride ? 0 : game.pace, sit: !!game.ride || !!game.area.drive, glide: game.ride ? 0 : glideOf(game), show: (!!game.morph || game.view !== 'first') && !game.hidden && !game.shroom && !guest && (game.morph ? u < 0.46 : !form) }
+          return { frame: frameOf(game, t), pace: game.ride ? 0 : game.pace, sit: !!game.ride || !!game.area.drive, glide: game.ride ? 0 : glideOf(game), show: (!!game.morph || game.view !== 'first') && !game.hidden && !game.shroom && (game.morph ? u < 0.46 : !form) }
         }}
       />
-      {guest && <GuestHero id={guest} game={game} held={inHand} hidden={!!form || !!game.morph} />}
-      <OwnArms id={worn ?? hero} mode={mode} held={inHand} game={game} />
+      <GearInUse game={game} />
+      <OwnArms id={worn ?? guest ?? hero} mode={mode} held={inHand} game={game} />
       {worn && (
         <Hero
           id={worn}
           mode={mode}
           held={inHand}
-          pose={(g) => {
+          pose={(g, t) => {
             const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
             g.position.set(ox + game.x, oy + game.height, oz + game.z)
             g.rotation.y = game.yaw
             const u = game.morph ? game.morph.t / MORPH : 1
-            return { pace: game.ride ? 0 : game.pace, sit: !!game.ride || !!game.area.drive, glide: game.ride ? 0 : glideOf(game), built: game.morph ? Math.max(0, (u - 0.46) * 11) : Math.min(4, game.shifted * 9), show: (!!game.morph || game.view !== 'first') && !game.hidden && !game.shroom && u >= 0.46 }
+            return { frame: frameOf(game, t), pace: game.ride ? 0 : game.pace, sit: !!game.ride || !!game.area.drive, glide: game.ride ? 0 : glideOf(game), built: game.morph ? Math.max(0, (u - 0.46) * 11) : Math.min(4, game.shifted * 9), show: (!!game.morph || game.view !== 'first') && !game.hidden && !game.shroom && u >= 0.46 }
           }}
         />
       )}
@@ -406,9 +411,9 @@ function You({ guest, game, hero, mode, fox, pet, saddle, onMount, grown, capped
             if (p.area !== game.area) Object.assign(p, { x: game.x + 0.7, z: game.z + 0.3, area: game.area })
             // nothing to see until what it rests in has opened
             const out = Math.min(1, Math.max(0, (p.since - OPEN) / 0.4))
-            size.current += ((game.ride && saddle ? saddle.size : 1) - size.current) * Math.min(1, dt * 7)
+            size.current += ((game.ride && !game.car && saddle ? saddle.size : 1) - size.current) * Math.min(1, dt * 7)
             g.scale.setScalar(Math.max(0.01, size.current * (out < 1 ? out * (1 + Math.sin(out * Math.PI) * 0.35) : 1)))
-            if (game.ride && saddle) {
+            if (game.ride && !game.car && saddle) {
               const run = Math.abs(Math.sin(t * 9)) * 0.07 * game.pace * (game.up ? 0 : 1)
               Object.assign(p, { x: game.x, z: game.z, y: game.height - game.ride })
               g.visible = !game.hidden && !game.away && game.view !== 'first'
@@ -877,7 +882,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const { t, locale } = useLocale()
   const [wrist, setWrist] = useState(worn)
   const [calling, setCalling] = useState(false)
-  const [about, setAbout] = useState<'menu' | 'how' | 'save' | 'phone' | 'crew' | 'state' | 'bag' | 'bench' | 'pot' | 'pals' | 'pack' | null>(null)
+  const [about, setAbout] = useState<'menu' | 'how' | 'save' | 'phone' | 'crew' | 'state' | 'bag' | 'bench' | 'pot' | 'pals' | 'pack' | 'moves' | 'gate' | null>(null)
   // an address that asks for a place wins over where you left off
   const [link] = useState(() => readLink(window.location.search))
   const asked = useRef(link)
@@ -1198,6 +1203,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const mount = useCallback((id: PetId | null = pet) => {
     const seat = saddleOf(id, grown)
     const no = (say: L) => tell({ life: game.life, sound: 'miss', say })
+    if (game.car) { game.ride = 0; game.car = null }
     if (game.ride && id === pet) {
       if (game.up) return no({ en: 'That is a long way down. Land first', zh: '下面还高着呢，先落地' })
       game.ride = 0
@@ -1217,6 +1223,9 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     game.ride = seat.h * seat.size - 0.28
     tell({ life: game.life, sound: 'horn', say: seat.flies ? { en: 'Hold on tight. It can fly, too', zh: '抓稳了，它还会飞' } : { en: 'Hold on tight!', zh: '抓稳了，出发！' } })
   }, [game, pet, grown, sfx, tell])
+  // the bag of somebody with no bottom to it; your own again when they leave
+  const sack = !!guest?.gear.includes('sack')
+  useEffect(() => { if (!!game.life.sack !== sack) tell({ life: { ...game.life, sack } }); game.own = carOf(guest) }, [game, guest, sack, tell])
   const [aloft, setAloft] = useState(false)
   const surveyed = useRef(new Map<AreaId, Set<Block>>())
   const doing = useRef<((s: Spot) => void) | null>(null)
@@ -1229,15 +1238,62 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     }
     if (game.area.roof) return tell({ life: game.life, sound: 'miss', say: { en: 'The ceiling is too low. Try outside', zh: '天花板太矮了，去外面再飞' } })
     if (game.trek.riding || game.shroom) return
-    if (!surveyed.current.has(game.area.id) && world.current) {
-      // once for each place: what is too tall to pass over
-      surveyed.current.set(game.area.id, survey(game, world.current))
-    }
-    game.tall = surveyed.current.get(game.area.id) ?? new Set()
+    survived()
     game.takeOff()
     setAloft(true)
     sfx.ding('whirr')
   }, [game, sfx, tell])
+  const survived = useCallback(() => {
+    // once for each place: what is too tall to pass over
+    if (!surveyed.current.has(game.area.id) && world.current) surveyed.current.set(game.area.id, survey(game, world.current))
+    game.tall = surveyed.current.get(game.area.id) ?? new Set()
+  }, [game])
+  const moving = area !== 'side' && area !== 'road'
+  const perform = useCallback((id: ActId) => {
+    setAbout(null)
+    if (game.ride || game.shroom || game.shape?.four) return tell({ life: game.life, sound: 'miss', say: { en: 'Not like this', zh: '现在这样做不了动作' } })
+    game.path = []
+    game.bed = null
+    game.act = { id, t: 0 }
+    sfx.ding(id === 'cheer' || id === 'dance' ? 'win' : id === 'clap' ? 'mark' : 'pick')
+    if (!ACTS[id].long) tell({ life: game.life, say: { en: 'Until you take a step', zh: '走一步就停' } })
+  }, [game, sfx, tell])
+  /** what a guest has brought along */
+  const wieldGear = useCallback((id: GearId) => {
+    const { name, say } = GEAR[id]
+    const no = (say: L) => tell({ life: game.life, sound: 'miss', say })
+    if (id === 'sack') return setAbout('bag')
+    if (id === 'gate') return setAbout('gate')
+    if (game.shroom || game.morph || game.trek.riding || game.hook || game.jet > 0) return
+    if (isVehicle(id)) {
+      if (game.car === id) { game.ride = 0; game.car = null; return sfx.ding('back') }
+      if (game.area.roof) return no({ en: 'Not indoors!', zh: '屋里不能开车！' })
+      if (game.area.deep || game.swim) return no({ en: 'It does not float', zh: '它不会游泳' })
+      if (game.up || (game.ride && !game.car)) return no({ en: 'Get down first', zh: '先下来再说' })
+      const was = [game.car, game.ride] as const
+      game.car = id
+      if (!game.free(game.x, game.z)) { [game.car, game.ride] = was; return no({ en: 'Too tight here. Take a few steps', zh: '这里太挤了，走开几步再开出来' }) }
+      Object.assign(game, { ride: RIDE[id].seat, path: [], act: null, bed: null })
+      return tell({ life: game.life, sound: id === 'ev' ? 'boing' : 'horn', say: { en: `${name.en}. ${say.en}`, zh: `${name.zh}：${say.zh}` } })
+    }
+    if (game.ride) return no({ en: 'Get down first', zh: '先下来再说' })
+    game.act = null
+    if (id === 'bed') {
+      if (game.bed) { game.bed = null; return }
+      if (game.area.deep || game.swim || game.up) return no({ en: 'The bed floats away', zh: '床漂走了' })
+      game.path = []
+      game.bed = { x: game.x, z: game.z, yaw: game.yaw, t: 0 }
+      return tell({ life: game.life, sound: 'pop', say })
+    }
+    if (game.area.deep) return no({ en: 'Not under water', zh: '水里用不了' })
+    if (id === 'hook') return game.reachFor() ? tell({ life: game.life, sound: 'swing', say }) : no({ en: 'Nothing to hold on to that way', zh: '那边没有能抓的地方' })
+    if (game.area.roof) return no({ en: 'The ceiling is too low. Try outside', zh: '天花板太矮了，去外面再飞' })
+    if (game.up) return
+    survived()
+    game.burn(2.6)
+    tell({ life: game.life, sound: 'boom', say })
+  }, [game, sfx, tell, survived])
+  const tools = useMemo(() => (area === 'side' || area === 'road' ? [] : (guest?.gear ?? []).map((id) => ({ id, name: GEAR[id].name, d: GEAR[id].d, color: GEAR[id].color, on: false, use: () => wieldGear(id) }))), [area, guest, wieldGear])
   const mode = form ? modes[form] ?? 0 : 0
   useEffect(() => void (game.shape = form ? shapeOf(form, modes) : null), [game, form, modes])
   /** another shape of the same change: quick, on the spot */
@@ -1611,7 +1667,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     if (arm) {
       const { name } = ITEMS[arm]
       if (game.life.bag.includes(arm)) return { say: { en: `One of each. ${name.en}: on its way back`, zh: `一人只能领一把。${name.zh}这就收回去` }, go: () => { setAbout(null); tell({ life: lose(game.life, arm), sound: 'back', say: { en: `Sent back: ${name.en}. Same number to call it again`, zh: `${name.zh}收回去了，想要再拨同一个号` } }) } }
-      if (game.life.bag.length >= BAG) return { say: { en: 'Your backpack is full. Dial one you have to send it back', zh: '背包满了。拨一个已经有的武器号码，可以先收回去一把' } }
+      if (game.life.bag.length >= roomOf(game.life)) return { say: { en: 'Your backpack is full. Dial one you have to send it back', zh: '背包满了。拨一个已经有的武器号码，可以先收回去一把' } }
       sfx.ding('standby')
       return { say: { en: `${name.en}: dispatched`, zh: `${name.zh}：已出库，请注意头顶` }, go: () => {
         setAbout(null)
@@ -1688,7 +1744,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       if (what === 'box') {
         // one of the things that can be made, and that you do not have
         const pool = (Object.keys(WISH) as ItemId[]).filter((i) => i !== 'block' && !game.life.bag.includes(i))
-        const got = game.life.bag.length < BAG && pool.length ? pool[Math.floor(Math.random() * pool.length)] : null
+        const got = game.life.bag.length < roomOf(game.life) && pool.length ? pool[Math.floor(Math.random() * pool.length)] : null
         return got ? tell({ life: take(game.life, got), sound: 'loot', say: { en: `A parcel! ${ITEMS[got].name.en}`, zh: `吸出一个包裹：${ITEMS[got].name.zh}` }, big: true }) : tell({ life: gain(game.life, 'shell', 25), sound: 'loot', say: { en: 'A parcel! 25 shells', zh: '吸出一个包裹：25 个贝壳' }, big: true })
       }
       const n = what === 'shell' ? 3 : 1
@@ -1716,6 +1772,11 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       }
     }
     game.onCart = (n) => tell(n === 'won' ? { life: game.life, sound: 'win', say: { en: 'Delivered!', zh: '护送成功！' }, big: true } : { life: game.life, sound: 'horn', say: { en: 'Stay by the cart and it moves', zh: '待在车旁边，它就会往前走' } })
+    game.onHop = (n) => {
+      const last = (game.area.hops?.length ?? 0) - 1
+      sfx.ding(n === last ? 'win' : 'pick')
+      if (n === last) tell({ life: game.life, say: { en: 'All the way without touching a line!', zh: '一路没踩线，满分！' } })
+    }
     game.onFoot = () => sfx.foot(floorAt(game.area.id, game.x, game.z), game.form)
     machine.onNoise = (n) => sfx.beep(n)
   }, [game, act, machine, sfx, tell])
@@ -1907,6 +1968,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       else if (e.code === 'KeyX' && !game.busy) shift()
       else if (e.code === 'KeyG' && flies) toggleFly()
       else if (e.code === 'KeyC' && !game.busy && saddle) mount()
+      else if (/^Digit[1-3]$/.test(e.code) && !game.busy) tools[Number(e.code[5]) - 1]?.use()
+      else if (e.code === 'KeyZ' && !talk && !map && (about === 'moves' || (!game.busy && moving))) setAbout(about ? null : 'moves')
       else if (e.code === 'KeyN' && (!about || about === 'pals') && !talk && !map) setAbout(about ? null : 'pals')
       else if (e.code === 'KeyB' && (!about || about === 'bag' || about === 'bench') && !talk && !map) setAbout(about ? null : 'bag')
       else if ((e.code === 'KeyR' || e.code === 'KeyT') && !game.busy) {
@@ -1946,7 +2009,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       window.removeEventListener('blur', blur)
       game.stick = { x: 0, y: 0 }
     }
-  }, [game, act, chat, next, turnView, about, talk, map, playing, reel, duel, hero, forms, change, flies, toggleFly, wield, life.hands, saddle, mount, shift, hosed, suck, fist, sfx, drive])
+  }, [game, act, chat, next, turnView, about, talk, map, playing, reel, duel, hero, forms, change, flies, toggleFly, wield, life.hands, saddle, mount, shift, hosed, suck, fist, sfx, drive, tools, moving])
 
   // music: a song per place and one for the console, started by the first click or key
   const song = playing ? 'arcade' : (station ?? area)
@@ -2149,7 +2212,6 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       {about === 'phone' && !wrist && (
         <Phone
           guest={guest}
-          owner={cloud.owner}
           onGuest={invite}
           onWatch={() => { wear(true); setWrist(true) }}
           time={sky.time}
@@ -2219,7 +2281,9 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       )}
 
       {ready && !map && !talk && !about && !warp && !playing && !changing && <Status guest={guest} hero={hero} form={form} modes={modes} touch={touch} onOpen={() => setAbout('state')} />}
-      {ready && !map && !talk && !about && !warp && !playing && !changing && <Pocket life={life} touch={touch} flies={flies} up={aloft} mount={saddle ? mounted : null} shape={form && SHAPES[form].length > 1 ? t(shapeOf(form, nextShape(form, modes)).name) : null} onShape={() => shift()} onPals={() => setAbout('pals')} onRide={() => mount()} onUse={wield} onFly={toggleFly} onOpen={() => setAbout('bag')} />}
+      {ready && !map && !talk && !about && !warp && !playing && !changing && <Pocket tools={tools} onMoves={() => setAbout('moves')} life={life} touch={touch} flies={flies} up={aloft} mount={saddle ? mounted : null} shape={form && SHAPES[form].length > 1 ? t(shapeOf(form, nextShape(form, modes)).name) : null} onShape={() => shift()} onPals={() => setAbout('pals')} onRide={() => mount()} onUse={wield} onFly={toggleFly} onOpen={() => setAbout('bag')} />}
+      {about === 'moves' && <Moves touch={touch} onPick={perform} onClose={() => setAbout(null)} />}
+      {about === 'gate' && <Anywhere area={area} onClose={() => setAbout(null)} onGo={(id) => { setAbout(null); sfx.ding('rift'); go(id) }} />}
       {about === 'pack' && <Pack ding={(s) => sfx.ding(s)} onClose={() => setAbout(null)} />}
       {about === 'pals' && <PalsPanel pals={pals} pet={pet} grown={grown} fox={fox} riding={mounted} onClose={() => setAbout(null)} onLeave={release} onCall={(id) => { setAbout(null); callPal(id) }} onRide={(id) => { setAbout(null); mount(id) }} />}
       {(about === 'bag' || about === 'bench') && <BagPanel key={about} open={about === 'bench'} life={life} onMake={(laid) => { const b = build(game.life, laid); if (b) tell({ life: b.life, sound: b.got ? 'gold' : 'coin', say: b.got ? { en: `Made it: ${ITEMS[b.got].name.en}`, zh: `做好了：${ITEMS[b.got].name.zh}` } : { en: 'Swapped for shells', zh: '换成贝壳了' } }) }} onHold={(i) => { const h = hold(game.life, i); tell({ life: h }); sfx.ding(h.hands.includes(i) ? 'pick' : 'back') }} onUse={wield} onClose={() => setAbout(null)} />}
@@ -2281,28 +2345,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       {about === 'state' && <StatePanel modes={modes} onShape={shift} guest={guest} hero={hero} form={form} forms={forms} onClose={() => setAbout(null)} onChange={change} />}
       {about === 'crew' && <CrewPanel crew={crew} onClose={() => setAbout(null)} onCrew={(c) => { setCrew(c); setTeam(c); sfx.ding('pick') }} />}
 
-      {map && (
-        <div className="base-map" onClick={(e) => e.target === e.currentTarget && setMap(false)}>
-          <div className="base-sky">
-            <h2>{t({ en: 'Star map', zh: '星图' })}</h2>
-            <button className="base-x" aria-label={t({ en: 'Close', zh: '关闭' })} onClick={() => setMap(false)}>
-              <Icon d="M6 6l12 12M18 6 6 18" />
-            </button>
-            <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
-              {STARS.slice(1).filter((s) => !s.door).map((s) => (
-                <line key={s.id} x1={STARS[0].x} y1={STARS[0].y} x2={s.x} y2={s.y} className={s.go ? 'open' : ''} vectorEffect="non-scaling-stroke" />
-              ))}
-            </svg>
-            {STARS.filter((s) => !s.door).map((s) => (
-              <button key={s.id} className={`base-star ${s.go === area ? 'here' : ''}`} disabled={!s.go} style={{ left: `${s.x}%`, top: `${s.y}%`, '--c': s.color } as React.CSSProperties} onClick={() => s.go && go(s.go)}>
-                <i />
-                <b>{t(s.name)}</b>
-                <small>{s.go === area ? t({ en: 'You are here', zh: '你在这里' }) : t(s.note)}</small>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
+      {map && <StarMap area={area} room={room} onGo={go} onClose={() => setMap(false)} />}
     </div>
   )
 }

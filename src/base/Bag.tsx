@@ -4,9 +4,11 @@ import { Bench } from './Bench'
 import type { MatId } from './craft'
 import { BAG, type ItemId, ITEMS } from './items'
 import type { Life } from './life'
+import type { L } from '../i18n/types'
 
 /** What is in the hands, always in sight; and the backpack, when it is open. */
-export function Pocket({ life, touch, flies, up, mount, shape, onShape, onUse, onFly, onOpen, onPals, onRide }: { /** the partner here can carry you: are you up? */ mount: boolean | null; /** the next shape of this change, if it has one */ shape: string | null; onShape: () => void; onPals: () => void; onRide: () => void; life: Life; touch: boolean; flies: boolean; up: boolean; onUse: (id: ItemId) => void; onFly: () => void; onOpen: () => void }) {
+export type Tool = { id: string; name: L; d: string; color: string; on: boolean; use: () => void }
+export function Pocket({ tools, onMoves, life, touch, flies, up, mount, shape, onShape, onUse, onFly, onOpen, onPals, onRide }: { /** what a guest has brought */ tools: Tool[]; onMoves: () => void; /** the partner here can carry you: are you up? */ mount: boolean | null; /** the next shape of this change, if it has one */ shape: string | null; onShape: () => void; onPals: () => void; onRide: () => void; life: Life; touch: boolean; flies: boolean; up: boolean; onUse: (id: ItemId) => void; onFly: () => void; onOpen: () => void }) {
   const { t } = useLocale()
   const tap = (f: () => void) => (e: React.MouseEvent<HTMLButtonElement>) => { e.currentTarget.blur(); f() }
   const key = (k: string) => !touch && <kbd>{k}</kbd>
@@ -18,6 +20,12 @@ export function Pocket({ life, touch, flies, up, mount, shape, onShape, onUse, o
           {key('G')}
         </button>
       )}
+      {tools.map((g, k) => (
+        <button key={g.id} className={g.on ? 'on' : ''} aria-label={t(g.name)} data-name={t(g.name)} style={{ '--c': g.color } as React.CSSProperties} onClick={tap(g.use)}>
+          <svg viewBox="0 0 24 24" aria-hidden><path d={g.d} /></svg>
+          {key(String(k + 1))}
+        </button>
+      ))}
       {life.hands.filter((i) => i !== 'copter').map((i, k) => (
         <button key={i} aria-label={t(ITEMS[i].use)} data-name={`${t(ITEMS[i].name)} · ${t(ITEMS[i].use)}`} style={{ '--c': ITEMS[i].color } as React.CSSProperties} onClick={tap(() => onUse(i))}>
           <svg viewBox="0 0 24 24" aria-hidden><path d={ITEMS[i].d} /></svg>
@@ -36,6 +44,10 @@ export function Pocket({ life, touch, flies, up, mount, shape, onShape, onUse, o
           {key('C')}
         </button>
       )}
+      <button aria-label={t({ en: 'Moves', zh: '动作' })} data-name={t({ en: 'Moves', zh: '动作' })} onClick={tap(onMoves)}>
+        <svg viewBox="0 0 24 24" aria-hidden><path d="M12 6.500a2 2 0 1 0 0-4 2 2 0 0 0 0 4M4 6l5 3.500h6L20 6M9 9.500V15l-3 6M15 9.500V15l3 6M9 14h6" /></svg>
+        {key('Z')}
+      </button>
       <button aria-label={t({ en: 'Partners', zh: '伙伴' })} data-name={t({ en: 'Partners', zh: '伙伴' })} onClick={tap(onPals)}>
         <svg viewBox="0 0 24 24" aria-hidden><path d="M12 12.5c-3 0-5 2.2-5 4.5 0 3 3 2 5 2s5 1 5-2c0-2.3-2-4.5-5-4.5M5 10.5v1.5M9.3 6v2M14.7 6v2M19 10.5v1.5" /></svg>
         {key('N')}
@@ -59,13 +71,13 @@ export function BagPanel({ life, open = false, onMake, onHold, onUse, onClose }:
         <button className="base-x" aria-label={t({ en: 'Close', zh: '关闭' })} onClick={onClose}>
           <svg viewBox="0 0 24 24" aria-hidden><path d="M6 6l12 12M18 6 6 18" /></svg>
         </button>
-        <h2>{t({ en: 'Backpack', zh: '背包' })} <small>{life.bag.length} / {BAG}</small></h2>
+        <h2>{t({ en: 'Backpack', zh: '背包' })} <small>{life.bag.length} / {life.sack ? '∞' : BAG}</small></h2>
         <div className="bag-tabs" role="tablist">
           {[{ en: 'Things', zh: '东西' }, { en: 'Workbench', zh: '合成台' }].map((n, k) => <button key={k} role="tab" aria-selected={bench === !!k} onClick={() => setBench(!!k)}>{t(n)}</button>)}
         </div>
         {bench ? <Bench life={life} onBuild={onMake} /> : <>
         <div className="bag-grid">
-          {Array.from({ length: BAG }, (_, k) => {
+          {Array.from({ length: life.sack ? Math.max(BAG, life.bag.length + 5) : BAG }, (_, k) => {
             const id = life.bag[k]
             return id ? (
               <button key={k} className={`${id === at ? 'on' : ''} ${life.hands.includes(id) ? 'held' : ''}`} aria-label={t(ITEMS[id].name)} aria-pressed={id === at} style={{ '--c': ITEMS[id].color } as React.CSSProperties} onClick={() => setAt(id)}>

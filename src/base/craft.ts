@@ -1,5 +1,5 @@
 import type { L } from '../i18n/types.ts'
-import { BAG, type ItemId, take } from './items.ts'
+import { roomOf, type ItemId, take } from './items.ts'
 import type { Life } from './life.ts'
 
 /**
@@ -59,7 +59,7 @@ export function guess(life: Life, laid: MatId[]): Guess | null {
 }
 /** used up either way; if there is nothing left to make, it is worth a few shells */
 export function build(life: Life, laid: MatId[]): { life: Life; got: ItemId | null } | null {
-  if (laid.length < LEAST || life.bag.length >= BAG) return null
+  if (laid.length < LEAST || life.bag.length >= roomOf(life)) return null
   let l = life
   for (const m of laid) { if (have(l, m) < 1) return null; l = add(l, m, -1) }
   const g = guess(life, laid)

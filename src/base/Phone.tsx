@@ -36,7 +36,6 @@ export type Answer = { say: L; go?: () => void }
 type App = 'album' | 'jobs' | 'camera' | 'radio' | 'swap' | 'dial' | 'word'
 type Props = {
   guest: Guest | null
-  owner: boolean
   onGuest: (g: Guest | null) => void
   time: string
   life: Life
@@ -164,7 +163,7 @@ export function Phone(p: Props) {
                   ))}
                 </Rows>
               )}
-              {app === 'word' && <Words guest={p.guest} owner={p.owner} onGuest={p.onGuest} />}
+              {app === 'word' && <Words guest={p.guest} onGuest={p.onGuest} />}
               {app === 'album' && <Album life={p.life} />}
               {app === 'dial' && <Numbers n={n} say={say} book={book} ready={!!shut} />}
               {app === 'camera' && (

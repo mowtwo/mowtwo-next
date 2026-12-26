@@ -22,7 +22,7 @@ const blocks: Block[] = [
 ]
 const say = (id: string, x: number, z: number, r: number, h: number, at: Spot['at'], name: Spot['name'], ...lines: Spot['name'][]): Spot => ({ id, x, z, r, h, name, at, act: { say: lines } })
 export const street: AreaRules = {
-  id: 'street', name: l('放学后的小卖部', 'The corner shop after school'), half: HALF, spawn: [0, 7.6, Math.PI], blocks,
+  id: 'street', name: l('放学后的小卖部', 'The corner shop after school'), half: HALF, hops: Array.from({ length: 6 }, (_, i) => ({ x: 2.885, z: 9.695 - i * 0.82, feet: i % 3 === 2 ? 2 : 1 })), spawn: [0, 7.6, Math.PI], blocks,
   over: (x, y, z) => z < -7 && Math.abs(x) < 5.9 && y < 4.6,
   spots: [
     { id: 'home', x: 0, z: 9.8, r: 0.9, h: 2.2, name: l('回飞船', 'Back to the ship'), act: { go: 'ship' } },

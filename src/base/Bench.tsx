@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocale } from '../i18n/context'
 import { guess, have, LEAST, MAT_IDS, type MatId, MATS } from './craft'
-import { BAG, ITEMS } from './items'
+import { ITEMS, roomOf } from './items'
 import type { Life } from './life'
 import './bench.css'
 
@@ -17,7 +17,7 @@ export function Bench({ life, onBuild }: { life: Life; onBuild: (laid: MatId[]) 
   const all = laid.filter((m): m is MatId => !!m)
   const left = (m: MatId) => have(life, m) - all.filter((x) => x === m).length
   const g = guess(life, all)
-  const full = life.bag.length >= BAG
+  const full = life.bag.length >= roomOf(life)
   const cellAt = (x: number, y: number) => { const c = document.elementFromPoint(x, y)?.closest('[data-cell]'); return c ? Number(c.getAttribute('data-cell')) : null }
   const start = (m: MatId, from: number | null) => (e: React.PointerEvent) => {
     if (e.button || live.current || (from === null && left(m) < 1)) return

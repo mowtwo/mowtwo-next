@@ -1,3 +1,5 @@
+import { type ActId, ACTS, type Hop, hopOf } from './acts.ts'
+import { RIDE, type Vehicle } from './gear.ts'
 import type { FindId } from './fall.ts'
 import type { L } from '../i18n/types.ts'
 import { Arena } from './arena.ts'
@@ -71,6 +73,8 @@ export type AreaRules = {
   drive?: true
   /** under water: you float, and swim up; see deep.ts */
   deep?: true
+  /** chalk squares on the ground: see acts.ts */
+  hops?: Hop[]
   spawn: [number, number, number]
   blocks: Block[]
   spots: Spot[]
@@ -110,7 +114,24 @@ const ALOFT = 2.6
 const BEACH = 1.3
 export type Prop = { /** which thing did it, and how high */ id?: ItemId; y?: number; kind: 'slash' | 'wave' | 'throw' | 'slam' | 'drop' | 'portal' | 'door' | 'block' | 'ring' | 'bubbles' | 'bolt' | 'void' | 'home'; x: number; z: number; yaw: number; t: number }
 
+/** in a car you need more room */
+const WIDER = 0.58
 export class Game {
+  /** what you were asked to do with your body, and for how long now */
+  act: { id: ActId; t: number } | null = null
+  /** seconds without a step */
+  still = 0
+  /** what you brought along and are using: see gear.ts */
+  car: Vehicle | null = null
+  /** your own car, on the roads */
+  own: Vehicle | null = null
+  /** seconds of flame left */
+  jet = 0
+  hook: { x: number; z: number; fx: number; fz: number; t: number } | null = null
+  bed: { x: number; z: number; yaw: number; t: number } | null = null
+  /** the last square of chalk you stood on */
+  private hopped = -1
+  onHop: (n: number) => void = () => {}
   x = 0
   z = 0
   yaw = 0
@@ -152,7 +173,7 @@ export class Game {
   /** something is moving that you are steering, whether or not your hands are */
   get going() {
     const { drive, side, deep } = this.area
-    if (this.pace > 0.05 || this.morph || this.away || this.glide || this.mate.since < 2 || this.rod.phase === 'reel' || this.stick.x || this.stick.y || this.leaping) return true
+    if (this.pace > 0.05 || this.morph || this.away || this.glide || this.mate.since < 2 || this.act || this.jet > 0 || this.hook || this.still % 7 < 2.4 || this.rod.phase === 'reel' || this.stick.x || this.stick.y || this.leaping) return true
     return drive ? this.race.mode !== 'free' || Math.abs(this.race.speed) > 0.5 : side ? this.side.fighting : !!deep && (this.sea.y > 0.05 || this.sea.jumped < 14)
   }
   /** a tap can be over before the next frame: it still counts */
@@ -239,7 +260,7 @@ export class Game {
     if (area.deep) this.sea = new Deep()
     if (area.drive) this.race = Object.assign(new Race(), { car: this.race.car, beaten: this.race.beaten })
     // from above you arrive facing the viewer
-    Object.assign(this, { x, z, yaw: this.view === 'classic' ? yaw + Math.PI : yaw, pace: 0, path: [], goal: null, fresh: true, close: null, hidden: false, hover: null, shroom: false, ride: 0, extra: [], fly: false, alt: 0, glide: null, props: [] })
+    Object.assign(this, { x, z, yaw: this.view === 'classic' ? yaw + Math.PI : yaw, pace: 0, path: [], goal: null, fresh: true, close: null, hidden: false, hover: null, shroom: false, ride: 0, extra: [], fly: false, alt: 0, act: null, still: 0, car: null, jet: 0, hook: null, bed: null, glide: null, props: [] })
     this.rod.phase = 'idle'
     this.look.yaw = yaw
     this.setNear(null)
@@ -269,7 +290,7 @@ export class Game {
   }
 
   get up() {
-    return this.fly || !!this.glide || this.alt > 0.5
+    return this.fly || this.jet > 0 || !!this.glide || this.alt > 0.5
   }
   /** how far out from dry land, in metres; below zero on it */
   offshore(x = this.x, z = this.z) {
@@ -298,7 +319,9 @@ export class Game {
       return
     }
   }
-  free(x: number, z: number, pad = RADIUS, up = this.up) {
+  free(x: number, z: number, pad = this.car ? WIDER : RADIUS, up = this.up) {
+    // it does not float
+    if (this.car && this.area.sea && this.offshore(x, z) > BEACH * 0.6) return false
     const [hx, hz] = this.area.half
     if (Math.abs(x) > hx - pad || Math.abs(z) > hz - pad) return false
     const far = this.area.sea ? this.offshore(x, z) + this.area.disc! : Math.hypot(x, z)
@@ -313,7 +336,7 @@ export class Game {
   }
   get height() {
     if (this.area.side) return this.side.y
-    if (this.area.drive) return CAR[this.race.car].seat - 0.55
+    if (this.area.drive) return this.own ? RIDE[this.own].seat / RIDE[this.own].size : CAR[this.race.car].seat - 0.55
     if (this.area.sea && this.alt < 0.5) {
       // the beach runs down into the water
       const k = Math.max(0, Math.min(1, (this.offshore() - BEACH) / 1.1))
@@ -428,9 +451,39 @@ export class Game {
     for (const q of this.area.spots) { const d = Math.abs(this.x - q.x) - q.r; if (d < 0.25 && d < nd && Math.abs(s.y - (q.y ?? 0)) < 1.4 && !this.gone.has(q.id)) [near, nd] = [q, d] }
     this.setNear(s.fighting ? null : near)
   }
+  /** up on a flame, for as long as it burns; you come down by yourself */
+  burn(secs: number) {
+    this.jet = secs
+    this.path = []
+  }
+  /** as far as the claw gets in the way you face: over low things, not through walls */
+  reachFor(far = 10): boolean {
+    const [dx, dz] = [Math.sin(this.yaw), Math.cos(this.yaw)]
+    let [best, gap] = [0, 0]
+    for (let d = 0.2; d <= far; d += 0.2) {
+      if (this.free(this.x + dx * d, this.z + dz * d)) [best, gap] = [d, 0]
+      else if ((gap += 0.2) > (this.area.roof ? 0.1 : 2.6)) break
+    }
+    if (best < 1.2) return false
+    this.path = []
+    this.hook = { x: this.x + dx * best, z: this.z + dz * best, fx: this.x, fz: this.z, t: 0 }
+    return true
+  }
+  /** what the body is up to, and what ends it */
+  private limbs(dt: number) {
+    const moved = !this.busy && (!!this.stick.x || !!this.stick.y || !!this.path.length)
+    this.still = moved || this.act || this.busy ? 0 : this.still + dt
+    if (this.act) {
+      this.act.t += dt
+      if (moved || this.ride || this.morph || this.act.t > (ACTS[this.act.id].long ?? Infinity)) this.act = null
+    }
+    if (this.bed) { this.bed.t += dt; if (moved && this.bed.t > 0.5) this.bed = null }
+    if (!this.ride) this.car = null
+  }
   step(dt: number) {
     let [vx, vz] = [0, 0]
-    const { x: sx, y: sy } = this.stick
+    this.limbs(dt)
+    const { x: sx, y: sy } = this.hook ? { x: 0, y: 0 } : this.stick
     this.wall.t += dt
     this.mate.since += dt
     this.shifted += dt
@@ -444,8 +497,24 @@ export class Game {
       this.tapped = false
       this.alt = this.sea.y
       news.forEach(this.onDeep)
-    } else this.alt += ((this.fly || this.glide ? ALOFT + Math.sin(performance.now() / 700) * 0.09 : 0) - this.alt) * Math.min(1, dt * 3.2)
-    if (!this.fly && !this.glide && !this.area.deep && this.alt < 0.02) this.alt = 0
+    } else this.alt += ((this.jet > 0 ? 4.4 : this.fly || this.glide ? ALOFT + Math.sin(performance.now() / 700) * 0.09 : 0) - this.alt) * Math.min(1, dt * 3.2)
+    if (!this.fly && !this.glide && !this.jet && !this.area.deep && this.alt < 0.02) this.alt = 0
+    if (this.jet > 0) {
+      this.jet = Math.max(0, this.jet - dt)
+      if (!this.jet) this.touchDown()
+    }
+    if (this.hook) {
+      const h = this.hook
+      h.t += dt
+      this.path = []
+      if (h.t > 0.16) {
+        const d = Math.hypot(h.x - this.x, h.z - this.z)
+        const k = Math.min(1, (dt * 17) / Math.max(d, 0.001))
+        this.x += (h.x - this.x) * k
+        this.z += (h.z - this.z) * k
+        if (d < 0.1) this.hook = null
+      }
+    }
     if (this.glide) {
       const [gx, gz] = this.glide
       const d = Math.hypot(gx - this.x, gz - this.z)
@@ -455,7 +524,7 @@ export class Game {
       if (d < 0.05) this.glide = null
     }
     // coming down, you cannot steer
-    const falling = !this.fly && !this.area.deep && this.alt > 0.08
+    const falling = !this.fly && !this.jet && !this.area.deep && this.alt > 0.08
     if (falling) this.path = []
     if (!this.busy && !falling && (sx || sy)) {
       // walking with a thumb, the view comes round by itself: one hand is enough
@@ -495,10 +564,13 @@ export class Game {
     // the same beat the legs move to (see Hero)
     const was = Math.floor(this.stride / Math.PI)
     this.stride += dt * 10 * this.pace
-    if (v > 0.2 && Math.floor(this.stride / Math.PI) !== was && !this.trek.riding && !this.up) this.onFoot()
+    const hop = this.ride || this.up ? null : hopOf(this.area.hops, this.x, this.z)
+    if (hop && hop.n !== this.hopped && v > 0.2) this.onHop(hop.n)
+    this.hopped = hop?.n ?? -1
+    if (v > 0.2 && Math.floor(this.stride / Math.PI) !== was && !this.trek.riding && !this.up && !this.car && !hop) this.onFoot()
     if (v > 0.01) {
       this.fresh = false
-      const speed = SPEED * (this.run && !this.trek.riding ? 1.55 : 1) * (this.trek.riding ? 2 : this.ride ? 1.8 : this.form ? (this.shape?.quick ?? 1.35) : 1) * (this.up ? 1.5 : this.swim && !(this.form && this.shape?.swims) ? 0.62 : 1) * (this.rush > 0 ? 1.9 : 1)
+      const speed = SPEED * (this.run && !this.trek.riding ? 1.55 : 1) * (hop ? 0.52 : 1) * (this.trek.riding ? 2 : this.car ? RIDE[this.car].quick : this.ride ? 1.8 : this.form ? (this.shape?.quick ?? 1.35) : 1) * (this.up ? 1.5 : this.swim && !(this.form && this.shape?.swims) ? 0.62 : 1) * (this.rush > 0 ? 1.9 : 1)
       const nx = this.x + vx * speed * dt
       const nz = this.z + vz * speed * dt
       // slide along whatever is in the way

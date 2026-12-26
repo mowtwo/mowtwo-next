@@ -162,6 +162,8 @@ function parts(id: HeroId | FormId | GuestId | FighterId | WarId, mode = 0) {
 }
 export const skin = new THREE.MeshPhysicalMaterial({ emissive: '#ffffff', emissiveIntensity: 0, vertexColors: true, metalness: 0.3, roughness: 0.32, clearcoat: 0.7, clearcoatRoughness: 0.22, side: THREE.DoubleSide })
 
+/** put somebody together before anybody asks for them */
+export const ahead = (id: HeroId | FormId | GuestId) => void parts(id)
 /** somebody standing still, in two pieces: a room full of them costs little */
 const still = new Map<string, { solid: G; glow: G; color: V3 }>()
 export function statue(id: HeroId | GuestId | FormId, mode = 0) {

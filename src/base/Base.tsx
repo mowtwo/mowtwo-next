@@ -32,7 +32,7 @@ import { Machine } from './arcade/machine'
 import { air, blow, clockText, mine, WEATHER_NAME, type Weather, WEATHERS } from './air'
 import { type AreaId, type Block, boxOf, CHANGES, type CardId, type Close, closeOf, type FormId, Game, type HeroId, MORPH, type PetId, HEROES, type Prop, type Spot, type View } from './game'
 import { Helper } from './Helper'
-import { Hero, OwnArms, skin, DIVING } from './Hero'
+import { ahead, Hero, maskFor, OwnArms, skin, DIVING } from './Hero'
 import { drop, GRADES, MOOS } from './arena'
 import { add as gain, build, JUNK, MATS, WISH } from './craft'
 import { type Clash, FOES, prize } from './clash'
@@ -106,7 +106,8 @@ import { FOLK } from './gold'
 import { DOCKS, OUT } from './flight'
 import { Pack } from './Pack'
 import { Watch } from './Watch'
-import { warm } from './warm'
+import { useRobot } from '../robot/Robot'
+import { gather, warm } from './warm'
 import { wear, worn } from './wrist'
 import { MATES } from './dorm'
 import { DINERS } from './canteen'
@@ -995,6 +996,14 @@ function Warm({ world, self, show, on }: { world: RefObject<THREE.Group | null>;
     const id = window.setTimeout(() => warm(gl, scene, camera, { world: world.current, self: self.current, show: show.current }), 60)
     return () => window.clearTimeout(id)
   }, [gl, scene, camera, world, self, show, on])
+  return null
+}
+/** and whoever is on your list */
+function Gather() {
+  const { gl, scene, camera } = useThree()
+  // the helmet one of them wears comes from a file: with it here, it can be painted beforehand too
+  useRobot('m2')
+  useEffect(() => gather(gl, scene, camera, met().map((k) => () => { ahead(k.guest.id); return k.guest.id === 'g3' || k.guest.id === 'g18' ? maskFor(k.guest.id) : null })), [gl, scene, camera])
   return null
 }
 /** one more frame, kept as a picture */
@@ -3292,6 +3301,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
           <Shift game={game} />
           {toss && <Tossed key={toss.n} toss={toss} game={game} />}
           <group ref={self}><You arm={arm} sfx={sfx} plain={plain} guest={guest?.id ?? null} game={game} hero={hero} mode={mode} fox={fox} pet={pet} saddle={saddle} onMount={setMounted} grown={!!pet && grown.includes(pet)} capped={capped} form={form} hands={life.hands} rite={morphing && !!riteOf(game.morph)} /></group>
+          {ready && !touch && <Suspense fallback={null}><Gather /></Suspense>}
           <Warm world={world} self={self} show={stage} on={`${ready}${area}${guest?.id ?? hero}${form}${mode}${pet}${plain}`} />
           {fond && <FeastShow game={game} onCue={onFeast} />}
           <Morph game={game} world={world} stage={stage} onCue={onCue} onSwap={onSwap} onDone={onChanged} />

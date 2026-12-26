@@ -28,3 +28,16 @@ export function warm(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.
   if (lamps) lamps.visible = c!
   gl.setRenderTarget(was)
 }
+/** the people on your list, one whenever there is a moment: choosing one is then only a matter of showing them */
+export function gather(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, jobs: (() => THREE.Object3D | null | void)[]) {
+  let id = 0; let i = 0
+  const next = () => {
+    if (i >= jobs.length) return
+    const extra = jobs[i++]()
+    // something of their own on top: its shaders are written off to one side, and the picture never waits
+    if (extra) { const was = gl.getRenderTarget(); gl.setRenderTarget(paper); void gl.compileAsync(extra, camera, scene).catch(() => {}); gl.setRenderTarget(was) }
+    id = window.setTimeout(next, 180)
+  }
+  id = window.setTimeout(next, 2500)
+  return () => window.clearTimeout(id)
+}

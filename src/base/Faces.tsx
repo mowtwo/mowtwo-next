@@ -53,6 +53,8 @@ function Booth({ game, id, mode, hole }: { game: Game; id: Who; mode: number; ho
   const { scene, cam } = useBooth(id, mode)
   const { gl, scene: world } = useThree()
   const box = useRef<{ at: number; el: HTMLElement | null; x: number; y: number; w: number; h: number }>({ at: 0, el: null, x: 0, y: 0, w: 0, h: 0 })
+  /** 0 not asked, 1 being made ready, 2 can be drawn without anybody waiting for it */
+  const stage = useRef({ scene, n: 0 })
   const back = useMemo(() => new THREE.Color(hole === 'big' ? '#1b2a4a' : '#26304a'), [hole])
   useFrame(() => {
     const el = holes[hole]
@@ -77,7 +79,14 @@ function Booth({ game, id, mode, hole }: { game: Game; id: Who; mode: number; ho
     gl.setScissorTest(true)
     gl.setClearColor(back, 1)
     gl.clear(true, true, true)
-    unmasked(() => gl.render(scene, cam))
+    const s = stage.current
+    if (s.scene !== scene) { s.scene = scene; s.n = 0 }
+    if (!s.n) {
+      let any = false
+      scene.traverse((o) => { any ||= (o as THREE.Mesh).isMesh })
+      if (any) { s.n = 1; const go = () => { if (stage.current.scene === scene) stage.current.n = 2 }; gl.compileAsync(scene, cam).then(go, go) }
+    }
+    if (s.n > 1) unmasked(() => gl.render(scene, cam))
     gl.setScissorTest(false)
     gl.setViewport(port)
     gl.setClearColor(clear, alpha)

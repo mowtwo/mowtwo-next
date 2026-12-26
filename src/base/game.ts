@@ -491,7 +491,7 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
   /** somebody else from here on: nothing the last one was in, on or up to comes along */
   anew() {
     const flew = this.up || this.alt > 0.05
-    Object.assign(this, { car: null, ride: 0, parked: null, crawl: false, winged: false, tuned: null, flip: null, surge: 0, rush: 0, boost: 1, fly: false, alt: 0, jet: 0, glide: null, hook: null, aiming: null, cast: null, bed: null, act: null, bite: null, feast: null, stray: null, cash: null, shroom: false, hidden: false, path: [], goal: null, pace: 0, run: false, hop: { y: 0, v: 0, twice: false, spin: 1 }, bulk: { to: 1, left: 0, now: 1 } })
+    Object.assign(this, { car: null, ride: 0, parked: null, crawl: false, winged: false, tuned: null, flip: null, surge: 0, rush: 0, boost: 1, fly: false, alt: 0, jet: 0, glide: null, hook: null, aiming: null, gun: null, cast: null, bed: null, act: null, bite: null, feast: null, stray: null, cash: null, shroom: false, hidden: false, path: [], goal: null, pace: 0, run: false, hop: { y: 0, v: 0, twice: false, spin: 1 }, bulk: { to: 1, left: 0, now: 1 } })
     this.rod.phase = 'idle'
     this.side.claw = null
     if (this.area.deep || this.area.drive || this.area.side) return
@@ -719,6 +719,8 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
     this.hook = { x: this.x + Math.sin(yaw) * far, z: this.z + Math.cos(yaw) * far, fx: this.x, fz: this.z, t: 0 }
     return true
   }
+  /** a gun in both hands: the trigger held down, or let go of a moment from now */
+  gun: { hold: boolean; until: number } | null = null
   /** taking aim: for how long, what with, and which way a thumb has pulled it. 'face': wherever you are looking */
   aiming: { t: number; key: string; pull: [number, number] | 'face' | null; /** what is in the way does not matter to it; 'full': nor how far off you point */ through?: 'no' | 'yes' | 'full' } | null = null
   /** where on the ground the mouse is; null without one */

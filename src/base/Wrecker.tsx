@@ -34,10 +34,10 @@ const legOf = (): G[] => [put(prism(0.12, 0.12, 0.2, 8), DARK, [0, 0, 0.02], 1, 
 const guns = (): G[] => pair((s) => [put(block(0.16, 0.22, 0.34, 0.03), DARK, [s * 0.86, 0.12, 0.08]), ...[-0.06, 0.06].map((y) => put(prism(0.035, 0.035, 0.42, 8), '#596273', [s * 0.86, 0.12 + y, 0.42], 1, [PI / 2, 0, 0])), put(block(0.17, 0.05, 0.2, 0.01), PAINT, [s * 0.86, 0.24, 0.02])])
 const HIPS = [0.72, -0.72, PI - 0.72, PI + 0.72]
 
-export function Wrecker({ game }: { /** none: a model of one, standing */ game?: Game }) {
+export function Wrecker({ game, feed }: { /** none: a model of one, standing */ game?: Game; /** somebody else's: where it is, and whether it is rolling */ feed?: () => { x: number; z: number; roll: boolean } }) {
   const [core, top, crew, arms] = [useRef<THREE.Group>(null), useRef<THREE.Group>(null), useRef<THREE.Group>(null), useRef<THREE.Group>(null)]
   const legs = useRef<(THREE.Group | null)[]>([])
-  const s = useRef({ x: 0, z: 0, still: 0, open: game ? 0 : 1, turn: 0 })
+  const s = useRef({ x: 0, z: 0, still: 0, open: game || feed ? 0 : 1, turn: 0 })
   useFrame(({ clock }, delta) => {
     const [c, l, p, a] = [core.current, top.current, crew.current, arms.current]
     if (!c || !l || !p || !a) return
@@ -51,6 +51,13 @@ export function Wrecker({ game }: { /** none: a model of one, standing */ game?:
       q.turn += far / R
       // the right way up before anybody opens the lid
       if (q.still > 0) { const home = Math.round(q.turn / (PI * 2)) * PI * 2; q.turn += (home - q.turn) * Math.min(1, dt * 9) }
+    }
+    if (feed) {
+      const at = feed()
+      q.turn += Math.min(0.6, Math.hypot(at.x - q.x, at.z - q.z)) / R
+      q.x = at.x; q.z = at.z
+      q.open = Math.min(1, Math.max(0, q.open + (at.roll ? -5 : 2.6) * dt))
+      if (!at.roll) { const home = Math.round(q.turn / (PI * 2)) * PI * 2; q.turn += (home - q.turn) * Math.min(1, dt * 9) }
     }
     const k = q.open * q.open * (3 - 2 * q.open)
     c.position.y = R + k * 0.02 + (k > 0.9 ? Math.sin(t * 2.2) * 0.012 : 0)

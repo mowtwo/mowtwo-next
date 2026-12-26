@@ -8,7 +8,7 @@ import type { Life } from './life'
 import type { L } from '../i18n/types'
 
 /** What is in the hands, always in sight; and the backpack, when it is open. */
-export type Tool = { id: string; name: L; d: string; color: string; on: boolean; use: () => void; /** its own key, if not its number */ key?: string; /** held down it takes aim, let go it goes off; given how far the pointer has been pulled, and whether by a mouse */ aim?: { start: () => void; pull: (dx: number, dy: number, mouse: boolean) => void; stop: () => void } }
+export type Tool = { id: string; name: L; d: string; color: string; on: boolean; use: () => void; /** goes on for as long as it is held */ hold?: (on: boolean) => void; /** its own key, if not its number */ key?: string; /** held down it takes aim, let go it goes off; given how far the pointer has been pulled, and whether by a mouse */ aim?: { start: () => void; pull: (dx: number, dy: number, mouse: boolean) => void; stop: () => void } }
 export function Pocket({ onJump, cash, tools, onMoves, life, touch, flies, up, mount, shape, onShape, onUse, onFly, onOpen, onPals, onRide }: { /** always there, in the corner; null where nobody jumps */ onJump: (() => void) | null; /** money in the bag, while it lasts */ cash: number; /** what a guest has brought */ tools: Tool[]; onMoves: () => void; /** the partner here can carry you: are you up? */ mount: boolean | null; /** the next shape of this change, if it has one */ shape: string | null; onShape: () => void; onPals: () => void; onRide: () => void; life: Life; touch: boolean; flies: boolean; up: boolean; onUse: (id: ItemId) => void; onFly: () => void; onOpen: () => void }) {
   const { t } = useLocale()
   const tap = (f: () => void) => (e: React.MouseEvent<HTMLButtonElement>) => { e.currentTarget.blur(); f() }
@@ -32,7 +32,7 @@ export function Pocket({ onJump, cash, tools, onMoves, life, touch, flies, up, m
         </button>
       )}
       {tools.map((g, k) => (
-        <button key={g.id} className={g.on ? 'tool on' : 'tool'} aria-label={t(g.name)} data-name={t(g.name)} style={{ '--c': g.color } as React.CSSProperties} {...(g.aim ? aimed(g) : { onClick: tap(g.use) })}>
+        <button key={g.id} className={g.on ? 'tool on' : 'tool'} aria-label={t(g.name)} data-name={t(g.name)} style={{ '--c': g.color } as React.CSSProperties} {...(g.aim ? aimed(g) : g.hold ? { onPointerDown: () => g.hold!(true), onPointerUp: () => g.hold!(false), onPointerCancel: () => g.hold!(false), onPointerLeave: () => g.hold!(false), onContextMenu: (e: React.MouseEvent) => e.preventDefault(), onClick: tap(() => {}) } : { onClick: tap(g.use) })}>
           <svg viewBox="0 0 24 24" aria-hidden><path d={g.d} /></svg>
           {key(g.key ?? String(k + 1))}
         </button>

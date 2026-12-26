@@ -147,6 +147,7 @@ export function frameOf(g: Game, t: number): Frame | null {
     if (m.id === 'ray-ult' || m.id === 'horn-ult') return q < go ? { lean: -0.06, turn: 0.5 * (1 - q / go), arms: [[-1.2 - q * 1.6, 1.3 * (1 - q / go)], [-1.2, 1.3 * (1 - q / go)]], legs: [[-0.35, 0.16], [0.35, 0.16]] } : { lean: 0.12 + sin(q * 70) * 0.012, arms: [[-2.15, -0.42], [-1.35, -0.62]], legs: [[-0.45, 0.18], [0.45, 0.18]] }
     return blow(m.pose, q < go ? 0 : max(0, 1 - max(0, q - end + 0.35) / 0.35), min(1, q / end), min(1, q / go), q, true)
   }
+  if (g.gun && !g.hook && !g.up && !g.act && !g.area.side && !g.area.deep) { const w = sin(g.stride) * min(1, g.pace); return { y: abs(w) * 0.04, lean: 0.08 * min(1, g.pace), turn: 0.12, arms: [[-1.42, 0.02], [-1.34, -0.38]], legs: [[w * 0.75, 0], [-w * 0.75, 0]], head: [0, -0.1] } }
   if (g.hook) return { lean: 0.3, arms: [[-1.6, 0], [0.5, 0.3]], legs: [[0.6, 0.1], [0.3, 0.1]], head: [-0.3, 0] }
   if (g.area.side && !g.side.move && g.side.claw && g.side.claw.mode !== 'back') {
     const { mode, x, y } = g.side.claw

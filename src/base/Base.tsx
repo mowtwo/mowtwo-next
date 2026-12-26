@@ -45,6 +45,8 @@ import { RaceHud } from './RaceHud'
 import { SeaHud } from './SeaHud'
 import { carOf, type Guest, type GuestId } from './guests'
 import { type ActId, ACTS, frameOf } from './acts'
+import { type ArmId, ARMS as RACK, ARMS_IDS } from './war/arms'
+import type { KitId } from './war/kits'
 import { FeastHud, FeastShow } from './Feasting'
 import { ASK, type FeastCue, IN } from './feast'
 import { type Cue, riteOf, stageOf } from './rites'
@@ -160,6 +162,7 @@ const Score = lazy(() => import('./play/Score'))
 const Stadium = lazy(() => import('./areas/Stadium'))
 const Front = lazy(() => import('./war/Front'))
 const WarPlay = lazy(() => import('./war/WarPlay'))
+const Rifle = lazy(() => import('./war/Rifle'))
 
 const VIEWS: { id: View; name: L; d: string }[] = [
   { id: 'classic', name: { en: 'Classic view', zh: '经典视角' }, d: 'M12 4 21 9 12 14 3 9ZM3 14l9 5 9-5' },
@@ -410,7 +413,7 @@ function Target({ game }: { game: Game }) {
 const glideOf = (game: Game) => (game.up ? Math.min(1, game.alt / 1.5) : game.swim ? 0.7 : 0)
 /** shut in: there is nobody to see */
 const inside = (game: Game) => (game.car === 'roll' && !!game.ride) || (!!game.area.drive && game.own === 'roll')
-function You({ plain, guest, game, hero, mode, fox, pet, saddle, onMount, grown, capped, form, hands, rite }: { /** what somebody in no other shape is wearing */ plain: number; rite: boolean; guest: GuestId | null; mode: number; fox: number; saddle: Saddle | null; onMount: (on: boolean) => void; hands: ItemId[]; game: Game; hero: HeroId; pet: PetId | null; grown: boolean; capped: boolean; form: FormId | null }) {
+function You({ arm, sfx, plain, guest, game, hero, mode, fox, pet, saddle, onMount, grown, capped, form, hands, rite }: { arm: ArmId | null; sfx: Sfx; /** what somebody in no other shape is wearing */ plain: number; rite: boolean; guest: GuestId | null; mode: number; fox: number; saddle: Saddle | null; onMount: (on: boolean) => void; hands: ItemId[]; game: Game; hero: HeroId; pet: PetId | null; grown: boolean; capped: boolean; form: FormId | null }) {
   const cap = useRef<THREE.Group>(null)
   const worn = form
   useFrame(({ clock }) => {
@@ -437,7 +440,7 @@ function You({ plain, guest, game, hero, mode, fox, pet, saddle, onMount, grown,
   const four = !!worn && !!SHAPES[worn][mode]?.four
   // one of the wardrobe has a set of clothes for down there
   const suit = guest ? plain : hero === 'tin' && game.area.deep && !worn ? DIVING : 0
-  const inHand = four || rite ? [] : hands.filter((i) => !(i === 'door' && down) && !(i === 'copter' && (up || !!form)))
+  const inHand = four || rite || arm ? [] : hands.filter((i) => !(i === 'door' && down) && !(i === 'copter' && (up || !!form)))
   return (
     <>
       <Hero
@@ -460,7 +463,8 @@ function You({ plain, guest, game, hero, mode, fox, pet, saddle, onMount, grown,
       <GearInUse game={game} />
       <Aim game={game} />
       <Mouthful game={game} />
-      <OwnArms id={worn ?? guest ?? hero} mode={worn ? mode : suit} held={inHand} game={game} />
+      {arm && <Suspense fallback={null}><Rifle game={game} arm={arm} sfx={sfx} /></Suspense>}
+      {!arm && <OwnArms id={worn ?? guest ?? hero} mode={worn ? mode : suit} held={inHand} game={game} />}
       {worn && (
         <Hero
           id={worn}
@@ -1053,6 +1057,10 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const fightNo = useRef(0)
   /** where you were when you reached for the rifle */
   const warFrom = useRef<AreaId>('ship')
+  /** what you arrive as, and whether the eight keys have been pressed */
+  const warStart = useRef<{ kit?: KitId; arm?: ArmId }>({})
+  const warCheat = useRef(false)
+  const [arm, setArm] = useState<ArmId | null>(null)
   const waking = useRef(false)
   const wish = () => {
     const all = ten(Math.random)
@@ -1383,7 +1391,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     game.anew()
     game.form = null
     setForm(null)
-    setAloft(false); setWheel(false); setCrawl(false)
+    setAloft(false); setWheel(false); setCrawl(false); setArm(null)
     old.current = false
     sfx.crawl(null)
   }, [game, sfx])
@@ -1639,7 +1647,11 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       Object.assign(game, blue ? { rush: 12, boost: 1.9 } : { rush: 8, boost: 4 })
       return tell({ life: game.life, sound: blue ? 'pop' : 'launch', big: !blue, say: blue ? { en: 'Gold can: quick for 12 s. Next up: the blue one', zh: '金罐：加速 12 秒。下一罐是蓝的' } : { en: 'Blue can: FOUR TIMES as fast, 8 s. Next up: the gold one', zh: '蓝罐：四倍速 8 秒！！下一罐是金的' } })
     }
-    if (id === 'rifle') { sfx.ding('clang'); warFrom.current = game.area.id; return go('front') }
+    if (id === 'rifle') {
+      if (!arm && (game.ride || game.area.deep || game.up)) return no({ en: 'Both feet on the ground first', zh: '先下车、落地，再掏枪' })
+      setArm(arm ? null : 'rifle')
+      return tell({ life: game.life, sound: arm ? 'pop' : 'clang', say: arm ? { en: 'Put away', zh: '收枪' } : say })
+    }
     if (game.shroom || game.morph || game.trek.riding || game.hook || game.jet > 0) return
     if (id === 'wingkit') {
       if (game.car !== 'volt') return no({ en: 'It fits one car only. Get in first', zh: '这套件只认一辆车，先把车开出来' })
@@ -1691,7 +1703,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     if (!game.area.side) survived()
     game.burn(2.6)
     tell({ life: game.life, sound: 'boom', say })
-  }, [game, sfx, tell, survived, lockUp, casing, machine])
+  }, [game, sfx, tell, survived, lockUp, casing, machine, arm])
 
   const mode = form ? modes[form] ?? 0 : 0
   useEffect(() => void (game.shape = form ? shapeOf(form, modes) : null), [game, form, modes])
@@ -2033,8 +2045,29 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     pull: (dx: number, dy: number, mouse: boolean) => { if (game.aiming && Math.hypot(dx, dy) > 14) game.aiming.pull = mouse && game.view === 'classic' ? null : [dx / 90, -dy / 90] },
     stop: () => { game.aiming = null },
   }), [game])
+  useEffect(() => { game.gun = arm ? { hold: false, until: 0 } : null }, [arm, game])
+  /** off to the paint yard from wherever you are, as whoever you are */
+  const toWar = useCallback((start: { kit?: KitId; arm?: ArmId }) => {
+    if (game.busy || game.area.id === 'front') return
+    sfx.ding(start.kit ? 'whirr' : 'clang')
+    warFrom.current = game.area.id
+    warStart.current = start
+    go('front')
+  }, [game, go, sfx])
+  const nextArm = useCallback(() => {
+    if (!arm) return
+    const to = ARMS_IDS[(ARMS_IDS.indexOf(arm) + 1) % ARMS_IDS.length]
+    setArm(to)
+    tell({ life: game.life, sound: 'pop', say: RACK[to].name })
+  }, [arm, game, tell])
   const tools = useMemo<Tool[]>(() => [
-    ...(area === 'road' ? [] : (guest?.gear ?? []).map((id, i) => ({ id, key: String(i + 1), name: GEAR[id].name, d: GEAR[id].d, color: GEAR[id].color, on: false, use: () => wieldGear(id), ...(id === 'hook' ? { aim: aimer('no') } : {}) })).filter((x) => area !== 'side' || ['hook', 'jets', 'can'].includes(x.id))),
+    ...(area === 'road' ? [] : (guest?.gear ?? []).map((id, i) => ({ id, key: String(i + 1), name: GEAR[id].name, d: GEAR[id].d, color: GEAR[id].color, on: id === 'rifle' && !!arm, use: () => wieldGear(id), ...(id === 'hook' ? { aim: aimer('no') } : {}) })).filter((x) => area !== 'side' || ['hook', 'jets', 'can'].includes(x.id))),
+    ...(arm && !wheel && !['side', 'road', 'farm'].includes(area) ? [
+      { id: 'fire', key: '3', name: { en: 'Fire (hold)', zh: '开火（按住连发）' }, d: 'M12 3v5M12 16v5M3 12h5M16 12h5M12 11.500v1', color: '#ff7a5a', on: false, use: () => {}, hold: (on: boolean) => { if (game.gun) { game.gun.hold = on; if (on) game.gun.until = performance.now() + 40 } } },
+      { id: 'arm', key: '4', name: { en: `Another gun (${RACK[arm].name.en})`, zh: `换一把（现在：${RACK[arm].name.zh}）` }, d: 'M4 9h13l-3-3M20 15H7l3 3', color: RACK[arm].color, on: false, use: nextArm },
+      { id: 'war', key: '5', name: { en: 'To the paint yard, with this', zh: '进枪战世界：带着这把枪' }, d: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M9 8l7 4-7 4Z', color: '#ffb04a', on: false, use: () => toWar({ arm }) },
+    ] : []),
+    ...(guest?.gear.includes('roll') && !['side', 'road'].includes(area) ? [{ id: 'war', key: '3', name: { en: 'To the paint yard, in the ball', zh: '进枪战世界：开着破坏球' }, d: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M9 8l7 4-7 4Z', color: '#ffa02a', on: false, use: () => toWar({ kit: 'ball' }) }] : []),
     ...(area === 'side' ? [{ id: 'code', key: COMMAND, name: { en: 'Special command', zh: '特殊指令' }, d: 'M8 8H6a2 2 0 1 1 2-2v12a2 2 0 1 1-2-2h12a2 2 0 1 1-2 2V6a2 2 0 1 1 2 2Z', color: '#ffd83a', on: false, use: () => setAbout('code') }] : []),
     ...(fish && (wheel || area === 'road') ? [{ id: 'swap', name: { en: 'The other car (Z)', zh: '换另一台车（Z）' }, d: 'M4 9h13l-3-3M20 15H7l3 3', color: '#3ad08a', on: old.current, use: swapCar }] : []),
     ...(blue && (wheel || area === 'road') ? [{ id: 'gear', name: crawl ? { en: 'Quick gear', zh: '切到加速模式' } : { en: 'Idle gear', zh: '切到怠速模式' }, d: crawl ? 'M4 17a8 8 0 1 1 16 0M12 17 7 12' : 'M4 17a8 8 0 1 1 16 0M12 17l5-5', color: crawl ? '#c79bff' : '#5a8aff', on: crawl, use: () => { game.crawl = !game.crawl; setCrawl(game.crawl); tell({ life: game.life, sound: game.crawl ? 'back' : 'launch', say: game.crawl ? { en: 'Idle. It has started to sing', zh: '怠速模式：它开始自己哼歌了，路人都在回头' } : { en: 'Quick gear. Hold on', zh: '加速模式：坐稳了' } }) } }] : []),
@@ -2047,7 +2080,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       { id: 'barn', name: { en: 'Seeds and barn', zh: '种子和仓库' }, d: 'M4 11 12 4l8 7v9H4ZM9 20v-6h6v6', color: '#ffb46a', on: false, use: () => { setField({ tab: 'seeds', plot: null }); setAbout('farm') } },
     ] : []),
     ...(['side', 'road', 'farm'].includes(area) || game.area.deep ? [] : [{ id: 'ult', key: 'Q', name: { en: `${big.name!.en} (Q)`, zh: `大招：${big.name!.zh}` }, d: 'M12 2.500 14.300 9 21 9.300 15.700 13.400 17.600 20 12 16.200 6.400 20 8.300 13.400 3 9.300 9.700 9Z', color: '#ffe27a', on: false, use: unleash, aim: aimer(styleOf(big) === 'beam' ? 'full' : goes(styleOf(big)) ? 'no' : 'yes') }]),
-  ], [big, unleash, aimer, area, guest, wieldGear, fond, life.pyjamas, life.red, game, tell, tidy, blue, wheel, crawl, lockUp, fish, swapCar])
+  ], [big, unleash, aimer, area, guest, wieldGear, fond, life.pyjamas, life.red, game, tell, tidy, blue, wheel, crawl, lockUp, fish, swapCar, arm, nextArm, toWar])
   const act = useCallback((s: Spot | null) => {
     if (!s || game.busy) return
     const a = s.act
@@ -2451,8 +2484,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const ding = useCallback((s: Sound) => sfx.ding(s), [sfx])
   const clack = useCallback((...a: Parameters<Sfx['clack']>) => sfx.clack(...a), [sfx])
   // the paint yard: you are in a match for as long as you are there
-  const newFight = useCallback(() => { fightNo.current++; setFight(new Match()) }, [])
-  const leaveFight = useCallback(() => { const to = warFrom.current; warFrom.current = 'ship'; game.close = null; setAbout(null); go(to === 'front' ? 'ship' : to) }, [game, go])
+  const newFight = useCallback(() => { fightNo.current++; const m = new Match(warStart.current); m.war.cheat = warCheat.current; setFight(m) }, [])
+  const leaveFight = useCallback(() => { const to = warFrom.current; warFrom.current = 'ship'; warStart.current = {}; game.close = null; setAbout(null); go(to === 'front' ? 'ship' : to) }, [game, go])
   useEffect(() => {
     if (area !== 'front') { setFight(null); return }
     if (!ready || warp) return
@@ -2675,6 +2708,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       else if (e.code === 'KeyC' && !game.busy && saddle) mount()
       else if ((/^Digit[1-7]$/.test(e.code) || e.code === 'KeyQ') && !game.busy) {
         const tool = toolOf(e.code)
+        if (tool?.hold) return tool.hold(true)
         if (tool?.aim) tool.aim.start()
         // held by a key it follows the mouse; what cannot be aimed right now says why
         if (tool?.aim && game.aiming) Object.assign(game.aiming, { key: e.code, pull: null }); else tool?.use()
@@ -2702,6 +2736,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       }
     }
     const up = (e: KeyboardEvent) => {
+      if (game.gun && e.code === 'Digit3') game.gun.hold = false
       if (game.aiming && game.aiming.key === e.code) { if (!game.busy) toolOf(e.code)?.use(); game.aiming = null }
       if (e.key === 'Shift') game.run = false
       if (e.code === 'Space') game.leap = false
@@ -2710,6 +2745,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     }
     const blur = () => {
       game.run = game.leap = false
+      if (game.gun) game.gun.hold = false
       game.aiming = null
       suck(false)
       held.clear()
@@ -2874,7 +2910,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
           </group>
           <Shift game={game} />
           {toss && <Tossed key={toss.n} toss={toss} game={game} />}
-          <group ref={self}><You plain={plain} guest={guest?.id ?? null} game={game} hero={hero} mode={mode} fox={fox} pet={pet} saddle={saddle} onMount={setMounted} grown={!!pet && grown.includes(pet)} capped={capped} form={form} hands={life.hands} rite={morphing && !!riteOf(game.morph)} /></group>
+          <group ref={self}><You arm={arm} sfx={sfx} plain={plain} guest={guest?.id ?? null} game={game} hero={hero} mode={mode} fox={fox} pet={pet} saddle={saddle} onMount={setMounted} grown={!!pet && grown.includes(pet)} capped={capped} form={form} hands={life.hands} rite={morphing && !!riteOf(game.morph)} /></group>
           <Warm world={world} self={self} show={stage} on={`${ready}${area}${guest?.id ?? hero}${form}${mode}${pet}${plain}`} />
           {fond && <FeastShow game={game} onCue={onFeast} />}
           <Morph game={game} world={world} stage={stage} onCue={onCue} onDone={onChanged} />
@@ -3084,7 +3120,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       {about === 'moves' && <Moves touch={touch} onPick={perform} onClose={() => setAbout(null)} />}
       {about === 'gate' && <Anywhere area={area} onClose={() => setAbout(null)} onGo={(id) => { setAbout(null); sfx.ding('rift'); go(id) }} />}
       {about === 'wish' && falling && lens.current && <Wish key={falling.n} n={falling.n} all={falling.all} sky={falling.sky} pic={(id) => shot(lens.current!, id)} ding={(s) => sfx.ding(s)} onMore={wish} onClose={() => setAbout(null)} />}
-      {about === 'war' && fight && <Suspense fallback={null}><WarPlay key={fightNo.current} match={fight} touch={touch} sfx={sfx} onAgain={newFight} onLeave={leaveFight} /></Suspense>}
+      {about === 'war' && fight && <Suspense fallback={null}><WarPlay key={fightNo.current} match={fight} touch={touch} sfx={sfx} onAgain={newFight} onLeave={leaveFight} onCheat={() => { warCheat.current = true }} /></Suspense>}
       {about === 'pack' && <Pack ding={(s) => sfx.ding(s)} onClose={() => setAbout(null)} />}
       {about === 'pals' && <PalsPanel pals={pals} pet={pet} grown={grown} fox={fox} riding={mounted} onClose={() => setAbout(null)} onLeave={release} onCall={(id) => { setAbout(null); callPal(id) }} onRide={(id) => { setAbout(null); mount(id) }} />}
       {(about === 'bag' || about === 'bench') && <BagPanel cash={cash} onBasket={() => { setField({ tab: 'bins', plot: null }); setAbout('farm') }} key={'bag-' + about} open={about === 'bench'} life={life} onMake={(laid) => { const b = build(game.life, laid); if (b) tell({ life: b.life, sound: b.got ? 'gold' : 'coin', say: b.got ? { en: `Made it: ${ITEMS[b.got].name.en}`, zh: `做好了：${ITEMS[b.got].name.zh}` } : { en: 'Swapped for shells', zh: '换成贝壳了' } }) }} onHold={(i) => { const h = hold(game.life, i); tell({ life: h }); sfx.ding(h.hands.includes(i) ? 'pick' : 'back') }} onUse={wield} onClose={() => setAbout(null)} />}

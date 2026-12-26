@@ -97,6 +97,23 @@ export function Light({ area }: { area: AreaId }) {
         </Environment>
       </>
     )
+  if (area === 'dark')
+    return (
+      <>
+        {/* a violet sky with no sun in it; every quarter glows by itself */}
+        <hemisphereLight args={['#b8a4f0', '#3a2a4a', 1.5]} />
+        <Sun at={[4, 14, 9]} power={1.7} color="#dccdff" reach={20} />
+        <pointLight position={[-12.4, 1.3, -1.8]} color="#ff7a2a" intensity={26} distance={12} />
+        <pointLight position={[12.6, 1.6, 0.6]} color="#ffb05a" intensity={26} distance={7} />
+        <pointLight position={[13, 3.4, -4]} color="#5ab8ff" intensity={36} distance={9} />
+        <pointLight position={[0, 5, -12]} color="#ff3040" intensity={80} distance={14} />
+        <pointLight position={[0, 1.8, 0]} color="#b46aff" intensity={24} distance={6} />
+        <Environment key="dark" resolution={128} frames={1} environmentIntensity={0.42}>
+          <Lightformer form="rect" intensity={2.4} color="#d0b8ff" position={[3, 4, 4]} scale={[5, 2, 1]} target={[0, 0, 0]} />
+          <Lightformer form="rect" intensity={1.6} color="#ff5a6a" position={[0, 2, -5]} scale={[6, 2, 1]} target={[0, 0, 0]} />
+        </Environment>
+      </>
+    )
   if (area === 'arena')
     return (
       <>

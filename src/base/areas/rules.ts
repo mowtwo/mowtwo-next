@@ -4,6 +4,7 @@ import { FOLK, GOLD, GOLD_BLOCKS, VILLAS } from '../gold.ts'
 import { LEAGUE, LEAGUE_BLOCKS } from '../league.ts'
 import { b117 } from '../b117.ts'
 import { dorm, dorm4 } from '../dorm.ts'
+import { dark } from '../dark.ts'
 import { FIELD } from '../dig.ts'
 import { ROOMS } from '../rooms.ts'
 import { HANGAR_BLOCKS, HANGAR_SPOTS } from '../hangar.ts'
@@ -388,7 +389,7 @@ const planet: AreaRules = {
     { id: 'plot', x: -9.6, z: 6.75, r: 0.5, h: 1.2, name: { en: 'Lay some blocks', zh: '放几个方块' }, act: { build: [{ en: 'Your house. There is a bed inside you will never sleep in, and four chests you will never sort.', zh: '你的房子。里面有一张从来不睡的床，和四个从来不整理的箱子。' }] }, at: { x: -9.6, z: 4.6, w: 1.3, d: 1.3, h: 1.6 } },
     say('green', -10.4, 8.2, 0.4, 2, { en: 'A green neighbour', zh: '绿色的邻居' }, { en: 'Ssss…', zh: '嘶……' }, { en: 'Sorry. I get nervous when people come close. I have already ruined three houses.', zh: '对不起，有人靠近我就紧张。我已经弄坏三栋房子了。' }),
     say('table', -11.5, 8, 0.35, 1.3, { en: 'Table and oven', zh: '工作台和炉子' }, { en: 'Three across the top, two down the middle. Your hands still know.', zh: '上面一排三个，中间竖着两个。手还记得怎么摆。' }),
-    say('blackdoor', -11.8, 5.6, 0.4, 2.8, { en: 'Black door', zh: '黑石门' }, { en: 'It is hot in there. Bring a spare door for the way back.', zh: '里面很热。记得多带一套石头，不然回不来。' }),
+    enter(say('blackdoor', -11.8, 5.6, 0.4, 2.8, { en: 'Black door', zh: '黑石门' }, { en: 'It is hot in there. Bring a spare door for the way back.', zh: '里面很热。记得多带一套石头，不然回不来。' }, { en: 'The purple is going round. It comes out somewhere, but not where you think.', zh: '紫色的光在转。它通向某个地方，但不是你以为的那个。' }), 'dark'),
     say('tree', -7.6, 8, 0.4, 2.4, { en: 'Square tree', zh: '方块树' }, { en: 'Somebody took the bottom block out. The rest did not notice.', zh: '有人把最下面那块挖走过，上面的完全没发现。' }),
   ],
 }
@@ -434,7 +435,7 @@ const gold: AreaRules = {
   ],
 }
 const peak: AreaRules = { id: 'peak', name: { en: 'The school in the clouds', zh: '高山上的神秘学府' }, half: PEAK, spawn: [0, 7.6, Math.PI], blocks: PEAK_BLOCKS, spots: PEAK_SPOTS }
-export const AREAS: Record<AreaId, AreaRules> = { ship, room, isle, quay, cards, pets, arena, planet, city, gold, peak, dorm, dorm4, b117, ...ROOMS }
+export const AREAS: Record<AreaId, AreaRules> = { ship, room, isle, quay, cards, pets, arena, planet, city, gold, peak, dorm, dorm4, b117, dark, ...ROOMS }
 
 /** the star map; without `go` the gate is still being built */
 export const STARS: { id: string; go?: AreaId; /** through a door, not through the gate */ door?: true; /** never mentioned: you find it yourself */ secret?: true; x: number; y: number; color: string; name: L; note: L }[] = [
@@ -455,6 +456,7 @@ export const STARS: { id: string; go?: AreaId; /** through a door, not through t
   { id: 'hat', go: 'hat', door: true, x: 0, y: 0, color: '#e8a8b8', name: { en: 'The hat house', zh: '帽子屋' }, note: { en: 'Every hat has been told something', zh: '每顶帽子都有话要说' } },
   { id: 'tent', go: 'tent', door: true, x: 0, y: 0, color: '#ff9a5a', name: { en: 'The command tent', zh: '中军大帐' }, note: { en: 'Waiting for the wind', zh: '正在等东风' } },
   { id: 'cafe', go: 'cafe', door: true, x: 0, y: 0, color: '#8ad0a8', name: { en: 'The coffee shop', zh: '街角的咖啡店' }, note: { en: 'The sofa is free', zh: '沙发是空的' } },
+  { id: 'dark', go: 'dark', door: true, secret: true, x: 0, y: 0, color: '#c04aff', name: { en: 'The other side', zh: '反面世界' }, note: { en: 'Everybody who lost in the last episode', zh: '最后一集输掉的人都住在这' } },
   { id: 'lab', go: 'lab', door: true, x: 0, y: 0, color: '#8af05a', name: { en: 'Grandpa’s garage', zh: '外公的车库' }, note: { en: 'Twenty minutes, in and out', zh: '二十分钟就出来' } },
   { id: 'couch', go: 'couch', door: true, x: 0, y: 0, color: '#ffd84a', name: { en: 'The sofa for five', zh: '有五个人的沙发' }, note: { en: 'Nobody here has aged since 1989', zh: '1989 年起没人长大过' } },
   { id: 'den', go: 'den', door: true, x: 0, y: 0, color: '#9ac8f0', name: { en: 'The living room that cuts away', zh: '随时会切画面的客厅' }, note: { en: 'Mind the chicken', zh: '小心那只鸡' } },

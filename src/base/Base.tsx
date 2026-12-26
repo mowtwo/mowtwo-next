@@ -31,6 +31,7 @@ import { Helper } from './Helper'
 import { Hero, OwnArms, skin } from './Hero'
 import { drop, GRADES, MOOS } from './arena'
 import { add as gain, build, JUNK, MATS, WISH } from './craft'
+import { VILLAINS } from './dark'
 import { craft, HOUSE, KITS, lay, mined, ORES } from './planet'
 import { Capped } from './areas/Life'
 import { FORMS } from './forms'
@@ -79,6 +80,7 @@ const Dorm = lazy(() => import('./areas/Dorm'))
 const B117 = lazy(() => import('./areas/B117'))
 const Rooms = lazy(() => import('./areas/Rooms'))
 const Toons = lazy(() => import('./areas/Toons'))
+const Dark = lazy(() => import('./areas/Dark'))
 const ArenaGround = lazy(() => import('./areas/Arena'))
 const Partners = lazy(() => import('./areas/Partners'))
 
@@ -664,6 +666,10 @@ const GUIDE: Record<AreaId, L[]> = {
   castle: [{ en: 'Supper is on. Do not argue with the hat.', zh: '晚饭摆好了。别跟那顶帽子吵架。' }],
   hat: [{ en: 'The fire runs this place. Say hello to it first.', zh: '这家店其实是壁炉里那团火在管，先跟它打个招呼。' }],
   tent: [{ en: 'They are discussing the plan. They have been for a while.', zh: '他们在商量计划，已经商量很久了。' }],
+  dark: [
+    { en: 'It is not on the star map. Only holes come here: the hole gun, now and then, or the black door on the little planet.', zh: '星图上没有这里。只有洞能通过来：打洞器偶尔会打到，或者走拓荒星那扇黑石门。' },
+    { en: 'Left is hot, right is dim, behind is red. The way home is in the middle, full of stars.', zh: '左边很烫，右边很暗，后面很红。回去的路在正中间，里面全是星星。' },
+  ],
   lab: [{ en: 'Nothing on the bench is labelled. Pluck the bass; step through the green if you like.', zh: '桌上的东西都没贴标签，别乱按。贝斯可以拨，绿门可以进。' }],
   couch: [{ en: 'Poke all five. The father says his word.', zh: '五个人都戳一下，爸爸会喊他那句。' }],
   den: [{ en: 'Everything here reminds them of something. Do not mention the coupon.', zh: '什么事都能让他们想起另一件事。别提优惠券。' }],
@@ -788,6 +794,7 @@ const CASTS: Partial<Record<AreaId, { who: Folk[]; all: L }>> = {
   castle: { who: TENANTS.castle, all: { en: 'Ten points for manners', zh: '人都认全了，加十分' } },
   hat: { who: TENANTS.hat, all: { en: 'Everybody in the shop knows you. One of them is following you', zh: '店里的都认识你了，其中一位想跟你走' } },
   tent: { who: TENANTS.tent, all: { en: 'You know them all. Same here!', zh: '人都认全了。俺也一样！' } },
+  dark: { who: VILLAINS, all: { en: 'You have met them all. They say you would fit right in', zh: '反面世界的人你都认识了。他们说你挺适合留下' } },
   lab: { who: TENANTS.lab, all: { en: 'Twenty minutes are up. It has been six years', zh: '二十分钟到了，外面过了六年' } },
   couch: { who: TENANTS.couch, all: { en: 'You know all five. There is no room on the sofa', zh: '五个人都认识了，但沙发上没你的位子' } },
   den: { who: TENANTS.den, all: { en: 'This is like that time you met them all', zh: '这让你想起那次你把他们全认识了一遍' } },
@@ -1209,6 +1216,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       put('portal', 1.3)
       sfx.ding('rift')
       const far = STARS.flatMap((s) => (s.go && !s.door && s.go !== game.area.id ? [s.go] : []))
+      // the one place it reaches that the star map does not
+      if (game.area.id !== 'dark') far.push('dark', 'dark', 'dark')
       window.setTimeout(() => go(far[Math.floor(Math.random() * far.length)]), 1300)
     } else if (id === 'door') {
       put('door', 1.5)
@@ -1865,6 +1874,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
             {area === 'dorm4' && <Dorm game={game} floor={4} />}
             {area === 'b117' && <B117 />}
             {(area === 'castle' || area === 'hat' || area === 'tent' || area === 'cafe') && <Rooms key={area} id={area} game={game} />}
+            {area === 'dark' && <Dark game={game} />}
             {(area === 'lab' || area === 'couch' || area === 'den') && <Toons key={area} id={area} game={game} />}
             {area === 'arena' && <ArenaGround game={game} />}
             {area === 'pets' && <Partners game={game} pals={pals} form={form} />}

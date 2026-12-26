@@ -770,7 +770,7 @@ const GUIDE: Record<AreaId, L[]> = {
     { en: 'Do not take the big belly personally.', zh: '中间那座山是个肚子，别问是谁的。' },
   ],
   dorm: [
-    { en: 'Eight doors. The one to 505 opens for you.', zh: '一共八扇门，505 的门会自己开。' },
+    { en: 'Eleven doors, and three of them open: 501, 502 and 505.', zh: '一共十一扇门，501、502、505 的门会自己开。' },
     { en: 'You could go up to six. No, you could not.', zh: '你可以去六楼看看。不，你不可以。' },
     { en: 'There is a balcony at the back of 505. The machine has one minute left.', zh: '505 里面有阳台，洗衣机还剩一分钟。' },
   ],
@@ -1409,12 +1409,26 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     if (!ACTS[id].long) tell({ life: game.life, say: { en: 'Until you take a step', zh: '走一步就停' } })
   }, [game, sfx, tell])
   /** what a guest has brought along */
+  const cans = useRef(false)
   const wieldGear = useCallback((id: GearId) => {
     const { name, say } = GEAR[id]
     const no = (say: L) => tell({ life: game.life, sound: 'miss', say })
     if (id === 'sack') return setAbout('bag')
     if (id === 'gate') return setAbout('gate')
     if (id === 'deck') { sfx.ding('standby'); return setAbout('trio') }
+    if (id === 'racket') {
+      if (game.morph || game.hook || game.jet > 0 || game.swim || game.up) return no({ en: 'Feet on the ground first', zh: '先站稳再开场' })
+      // sixty metres up, where there is room for a court whatever is down here
+      const r = new Run('badminton', [game.x, 60, game.z])
+      r.pocket = true; r.ding = (s) => sfx.ding(s); sfx.ding('rift'); setRun(r)
+      return setAbout('match')
+    }
+    if (id === 'can') {
+      const blue = (cans.current = !cans.current)
+      Object.assign(game, blue ? { rush: 12, boost: 1.9 } : { rush: 8, boost: 4 })
+      return tell({ life: game.life, sound: blue ? 'pop' : 'launch', big: !blue, say: blue ? { en: 'Gold can: quick for 12 s. Next up: the blue one', zh: '金罐：加速 12 秒。下一罐是蓝的' } : { en: 'Blue can: FOUR TIMES as fast, 8 s. Next up: the gold one', zh: '蓝罐：四倍速 8 秒！！下一罐是金的' } })
+    }
+    if (id === 'rifle') return tell({ life: game.life, sound: 'clang', say })
     if (game.shroom || game.morph || game.trek.riding || game.hook || game.jet > 0) return
     if (isVehicle(id)) {
       if (game.car === id) { game.ride = 0; game.car = null; return sfx.ding('back') }

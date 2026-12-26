@@ -8,6 +8,7 @@ import type { FormId, Game, HeroId } from '../game'
 import type { GuestId } from '../guests'
 import { Hero } from '../Hero'
 import { block, bone, type G, pair, plate, prism, put, torus } from '../shape'
+import { BadCourt } from './courts'
 import type { Run } from './run'
 import { type Badminton, type Kick, type Man, type Pong, PITCH, PONG, type Sport } from './sports'
 
@@ -118,6 +119,7 @@ export default function Field({ run, game, me, mode = 0 }: Props) {
           <group ref={both[i]}>{arms && <group ref={hands[i]} position={SHOULDER}><Solid rough={0.4} build={() => arms(i ? '#ff5a3a' : '#3ad0ff')} />{sport === 'badminton' && <mesh position={[0, -0.95, 0]} scale={[0.86, 1.12, 1]}><circleGeometry args={[0.15, 14]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.28} side={THREE.DoubleSide} depthWrite={false} /></mesh>}</group>}</group>
         </group>
       ))}
+      {run.pocket && <group position={at}><Pocket /></group>}
       <group position={at}>
         <group ref={ball}>{sport === 'badminton' ? <Solid rough={0.5} build={() => [put(prism(0.035, 0.04, 0.05, 8), '#ff7a3a', [0, 0, 0.05], 1.3, [PI / 2, 0, 0]), put(new THREE.ConeGeometry(0.075, 0.15, 9, 1, true), '#ffffff', [0, 0, -0.06], 1.35, [PI / 2, 0, 0])]} /> : <Ball sport={sport} />}</group>
         <instancedMesh ref={trail} args={[undefined, undefined, 14]} frustumCulled={false}><sphereGeometry args={[size * 0.55, 6, 5]} /><meshBasicMaterial color={sport === 'pong' ? '#ffb070' : '#d8f4ff'} transparent opacity={sport === 'badminton' ? 0.4 : 0.2} depthWrite={false} /></instancedMesh>
@@ -131,6 +133,18 @@ export default function Field({ run, game, me, mode = 0 }: Props) {
       </group>
     </>
   )
+}
+/** out of a racket case: a court, a piece of evening to play it in, and some lanterns */
+function Pocket() {
+  const sky = useMemo(() => painted(64, 512, (x) => { const g = x.createLinearGradient(0, 0, 0, 512); g.addColorStop(0, '#123a5c'); g.addColorStop(0.36, '#1f8a90'); g.addColorStop(0.5, '#ffd8a0'); g.addColorStop(0.505, '#2a6a70'); g.addColorStop(1, '#0c2430'); x.fillStyle = g; x.fillRect(0, 0, 64, 512) }), [])
+  const spin = useRef<THREE.Group>(null)
+  useFrame(({ clock }) => { if (spin.current) spin.current.rotation.y = clock.elapsedTime * 0.05 })
+  return <>
+    <mesh><sphereGeometry args={[30, 24, 16]} /><meshBasicMaterial map={sky} side={THREE.BackSide} fog={false} /></mesh>
+    <mesh position={[0, -0.2, 0]}><cylinderGeometry args={[8.4, 7.2, 0.36, 40]} /><meshLambertMaterial color="#2a6a78" /></mesh>
+    <BadCourt />
+    <group ref={spin}>{Array.from({ length: 14 }, (_, i) => { const a = (i / 14) * PI * 2; return <mesh key={i} position={[Math.sin(a) * 13, 1.6 + (i % 3) * 1.5, Math.cos(a) * 13]}><octahedronGeometry args={[0.3 + (i % 2) * 0.12]} /><meshBasicMaterial color={i % 2 ? [2.4, 1.5, 0.6] : [0.7, 2.2, 1.9]} toneMapped={false} /></mesh> })}</group>
+  </>
 }
 function Ball({ sport }: { sport: Sport }) {
   const map = useMemo(() => sport === 'hoops' ? painted(256, 128, (x) => { x.fillStyle = '#e8742a'; x.fillRect(0, 0, 256, 128); x.strokeStyle = '#2a1a14'; x.lineWidth = 5; for (const a of [0, 64, 128, 192]) { x.beginPath(); x.moveTo(a, 0); x.lineTo(a, 128); x.stroke() } x.beginPath(); x.moveTo(0, 64); x.lineTo(256, 64); x.stroke() })

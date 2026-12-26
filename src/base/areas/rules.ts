@@ -462,7 +462,7 @@ export const STARS: { id: string; go?: AreaId; /** through a door, not through t
   { id: 'heroes', go: 'city', x: 66, y: 78, color: '#ff5a6a', name: { en: 'City of heroes', zh: '英雄之城' }, note: { en: 'A belt, a light, five marks', zh: '腰带、光和五个圈' } },
   { id: 'gold', go: 'gold', x: 30, y: 56, color: '#ffd84a', name: { en: 'Yellow Town', zh: '黄澄澄小镇' }, note: { en: 'Everybody here is yellow', zh: '全镇都是黄的' } },
   { id: 'peak', go: 'peak', door: true, secret: true, x: 0, y: 0, color: '#ffb86a', name: { en: 'The school in the clouds', zh: '高山上的神秘学府' }, note: { en: 'Lessons have started. So has the queue for lunch', zh: '已经开学了，食堂也开了' } },
-  { id: 'dorm', go: 'dorm', door: true, secret: true, x: 0, y: 0, color: '#ffb86a', name: { en: 'East dormitory', zh: '东区宿舍' }, note: { en: 'Fifth floor. The door of 505 is open', zh: '五楼，505 的门开着' } },
+  { id: 'dorm', go: 'dorm', door: true, secret: true, x: 0, y: 0, color: '#ffb86a', name: { en: 'East dormitory', zh: '东区宿舍' }, note: { en: 'Fifth floor. 501, 502 and 505 are open', zh: '五楼，501、502、505 开着门' } },
   { id: 'dorm4', go: 'dorm4', door: true, secret: true, x: 0, y: 0, color: '#7ab8d0', name: { en: 'East dormitory', zh: '东区宿舍' }, note: { en: 'Fourth floor. Mind the water', zh: '四楼，小心地滑' } },
   { id: 'lesson', go: 'lesson', door: true, secret: true, x: 0, y: 0, color: '#9ad0a8', name: { en: 'First teaching building', zh: '第一教学楼' }, note: { en: 'Room 101 is still going', zh: '101 还在拖堂' } },
   { id: 'canteen', go: 'canteen', door: true, secret: true, x: 0, y: 0, color: '#ffa05a', name: { en: 'The canteen', zh: '第一食堂' }, note: { en: 'Six windows. One is always shut', zh: '六个窗口，有一个永远不开' } },

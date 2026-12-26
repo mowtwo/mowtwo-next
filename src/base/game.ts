@@ -149,6 +149,8 @@ export class Game {
   pace = 0
   /** seconds left of being much faster */
   rush = 0
+  /** and how much faster it makes you */
+  boost = 1.9
   view: View = 'classic'
   /** where the camera looks in third and first person */
   look = { yaw: Math.PI, pitch: 0.18, zoom: 4.2 }
@@ -602,7 +604,7 @@ export class Game {
         if (!this.path.length && Math.abs(turn) < 0.03) this.face = null
       }
     }
-    if (this.rush > 0) this.rush = Math.max(0, this.rush - dt)
+    if (this.rush > 0) { this.rush = Math.max(0, this.rush - dt); if (!this.rush) this.boost = 1.9 }
     this.pace += (v - this.pace) * Math.min(1, dt * 12)
     // the same beat the legs move to (see Hero)
     const was = Math.floor(this.stride / Math.PI)
@@ -615,13 +617,19 @@ export class Game {
     if (v > 0.2 && Math.floor(this.stride / Math.PI) !== was && !this.trek.riding && (this.area.deep ? !this.sea.swims : !this.up) && !this.car && !hop) this.onFoot()
     if (v > 0.01) {
       this.fresh = false
-      const speed = SPEED * (this.run && !this.trek.riding ? 1.55 : 1) * (hop ? 0.52 : 1) * (this.trek.riding ? 2 : this.car ? RIDE[this.car].quick : this.ride ? 1.8 : this.form ? (this.shape?.quick ?? 1.35) : 1) * (this.up ? 1.5 : this.swim && !(this.form && this.shape?.swims) ? 0.62 : 1) * (this.rush > 0 ? 1.9 : 1)
-      const nx = this.x + vx * speed * dt
-      const nz = this.z + vz * speed * dt
-      // slide along whatever is in the way
-      if (this.free(nx, nz)) [this.x, this.z] = [nx, nz]
-      else if (this.free(nx, this.z)) this.x = nx
-      else if (this.free(this.x, nz)) this.z = nz
+      const speed = SPEED * (this.run && !this.trek.riding ? 1.55 : 1) * (hop ? 0.52 : 1) * (this.trek.riding ? 2 : this.car ? RIDE[this.car].quick : this.ride ? 1.8 : this.form ? (this.shape?.quick ?? 1.35) : 1) * (this.up ? 1.5 : this.swim && !(this.form && this.shape?.swims) ? 0.62 : 1) * (this.rush > 0 ? this.boost : 1)
+      let [nx, nz] = [this.x, this.z]
+      // small steps: fast enough, you would be past a wall before anybody looked
+      const steps = Math.max(1, Math.ceil((speed * dt) / 0.24))
+      for (let i = 0; i < steps; i++) {
+        nx = this.x + (vx * speed * dt) / steps
+        nz = this.z + (vz * speed * dt) / steps
+        // slide along whatever is in the way
+        if (this.free(nx, nz)) [this.x, this.z] = [nx, nz]
+        else if (this.free(nx, this.z)) this.x = nx
+        else if (this.free(this.x, nz)) this.z = nz
+        else break
+      }
       if (this.fly && !this.free(nx, nz)) this.wall = { x: nx + vx * 0.5, z: nz + vz * 0.5, yaw: Math.atan2(vx, vz), t: 0 }
       const want = Math.atan2(vx, vz)
       const turn = Math.atan2(Math.sin(want - this.yaw), Math.cos(want - this.yaw))

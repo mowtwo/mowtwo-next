@@ -1,11 +1,20 @@
 import type { AreaRules, Block, Spot } from './game.ts'
 import { type Folk, l, spotsOf } from './cast.ts'
 
-/** The east dormitory: a corridor with eight doors, one of which opens. Four is flooded, six is not for you. */
+/** The east dormitory: a corridor with eleven doors, three of which open. Four is flooded, six is not for you. */
 /** wide enough for two people with buckets to pass, and a third asleep on a camp bed */
-export const HALL = { x: 16.6, z: 2.4, h: 3.1 }
+/** `x`: how far it goes west, and how far east on the fourth floor; `e`: how far east on the fifth */
+export const HALL = { x: 16.6, z: 2.4, h: 3.1, e: 32.4 }
 /** rooms on the far side at these x; the open one is third */
-export const DOORS = [-12, -4, 4, 12]
+export const DOORS = [-12, -4, 4, 12, 20, 28]
+/** even numbers are across the corridor, and there is no 512: that is where the taps are */
+export const across = (n: 4 | 5) => (n === 5 ? DOORS.slice(0, 5) : DOORS.slice(0, 4)).map((x) => x + 1.8)
+export const number = (floor: number, i: number, back: boolean) => `${floor}${String(i * 2 + (back ? 2 : 1)).padStart(2, '0')}`
+/** two more that open. `back`: on the south side, so everything is turned round */
+export type Dig = { n: string; x: number; back: boolean }
+export const DIGS: Dig[] = [{ n: '501', x: -12, back: false }, { n: '502', x: -10.2, back: true }]
+/** a place in one of them, given as if it were ours */
+const inDig = (d: Dig, x: number, z: number): [number, number] => (d.back ? [d.x - x, -z] : [d.x + x, z])
 /** `back` is the glass; the balcony goes on to `rail` */
 export const OURS = { x: 4, w: 7.8, back: -10.4, front: -2.55, rail: -13.1 }
 /** the only one ever in; the other four have beds and are out */
@@ -21,23 +30,41 @@ const OWNERS: { id: string; s: 1 | -1; z: number; name: Spot['name']; lines: Spo
 ]
 const say = (id: string, x: number, z: number, h: number, name: Spot['name'], ...lines: Spot['name'][]): Spot => ({ id, x, z, r: 0.5, h, name, act: { say: lines } })
 const SHUT: Record<string, Spot['name']> = {
-  '501': l('501：门上贴着「谢绝推销」，字是推销员写的。', '501: the “no salesmen” sign is in a salesman’s handwriting.'),
   '503': l('503：里面在唱歌，每一句都差半个音。', '503: somebody is singing, half a note off, every note.'),
   '507': l('507：外卖堆了三天，都是同一家的。', '507: three days of takeaway, all from the same place.'),
-  '502': l('502：门锁换过五次，钥匙都在里面。', '502: five new locks so far. All the keys are inside.'),
   '504': l('504：敲门没人应，但灯刚刚关掉。', '504: nobody answers, but the light just went out.'),
   '506': l('506：据说住着全校起得最早的人，没人见过他。', '506: home of the earliest riser in school. Nobody has ever been up to see it.'),
+  '509': l('509：门缝里塞着七张寻物启事，找的都是同一只袜子。', '509: seven notices under the door, all looking for the same sock.'),
+  '510': l('510：里面在开黑，每隔两分钟喊一次“我的我的”。', '510: a team game is on. Every two minutes somebody shouts “my bad, my bad”.'),
+  '511': l('511：走廊尽头，信号最差，所以这间的人成绩最好。', '511: end of the corridor, no signal at all. Best marks on the floor.'),
   '508': l('508：离开水房最近，所以门口永远是湿的。', '508: nearest the hot-water room, so the doorstep is never dry.'),
 }
-const north = (n: number): Spot[] => DOORS.flatMap((x, i) => { const id = `${n}0${i * 2 + 1}`; return SHUT[id] ? [{ ...say(`r${id}`, x, -1.8, 2.3, l(id, id), SHUT[id]), at: { x, z: -2.5, w: 0.55, d: 0.15, h: 2.1 } }] : [] })
-const south = (n: number): Spot[] => DOORS.flatMap((x, i) => { const id = `${n}0${i * 2 + 2}`; return SHUT[id] ? [{ ...say(`r${id}`, x + 1.8, 1.8, 2.3, l(id, id), SHUT[id]), at: { x: x + 1.8, z: 2.5, w: 0.55, d: 0.15, h: 2.1 } }] : [] })
+const north = (n: number): Spot[] => DOORS.flatMap((x, i) => { const id = number(n, i, false); return SHUT[id] ? [{ ...say(`r${id}`, x, -1.8, 2.3, l(id, id), SHUT[id]), at: { x, z: -2.5, w: 0.55, d: 0.15, h: 2.1 } }] : [] })
+const south = (n: number): Spot[] => across(5).flatMap((x, i) => { const id = number(n, i, true); return SHUT[id] ? [{ ...say(`r${id}`, x, 1.8, 2.3, l(id, id), SHUT[id]), at: { x, z: 2.5, w: 0.55, d: 0.15, h: 2.1 } }] : [] })
 const bed = (x: number, z: number): Block => ({ x, z, w: 1.15, d: 2.3 })
 /** what people leave outside their doors */
-export const KERB = [{ id: 'shoes', x: -6.2, z: 2.1, w: 1.5 }, { id: 'shoes', x: 0, z: -2.1, w: 1.5 }, { id: 'water', x: 1.8, z: 2.1, w: 1 }, { id: 'loot', x: 9.8, z: 2.1, w: 1.7 }, { id: 'bike', x: -8, z: -2.05, w: 1.7 }, { id: 'hose', x: 8, z: -2.25, w: 0.9 }]
+export const KERB = [{ id: 'shoes', x: -6.2, z: 2.1, w: 1.5 }, { id: 'shoes', x: 0, z: -2.1, w: 1.5 }, { id: 'water', x: 1.8, z: 2.1, w: 1 }, { id: 'loot', x: 9.8, z: 2.1, w: 1.7 }, { id: 'bike', x: -8, z: -2.05, w: 1.7 }, { id: 'hose', x: 8, z: -2.25, w: 0.9 }, { id: 'shoes', x: 16.4, z: -2.1, w: 1.5 }, { id: 'shoes', x: 25, z: 2.1, w: 1.5 }, { id: 'bike', x: 24, z: -2.05, w: 1.7 }]
+/** the two beds somebody has told us about, and a word on the rest */
+const lodgers = (d: Dig): Spot[] => {
+  const spot = (id: string, x: number, z: number, h: number, name: Spot['name'], thing: [number, number, number, number], ...lines: Spot['name'][]): Spot => { const [a, b] = inDig(d, x, z); const [p, q] = inDig(d, thing[0], thing[1]); return { ...say(id, a, b, h, name, ...lines), at: { x: p, z: q, w: thing[2], d: thing[3], h: 2 } } }
+  return d.n === '502'
+    ? [
+      spot('feather', -1.7, -7.3, 2.3, l('502 · 左边靠里的床位', '502 · left, at the back'), [-3.2, -7.6, 0.5, 1.1], l('这个床位住着一位随时能开一局羽毛球的人。墙上三把拍子，每把都有名字。', 'Somebody who can start a game of badminton anywhere sleeps here. Three rackets on the wall, each with a name.'), l('桌上的车模擦得比桌子干净。', 'The model car on the desk is a good deal cleaner than the desk.')),
+      spot('net502', 0.3, -9.2, 1.7, l('宿舍里的球网', 'A net, indoors'), [0.33, -9.95, 1.2, 0.1], l('规则：打到吊扇算得分，打到人算道歉。', 'House rules: the fan is a point, a person is an apology.'), l('楼下上来敲过三次门。第三次他带了拍子。', 'Downstairs has come up to complain three times. The third time he brought a racket.')),
+      spot('r502', 1.7, -4.2, 2.3, l('502 的室友', 'The others in 502'), [3.2, -4.2, 0.5, 1.1], l('都出去打球了。床上留着一张排队表，排到了下周四。', 'All out playing. There is a rota on the bed, full until Thursday week.')),
+    ]
+    : [
+      spot('sights', 1.7, -4, 2.3, l('501 · 右边靠门的床位', '501 · right, by the door'), [3.2, -4.2, 0.5, 1.1], l('这个床位住着一位开镜之前先憋气的人。', 'Somebody who holds their breath before aiming sleeps here.'), l('桌上两个头盔：一个打仗戴，一个骑电动车戴。', 'Two helmets on the desk: one for the war, one for the scooter.')),
+      spot('crate', -0.9, -8.7, 1.7, l('战地补给箱', 'A supply crate'), [-0.9, -9.6, 0.45, 0.35], l('里面是泡面。这在 501 就是弹药。', 'Instant noodles. In 501 that counts as ammunition.'), l('箱底贴着一张纸：枪战世界正在施工，先练练瞄准。', 'A slip at the bottom: the shooting world is being built. Practise your aim.')),
+      spot('charge', 0.7, -3.5, 1.4, l('正在充电的电瓶', 'A battery, charging'), [1.2, -3.1, 0.2, 0.2], l('门口贴着“禁止飞线充电”。这根线确实没有飞，它是爬进来的。', 'The notice says no flying leads. This one did not fly. It crawled.')),
+    ]
+}
 export const dorm: AreaRules = {
-  id: 'dorm', name: l('东区宿舍 · 五楼', 'East dormitory, fifth floor'), half: [HALL.x - 0.4, 12.75], north: 12.9, south: 3.8, roof: 2.95, spawn: [14.2, 0, -Math.PI / 2],
+  id: 'dorm', name: l('东区宿舍 · 五楼', 'East dormitory, fifth floor'), half: [HALL.e - 0.4, 12.75], north: 12.9, south: 3.8, roof: 2.95, spawn: [14.2, 0, -Math.PI / 2],
   blocks: [
-    { x: 0, z: 7.7, w: 34, d: 10.5 }, { x: -8.3, z: -7.8, w: 16.8, d: 10.5 }, { x: 12.3, z: -7.8, w: 8.8, d: 10.5 },
+    // everything that is not corridor, 501, 502 or ours
+    { x: -24.4, z: 0, w: 16.4, d: 27 }, { x: -15.2, z: 7.7, w: 2.2, d: 10.5 }, { x: 13.2, z: 7.7, w: 39, d: 10.5 }, { x: -16.4, z: -7.8, w: 1, d: 10.5 }, { x: -4, z: -7.8, w: 8.2, d: 10.5 }, { x: 20.4, z: -7.8, w: 25, d: 10.5 },
+    ...DIGS.flatMap((d) => ([[-2.3, -2.55, 3.2, 0.2], [2.3, -2.55, 3.2, 0.2], [-2.45, -10.4, 3, 0.16], [2.45, -10.4, 3, 0.16], [-3.2, -4.2, 1.15, 2.3], [-3.2, -7.6, 1.15, 2.3], [3.2, -4.2, 1.15, 2.3], [3.2, -7.6, 1.15, 2.3], ...(d.back ? [[0.33, -9.95, 2.5, 0.12]] : [[-0.9, -9.6, 0.8, 0.5], [1.55, -9.7, 1.9, 0.36]])] as const).map(([x, z, w, h]): Block => { const [a, b] = inDig(d, x, z); return { x: a, z: b, w, d: h } })),
     // our own front wall with the door left out, and the glass with the balcony door open
     { x: 1.7, z: -2.55, w: 3.2, d: 0.2 }, { x: 6.3, z: -2.55, w: 3.2, d: 0.2 }, { x: 1.55, z: -10.4, w: 3, d: 0.16 }, { x: 6.45, z: -10.4, w: 3, d: 0.16 },
     // on the balcony: washing machine, basins, and the smallest room
@@ -53,7 +80,8 @@ export const dorm: AreaRules = {
     { id: 'four', x: -15.3, z: 1.2, r: 0.5, h: 1.6, name: l('下四楼', 'Down to four'), act: { go: 'dorm4' }, at: { x: -16.4, z: 1.2, w: 0.3, d: 0.9, h: 1.2 } },
     { id: 'ring', x: 4, z: -5.9, r: 0.55, h: 1.6, name: l('地上的神秘传送阵', 'A strange circle on the floor'), act: { say: [l('地砖下面在发光。瞌睡天才说：那是通往另一间宿舍的。', 'The tiles are glowing. The sleepy one says it goes to another dormitory.')], then: 'b117' }, quiet: true, see: { look: [4, 0.1, -6.1], eye: [4, 2.4, -3.4] } },
     ...OWNERS.map((o): Spot => ({ id: o.id, x: 4 + o.s * 1.7, z: o.z + 0.2, r: 0.45, h: 2.3, name: o.name, act: { say: o.lines }, at: { x: 4 + o.s * 3.2, z: o.z, w: 0.5, d: 1.1, h: 2.1 }, see: { look: [4 + o.s * 3.1, 1.1, o.z], eye: [4 + o.s * 0.2, 1.8, o.z + (o.z > -5 ? -1 : 1.1)] } })),
-    ...north(5), ...south(5), ...spotsOf(MATES),
+    ...north(5), ...south(5), ...spotsOf(MATES), ...DIGS.flatMap(lodgers),
+    { ...say('scoot', 24, -1.2, 1.7, l('停在走廊的车', 'Parked in the corridor'), l('墙上贴着：电动车禁止上楼。旁边画了个箭头：自行车也是。', 'A notice: no scooters upstairs. An arrow, added later: nor bicycles.'), l('车主留言：它是自己骑上来的。', 'A note from the owner: it came up by itself.')), at: { x: 24, z: -2.05, w: 0.8, d: 0.3, h: 1.2 } },
     { ...say('owl', 4, -3.45, 2.7, l('505 的门后', 'Behind the door of 505'), l('猫头鹰送来的不是录取通知书，是外卖。', 'The owl did not bring a letter of admission. It brought dinner.'), l('门后立着一把扫帚。轮到谁扫地，谁就说它是飞行课教具。', 'A broom by the door. Whoever’s turn it is says it is for flying lessons.')), quiet: true },
     // the balcony, as every dormitory has one
     { ...say('washer', 1.75, -12.35, 1.5, l('洗衣机', 'The washing machine'), l('剩余时间：1 分钟。这一分钟已经显示了二十分钟。', 'Time left: one minute. It has said that for twenty minutes.'), l('盖子上贴着：洗完请及时拿走。下面有人回：先把你的拿走。', 'A note on the lid: take your washing out. Underneath: you first.')), at: { x: 0.7, z: -12.4, w: 0.5, d: 0.5, h: 1.1 } },

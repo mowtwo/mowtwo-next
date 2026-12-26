@@ -3,10 +3,11 @@ import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useLocale } from '../../i18n/context'
 import { air } from '../air'
-import { DOORS, HALL, KERB, MATES, OURS } from '../dorm'
+import { across, DIGS, DOORS, HALL, KERB, MATES, number, OURS } from '../dorm'
 import type { Game } from '../game'
 import { bone, block, hull, pair, prism, rock } from '../shape'
 import { Chatter, type Move, One } from './cast'
+import { Digs } from './Digs'
 import { b, INK } from './person'
 import { gaming, sofa } from './seats'
 import { box, flat, type G, Gate, Lit, painted, put, Solid, Spin, torus } from './shared'
@@ -38,13 +39,14 @@ function Shut({ n, x, back }: { n: string; x: number; back?: boolean }) {
 }
 const frame = (): G[] => [...pair((s) => [put(box, '#5f3c22', [s * 0.57, 1.1, 0.03], [0.1, 2.2, 0.16])]), put(box, '#5f3c22', [0, 2.22, 0.03], [1.24, 0.1, 0.16])]
 /** the one that opens: it knows you, and the light comes out before you go in */
-function Ours({ game }: { game: Game }) {
-  const map = useMemo(() => doorFace('505'), [])
+function Ours({ game, n = '505', x = OURS.x, back = false }: { game: Game; n?: string; x?: number; back?: boolean }) {
+  const map = useMemo(() => doorFace(n), [n])
+  const s = back ? -1 : 1
   const [leaf, ray] = [useRef<THREE.Group>(null), useRef<THREE.Mesh>(null)]
   const k = useRef(0)
   useFrame((_, dt) => {
     if (!leaf.current || !ray.current) return
-    const want = Math.abs(game.x - OURS.x) < 1.5 && game.z > -4.4 && game.z < 2.3 ? 1 : 0
+    const want = Math.abs(game.x - x) < 1.5 && game.z * s > -4.4 && game.z * s < 2.3 ? 1 : 0
     k.current += (want - k.current) * Math.min(1, dt * (want ? 5 : 2.6))
     // a little past, and back
     leaf.current.rotation.y = k.current * 1.72 + Math.sin(k.current * PI) * 0.12
@@ -52,16 +54,16 @@ function Ours({ game }: { game: Game }) {
     ray.current.scale.x = 0.1 + k.current * 0.9
   })
   return (
-    <>
-      <group position={[OURS.x, 0, -HZ - 0.12]}><Solid build={frame} /></group>
-      <group ref={leaf} position={[OURS.x - 0.52, 0, -HZ - 0.16]}><mesh position={[0.52, 1.08, 0]} castShadow><boxGeometry args={[1.04, 2.16, 0.06]} /><meshStandardMaterial map={map} roughness={0.6} /></mesh></group>
-      <mesh ref={ray} rotation={flat} position={[OURS.x, 0.02, -HZ + 0.85]}><planeGeometry args={[1.1, 1.8]} /><meshBasicMaterial color={[1.8, 1.4, 0.8]} toneMapped={false} transparent opacity={0} depthWrite={false} /></mesh>
-    </>
+    <group position={[x, 0, 0]} rotation={[0, back ? PI : 0, 0]}>
+      <group position={[0, 0, -HZ - 0.12]}><Solid build={frame} /></group>
+      <group ref={leaf} position={[-0.52, 0, -HZ - 0.16]}><mesh position={[0.52, 1.08, 0]} castShadow><boxGeometry args={[1.04, 2.16, 0.06]} /><meshStandardMaterial map={map} roughness={0.6} /></mesh></group>
+      <mesh ref={ray} rotation={flat} position={[0, 0.02, -HZ + 0.85]}><planeGeometry args={[1.1, 1.8]} /><meshBasicMaterial color={[1.8, 1.4, 0.8]} toneMapped={false} transparent opacity={0} depthWrite={false} /></mesh>
+    </group>
   )
 }
 
 /** bed above, desk below: one each */
-const bunk = (x: number, z: number, s: 1 | -1, sheet: string, wood = '#c89a62'): G[] => [
+export const bunk = (x: number, z: number, s: 1 | -1, sheet: string, wood = '#c89a62'): G[] => [
   ...[-1.08, 1.08].flatMap((d) => [put(box, '#5f7080', [x - 0.48, 1.05, z + d], [0.06, 2.1, 0.06]), put(box, '#5f7080', [x + 0.48, 1.05, z + d], [0.06, 2.1, 0.06])]), put(box, wood, [x, 1.62, z], [1, 0.08, 2.2]), put(block(0.92, 0.16, 2.1, 0.05), sheet, [x, 1.74, z]), put(block(0.6, 0.14, 0.36, 0.05), '#f4f0e6', [x, 1.88, z - 0.8]), put(box, '#5f7080', [x + s * 0.48, 1.98, z], [0.04, 0.05, 2.1]),
   put(box, wood, [x, 0.74, z], [0.86, 0.06, 1.9]), put(box, wood, [x - s * 0.36, 1.18, z], [0.16, 0.04, 1.8]), ...[-0.7, -0.45, -0.25, 0.1, 0.3, 0.62].map((d, i) => put(box, ['#c8322c', '#3a6ac8', '#e8b83a', '#4a9a6a', '#8a5ac0', '#e8782a'][i], [x - s * 0.36, 1.32, z + d], [0.13, 0.22 + (i % 3) * 0.03, 0.09])),
   // laptop, facing out
@@ -89,7 +91,7 @@ const room = (): G[] => [
 ]
 const SHIRTS = ['#f4f0e6', '#4a7ac0', '#d8584a', '#2a2d38', '#e8c25a', '#6aa88a', '#c88ab0']
 /** something on a hanger, hung from a line at this height */
-const hung = (x: number, y: number, z: number, i: number): G[] => {
+export const hung = (x: number, y: number, z: number, i: number): G[] => {
   const c = SHIRTS[i % 7]
   return [put(torus(0.04, 0.008, PI * 1.5), '#c8ccd4', [x, y + 0.02, z], 1, [0, PI / 2, 0]), bone('#c8ccd4', [x, y - 0.03, z - 0.2], [x, y - 0.03, z + 0.2], 0.01, 0.01),
     ...(i % 4 === 3 ? [put(box, c, [x, y - 0.24, z], [0.05, 0.4, 0.34]), ...pair((s) => [put(box, c, [x, y - 0.62, z + s * 0.1], [0.05, 0.42, 0.14], [0, 0, 0])])] : [put(hull([[0.03, -0.04, 0.22], [0.03, -0.04, -0.22], [0.03, -0.7, 0.2], [0.03, -0.7, -0.2]]), c, [x, y, z]), ...pair((s) => [bone(c, [x, y - 0.08, z + s * 0.2], [x, y - 0.34, z + s * 0.34], 0.055, 0.06)])])]
@@ -117,7 +119,7 @@ const kerb = (): G[] => KERB.flatMap(({ id, x, z }) => {
   return out.map((g) => (s < 0 ? g.rotateY(PI) : g).translate(x, 0, z))
 })
 /** nobody was told not to, so there is washing the length of the corridor */
-const drying = (): G[] => [[-13.6, -10], [-2.6, 2.6], [7, 10.6]].flatMap(([p, q], j) => [bone('#d8dce4', [p, 2.72, -1.5], [q, 2.72, -1.5], 0.014, 0.014), ...Array.from({ length: Math.floor((q - p) / 0.62) }, (_, i) => hung(p + 0.4 + i * 0.62, 2.68, -1.5, i * 3 + j)).flat()])
+const drying = (): G[] => [[-13.6, -10], [-2.6, 2.6], [7, 10.6], [17, 24]].flatMap(([p, q], j) => [bone('#d8dce4', [p, 2.72, -1.5], [q, 2.72, -1.5], 0.014, 0.014), ...Array.from({ length: Math.floor((q - p) / 0.62) }, (_, i) => hung(p + 0.4 + i * 0.62, 2.68, -1.5, i * 3 + j)).flat()])
 const CLOTH = '#2c2540'
 const upstairs = (): G[] => [
   put(new THREE.CylinderGeometry(0.2, 0.42, 1.35, 9, 3), CLOTH, [0, 0.78, 0]), b(CLOTH, [0, 1.42, 0], [0.32, 0.18, 0.24]), put(hull([[0.24, 1.6, 0.1], [0.22, 1.86, 0.06], [0.24, 1.6, -0.18], [0, 2.02, -0.14], [0.15, 1.42, 0.14], [0.12, 1.92, 0.14]]), CLOTH), b('#0c0a14', [0, 1.68, 0.09], [0.17, 0.19, 0.1]), ...pair((s) => [bone(CLOTH, [s * 0.28, 1.4, 0], [s * 0.12, 1.08, 0.3], 0.1, 0.12), b('#d8d0e8', [s * 0.07, 1.06, 0.36], 0.05)]),
@@ -151,36 +153,42 @@ const pile = (): G[] => [
 export default function Dorm({ game, floor = 5 }: { game: Game; floor?: 4 | 5 }) {
   const { locale } = useLocale()
   const zh = locale === 'zh'
-  const m = useMemo(() => { const f = tiles(); f.wrapS = f.wrapT = THREE.RepeatWrapping; f.repeat.set(9, 1.35); const g = tiles(); g.wrapS = g.wrapT = THREE.RepeatWrapping; g.repeat.set(2.1, 2.1); return { wall: wall(), night: night(), rule: words(zh ? '严禁使用\n大功率电器' : 'NO HOTPLATES\nof any kind', 512, 230, '#f4f0e0', '#b8322c', zh ? 74 : 56), hall: f, room: g, six: words(zh ? '六楼\n暂未开放' : 'SIX\nnot open yet', 256, 160, '#b8322c', '#fff4e0', 44), sign: words(zh ? `东区宿舍 ${floor}F` : `EAST DORM ${floor}F`, 512, 96, '#2f6a56', '#f4f0e0', 52) } }, [zh, floor])
+  const m = useMemo(() => { const f = tiles(); f.wrapS = f.wrapT = THREE.RepeatWrapping; f.repeat.set(floor === 5 ? 13.3 : 9, 1.35); const g = tiles(); g.wrapS = g.wrapT = THREE.RepeatWrapping; g.repeat.set(2.1, 2.1); return { wall: wall(), night: night(), rule: words(zh ? '严禁使用\n大功率电器' : 'NO HOTPLATES\nof any kind', 512, 230, '#f4f0e0', '#b8322c', zh ? 74 : 56), hall: f, room: g, six: words(zh ? '六楼\n暂未开放' : 'SIX\nnot open yet', 256, 160, '#b8322c', '#fff4e0', 44), sign: words(zh ? `东区宿舍 ${floor}F` : `EAST DORM ${floor}F`, 512, 96, '#2f6a56', '#f4f0e0', 52) } }, [zh, floor])
   const five = floor === 5
+  const E = five ? HALL.e : HX
+  const [long, half] = [HX + E, (E - HX) / 2]
   return (
     <>
       <color attach="background" args={['#12100f']} />
-      <mesh rotation={flat} receiveShadow><planeGeometry args={[HX * 2, HZ * 2 + 0.3]} /><meshStandardMaterial map={m.hall} roughness={five ? 0.55 : 0.2} metalness={five ? 0 : 0.15} /></mesh>
-      <mesh rotation={[PI / 2, 0, 0]} position={[0, H, 0]}><planeGeometry args={[HX * 2, HZ * 2 + 0.3]} /><meshStandardMaterial color="#d8d4c8" /></mesh>
-      <Wall map={m.wall} at={[0, HZ + 0.15]} w={HX * 2} turn={PI} />
-      <Wall map={m.wall} at={[HX, 0]} w={HZ * 2 + 0.3} turn={-PI / 2} />
-      {five ? <><Wall map={m.wall} at={[(-HX + L) / 2, -HZ - 0.15]} w={HX + L} /><Wall map={m.wall} at={[(HX + R) / 2, -HZ - 0.15]} w={HX - R} /></> : <Wall map={m.wall} at={[0, -HZ - 0.15]} w={HX * 2} />}
+      <mesh rotation={flat} position={[half, 0, 0]} receiveShadow><planeGeometry args={[long, HZ * 2 + 0.3]} /><meshStandardMaterial map={m.hall} roughness={five ? 0.55 : 0.2} metalness={five ? 0 : 0.15} /></mesh>
+      <mesh rotation={[PI / 2, 0, 0]} position={[half, H, 0]}><planeGeometry args={[long, HZ * 2 + 0.3]} /><meshStandardMaterial color="#d8d4c8" /></mesh>
+      {(five ? [[-HX, DIGS[1].x - 0.55], [DIGS[1].x + 0.55, E]] : [[-HX, E]]).map(([p, q]) => <Wall key={p} map={m.wall} at={[(p + q) / 2, HZ + 0.15]} w={q - p} turn={PI} />)}
+      {five && <Wall map={m.wall} at={[DIGS[1].x, HZ + 0.15]} w={1.12} y={2.66} h={0.88} turn={PI} />}
+      <Wall map={m.wall} at={[E, 0]} w={HZ * 2 + 0.3} turn={-PI / 2} />
+      {five ? <>{[[-HX, DIGS[0].x - OURS.w / 2], [DIGS[0].x + OURS.w / 2, L], [R, E]].map(([p, q]) => <Wall key={p} map={m.wall} at={[(p + q) / 2, -HZ - 0.15]} w={q - p} />)}</> : <Wall map={m.wall} at={[0, -HZ - 0.15]} w={HX * 2} />}
       <Solid rough={0.8} build={() => flight(floor)} />
       <mesh position={[-HX - 2.1, 1.4, 0]} rotation={[0, PI / 2, 0]}><planeGeometry args={[HZ * 2 + 0.3, 5]} /><meshBasicMaterial color="#0c0b10" /></mesh>
       <mesh position={[-HX + 1.2, 2.66, -HZ - 0.12]}><planeGeometry args={[1.9, 0.36]} /><meshStandardMaterial map={m.sign} roughness={0.7} /></mesh>
-      {DOORS.map((x, i) => <group key={x}>{!(five && i === 2) && <Shut n={`${floor}0${i * 2 + 1}`} x={x} />}<Shut n={`${floor}0${i * 2 + 2}`} x={x + 1.8} back /></group>)}
+      {(five ? DOORS : DOORS.slice(0, 4)).map((x, i) => !(five && (i === 2 || !i)) && <Shut key={x} n={number(floor, i, false)} x={x} />)}
+      {across(floor).map((x, i) => !(five && !i) && <Shut key={x} n={number(floor, i, true)} x={x} back />)}
       {/* strip lights, one of them nearly finished */}
-      {[-11, 0, 11].map((x, i) => <Spin key={x} f={(g, t) => { g.visible = i !== 0 || Math.sin(t * 23) + Math.sin(t * 7.3) > -1.3 }}><mesh position={[x, H - 0.05, 0]}><boxGeometry args={[1.6, 0.06, 0.14]} /><meshBasicMaterial color={[1.9, 2, 1.9]} toneMapped={false} /></mesh></Spin>)}
+      {(five ? [-11, 0, 11, 21, 29] : [-11, 0, 11]).map((x, i) => <Spin key={x} f={(g, t) => { g.visible = i !== 0 || Math.sin(t * 23) + Math.sin(t * 7.3) > -1.3 }}><mesh position={[x, H - 0.05, 0]}><boxGeometry args={[1.6, 0.06, 0.14]} /><meshBasicMaterial color={[1.9, 2, 1.9]} toneMapped={false} /></mesh></Spin>)}
       {!five && <Solid rough={0.8} build={() => pile().map((g) => g.scale(1, 1, 1.9))} />}
       {five && (
         <>
           <mesh position={[-HX + 0.25, 1.75, -1.25]} rotation={[0, PI / 2, 0]}><planeGeometry args={[0.8, 0.5]} /><meshStandardMaterial map={m.six} roughness={0.7} emissive="#ffffff" emissiveMap={m.six} emissiveIntensity={0.25} /></mesh>
           <Ours game={game} />
+          <Digs game={game} map={m.wall} floor={m.room} night={m.night} door={(d) => <Ours game={game} n={d.n} x={d.x} back={d.back} />} />
           {/* from above you look in over the top of the front wall */}
-          {[[L, OURS.x - 0.62], [OURS.x + 0.62, R]].map(([p, q]) => <group key={p}><Wall map={m.wall} at={[(p + q) / 2, -HZ - 0.15]} w={q - p} y={0.5} h={1} /><Wall map={m.wall} at={[(p + q) / 2, -HZ - 0.17]} w={q - p} turn={PI} /></group>)}
-          <Spin f={(g) => { g.visible = game.view !== 'classic' }}>{[[L, OURS.x - 0.62], [OURS.x + 0.62, R]].map(([p, q]) => <Wall key={p} map={m.wall} at={[(p + q) / 2, -HZ - 0.15]} w={q - p} y={2} h={2} />)}<Wall map={m.wall} at={[OURS.x, -HZ - 0.15]} w={1.3} y={2.64} h={0.72} /></Spin>
+          {[OURS.x, DIGS[0].x].flatMap((c) => [[c - OURS.w / 2, c - 0.62], [c + 0.62, c + OURS.w / 2]]).map(([p, q]) => <group key={p}><Wall map={m.wall} at={[(p + q) / 2, -HZ - 0.15]} w={q - p} y={0.5} h={1} />{p >= L - 0.1 && <Wall map={m.wall} at={[(p + q) / 2, -HZ - 0.17]} w={q - p} turn={PI} />}</group>)}
+          <Spin f={(g) => { g.visible = game.view !== 'classic' }}>{[OURS.x, DIGS[0].x].flatMap((c) => [[c - OURS.w / 2, c - 0.62], [c + 0.62, c + OURS.w / 2]]).map(([p, q]) => <Wall key={p} map={m.wall} at={[(p + q) / 2, -HZ - 0.15]} w={q - p} y={2} h={2} />)}{[OURS.x, DIGS[0].x].map((c) => <Wall key={c} map={m.wall} at={[c, -HZ - 0.15]} w={1.3} y={2.64} h={0.72} />)}</Spin>
           <mesh rotation={flat} position={[OURS.x, 0, (OURS.back + OURS.front) / 2]} receiveShadow><planeGeometry args={[OURS.w, OURS.front - OURS.back]} /><meshStandardMaterial map={m.room} roughness={0.6} /></mesh>
           <mesh rotation={[PI / 2, 0, 0]} position={[OURS.x, H, (OURS.back + OURS.front) / 2]}><planeGeometry args={[OURS.w, OURS.front - OURS.back]} /><meshStandardMaterial color="#d8d4c8" /></mesh>
           <Wall map={m.wall} at={[L, (OURS.back + OURS.front) / 2]} w={OURS.front - OURS.back} turn={PI / 2} /><Wall map={m.wall} at={[R, (OURS.back + OURS.front) / 2]} w={OURS.front - OURS.back} turn={-PI / 2} />
           {/* the balcony, and past it the night, the ridge over the river, the lights at the bottom of the hill */}
           {[1, -1].map((s) => <Wall key={s} map={m.wall} at={[s > 0 ? L : R, (OURS.back + OURS.rail) / 2]} w={OURS.back - OURS.rail} turn={(s * PI) / 2} />)}
           {[-1, 1].map((s) => <mesh key={s} position={[OURS.x + s * 2.4, 1.3, OURS.back]}><planeGeometry args={[2.9, 2.4]} /><meshStandardMaterial color="#a8d0e0" transparent opacity={0.14} roughness={0.1} side={THREE.DoubleSide} depthWrite={false} /></mesh>)}
+          <mesh position={[OURS.x + 30, 1.7, -21]} scale={[-1, 1, 1]}><planeGeometry args={[30, 15]} /><meshBasicMaterial map={m.night} side={THREE.DoubleSide} /></mesh>
           <mesh position={[OURS.x, 1.7, -21]}><planeGeometry args={[30, 15]} /><meshBasicMaterial map={m.night} /></mesh>
           <Solid rough={0.7} build={balcony} />
           <Solid rough={0.8} build={() => [...kerb(), ...drying()]} />

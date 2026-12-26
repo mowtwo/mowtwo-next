@@ -12,6 +12,8 @@ export class Run {
   /** where the match is laid out */
   at: V3
   sport: Sport
+  /** not on a court anybody built: one that comes up round you, with its own sky */
+  pocket = false
   bar: HTMLElement | null = null
   /** the figures or the words have changed */
   onNews: () => void = () => {}

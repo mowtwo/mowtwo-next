@@ -9,23 +9,25 @@ import { ball, box, cone, cyl, flat, type G, half, put, torus, type V3 } from '.
 export { ball, box, cone, cyl, flat, type G, half, put, torus, type V3 }
 
 /** many painted shapes, one draw call */
-export function Solid({ build, rough = 0.6, metal = 0, casts = true, matt = false }: { build: () => G[]; rough?: number; metal?: number; /** stone, sand, coral: nothing shines, and it costs half as much to draw */ matt?: boolean; /** too far off, or too small, for anybody to miss its shadow */ casts?: boolean }) {
+/** its own function, so that three.js keeps it apart from those that thin out */
+const asItIs = () => {}
+export function Solid({ build, rough = 0.6, metal = 0, casts = true, matt = false, whole = false }: { build: () => G[]; rough?: number; metal?: number; /** never thinned out, even in front of you */ whole?: boolean; /** stone, sand, coral: nothing shines, and it costs half as much to draw */ matt?: boolean; /** too far off, or too small, for anybody to miss its shadow */ casts?: boolean }) {
   // built once; the scene never changes shape
   // oxlint-disable-next-line react/exhaustive-deps
   const g = useMemo(() => mergeGeometries(build()), [])
   return (
     <mesh geometry={g} castShadow={casts} receiveShadow>
-      {matt ? <meshLambertMaterial vertexColors side={THREE.DoubleSide} /> : <meshStandardMaterial vertexColors roughness={rough * 0.8} metalness={0.12 + metal} side={THREE.DoubleSide} />}
+      {matt ? <meshLambertMaterial vertexColors side={THREE.DoubleSide} /> : <meshStandardMaterial vertexColors roughness={rough * 0.8} metalness={0.12 + metal} side={THREE.DoubleSide} {...(whole && { onBeforeCompile: asItIs })} />}
     </mesh>
   )
 }
 /** lights drawn as shapes: they bloom */
-export function Lit({ build, color }: { build: () => G[]; color: V3 }) {
+export function Lit({ build, color, whole = false }: { build: () => G[]; color: V3; whole?: boolean }) {
   // oxlint-disable-next-line react/exhaustive-deps
   const g = useMemo(() => mergeGeometries(build().map((q) => put(q, '#fff'))), [])
   return (
     <mesh geometry={g}>
-      <meshBasicMaterial color={color} toneMapped={false} side={THREE.DoubleSide} />
+      <meshBasicMaterial color={color} toneMapped={false} side={THREE.DoubleSide} {...(whole && { onBeforeCompile: asItIs })} />
     </mesh>
   )
 }

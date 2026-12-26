@@ -4,7 +4,11 @@ import type { PrizeId, ThingId } from './fall'
 import { unmasked } from './seethrough'
 import type { FormId, HeroId } from './game'
 import type { GuestId } from './guests'
-import { faceOf, statue } from './Hero'
+import { spareRobot } from '../robot/Robot'
+import type { SkinId } from '../robot/ids'
+import { faceOf, maskFor, statue } from './Hero'
+import { headOf, wholeBody } from './Helper'
+import type { BodyId, CoatId } from './mate'
 import { block, bone, hull, pair, plate, prism, rock, solid } from './shape'
 import { ball, flat, type G, put, torus, type V3 } from './areas/shared'
 
@@ -39,14 +43,19 @@ const curve = Uint8ClampedArray.from({ length: 256 }, (_, i) => { const v = i / 
 /** one of them, on nothing, as a picture. Taken once */
 export const shot = (gl: THREE.WebGLRenderer, id: ThingId | PrizeId) => photo(gl, id, () => mergeGeometries(THINGS[id]()))
 /** somebody's face, for the page where you choose who to be */
-export const mug = (gl: THREE.WebGLRenderer, id: HeroId | GuestId | FormId) => photo(gl, `who-${id}`, () => {
+export const mug = (gl: THREE.WebGLRenderer, id: HeroId | GuestId | FormId) => photo(gl, `who-${id}${id === 'g3' && !maskFor(id) ? '-' : ''}`, () => {
   const { solid, glow, color } = statue(id)
   const lit = glow.clone()
   const c = lit.getAttribute('color')
   if (c) for (let i = 0; i < c.count; i++) c.setXYZ(i, ...(color.map((v) => Math.min(1, v * 0.6 + 0.2)) as V3))
   return mergeGeometries([solid, lit])
-}, faceOf(id))
-function photo(gl: THREE.WebGLRenderer, id: string, make: () => G, face?: { y: number; size: number }): string {
+}, faceOf(id), maskFor(id))
+/** your helper, as it would look like that */
+export const matePic = (gl: THREE.WebGLRenderer, face: SkinId, body: BodyId, coat: CoatId) => {
+  const m = spareRobot(headOf(face, coat))?.model ?? null
+  return photo(gl, `mate-${face}-${body}-${coat}${m ? '' : '-'}`, () => mergeGeometries(wholeBody(body, coat).map((g) => g.scale(1.22, 1.22, 1.22).translate(0, 0.16, 0))), undefined, m)
+}
+function photo(gl: THREE.WebGLRenderer, id: string, make: () => G, face?: { y: number; size: number }, more: THREE.Object3D | null = null): string {
   const had = shots.get(id)
   if (had) return had
   if (!set) {
@@ -63,7 +72,8 @@ function photo(gl: THREE.WebGLRenderer, id: string, make: () => G, face?: { y: n
   const { center, radius } = g.boundingSphere!
   at.geometry = g
   at.rotation.set(0, -0.35, 0)
-  const far = (radius * 1.05) / Math.sin((8 * PI) / 180)
+  if (more) { at.add(more); /* helpers all from the same distance, whatever they wear */ if (!face) { center.set(0, -0.15, 0); at.geometry.boundingSphere!.radius = 2.2 } }
+  const far = (at.geometry.boundingSphere!.radius * 1.05) / Math.sin((8 * PI) / 180)
   center.applyAxisAngle(new THREE.Vector3(0, 1, 0), -0.35)
   cam.position.set(center.x, center.y + far * 0.3, center.z + far * 0.95)
   cam.lookAt(center)
@@ -84,6 +94,7 @@ function photo(gl: THREE.WebGLRenderer, id: string, make: () => G, face?: { y: n
   gl.toneMapping = tone
   gl.setClearColor(clear, alpha)
   g.dispose()
+  if (more) at.remove(more)
   const c = document.createElement('canvas')
   c.width = c.height = SIDE
   const x = c.getContext('2d')!

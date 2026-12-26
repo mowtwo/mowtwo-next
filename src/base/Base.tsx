@@ -87,7 +87,7 @@ import { PJ } from './friends3d'
 import type { Folk } from './cast'
 import { type Find, ten, WAKE } from './fall'
 import { known as met, refresh, remember } from './known'
-import { mug, shot } from './things'
+import { matePic, mug, shot } from './things'
 import { Match } from './war/match'
 import { type Sky, Wish, WishSky } from './Wish'
 import { FOLK } from './gold'
@@ -109,6 +109,8 @@ import { TENANTS } from './rooms'
 import { LEAGUE } from './league'
 import { under } from './areas/sky'
 import { installSeeThrough, lookPast } from './seethrough'
+import { bound, wornBy } from './mate'
+import type { MatePic } from './MatePage'
 import { readSave, sameGame, type Save, writeSave } from './save'
 import SavePanel from './SavePanel'
 import { floorAt, Sfx } from './sfx'
@@ -1472,7 +1474,11 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     setWho((w) => ({ ...w, hero: h }))
     tell({ life: game.life, sound: 'pop', say: PEOPLE[h].say })
   }, [anew, away, game, tell])
+  const mateFace = useCallback<MatePic>((...of) => (lens.current ? matePic(lens.current, ...of) : ''), [])
   const face = useCallback((id: HeroId | GuestId | FormId) => (lens.current ? mug(lens.current, id) : ''), [])
+  // the first four came with theirs; everybody else puts one together
+  const tied = bound(hero, !!guest)
+  const chum = useMemo(() => wornBy(life.mate, PEOPLE[hero].kit, tied), [life.mate, hero, tied])
   const give = useCallback((id: ItemId, wait = 0) => {
     const got = take(game.life, id)
     if (got === game.life) return
@@ -2964,7 +2970,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
             <Strikes game={game} />
           </Suspense>
           <Suspense fallback={null}>
-            <Helper game={game} hero={hero} time={time} at={pal} />
+            <Helper game={game} {...chum} time={time} at={pal} />
           </Suspense>
           <Stray game={game} onFound={found} />
           {guest?.gear.includes('cash') && <Money game={game} onNews={onCash} />}
@@ -3102,6 +3108,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
           start={over ?? (about === 'people' ? 'swap' : about === 'say' ? 'dial' : null)}
           touch={touch}
           pic={face}
+          mate={{ mate: life.mate, now: chum, tied, pic: mateFace, onMate: (mate) => tell({ life: { ...game.life, mate }, sound: 'pop' }) }}
           onHero={pickHero}
           onMet={pickGuest}
           ways={over ? [] : waysOf(hero, forms)}

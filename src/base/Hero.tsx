@@ -13,7 +13,7 @@ import type { Frame } from './acts'
 import { type FighterId, FRIENDS } from './friends3d'
 import { type WarId, warLook } from './war/looks'
 import type { GuestId } from './guests'
-import { useRobot } from '../robot/Robot'
+import { spareRobot, useRobot } from '../robot/Robot'
 import type { ItemId } from './items'
 
 /**
@@ -177,9 +177,19 @@ export function statue(id: HeroId | GuestId | FormId) {
   }
   return s
 }
+/** the head that is not in the statue, for whoever takes a picture; null: nothing missing, or not there yet */
+export function maskFor(id: string, headY = parts('g3').look.headY): THREE.Object3D | null {
+  const m = id === 'g3' ? spareRobot('m2')?.model : null
+  if (!m) return null
+  m.position.set(0, headY + MASK_AT, 0.02)
+  m.scale.setScalar(MASK_BY)
+  return m
+}
 /** how high up a face is, and how much of it there is */
 export function faceOf(id: HeroId | FormId | GuestId | FighterId | WarId, mode = 0) {
   const { head, look } = parts(id, mode)
+  // on these shoulders it is a robot's
+  if (id === 'g3') return { y: look.headY + MASK_AT + 0.06, size: 0.86 }
   head.computeBoundingBox()
   const { min, max } = head.boundingBox!
   return { y: look.headY + (min.y + max.y) / 2, size: Math.max(max.y - min.y, (max.x - min.x) * 0.9) }
@@ -187,9 +197,10 @@ export function faceOf(id: HeroId | FormId | GuestId | FighterId | WarId, mode =
 export type Pose = { pace: number; /** what the arms and legs are asked to do instead of walking */ frame?: Frame | null; /** hidden in first person */ show?: boolean; /** 0 … 4: legs, body, arms, head snap on one after the other */ built?: number; /** the same the other way: so many parts have left already */ gone?: number; /** arms out: flying, or swimming */ /** astride something */ sit?: boolean; glide?: number }
 const NONE: ItemId[] = []
 /** the robot's own head, on shoulders for once */
+const [MASK_AT, MASK_BY] = [0.34, 0.36]
 function Mask() {
   const { model } = useRobot('m2')
-  return <group position={[0, 0.34, 0.02]} scale={0.36}><primitive object={model} /></group>
+  return <group position={[0, MASK_AT, 0.02]} scale={MASK_BY}><primitive object={model} /></group>
 }
 const mix = (a: number, b: number, k: number) => a + (b - a) * k
 export function Hero({ id, mode = 0, held = NONE, whirl = false, pose }: { id: HeroId | FormId | GuestId | FighterId | WarId; /** which shape of the change */ mode?: number; held?: ItemId[]; /** the propeller is on */ whirl?: boolean; pose: (root: THREE.Group, t: number) => Pose }) {

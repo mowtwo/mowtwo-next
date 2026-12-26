@@ -1,3 +1,4 @@
+import { cleanMate, type Mate, NEW_MATE } from './mate.ts'
 import { cleanWins } from './clash.ts'
 import { cleanStuff, type StuffId } from './craft.ts'
 import type { L } from '../i18n/types.ts'
@@ -15,6 +16,8 @@ export type Life = {
   /** for the one who cannot leave dragon fruit alone: how red the mouth is, 0 to 5, and whether it is pyjamas today */
   red: number
   pyjamas: boolean
+  /** the body and the paint of whoever flies at your shoulder */
+  mate: Mate
   shells: number
   moons: string[]
   /** how many things from the shop are standing outside */
@@ -58,7 +61,7 @@ const CHORES: Record<Chore, { n: number; name: L }> = {
   vane: { n: 1, name: { en: 'turn the weather vane', zh: '转一次风向标' } },
 }
 const REWARD = 8
-export const NEW_LIFE: Life = { farm: NEW_FARM, red: 0, pyjamas: false, shells: 0, moons: [], decor: 0, day: '', done: {}, fruit: 0, ore: 0, kit: 0, cubes: 0, bag: [], hands: [], fish: {}, larder: {}, stuff: {}, wins: {}, dishes: [] }
+export const NEW_LIFE: Life = { farm: NEW_FARM, red: 0, pyjamas: false, mate: NEW_MATE, shells: 0, moons: [], decor: 0, day: '', done: {}, fruit: 0, ore: 0, kit: 0, cubes: 0, bag: [], hands: [], fish: {}, larder: {}, stuff: {}, wins: {}, dishes: [] }
 
 export const dayOf = (ms: number) => {
   const d = new Date(ms)
@@ -178,6 +181,7 @@ export function cleanLife(x: unknown): Life {
     farm: s.farm === undefined ? moved(s.beds) : cleanFarm(s.farm),
     red: Math.floor(num(s.red, 5)),
     pyjamas: s.pyjamas === true,
+    mate: cleanMate(s.mate),
     shells: Math.floor(num(s.shells, 99_999)),
     moons: MOONS.filter((m) => Array.isArray(s.moons) && s.moons.includes(m)),
     decor: Math.floor(num(s.decor, DECOR.length)),

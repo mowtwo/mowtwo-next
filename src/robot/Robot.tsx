@@ -32,7 +32,14 @@ export type RobotModel = {
 /** an assembled robot for the festival scenes, in its own materials; the main World keeps the original */
 export function useRobot(id: SkinId | Skin, wear: SkinId | Skin = id): RobotModel {
   const { scene } = useGLTF(MASK_URL, DRACO_PATH)
-  return useMemo(() => {
+  return useMemo(() => { source = scene; return assemble(scene, id, wear) }, [scene, id, wear])
+}
+let source: THREE.Group | null = null
+/** one outside of any scene, for a picture; null until the first has been seen */
+export const spareRobot = (id: SkinId | Skin) => (source ? assemble(source, id, id) : null)
+/** the same face in other paint */
+export const repainted = (id: SkinId, paint: Pick<Skin, 'shell' | 'trim' | 'accent' | 'eye'> | null): SkinId | Skin => (paint ? { ...skins()[id], ...paint, id: `${id}-${paint.shell}` } : id)
+function assemble(scene: THREE.Group, id: SkinId | Skin, wear: SkinId | Skin): RobotModel {
     const skin = typeof id === 'string' ? skins()[id] : id
     const parts = typeof wear === 'string' ? skins()[wear] : wear
     const shell = new THREE.MeshPhysicalMaterial({ color: skin.shell, metalness: 0.35, roughness: 0.3, clearcoat: 0.7, clearcoatRoughness: 0.22 })
@@ -75,5 +82,4 @@ export function useRobot(id: SkinId | Skin, wear: SkinId | Skin = id): RobotMode
       if (e.ear) top.push(m)
     }
     return { model, eyes, eyeMat, top }
-  }, [scene, id, wear])
 }

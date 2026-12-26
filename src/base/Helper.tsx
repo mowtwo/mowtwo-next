@@ -1,12 +1,14 @@
 import { useFrame } from '@react-three/fiber'
-import { useRef, type RefObject } from 'react'
+import { useMemo, useRef, type RefObject } from 'react'
 import * as THREE from 'three'
 import type { Time } from '../eggs/parts'
 import { Actor } from '../robot/Actor'
+import { repainted } from '../robot/Robot'
+import type { SkinId } from '../robot/ids'
 import { useSkin } from '../robot/store'
 import { ball, box, cone, cyl, type G, Lit, put, Solid, torus } from './areas/shared'
-import type { Game, HeroId } from './game'
-import { PEOPLE, type Person } from './people'
+import type { Game } from './game'
+import { type BodyId, COAT, type CoatId } from './mate'
 
 /**
  * The site's own robot, as the companion every one of those games gave you: it flies at your
@@ -18,7 +20,7 @@ const WHITE = '#dcebf2'
 const STEEL = '#8ea5b1'
 /** under every head: a round body with a lamp in the chest */
 const body = (c: string): G[] => [put(ball, c, [0, -1.28, -0.05], [0.56, 0.5, 0.48]), put(cyl, STEEL, [0, -0.86, -0.05], [0.24, 0.2, 0.24]), put(torus(0.2, 0.045), STEEL, [0, -1.24, 0.41])]
-const KITS: Record<Person['kit'], { still: () => G[]; glow: () => G[]; wing?: (s: 1 | -1) => G[]; spin?: { at: number; build: () => G[] } }> = {
+const KITS: Record<BodyId, { still: () => G[]; glow: () => G[]; wing?: (s: 1 | -1) => G[]; spin?: { at: number; build: () => G[] } }> = {
   // hover ring and stubby hands
   tin: {
     still: () => [...body(WHITE), put(torus(0.62, 0.09), '#e07a3a', [0, -1.42, -0.05], 1, [Math.PI / 2, 0, 0]), ...both((s) => [put(ball, WHITE, [s * 0.78, -1.15, 0.12], [0.2, 0.2, 0.2]), put(cyl, STEEL, [s * 0.62, -1.18, 0.04], [0.06, 0.24, 0.06], [0, 0, 1.3])])],
@@ -43,9 +45,26 @@ const KITS: Record<Person['kit'], { still: () => G[]; glow: () => G[]; wing?: (s
   },
 }
 
-export function Helper({ game, hero, time, at }: { game: Game; hero: HeroId; time: Time; at: RefObject<THREE.Vector3> }) {
+/** in other paint: the round body first, then whatever was light, grey, dark or bright */
+const INK = new THREE.Color()
+const HSL = { h: 0, s: 0, l: 0 }
+export function dyed(list: G[], coat: CoatId): G[] {
+  const { paint } = COAT[coat]
+  if (!paint) return list
+  return list.map((g, i) => {
+    const c = g.getAttribute('color')
+    INK.setRGB(c.getX(0), c.getY(0), c.getZ(0)).getHSL(HSL)
+    return put(g, !i ? paint.shell : HSL.l < 0.03 ? '#10131a' : HSL.s > 0.35 ? paint.accent : HSL.l > 0.6 ? paint.shell : paint.trim)
+  })
+}
+export const headOf = (face: SkinId, coat: CoatId) => repainted(face, COAT[coat].paint)
+/** one body in a single piece, for a picture */
+export const wholeBody = (body: BodyId, coat: CoatId): G[] => { const k = KITS[body]; return [...dyed(k.still(), coat), ...k.glow().map((g) => put(g, '#8fe8ff')), put(ball, '#8fe8ff', [0, -1.24, 0.39], [0.15, 0.15, 0.06]), ...(k.wing ? ([1, -1] as const).flatMap((s) => dyed(k.wing!(s), coat).map((g) => g.rotateZ(s * 0.3).translate(s * 0.4, -1.05, -0.1))) : []), ...(k.spin ? dyed(k.spin.build(), coat).map((g) => g.rotateY(0.5).translate(0, k.spin!.at, 0)) : [])] }
+
+export function Helper({ game, body: shape, coat, time, at }: { game: Game; body: BodyId; coat: CoatId; time: Time; at: RefObject<THREE.Vector3> }) {
   const skin = useSkin()
-  const kit = KITS[PEOPLE[hero].kit]
+  const kit = KITS[shape]
+  const head = useMemo(() => headOf(skin, coat), [skin, coat])
   const wings = useRef<(THREE.Group | null)[]>([])
   const spin = useRef<THREE.Group>(null)
   const v = useRef({ want: new THREE.Vector3(), area: null as unknown, yaw: 0 })
@@ -57,6 +76,7 @@ export function Helper({ game, hero, time, at }: { game: Game; hero: HeroId; tim
   return (
     <Actor
       id={skin}
+      coat={head}
       time={time}
       beat={0.6}
       move={(g, t) => {
@@ -85,18 +105,18 @@ export function Helper({ game, hero, time, at }: { game: Game; hero: HeroId; tim
         at.current.copy(g.position)
       }}
     >
-      <group key={hero} position={[0, 0.16, 0]} scale={1.22}>
-        <Solid rough={0.4} metal={0.1} build={kit.still} />
-        <Lit color={[0.7, 2.3, 2.7]} build={() => [put(ball, '#fff', [0, -1.24, 0.39], [0.15, 0.15, 0.06]), ...kit.glow()]} />
+      <group key={shape + coat} position={[0, 0.16, 0]} scale={1.22}>
+        <Solid whole rough={0.4} metal={0.1} build={() => dyed(kit.still(), coat)} />
+        <Lit whole color={[0.7, 2.3, 2.7]} build={() => [put(ball, '#fff', [0, -1.24, 0.39], [0.15, 0.15, 0.06]), ...kit.glow()]} />
         {kit.wing &&
           ([1, -1] as const).map((s, i) => (
             <group key={s} ref={(o) => void (wings.current[i] = o)} position={[s * 0.4, -1.05, -0.1]}>
-              <Solid rough={0.7} build={() => kit.wing!(s)} />
+              <Solid whole rough={0.7} build={() => dyed(kit.wing!(s), coat)} />
             </group>
           ))}
         {kit.spin && (
           <group ref={spin} position={[0, kit.spin.at, 0]}>
-            <Solid build={kit.spin.build} />
+            <Solid whole build={() => dyed(kit.spin!.build(), coat)} />
           </group>
         )}
       </group>

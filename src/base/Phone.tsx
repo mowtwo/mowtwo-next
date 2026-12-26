@@ -1,12 +1,13 @@
 import { askWord, type Guest } from './guests'
 import { Contacts } from './Contacts'
 import { remember } from './known'
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from 'react'
 import { useLocale } from '../i18n/context'
 import type { L } from '../i18n/types'
 import type { AreaId, FormId, HeroId, PetId } from './game'
 import type { GuestId } from './guests'
 import { Everybody } from './Roster'
+import { MatePage } from './MatePage'
 import { type Trip, TRIPS } from './news'
 import { errands, type Life, MOONS } from './life'
 import { Album } from './Kitchen'
@@ -36,7 +37,7 @@ const STATIONS: { id: Station; name: L; note: L }[] = [
 ]
 /** what the other end says; `go` is what happens once the phone has snapped shut */
 export type Answer = { say: L; go?: () => void }
-export type App = 'play' | 'album' | 'jobs' | 'camera' | 'radio' | 'swap' | 'dial'
+export type App = 'play' | 'album' | 'jobs' | 'camera' | 'radio' | 'swap' | 'mate' | 'dial'
 type Props = {
   /** which page it opens at; the same phone, however you got there */
   start: App | null
@@ -48,6 +49,7 @@ type Props = {
   /** somebody hidden you have met before */
   onMet: (g: Guest | null) => void
   pic: (id: HeroId | GuestId | FormId) => string
+  mate: ComponentProps<typeof MatePage>
   /** what you can turn into, and what you are now; the same one again changes you back */
   ways: FormId[]
   form: FormId | null
@@ -87,6 +89,7 @@ const APPS: { id: App | 'map' | 'menu' | 'watch'; name: L; d: string }[] = [
   { id: 'camera', name: { en: 'Camera', zh: '拍照' }, d: 'M4 8h3.500L9 5.500h6L16.500 8H20v11H4ZM12 16.500a3.200 3.200 0 1 0 0-6.400 3.200 3.200 0 0 0 0 6.400Z' },
   { id: 'radio', name: { en: 'Radio', zh: '电台' }, d: 'M4 10h16v9H4ZM7 10l9-5M15.500 14.500h.010M7 13.500h4M7 16h4' },
   { id: 'swap', name: { en: 'Swap', zh: '换人' }, d: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM3.500 19c.500-3.500 2.500-5 5.500-5s5 1.500 5.500 5M16 5l3 3-3 3M19 8h-4' },
+  { id: 'mate', name: { en: 'Helper', zh: '助手' }, d: 'M12 6V3.500M6 9.500A3.500 3.500 0 0 1 9.500 6h5A3.500 3.500 0 0 1 18 9.500v5a3.500 3.500 0 0 1-3.500 3.500h-5A3.500 3.500 0 0 1 6 14.500ZM9.500 11v2M14.500 11v2M9 21h6' },
   { id: 'album', name: { en: 'Album', zh: '图鉴' }, d: 'M3.5 12C7 7 13 7 17 12c-4 5-10 5-13.5 0ZM17 12l4-3.5v7ZM7.500 11.500v.1' },
   { id: 'watch', name: { en: 'Watch', zh: '手表' }, d: 'M12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12ZM9 6l.500-3h5l.500 3M9 18l.500 3h5l.500-3M9.500 14v-4l2.500 2 2.500-2v4' },
   { id: 'dial', name: { en: 'Contacts', zh: '联系人' }, d: 'M7 4h12v16H7ZM4 8h3M4 12h3M4 16h3M13 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM9.500 16.500c.4-2 1.600-3 3.500-3s3.100 1 3.500 3' },
@@ -180,7 +183,7 @@ export function Phone(p: Props) {
   const title = APPS.find((a) => a.id === app)?.name
   return (
     <div className="phone-room" onClick={(e) => e.target === e.currentTarget && p.onClose()}>
-      <div className={`phone ${shut ?? ''} ${app === 'swap' ? 'wide' : ''}`} style={p.glow ? ({ '--lit': p.glow } as CSSProperties) : undefined} role="dialog" aria-label={t({ en: 'Pocket phone', zh: '口袋手机' })}>
+      <div className={`phone ${shut ?? ''} ${app === 'swap' || app === 'mate' ? 'wide' : ''}`} style={p.glow ? ({ '--lit': p.glow } as CSSProperties) : undefined} role="dialog" aria-label={t({ en: 'Pocket phone', zh: '口袋手机' })}>
         <div className="phone-lid"><div className="phone-screen">
           <header>
             <span>{t({ en: 'Base signal', zh: '基地信号' })}</span>
@@ -215,6 +218,7 @@ export function Phone(p: Props) {
                 </Rows>
               )}
               {app === 'swap' && <Everybody hero={p.hero} guest={p.guest} form={p.form} ways={p.ways} onForm={p.onForm} pic={p.pic} onHero={p.onHero} onGuest={p.onMet} onSay={() => setApp('dial')} onSame={onClose} />}
+              {app === 'mate' && <MatePage {...p.mate} />}
               {app === 'album' && <Album life={p.life} />}
               {app === 'dial' && <Contacts text={n} onText={(v) => { setN(v); setSay(null) }} onCall={(k) => void call(k)} say={say} busy={busy} ready={!!shut} book={book} guest={p.guest} now={start === 'dial' || !touch} pic={p.pic} onMet={p.onMet} ways={p.ways} form={p.form} onForm={p.onForm} />}
               {app === 'camera' && (

@@ -1,0 +1,83 @@
+/* Everything is measured in --u, a hundredth of the width the console may take. */
+.base-play > .x-room { --top: calc(66px + env(safe-area-inset-top)); --tall: calc((100dvh - var(--top) - 34px) / 100); position: absolute; inset: 0; height: auto; padding-top: var(--top); box-sizing: border-box; border: 0; box-shadow: none; display: grid; place-items: center; background: radial-gradient(120% 90% at 50% 40%, #2a2342, #0d0b18 75%); touch-action: none; user-select: none; -webkit-user-select: none }
+.x-box { position: relative; animation: x-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1) both }
+@keyframes x-in { from { opacity: 0; transform: translateY(26px) scale(0.94) } }
+.x-box i, .x-box u, .x-box s, .x-box em { font-style: normal; text-decoration: none; display: block }
+.x-screen { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #06080e; overflow: hidden }
+.x-glass { position: absolute; inset: 0 }
+.x-glass canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated }
+[data-k] { cursor: pointer; touch-action: none; transition: filter 0.05s, translate 0.05s }
+[data-k].on { filter: brightness(0.72); translate: 0 calc(var(--u) * 0.3) }
+
+.x-cross { position: relative; display: grid; grid-template-columns: 1fr 1fr; width: var(--c); height: calc(var(--c) * 0.36); border-radius: calc(var(--u) * 0.8); background: var(--k, #2a2b33); box-shadow: 0 calc(var(--u) * 0.6) 0 rgba(0, 0, 0, 0.35) }
+.x-cross b { position: absolute; left: 32%; top: -89%; width: 36%; height: 278%; border-radius: inherit; background: inherit; pointer-events: none }
+.x-cross i { position: relative; z-index: 1; margin: -60% 0; background: none }
+.x-cross i::after { content: ''; position: absolute; top: 50%; left: 34%; border: calc(var(--c) * 0.055) solid transparent; border-right-color: rgba(255, 255, 255, 0.35); translate: -50% -50% }
+.x-cross i + i::after { left: 66%; border-right-color: transparent; border-left-color: rgba(255, 255, 255, 0.35) }
+.x-ab { display: flex; gap: calc(var(--u) * 3.4); rotate: -22deg }
+.x-ab i { display: grid; place-items: center; width: var(--b); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 38% 30%, #c0396f, #8a1f4c); color: rgba(255, 255, 255, 0.5); font-size: calc(var(--b) * 0.36); box-shadow: 0 calc(var(--u) * 0.7) 0 #5a1232 }
+.x-four { display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); width: var(--c); aspect-ratio: 1 }
+.x-four i { border-radius: 50%; background: #23252e; box-shadow: 0 calc(var(--u) * 0.25) 0 rgba(0, 0, 0, 0.4) }
+.x-four i:nth-child(1) { grid-area: 2 / 1 } .x-four i:nth-child(2) { grid-area: 1 / 2 } .x-four i:nth-child(3) { grid-area: 3 / 2 } .x-four i:nth-child(4) { grid-area: 2 / 3 }
+.x-stick { width: var(--s); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #4a4d5a 0 38%, #2c2e38 42% 66%, #17181f 70%) }
+
+/* the grey brick */
+.x-room.brick { --u: min(calc((100vw - 28px) / 100), 0.7 * var(--tall), 5px) }
+.brick .x-box { width: calc(var(--u) * 100); padding: calc(var(--u) * 5) calc(var(--u) * 5) calc(var(--u) * 7); box-sizing: border-box; border-radius: calc(var(--u) * 4) calc(var(--u) * 4) calc(var(--u) * 16) calc(var(--u) * 4); background: linear-gradient(160deg, #dedbd1, #b9b5a8); box-shadow: inset 0 calc(var(--u) * 0.7) 0 #f4f2ea, inset 0 calc(var(--u) * -1.4) 0 #8f8b7e, 0 24px 50px rgba(0, 0, 0, 0.55); --c: calc(var(--u) * 27); --b: calc(var(--u) * 14) }
+.x-bezel { padding: calc(var(--u) * 2) calc(var(--u) * 4) calc(var(--u) * 6); border-radius: calc(var(--u) * 2) calc(var(--u) * 2) calc(var(--u) * 9) calc(var(--u) * 2); background: #5c5f6e }
+.x-bezel span { display: block; margin-bottom: calc(var(--u) * 1.6); text-align: center; font-size: calc(var(--u) * 2.6); letter-spacing: 0.08em; color: #c8cad6; box-shadow: inset 0 calc(var(--u) * 0.5) 0 #8a2a5a, inset 0 calc(var(--u) * 1) 0 #2a3a7a; padding-top: calc(var(--u) * 1.6) }
+.brick em { margin: calc(var(--u) * 3) calc(var(--u) * 2) 0; color: #2f3a7a; font: italic 700 calc(var(--u) * 5) / 1 system-ui, sans-serif; letter-spacing: 0.04em }
+.brick .x-deck { display: flex; justify-content: space-between; align-items: center; margin: calc(var(--u) * 15) calc(var(--u) * 3) calc(var(--u) * 14) }
+.x-pills { display: flex; justify-content: center; gap: calc(var(--u) * 5) } .x-pills i { width: calc(var(--u) * 11); height: calc(var(--u) * 3.2); border-radius: 9px; background: #8d8a80; rotate: -22deg }
+.x-slits { position: absolute; right: calc(var(--u) * 7); bottom: calc(var(--u) * 7); display: flex; gap: calc(var(--u) * 1.6); rotate: -22deg } .x-slits i { width: calc(var(--u) * 1.4); height: calc(var(--u) * 11); border-radius: 9px; background: #98948a }
+
+/* two colours, one screen */
+.x-room.grips { --u: min(calc((100vw - 16px) / 100), 1.6 * var(--tall), 11px) }
+.grips .x-box { display: flex; width: calc(var(--u) * 100); filter: drop-shadow(0 22px 30px rgba(0, 0, 0, 0.55)); --c: calc(var(--u) * 10.4); --s: calc(var(--u) * 7) }
+.x-grip { flex: none; width: calc(var(--u) * 13); display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 5.4); padding-top: calc(var(--u) * 6); box-sizing: border-box }
+.x-grip.l { border-radius: calc(var(--u) * 7) 0 0 calc(var(--u) * 7); background: linear-gradient(100deg, #3fd6c8, #1fa8a4) }
+.x-grip.r { border-radius: 0 calc(var(--u) * 7) calc(var(--u) * 7) 0; background: linear-gradient(260deg, #ff8a5a, #e8553a) }
+.x-slab { flex: 1; padding: calc(var(--u) * 1.8) calc(var(--u) * 2.4); background: #16171d; box-shadow: inset 0 calc(var(--u) * 0.2) 0 #3a3c48 }
+.grips .x-screen { border-radius: calc(var(--u) * 0.6) }
+
+/* a set with a wooden case, and what stood in front of it */
+.x-room.telly { --u: min(calc((100vw - 28px) / 100), 0.98 * var(--tall), 7.600px) }
+.telly .x-box { width: calc(var(--u) * 100); padding-top: calc(var(--u) * 8) }
+.x-ears { position: absolute; left: 50%; top: 0; width: calc(var(--u) * 26); height: calc(var(--u) * 9); translate: -50%; background: linear-gradient(to top right, transparent 48.500%, #c8ccd8 49% 51%, transparent 51.500%) right / 50% 100% no-repeat, linear-gradient(to top left, transparent 48.500%, #c8ccd8 49% 51%, transparent 51.500%) left / 50% 100% no-repeat }
+.telly .x-set { display: flex; gap: calc(var(--u) * 2); padding: calc(var(--u) * 3); border-radius: calc(var(--u) * 3); background: repeating-linear-gradient(92deg, rgba(40, 18, 6, 0.18) 0 3px, transparent 3px 9px), linear-gradient(#9a6238, #6e4022); box-shadow: inset 0 0 0 calc(var(--u) * 0.6) #4a2a14, 0 20px 40px rgba(0, 0, 0, 0.5) }
+.telly .x-screen { flex: 1; border-radius: 50% / 7%; box-shadow: 0 0 0 calc(var(--u) * 1.4) #23201e, inset 0 0 30px #000 }
+.telly .x-screen::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: repeating-linear-gradient(rgba(0, 0, 0, 0.2) 0 1px, transparent 1px 3px), radial-gradient(90% 60% at 30% 10%, rgba(255, 255, 255, 0.13), transparent 60%); box-shadow: inset 0 0 calc(var(--u) * 6) rgba(0, 0, 0, 0.65); pointer-events: none }
+.x-dials { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 2.4); width: calc(var(--u) * 11); padding: calc(var(--u) * 2) 0 } .x-dials i { width: calc(var(--u) * 7); aspect-ratio: 1; border-radius: 50%; background: conic-gradient(#e8dcc0 0 4%, #4a3a30 4% 100%); box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4) } .x-dials i + i { rotate: 70deg } .x-dials u { flex: 1; width: calc(var(--u) * 8); background: repeating-linear-gradient(#2a1a10 0 2px, transparent 2px 6px) }
+.x-console { position: relative; display: flex; justify-content: flex-end; width: calc(var(--u) * 78); height: calc(var(--u) * 21); margin: calc(var(--u) * 7) auto 0; box-sizing: border-box; padding: calc(var(--u) * 3) calc(var(--u) * 4); border-radius: calc(var(--u) * 1.6); background: linear-gradient(#f6f1e4 0 58%, #b8242c 58%); box-shadow: 0 calc(var(--u) * 1.4) 0 #7a1218, 0 18px 30px rgba(0, 0, 0, 0.5) }
+.x-cart { position: absolute; left: calc(var(--u) * 7); top: calc(var(--u) * -5); display: grid; place-items: center; width: calc(var(--u) * 24); height: calc(var(--u) * 13); border-radius: calc(var(--u) * 1) calc(var(--u) * 1) 0 0; background: linear-gradient(#ffd24a, #f0a82a); color: #7a1a2a; font: 700 calc(var(--u) * 5) / 1 system-ui, sans-serif }
+.telly .x-pad { display: flex; align-items: center; justify-content: space-between; width: calc(var(--u) * 38); padding: 0 calc(var(--u) * 3); border-radius: calc(var(--u) * 1.4); background: linear-gradient(#d8b04a, #c49a34); box-shadow: 0 0 0 calc(var(--u) * 1) #a81f28; --c: calc(var(--u) * 11); --b: calc(var(--u) * 7) } .telly .x-ab { rotate: 0deg; gap: calc(var(--u) * 1.6) }
+
+/* all black, and taller than it has any right to be */
+.x-room.tower { --u: min(calc((100vw - 28px) / 100), 1.12 * var(--tall), 9px) }
+.tower .x-box { width: calc(var(--u) * 100) }
+.tower .x-set { padding: calc(var(--u) * 0.9) calc(var(--u) * 0.9) calc(var(--u) * 1.8); border-radius: calc(var(--u) * 0.8); background: #0b0c11; box-shadow: 0 0 calc(var(--u) * 14) rgba(90, 120, 255, 0.35) }
+.x-foot { width: calc(var(--u) * 34); height: calc(var(--u) * 2.4); margin: 0 auto; background: #14151c; clip-path: polygon(42% 0, 58% 0, 62% 60%, 100% 100%, 0 100%, 38% 60%) }
+.x-shelf { display: flex; justify-content: center; align-items: flex-end; gap: calc(var(--u) * 12); padding: 0 0 calc(var(--u) * 1.4); border-bottom: calc(var(--u) * 1.6) solid #3a2a22 }
+.x-tower { width: calc(var(--u) * 11); height: calc(var(--u) * 21); margin-top: calc(var(--u) * 1); border-radius: calc(var(--u) * 5) calc(var(--u) * 1.6) calc(var(--u) * 5) calc(var(--u) * 1.6); background: linear-gradient(90deg, #f4f5f8 0 24%, #11131a 24% 76%, #f4f5f8 76%) } .x-tower i { width: 6%; height: 74%; margin: 0 auto; translate: 0 18%; background: #6ab0ff; box-shadow: 0 0 calc(var(--u) * 2) #4a8aff }
+.tower .x-pad { display: flex; align-items: center; gap: calc(var(--u) * 2); padding: calc(var(--u) * 2.4) calc(var(--u) * 3.4); border-radius: calc(var(--u) * 6) calc(var(--u) * 6) calc(var(--u) * 9) calc(var(--u) * 9); background: linear-gradient(#f4f5f8 0 62%, #1b1d26 62%); --c: calc(var(--u) * 10); --s: calc(var(--u) * 6.4) }
+
+/* words go to the edge; thumbs keep the big pads, unless the console has room for thumbs of its own */
+.base-play.boxed > p { z-index: 2; font-size: 13px }
+.base-play.boxed > div:not(.x-room), .base-play.boxed > small, .base-play > nav { z-index: 2 }
+.base-play > nav { position: absolute; left: calc(18px + env(safe-area-inset-left)); top: calc(18px + env(safe-area-inset-top)); display: flex; gap: 6px }
+.base-play > nav button { min-width: 38px; height: 38px; padding: 0 10px; border: 0.5px solid rgba(255, 255, 255, 0.35); background: rgba(10, 14, 30, 0.35); color: inherit; font: inherit; font-size: 14px; cursor: pointer }
+.base-play > nav button.on { border-color: #fff; box-shadow: 0 0 12px var(--glow), inset 0 0 12px var(--glow) }
+.base-play.boxed > small { bottom: calc(8px + env(safe-area-inset-bottom)); font-size: 12px; opacity: 0.6 }
+@media (orientation: portrait) {
+  .base-play.boxed > p { top: calc(66px + env(safe-area-inset-top)) }
+  .base-play.brick > .pad, .base-play.brick > .jump { display: none }
+  .base-play > .x-room { --top: calc(98px + env(safe-area-inset-top)); padding-bottom: 180px }
+  .base-play > .x-room.brick { padding-bottom: 20px }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .base-play.boxed > small { display: none }
+  .base-play.boxed > div.pad, .base-play.boxed > div.jump { opacity: 0.55; bottom: 10px }
+  .base-play > .x-room { --tall: calc((100dvh - 56px) / 100); --top: 52px }
+  .base-play.boxed > p { top: 14px } .base-play > nav { top: 8px } .base-play.boxed > button.base-x { top: 8px }
+  .base-play.grips > .pad, .base-play.grips > .jump { opacity: 0 }
+}

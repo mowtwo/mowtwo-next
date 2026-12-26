@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState, type PointerEvent as Touch } from 'react'
 import { useLocale } from '../../i18n/context'
+import Box from './Box'
+import { CASINGS } from './casing'
 import type { Machine } from './machine'
-import { GEARS, type Phase } from './run'
+import { LEVELS, type Phase } from './run'
 
-const KEY = 'm2.base.arcade'
-const readBest = () => {
+/** the first level has had this drawer since before there were others */
+const keyOf = (level: number) => 'm2.base.arcade' + (level ? `.${level + 1}` : '')
+const readBest = (level: number) => {
   try {
-    const n = Number(localStorage.getItem(KEY))
+    const n = Number(localStorage.getItem(keyOf(level)))
     return n > 0 ? n : 0
   } catch {
     return 0
@@ -16,20 +19,24 @@ const clock = (frames: number) => (frames / 60).toFixed(1)
 const KEYS: Record<string, 'left' | 'right' | 'jump'> = { KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'jump', ArrowUp: 'jump', Space: 'jump', KeyE: 'jump', KeyJ: 'jump', Enter: 'jump' }
 
 /** Keys, thumbs and words for the game; the picture itself is on the screen in the room. */
-export default function Arcade({ machine, touch, onQuit }: { machine: Machine; touch: boolean; onQuit: () => void }) {
+const PLACES = [{ en: 'Rooftops at dusk', zh: '黄昏屋顶' }, { en: 'The frozen lake: mind the ice', zh: '冰湖：地滑，提前松手' }, { en: 'The moon: some plates let go', zh: '月球：跳得高，有的板会掉' }]
+export default function Arcade({ machine, touch, aboard, casing, onCasing, onQuit }: { machine: Machine; touch: boolean; /** at the big screen in the ship */ aboard: boolean; casing: number | null; onCasing: (n: number) => void; onQuit: () => void }) {
   const { t } = useLocale()
   const line = useRef<HTMLSpanElement>(null)
   const [phase, setPhase] = useState<Phase>(machine.state.phase)
-  const [best, setBest] = useState(readBest)
+  const [level, setLevel] = useState(machine.state.level)
+  const [best, setBest] = useState(() => readBest(machine.state.level))
   const [score, setScore] = useState({ frames: 0, gears: 0 })
   const [side, setSide] = useState<-1 | 0 | 1>(0)
   const [hop, setHop] = useState(false)
 
   useEffect(() => {
     let was: Phase = machine.state.phase
+    let on = machine.state.level
     const id = window.setInterval(() => {
       const s = machine.state
-      if (line.current) line.current.textContent = `${s.gears} / ${GEARS}　${clock(s.frames)} s`
+      if (line.current) line.current.textContent = `${s.gears} / ${LEVELS[s.level].gears}　${clock(s.frames)} s`
+      if (s.level !== on) { on = s.level; setLevel(on); setBest(readBest(on)) }
       if (s.phase === was) return
       was = s.phase
       setPhase(was)
@@ -38,7 +45,7 @@ export default function Arcade({ machine, touch, onQuit }: { machine: Machine; t
       setBest((b) => {
         const now = b && b < s.frames ? b : s.frames
         try {
-          localStorage.setItem(KEY, String(now))
+          localStorage.setItem(keyOf(on), String(now))
         } catch {
           /* private window: no record */
         }
@@ -51,6 +58,8 @@ export default function Arcade({ machine, touch, onQuit }: { machine: Machine; t
       const k = KEYS[e.code]
       if (!k) return
       e.preventDefault()
+      // a button that was clicked must not answer the space bar as well
+      if (document.activeElement instanceof HTMLElement && e.code !== 'Enter') document.activeElement.blur()
       machine.input[k] = e.type === 'keydown'
     }
     const blur = () => Object.assign(machine.input, { left: false, right: false, jump: false })
@@ -80,8 +89,16 @@ export default function Arcade({ machine, touch, onQuit }: { machine: Machine; t
       <path d={d} />
     </svg>
   )
+  const GEARS = LEVELS[level].gears
+  const last = level === LEVELS.length - 1
+  const begin = (n: number) => { machine.start(n); setLevel(n); setBest(readBest(n)); setPhase('run') }
   return (
-    <div className="base-play">
+    <div className={`base-play ${casing === null ? '' : `boxed ${CASINGS[casing].id}`}`}>
+      {casing !== null && <Box machine={machine} casing={casing} own={!aboard} />}
+      <nav aria-label={t({ en: 'Levels', zh: '选关' })}>
+        {LEVELS.map((_, i) => <button key={i} className={i === level ? 'on' : ''} aria-label={t({ en: `Level ${i + 1}`, zh: `第 ${i + 1} 关` })} aria-pressed={i === level} onClick={() => begin(i)}>{i + 1}</button>)}
+        {casing !== null && <button onClick={() => onCasing((casing + 1) % CASINGS.length)}>{t({ en: 'Console', zh: '换机型' })}</button>}
+      </nav>
       <p>
         <span ref={line} />
       </p>
@@ -90,16 +107,17 @@ export default function Arcade({ machine, touch, onQuit }: { machine: Machine; t
       </button>
       {phase === 'won' ? (
         <div className="base-won" role="status">
-          <b>{t({ en: 'Level cleared', zh: '通关' })}</b>
+          <b>{last ? t({ en: 'All cleared', zh: '全部通关' }) : t({ en: `Level ${level + 1} cleared`, zh: `第 ${level + 1} 关通过` })}</b>
           <span>{t({ en: `You caught the rocket in ${clock(score.frames)} s. Best ${clock(best)} s.`, zh: `赶上火箭了，用时 ${clock(score.frames)} 秒，最快 ${clock(best)} 秒` })}</span>
           <span>{score.gears === GEARS ? t({ en: `All ${GEARS} gears. Nothing left behind!`, zh: `${GEARS} 个齿轮全部集齐！` }) : t({ en: `${score.gears} of ${GEARS} gears. ${GEARS - score.gears} still out there.`, zh: `齿轮 ${score.gears} / ${GEARS}，还有 ${GEARS - score.gears} 个藏在路上` })}</span>
           <div>
-            <button onClick={() => machine.start()}>{t({ en: 'Play again', zh: '再来一局' })}</button>
-            <button onClick={onQuit}>{t({ en: 'Back to the ship', zh: '回飞船' })}</button>
+            {!last && <button onClick={() => begin(level + 1)}>{t({ en: 'Next level', zh: '下一关' })}</button>}
+            <button onClick={() => begin(level)}>{t({ en: 'Play again', zh: '再来一局' })}</button>
+            <button onClick={onQuit}>{aboard ? t({ en: 'Back to the ship', zh: '回飞船' }) : t({ en: 'Put it away', zh: '收起来' })}</button>
           </div>
         </div>
       ) : (
-        !touch && <small>{t({ en: 'Run right and catch the rocket. A D to run · Space to jump, hold for higher · Esc to stop', zh: '一直往右，赶上火箭就通关 · A D 跑 · 空格跳，按久一点跳得更高 · Esc 不玩了' })}</small>
+        !touch && <small>{t({ en: `${PLACES[level].en} · A D to run · Space to jump, hold for higher · Esc to stop`, zh: `${PLACES[level].zh} · 一直往右，赶上火箭 · A D 跑 · 空格跳，按久一点跳得更高 · Esc 不玩了` })}</small>
       )}
       {touch && phase !== 'won' && (
         <>

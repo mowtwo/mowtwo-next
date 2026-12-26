@@ -3,7 +3,7 @@ import type { L } from '../i18n/types.ts'
 /** What the people behind the words bring along: something to ride, or something to do. */
 export const VEHICLES = ['forme', 'sedan', 'ev', 'bike', 'tank', 'share', 'suv', 'scoot', 'navy', 'volt'] as const
 export type Vehicle = (typeof VEHICLES)[number]
-export const GEAR_IDS = [...VEHICLES, 'gate', 'jets', 'hook', 'sack', 'bed', 'deck', 'racket', 'can', 'rifle', 'wingkit', 'goban', 'cash'] as const
+export const GEAR_IDS = [...VEHICLES, 'gate', 'jets', 'hook', 'sack', 'bed', 'deck', 'racket', 'can', 'rifle', 'wingkit', 'goban', 'cash', 'console', 'casing'] as const
 export type GearId = (typeof GEAR_IDS)[number]
 export const isVehicle = (x: unknown): x is Vehicle => (VEHICLES as readonly unknown[]).includes(x)
 /** how high you sit, and times walking speed */
@@ -26,6 +26,8 @@ export const GEAR: Record<GearId, { name: L; say: L; d: string; color: string }>
   volt: { name: { en: 'Number three, no door handles', zh: '特四拉 3 号' }, say: { en: 'Zero to a hundred before you have found the handle', zh: '零百加速很快，找门把手很慢' }, d: CAR, color: '#ff5a5a' },
   wingkit: { name: { en: 'The cold air kit', zh: '喷气套件（装上 / 起跳翻转）' }, say: { en: 'No wings. Eight nozzles', zh: '没有翅膀，只有喷口' }, d: 'M4 10v-1.500l3-3.500h8l3 3.500 2 1V11H4M7 14v5M10 14v3M14 14v3M17 14v5', color: '#ffd24a' },
   goban: { name: { en: 'A Go board, always on him', zh: '随身围棋（会喊招）' }, say: { en: 'One stone, one stroke', zh: '落子，出招' }, d: 'M4 4h16v16H4ZM4 9.300h16M4 14.700h16M9.300 4v16M14.700 4v16M9.300 11.500a2.200 2.200 0 1 0 0-4.400 2.200 2.200 0 0 0 0 4.400M14.700 16.900a2.200 2.200 0 1 0 0-4.400 2.200 2.200 0 0 0 0 4.400', color: '#e0b46c' },
+  console: { name: { en: 'A game, anywhere', zh: '随身游戏机' }, say: { en: 'One more go', zh: '再来一把就睡' }, d: 'M7 8h10a4 4 0 0 1 4 4.500c0 4-2.500 5.500-4.500 3L15 14H9l-1.500 1.500C5.500 18 3 16.500 3 12.500A4 4 0 0 1 7 8ZM8 10v3M6.500 11.500h3M15.500 11h.1M17.500 12.500h.1', color: '#ff9ac8' },
+  casing: { name: { en: 'Another console', zh: '换一台游戏机' }, say: { en: 'Same game, another box', zh: '换壳不换命' }, d: 'M4 5h16v10H4ZM9 19h6M12 15v4M8 8.500 6.500 10 8 11.500M16 8.500 17.500 10 16 11.500M10.500 12l3-4', color: '#8ad8ff' },
   cash: { name: { en: 'Make it rain', zh: '美元雨' }, say: { en: 'It is raining money', zh: '下钱啦！快捡' }, d: 'M3 7h18v10H3ZM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6M6 10v4M18 10v4M8 3v2M16 3v2M12 2v3', color: '#8ae08a' },
   can: { name: { en: 'Two cans: gold crown, blue silver', zh: '能量罐（金罐 / 蓝罐）' }, say: { en: 'Glug', zh: '吨吨吨' }, d: 'M8 5h8l1 2v11l-1 2H8l-1-2V7ZM7 8h10M12.500 10l-2 3.500h3l-2 3.500', color: '#ffd24a' },
   rifle: { name: { en: 'Iron sights', zh: '机瞄老步枪' }, say: { en: 'Hold your breath… The shooting world is still being built. Practise', zh: '屏住呼吸……枪战世界还在施工，先练瞄准' }, d: 'M3 12h13l1-2h4M8 12v4M12 12l1 5h2l-1-5M5 12v2H3M19 10V8M10 10h4', color: '#c8d08a' },

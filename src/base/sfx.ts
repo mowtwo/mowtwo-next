@@ -38,6 +38,7 @@ export function floorAt(area: AreaId, x: number, z: number): Floor {
   if (area === 'isle' && x > 11 && Math.abs(z - 2) < 5.5) return x < 14.2 ? 'wood' : 'sand'
   if (area === 'isle') return Math.hypot(x, z) > 11.9 ? 'water' : Math.hypot(x, z) > 9.9 ? 'sand' : 'grass'
   if (area === 'city') return x > 4.6 && z < 1.2 ? 'sand' : 'stone'
+  if (area === 'studio') return 'wood'
   if (area === 'library') return Math.hypot(x, z) < 1.9 || (Math.abs(x) < 0.8 && z > 0) ? 'cloth' : 'wood'
   if (area === 'stadium') return Math.abs(x - 13.4) < 4.4 && Math.abs(z + 1.6) < 6.8 ? 'grass' : Math.abs(x + 13.6) < 4.8 && z < 2.2 ? 'wood' : 'cloth'
   if (area === 'peak') return (Math.abs(x + 13) < 2 && z > 3) || (x > 19 && z < 0) ? 'stone' : 'grass'
@@ -57,6 +58,7 @@ export function floorAt(area: AreaId, x: number, z: number): Floor {
 }
 const BEEPS: Record<Noise, [number, number, number, OscillatorType][]> = {
   jump: [[300, 620, 0.13, 'square']],
+  loose: [[240, 150, 0.07, 'triangle']],
   gear: [[988, 988, 0.05, 'square'], [1319, 1319, 0.14, 'square']],
   crate: [[220, 160, 0.06, 'square'], [784, 1175, 0.14, 'square']],
   stomp: [[260, 90, 0.12, 'triangle']],

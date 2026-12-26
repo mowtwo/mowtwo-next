@@ -18,15 +18,15 @@ export class Machine {
     this.x.imageSmoothingEnabled = false
     draw(this.x, this.state, 0)
   }
-  start() {
-    this.state = fresh('run')
+  start(level = this.state.level) {
+    this.state = fresh('run', level)
     this.input = { left: false, right: false, jump: false }
     this.state.held = true
     this.on = true
   }
   stop() {
     this.on = false
-    this.state = fresh()
+    this.state = fresh('title', this.state.level)
   }
   /** true when there is a new picture */
   tick(dt: number) {

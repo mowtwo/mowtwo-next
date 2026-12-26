@@ -99,6 +99,18 @@ export function Light({ area }: { area: AreaId }) {
         </Environment>
       </>
     )
+  if (area === 'studio')
+    return (
+      <>
+        {/* well past midnight: lamps on, screens on, somebody asleep */}
+        <hemisphereLight args={['#fff2dc', '#5a5a6a', 1.35]} />
+        <Sun at={[4, 12, 7]} power={1.5} color="#ffe6c0" reach={12} />
+        <pointLight position={[-2.4, 1.9, -1.4]} color="#8adfff" intensity={7} distance={5} />
+        <Environment key="studio" resolution={128} frames={1} environmentIntensity={0.4}>
+          <Lightformer form="rect" intensity={2.2} color="#ffe8c8" position={[0, 4, 0]} scale={[8, 0.6, 1]} target={[0, 0, 0]} />
+        </Environment>
+      </>
+    )
   if (area === 'library')
     return (
       <>

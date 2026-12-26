@@ -42,6 +42,7 @@ const NAMES: Record<string, Omit<Link, 'view'>> = {
   教学楼: { area: 'lesson' },
   食堂: { area: 'canteen' },
   图书馆: { area: 'library' },
+  工作室: { area: 'studio' },
   机房: { area: 'lesson', spot: 'master' },
   神秘宿舍: { area: 'b117' },
   城堡: { area: 'castle' },

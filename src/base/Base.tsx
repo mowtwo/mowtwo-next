@@ -25,6 +25,7 @@ import { StatePanel, Status, waysOf } from './Status'
 import { Light } from './areas/light'
 import Ship from './areas/Ship'
 import Arcade from './arcade/Arcade'
+import { CASINGS, readCasing, saveCasing } from './arcade/casing'
 import { linkTo, readLink } from './link'
 import { Machine } from './arcade/machine'
 import { air, blow, clockText, mine, WEATHER_NAME, type Weather, WEATHERS } from './air'
@@ -86,6 +87,7 @@ import { MATES } from './dorm'
 import { DINERS } from './canteen'
 import { PUPILS } from './lesson'
 import { READERS } from './library'
+import { STUDIO } from './studio'
 import { CAMPUS, LOWS } from './peak'
 import { COURTS, FANS } from './stadium'
 import { Run } from './play/run'
@@ -125,6 +127,7 @@ const Foot = lazy(() => import('./areas/Foot'))
 const Lesson = lazy(() => import('./areas/Lesson'))
 const Canteen = lazy(() => import('./areas/Canteen'))
 const Library = lazy(() => import('./areas/Library'))
+const Studio = lazy(() => import('./areas/Studio'))
 const Dorm = lazy(() => import('./areas/Dorm'))
 const B117 = lazy(() => import('./areas/B117'))
 const Rooms = lazy(() => import('./areas/Rooms'))
@@ -831,6 +834,7 @@ const GUIDE: Record<AreaId, L[]> = {
   b117: [{ en: 'Six beds, six desks. Go up to each one.', zh: '六个床位，六张桌子，走近看看每一个。' }],
   stadium: [{ en: 'Walk up to a court and somebody will play you. The stone tables: chess, five in a row, and Go.', zh: '走到球场边就能开打，对手都等着呢。三张石桌是象棋、五子棋和围棋。' }, { en: 'A smash needs a high ball. A bank shot needs luck.', zh: '羽毛球趁球还高的时候打就是扣杀；投篮要在亮格里松手。' }],
   canteen: [{ en: 'Windows along the back. Ask the small chef to lift the lid.', zh: '打菜窗口在最里面。去找小厨师，让他掀开盖子。' }],
+  studio: [{ en: 'Nobody here has gone home. Somebody at the board will play you.', zh: '这里没人下班。右边那位学长等你下棋，后面那位在给车模装喷口。' }],
   library: [{ en: 'Keep your voice down. One of the books is on a chain.', zh: '小声一点。左边角落锁着一本会动的书。' }],
   lesson: [{ en: 'Room 101 on the left, computers on the right. Mind the back window.', zh: '左边是 101 教室，右边是机房。小心后门那块玻璃。' }],
   dorm4: [{ en: 'Nothing to see here but water. Back up you go.', zh: '四楼除了水什么都没有，回楼上吧。' }],
@@ -942,7 +946,7 @@ function Shutter({ at }: { at: RefObject<() => string | null> }) {
 }
 /** who can jump again in the air */
 const NIMBLE: HeroId[] = ['fighter', 'ninja', 'pirate', 'jumper', 'sword', 'crimson', 'elf', 'biker']
-const NIMBLE_GUESTS: string[] = ['g1', 'g3', 'g4', 'g9']
+const NIMBLE_GUESTS: string[] = ['g1', 'g3', 'g4', 'g9', 'g15']
 const OUTSIDE: AreaId[] = ['isle', 'pets', 'quay', 'gold', 'peak', 'foot', 'toys', 'farm']
 /** some shapes need no propeller */
 /** which of the things in the way stand higher than you fly */
@@ -986,6 +990,7 @@ const CASTS: Partial<Record<AreaId, { who: Folk[]; all: L }>> = {
   foot: { who: LOWS, all: { en: 'You know everybody at the bottom. Now the steps', zh: '山脚下的人你都认识了，剩下的就是爬台阶' } },
   stadium: { who: FANS, all: { en: 'You know everybody at the stadium. Lifelong free entry, which it was anyway', zh: '体育场的人你都认识了，送你终身免费入场（本来就免费）' } },
   canteen: { who: DINERS, all: { en: 'You know everybody at lunch. The aunt gives you one more piece', zh: '食堂的人你都认识了，阿姨又给你加了一块肉' } },
+  studio: { who: STUDIO, all: { en: 'You know the whole studio. They have put you on the rota', zh: '工作室的人你都认识了，他们把你排进了值班表' } },
   library: { who: READERS, all: { en: 'You have met every reader. Shh', zh: '图书馆的人你都认识了。嘘——' } },
   lesson: { who: PUPILS, all: { en: 'You have met the whole class. The teacher is still not finished', zh: '全班你都认识了，老师还没讲完' } },
   dorm: { who: MATES, all: { en: 'Hello said. Asleep again', zh: '打过招呼了。他又睡着了' } },
@@ -1050,6 +1055,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const [to, setTo] = useState<L | null>(null)
   const landed = useRef(false)
   const [playing, setPlaying] = useState(false)
+  /** which console it is in, for the one person who brings consoles */
+  const [casing, setCasing] = useState(readCasing)
   const [sky, setSky] = useState({ time: clockText(air.hour), weather: air.weather as Weather, night: false })
   const [machine] = useState(() => new Machine())
   const [sfx] = useState(() => new Sfx())
@@ -1508,6 +1515,12 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     if (id === 'gate') return setAbout('gate')
     if (id === 'deck') { sfx.ding('standby'); return setAbout('trio') }
     if (id === 'goban') { sfx.ding('standby'); tell({ life: game.life, say }); return setAbout('go') }
+    if (id === 'console') { sfx.ding('standby'); machine.start(); return setPlaying(true) }
+    if (id === 'casing') {
+      const to = (casing + 1) % CASINGS.length
+      setCasing(to); saveCasing(to)
+      return tell({ life: game.life, sound: 'pop', say: { en: `Now playing on: ${CASINGS[to].name.en}`, zh: `换成${CASINGS[to].name.zh}，下一局就用它` } })
+    }
     if (id === 'cash') {
       if (game.cash) return no(game.cash.end === null ? { en: `Pick up the rest first: ${game.cash.left} to go`, zh: `先把地上的捡完，还有 ${game.cash.left} 张` } : { en: 'One moment', zh: '等一下，它有话要说' })
       if (game.busy || game.up || game.swim || game.area.deep || game.fly || game.jet > 0) return no({ en: 'Feet on the ground first', zh: '先站稳再撒钱' })
@@ -1578,7 +1591,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     survived()
     game.burn(2.6)
     tell({ life: game.life, sound: 'boom', say })
-  }, [game, sfx, tell, survived, lockUp])
+  }, [game, sfx, tell, survived, lockUp, casing, machine])
 
   const mode = form ? modes[form] ?? 0 : 0
   useEffect(() => void (game.shape = form ? shapeOf(form, modes) : null), [game, form, modes])
@@ -2690,6 +2703,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
             {area === 'stadium' && <Stadium game={game} run={about === 'match' ? run : null} />}
             {about === 'match' && run && <Suspense fallback={null}><Field run={run} game={game} me={form ?? guest?.id ?? hero} mode={form ? modes[form] ?? 0 : plain} /></Suspense>}
             {area === 'library' && <Library game={game} />}
+            {area === 'studio' && <Studio game={game} />}
             {area === 'b117' && <B117 />}
             {CARD_TABLES[area] && <CardTable key={'cards-' + area} area={area} />}
             {(area === 'castle' || area === 'hat' || area === 'tent' || area === 'cafe') && <Rooms key={area} id={area} game={game} />}
@@ -2730,7 +2744,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       <i className="base-vig" aria-hidden />
       {view === 'first' && !map && !talk && !about && !playing && <i className="base-dot" aria-hidden />}
 
-      {playing && <Arcade machine={machine} touch={touch} onQuit={quit} />}
+      {playing && <Arcade machine={machine} touch={touch} aboard={area === 'ship'} casing={guest?.gear.includes('casing') ? casing : null} onCasing={(n) => { setCasing(n); saveCasing(n) }} onQuit={quit} />}
       {!map && !talk && !about && !warp && !playing && !changing && !duel && (
         <div className="base-bar">
           {OUTSIDE.includes(area) && (

@@ -38,6 +38,8 @@ import { SCROLLERS } from './side'
 import { SideHud } from './SideHud'
 import { RaceHud } from './RaceHud'
 import { SeaHud } from './SeaHud'
+import { GuestHero } from './GuestHero'
+import type { Guest, GuestId } from './guests'
 import { type DeepNews, FISHES } from './deep'
 import { type CarId, CAR, CARS, type RaceNews } from './race'
 import type { Sound } from './life'
@@ -329,7 +331,7 @@ function Target({ game }: { game: Game }) {
 }
 
 const glideOf = (game: Game) => (game.up ? Math.min(1, game.alt / 1.5) : game.swim ? 0.7 : 0)
-function You({ game, hero, mode, fox, pet, saddle, onMount, grown, capped, form, hands }: { mode: number; fox: number; saddle: Saddle | null; onMount: (on: boolean) => void; hands: ItemId[]; game: Game; hero: HeroId; pet: PetId | null; grown: boolean; capped: boolean; form: FormId | null }) {
+function You({ guest, game, hero, mode, fox, pet, saddle, onMount, grown, capped, form, hands }: { guest: GuestId | null; mode: number; fox: number; saddle: Saddle | null; onMount: (on: boolean) => void; hands: ItemId[]; game: Game; hero: HeroId; pet: PetId | null; grown: boolean; capped: boolean; form: FormId | null }) {
   const cap = useRef<THREE.Group>(null)
   const worn = form
   useFrame(({ clock }) => {
@@ -367,9 +369,10 @@ function You({ game, hero, mode, fox, pet, saddle, onMount, grown, capped, form,
           // white all over by the middle; then you are the other one
           const u = game.morph ? game.morph.t / MORPH : 0
           skin.emissiveIntensity = game.morph ? 0.9 * THREE.MathUtils.smoothstep(u, 0.12, 0.4) * (1 - THREE.MathUtils.smoothstep(u, 0.5, 0.9)) : 0
-          return { pace: game.ride ? 0 : game.pace, sit: !!game.ride || !!game.area.drive, glide: game.ride ? 0 : glideOf(game), show: (!!game.morph || game.view !== 'first') && !game.hidden && !game.shroom && (game.morph ? u < 0.46 : !form) }
+          return { pace: game.ride ? 0 : game.pace, sit: !!game.ride || !!game.area.drive, glide: game.ride ? 0 : glideOf(game), show: (!!game.morph || game.view !== 'first') && !game.hidden && !game.shroom && !guest && (game.morph ? u < 0.46 : !form) }
         }}
       />
+      {guest && <GuestHero id={guest} game={game} held={inHand} hidden={!!form || !!game.morph} />}
       <OwnArms id={worn ?? hero} mode={mode} held={inHand} game={game} />
       {worn && (
         <Hero
@@ -895,6 +898,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const [{ hero, pet, pals, grown, fox }, setWho] = useState(() => ({ hero: first.hero, pet: first.pet, pals: first.pals, grown: first.grown, fox: first.fox }))
   const [toss, setToss] = useState<Toss | null>(null)
   const [mounted, setMounted] = useState(false)
+  const [guest, setGuest] = useState(first.guest)
   const [crew, setTeam] = useState(first.crew)
   useState(() => setCrew(first.crew))
   const [called, setCalled] = useState<CardId[]>([])
@@ -1020,6 +1024,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     game.life = s.life
     setLife(s.life)
     setWho({ hero: s.hero, pet: s.pet, pals: s.pals, grown: s.grown, fox: s.fox })
+    setGuest(s.guest)
     setModes(s.modes)
     game.ride = 0
     setToss(null)
@@ -1032,13 +1037,13 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const cloud = useCloud(kept, apply)
   const { touch: upload, other } = cloud
   useEffect(() => {
-    const now: Save = { ...kept.current, hero, crew, forms, form, modes, pet, pals, grown, fox, view, area, muted, life }
+    const now: Save = { ...kept.current, hero, crew, forms, form, guest, modes, pet, pals, grown, fox, view, area, muted, life }
     if (sameGame(now, kept.current)) return
     kept.current = { ...now, at: Date.now() }
     writeSave(kept.current)
     setSaved(kept.current)
     upload()
-  }, [hero, crew, forms, form, modes, pet, pals, grown, fox, view, area, muted, life, upload])
+  }, [hero, crew, forms, form, guest, modes, pet, pals, grown, fox, view, area, muted, life, upload])
   // two different saves: this needs an answer, so show it
   useEffect(() => {
     if (other) setAbout('save')
@@ -1101,6 +1106,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     window.setTimeout(() => {
       game.form = null
       setForm(null)
+      setGuest(null)
       setWho((w) => ({ ...w, hero: to }))
     }, 1750)
     ;[17, 8].forEach((y, i) => window.setTimeout(() => jump(y), 2150 + i * 520))
@@ -1127,6 +1133,14 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     setMorphing(true)
     tell({ life: game.life, sound: watch ? 'slap' : 'morph' })
     window.setTimeout(() => setToast((was) => ({ id: (was?.id ?? 0) + 1, say: FORMS[to].name, big: true })), MORPH * 880)
+  }, [game, tell])
+  /** somebody only a word can call; clothes and changes wait until they have gone */
+  const invite = useCallback((g: Guest | null) => {
+    setAbout(null)
+    game.form = null
+    setForm(null)
+    setGuest(g)
+    tell({ life: game.life, sound: g ? 'morph' : 'back', big: !!g, say: g ? (g.say.zh ? { en: `${g.name.en}: ${g.say.en}`, zh: `${g.name.zh}：${g.say.zh}` } : g.name) : { en: 'Yourself again', zh: '变回自己了' } })
   }, [game, tell])
   const give = useCallback((id: ItemId, wait = 0) => {
     const got = take(game.life, id)
@@ -1432,6 +1446,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     else if ('hero' in a) {
       game.form = null
       setForm(null)
+      setGuest(null)
       setWho((w) => ({ ...w, hero: a.hero }))
       tell({ life: game.life, sound: 'pop', say: PEOPLE[a.hero].say })
     } else if ('crew' in a) setAbout('crew')
@@ -2057,7 +2072,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
           </group>
           <Shift game={game} />
           {toss && <Tossed key={toss.n} toss={toss} game={game} />}
-          <You game={game} hero={hero} mode={mode} fox={fox} pet={pet} saddle={saddle} onMount={setMounted} grown={!!pet && grown.includes(pet)} capped={capped} form={form} hands={life.hands} />
+          <You guest={guest?.id ?? null} game={game} hero={hero} mode={mode} fox={fox} pet={pet} saddle={saddle} onMount={setMounted} grown={!!pet && grown.includes(pet)} capped={capped} form={form} hands={life.hands} />
           <Morph game={game} world={world} />
           <Hands game={game} onUse={() => act(game.near)} pal={pal} onPal={chat} stick={stick} onTouch={onTouch} onHover={setHover} />
           <EffectComposer key={spec.msaa} multisampling={spec.msaa}>
@@ -2130,6 +2145,9 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       {about === 'phone' && wrist && <Watch form={form} onChange={(f) => change(f, true)} onPhone={() => { wear(false); setWrist(false) }} onClose={() => setAbout(null)} onTick={() => sfx.key('1')} onSlap={() => sfx.ding('mark')} />}
       {about === 'phone' && !wrist && (
         <Phone
+          guest={guest}
+          owner={cloud.owner}
+          onGuest={invite}
           onWatch={() => { wear(true); setWrist(true) }}
           time={sky.time}
           life={life}
@@ -2197,7 +2215,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         </>
       )}
 
-      {ready && !map && !talk && !about && !warp && !playing && !changing && <Status hero={hero} form={form} modes={modes} touch={touch} onOpen={() => setAbout('state')} />}
+      {ready && !map && !talk && !about && !warp && !playing && !changing && <Status guest={guest} hero={hero} form={form} modes={modes} touch={touch} onOpen={() => setAbout('state')} />}
       {ready && !map && !talk && !about && !warp && !playing && !changing && <Pocket life={life} touch={touch} flies={flies} up={aloft} mount={saddle ? mounted : null} shape={form && SHAPES[form].length > 1 ? t(shapeOf(form, nextShape(form, modes)).name) : null} onShape={() => shift()} onPals={() => setAbout('pals')} onRide={() => mount()} onUse={wield} onFly={toggleFly} onOpen={() => setAbout('bag')} />}
       {about === 'pack' && <Pack ding={(s) => sfx.ding(s)} onClose={() => setAbout(null)} />}
       {about === 'pals' && <PalsPanel pals={pals} pet={pet} grown={grown} fox={fox} riding={mounted} onClose={() => setAbout(null)} onLeave={release} onCall={(id) => { setAbout(null); callPal(id) }} onRide={(id) => { setAbout(null); mount(id) }} />}
@@ -2257,7 +2275,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         </div>
       )}
 
-      {about === 'state' && <StatePanel modes={modes} onShape={shift} hero={hero} form={form} forms={forms} onClose={() => setAbout(null)} onChange={change} />}
+      {about === 'state' && <StatePanel modes={modes} onShape={shift} guest={guest} hero={hero} form={form} forms={forms} onClose={() => setAbout(null)} onChange={change} />}
       {about === 'crew' && <CrewPanel crew={crew} onClose={() => setAbout(null)} onCrew={(c) => { setCrew(c); setTeam(c); sfx.ding('pick') }} />}
 
       {map && (

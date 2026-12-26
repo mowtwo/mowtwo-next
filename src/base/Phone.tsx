@@ -1,3 +1,6 @@
+import type { Guest } from './guests'
+import { Words } from './Words'
+import './words.css'
 import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { useLocale } from '../i18n/context'
 import type { L } from '../i18n/types'
@@ -30,8 +33,11 @@ const STATIONS: { id: Station; name: L; note: L }[] = [
 ]
 /** what the other end says; `go` is what happens once the phone has snapped shut */
 export type Answer = { say: L; go?: () => void }
-type App = 'album' | 'jobs' | 'camera' | 'radio' | 'swap' | 'dial'
+type App = 'album' | 'jobs' | 'camera' | 'radio' | 'swap' | 'dial' | 'word'
 type Props = {
+  guest: Guest | null
+  owner: boolean
+  onGuest: (g: Guest | null) => void
   time: string
   life: Life
   grown: PetId[]
@@ -64,6 +70,7 @@ const APPS: { id: App | 'map' | 'menu' | 'watch'; name: L; d: string }[] = [
   { id: 'album', name: { en: 'Album', zh: '图鉴' }, d: 'M3.5 12C7 7 13 7 17 12c-4 5-10 5-13.5 0ZM17 12l4-3.5v7ZM7.500 11.500v.1' },
   { id: 'watch', name: { en: 'Watch', zh: '手表' }, d: 'M12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12ZM9 6l.500-3h5l.500 3M9 18l.500 3h5l.500-3M9.500 14v-4l2.500 2 2.500-2v4' },
   { id: 'dial', name: { en: 'Numbers', zh: '号码簿' }, d: 'M6 4h4l1.500 5-2.500 1.500a11 11 0 0 0 4.500 4.500L15 12.500l5 1.500v4a2 2 0 0 1-2 2A14 14 0 0 1 4 6a2 2 0 0 1 2-2Z' },
+  { id: 'word', name: { en: 'The word', zh: '口令' }, d: 'M12 12a4 4 0 1 0-4-4c0 1.500.7 2.700 1.700 3.500L8 20h8l-1.700-8.500' },
 ]
 export function Phone(p: Props) {
   const { t } = useLocale()
@@ -157,6 +164,7 @@ export function Phone(p: Props) {
                   ))}
                 </Rows>
               )}
+              {app === 'word' && <Words guest={p.guest} owner={p.owner} onGuest={p.onGuest} />}
               {app === 'album' && <Album life={p.life} />}
               {app === 'dial' && <Numbers n={n} say={say} book={book} ready={!!shut} />}
               {app === 'camera' && (

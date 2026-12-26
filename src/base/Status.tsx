@@ -1,3 +1,4 @@
+import type { Guest } from './guests'
 import { useLocale } from '../i18n/context'
 import type { L } from '../i18n/types'
 import { FORMS } from './forms'
@@ -18,9 +19,9 @@ const WHERE: Partial<Record<FormId, L>> = {
   gold: { en: 'Be the martial artist', zh: '换成武道家' },
 }
 
-export function Status({ hero, form, modes, touch, onOpen }: { hero: HeroId; form: FormId | null; modes: Modes; touch: boolean; onOpen: () => void }) {
+export function Status({ hero, guest, form, modes, touch, onOpen }: { hero: HeroId; guest: Guest | null; form: FormId | null; modes: Modes; touch: boolean; onOpen: () => void }) {
   const { t } = useLocale()
-  const p = PEOPLE[hero]
+  const p = guest ? { ...PEOPLE[hero], name: guest.name } : PEOPLE[hero]
   return (
     <button className={`base-status ${form ? 'changed' : ''}`} style={{ '--c': form ? FORMS[form].hex : p.color } as React.CSSProperties} onClick={(e) => { e.currentTarget.blur(); onOpen() }}>
       <span>
@@ -32,7 +33,7 @@ export function Status({ hero, form, modes, touch, onOpen }: { hero: HeroId; for
   )
 }
 
-export function StatePanel({ hero, form, forms, modes, onShape, onChange, onClose }: { hero: HeroId; form: FormId | null; forms: FormId[]; modes: Modes; onShape: (i: number) => void; onChange: (f: FormId | null) => void; onClose: () => void }) {
+export function StatePanel({ hero, guest, form, forms, modes, onShape, onChange, onClose }: { hero: HeroId; guest: Guest | null; form: FormId | null; forms: FormId[]; modes: Modes; onShape: (i: number) => void; onChange: (f: FormId | null) => void; onClose: () => void }) {
   const { t } = useLocale()
   const mine = waysOf(hero, forms)
   return (
@@ -42,7 +43,7 @@ export function StatePanel({ hero, form, forms, modes, onShape, onChange, onClos
           <svg viewBox="0 0 24 24" aria-hidden><path d="M6 6l12 12M18 6 6 18" /></svg>
         </button>
         <h2>{t({ en: 'Right now', zh: '现在的状态' })}</h2>
-        <div className="state-now"><span>{t({ en: 'Dressed as', zh: '衣服' })}</span><b>{t(PEOPLE[hero].name)}</b></div>
+        <div className="state-now"><span>{t({ en: 'Dressed as', zh: '衣服' })}</span><b>{t(guest ? guest.name : PEOPLE[hero].name)}</b></div>
         <div className="state-now"><span>{t({ en: 'Change', zh: '变身' })}</span><b>{form ? t(FORMS[form].name) : t({ en: 'None', zh: '没有' })}</b></div>
         {form && SHAPES[form].length > 1 && (
           <>

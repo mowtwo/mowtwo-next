@@ -7,6 +7,8 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypt
  *   GET    /api/base/login     → GitHub → /api/base/callback → back to the game
  *   POST   /api/base/logout
  *   GET / PUT / DELETE  /api/base/save
+ *   POST   /api/base/word      does anybody answer to this word
+ *   GET / PUT / DELETE  /api/base/words   the list itself, for the owner of the site only
  *
  * No scope is asked for, so GitHub only tells us the public profile. Its token is used once, to
  * read who it is, and thrown away. We keep one small JSON save per account id, nothing else.
@@ -32,6 +34,8 @@ const SESSION = 'm2_base'
 const FLOW = 'm2_base_flow'
 const DAYS = 30
 const MAX_SAVE = 4096
+/** the GitHub account that keeps the list of words; account numbers are public and never change hands */
+const OWNER = 41664636
 
 /* ------------------------------------------------------- small tools -- */
 
@@ -81,6 +85,8 @@ async function redis(c: Config, ...command: string[]) {
   if (!r.ok) throw new Error(`redis ${r.status}`)
   return ((await r.json()) as { result: string | null }).result
 }
+/** the same, for commands that answer with a list */
+const redisList = async (c: Config, ...command: string[]) => ((await redis(c, ...command)) as unknown as string[] | null) ?? []
 const keyOf = (u: User) => `m2-base:save:${u.id}`
 
 /* ------------------------------------------------------------ routes -- */
@@ -154,15 +160,68 @@ async function save(req: Request, c: Config) {
   return json({ ok: true })
 }
 
+type Word = { word: string; who: string; name: string; say: string }
+const WORDS = 'm2-base:words'
+const TRIES = 10
+const plain = (w: string) => w.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ')
+/** filed under a keyed hash, so that a look at the keys gives nothing away */
+const fieldOf = (c: Config, w: string) => mac(c, 'word', plain(w)).toString('base64url')
+async function bodyOf(req: Request): Promise<Record<string, unknown>> {
+  const text = await req.text()
+  if (text.length > 1024) return {}
+  try {
+    const x: unknown = JSON.parse(text)
+    return typeof x === 'object' && x ? (x as Record<string, unknown>) : {}
+  } catch {
+    return {}
+  }
+}
+async function word(req: Request, c: Config) {
+  if (!ours(req)) return json({ error: 'wrong origin' }, 403)
+  const { word: w } = await bodyOf(req)
+  if (typeof w !== 'string' || !plain(w) || w.length > 40) return json({ error: 'no word' }, 400)
+  // a word is short: what protects it is not being allowed to try them all
+  const from = req.headers.get('x-real-ip') ?? req.headers.get('x-forwarded-for')?.split(',')[0] ?? 'nobody'
+  const key = `m2-base:tries:${mac(c, 'tries', from).toString('base64url').slice(0, 22)}:${Math.floor(Date.now() / 60000)}`
+  const n = Number(await redis(c, 'INCR', key))
+  if (n === 1) await redis(c, 'EXPIRE', key, '120')
+  if (n > TRIES) return json({ error: 'slow down' }, 429)
+  const found = JSON.parse((await redis(c, 'HGET', WORDS, fieldOf(c, w))) ?? 'null') as Word | null
+  if (!found) return json({ error: 'nobody' }, 404)
+  return json({ guest: { id: found.who, name: { zh: found.name, en: found.name }, say: { zh: found.say, en: found.say } } })
+}
+async function words(req: Request, c: Config) {
+  if (userOf(req, c)?.id !== OWNER) return json({ error: 'not found' }, 404)
+  if (req.method === 'GET') return json({ words: (await redisList(c, 'HVALS', WORDS)).map((v) => JSON.parse(v) as Word) })
+  if (!ours(req)) return json({ error: 'wrong origin' }, 403)
+  const b = await bodyOf(req)
+  const text = (k: string, most: number) => (typeof b[k] === 'string' && (b[k] as string).length <= most ? (b[k] as string).trim() : '')
+  const w = text('word', 40)
+  if (!plain(w)) return json({ error: 'no word' }, 400)
+  if (req.method === 'DELETE') {
+    await redis(c, 'HDEL', WORDS, fieldOf(c, w))
+    return json({ ok: true })
+  }
+  const entry: Word = { word: w, who: text('who', 4), name: text('name', 20), say: text('say', 60) }
+  if (!/^g\d{1,2}$/.test(entry.who) || !entry.name) return json({ error: 'not an entry' }, 400)
+  await redis(c, 'HSET', WORDS, fieldOf(c, w), JSON.stringify(entry))
+  return json({ ok: true })
+}
+
 async function handle(req: Request): Promise<Response> {
   const action = new URL(req.url).pathname.split('/').pop()
   const c = config()
-  if (action === 'me' && req.method === 'GET') return json(c ? { ready: true, user: userOf(req, c) } : { ready: false, user: null })
+  if (action === 'me' && req.method === 'GET') {
+    const user = c && userOf(req, c)
+    return json({ ready: !!c, user, owner: user?.id === OWNER })
+  }
   if (!c) return json({ error: 'not set up' }, 503)
   try {
     if (action === 'login' && req.method === 'GET') return login(req, c)
     if (action === 'callback' && req.method === 'GET') return await callback(req, c)
     if (action === 'logout' && req.method === 'POST') return ours(req) ? json({ ok: true }, 200, [cookie(req, SESSION, '', 0)]) : json({ error: 'wrong origin' }, 403)
+    if (action === 'word' && req.method === 'POST') return await word(req, c)
+    if (action === 'words' && req.method !== 'POST') return await words(req, c)
     if (action === 'save' && req.method !== 'POST') return await save(req, c)
     return json({ error: 'not found' }, 404)
   } catch (e) {

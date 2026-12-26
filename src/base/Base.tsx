@@ -38,7 +38,9 @@ import { IDLE_FPS, paceFor, POWERS, readPower, SPEC, strained, tempo, writePower
 import { useCloud } from './cloud'
 import { bedName, buy, chore, DECOR, errands, findMoon, land, type News, rainOn, shake, stew, tend } from './life'
 import type { Folk } from './cast'
+import { DONE, draw as drawFall, LAND, OPEN as CRACK, WAKE } from './fall'
 import { FOLK } from './gold'
+import { Pack } from './Pack'
 import { LEAGUE } from './league'
 import { under } from './areas/sky'
 import { installSeeThrough, lookPast } from './seethrough'
@@ -654,6 +656,7 @@ const GUIDE: Record<AreaId, L[]> = {
   cards: [
     { en: 'The tavern is on the far left, the tournament mat on the far right. Every game has its own end of the table.', zh: '最左边是酒馆，最右边是对战垫，每种牌都有自己的地盘。' },
     { en: 'Bring a partner to the card reader. A blue card does wonders.', zh: '带着伙伴去刷卡机那边，刷一张蓝色的卡试试。' },
+    { en: 'South, over the bridge of cards, there is a ring of stones with a very long phone bill.', zh: '往南过了卡片桥，有一圈石头。据说它欠了宇宙五千年话费。' },
     { en: 'Four big cards are lying face down. Go and turn one over.', zh: '地上扣着四张大牌，走过去翻一张看看。' },
     { en: 'Turn over one from each side and see how they look at each other.', zh: '左右两边各翻一张，看他们怎么互相瞪眼。' },
     { en: 'You can draw from the pile in the middle as often as you like. That is not in the rules anywhere.', zh: '中间那堆牌可以随便抽，哪本规则书里都没有这一条。' },
@@ -752,7 +755,8 @@ const CASTS: Partial<Record<AreaId, { who: Folk[]; all: L }>> = {
 }
 export default function Base({ onLeave }: { onLeave: () => void }) {
   const { t, locale } = useLocale()
-  const [about, setAbout] = useState<'menu' | 'how' | 'save' | 'phone' | 'crew' | 'state' | 'bag' | 'pot' | 'pals' | null>(null)
+  const [calling, setCalling] = useState(false)
+  const [about, setAbout] = useState<'menu' | 'how' | 'save' | 'phone' | 'crew' | 'state' | 'bag' | 'pot' | 'pals' | 'pack' | null>(null)
   // an address that asks for a place wins over where you left off
   const [link] = useState(() => readLink(window.location.search))
   const asked = useRef(link)
@@ -1322,6 +1326,27 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       game.arena.loot = { grade, t: 0 }
       const { name } = GRADES[grade]
       tell({ life: game.life, sound: grade === 'legend' || grade === 'set' ? 'gold' : 'loot', say: { en: `${name.en} · ${find.en}`, zh: `${name.zh} · ${find.zh}` } })
+    } else if ('same' in a) setAbout('pack')
+    else if ('meteor' in a) {
+      if (game.fall && air.t - game.fall.t < DONE) return
+      const { n, dry } = game.calls
+      const f = drawFall(n, dry, Math.random(), Math.random())
+      game.calls = { n: n + 1, dry: f.tier === 5 ? 0 : dry + 1 }
+      const fall = { id: f.id, t: air.t }
+      game.fall = fall
+      // up at the sky first, then down with it
+      const [up, down]: Close[] = [{ look: [1.2, 5.2, 17], eye: [0, 1.7, 26.4], you: true }, { look: [0, 1.55, 21], eye: [0, 2, 25.4], you: true }]
+      setCalling(true)
+      const still = () => game.fall === fall && game.area.id === 'cards'
+      game.close = up
+      sfx.ding('standby')
+      const later = (s: number, f: () => void) => window.setTimeout(() => still() && f(), s * 1000)
+      later(WAKE, () => sfx.ding('launch'))
+      later(LAND - 0.35, () => { if (game.close === up) game.close = down })
+      later(LAND, () => sfx.ding('boom'))
+      later(CRACK, () => tell({ life: game.life, sound: f.tier === 5 ? 'gold' : f.tier === 4 ? 'loot' : 'pop', say: { en: `${'★'.repeat(f.tier)} ${f.name.en} · ${f.say.en}`, zh: `${'★'.repeat(f.tier)} ${f.name.zh} · ${f.say.zh}` }, big: true }))
+      window.setTimeout(() => setCalling(false), DONE * 1000)
+      later(DONE, () => { if (game.close === up || game.close === down) game.close = null })
     } else if ('poke' in a) {
       const cast = CASTS[game.area.id]!
       const f = cast.who.find((q) => q.id === a.poke)!
@@ -1692,7 +1717,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
             {area === 'room' && <Room hero={hero} crew={crew} />}
             {area === 'isle' && <Isle game={game} pals={pals} decor={life.decor} />}
             {area === 'quay' && <Quay time={time} />}
-            {area === 'cards' && <Cards called={called} pals={pals} />}
+            {area === 'cards' && <Cards game={game} called={called} pals={pals} />}
             {area === 'city' && <CityStreets game={game} form={form} />}
             {area === 'planet' && <Planet game={game} kit={life.kit} cubes={life.cubes} gauge={gauge} />}
             {area === 'gold' && <Gold game={game} />}
@@ -1820,7 +1845,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       )}
       {hint && !near && !map && !talk && !about && !warp && !playing && !changing && <p key={view} className="base-hint">{t(tips[view])}</p>}
       {!touch && hover && hover !== near && !map && !talk && !about && !warp && !playing && !changing && <span ref={tip} key={'o' + hover.id} className="base-use base-tip" aria-hidden><i /><span>{t(nameOf(hover))}</span></span>}
-      {!touch && near && !map && !talk && !about && !warp && !playing && !changing && (
+      {!touch && near && !calling && !map && !talk && !about && !warp && !playing && !changing && (
         <button ref={tag} key={near.id} className="base-use" onClick={() => act(near)}>
           <kbd>E</kbd>
           <i />
@@ -1830,7 +1855,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       {touch && !map && !talk && !about && !warp && !playing && !changing && (
         <>
           <Stick at={stick} />
-          {near && (
+          {near && !calling && (
             <button className="base-act" onClick={() => act(near)}>
               <Icon d="M9 11.500V5.2a1.6 1.6 0 0 1 3.2 0V10l4.900 1.1a2.2 2.2 0 0 1 1.7 2.5L18 18.5a3 3 0 0 1-3 2.5h-2.6a3 3 0 0 1-2.3-1.1L5.600 14.5a1.5 1.5 0 0 1 2.2-2Z" />
               <span>{t(nameOf(near))}</span>
@@ -1841,6 +1866,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
 
       {ready && !map && !talk && !about && !warp && !playing && !changing && <Status hero={hero} form={form} modes={modes} touch={touch} onOpen={() => setAbout('state')} />}
       {ready && !map && !talk && !about && !warp && !playing && !changing && <Pocket life={life} touch={touch} flies={flies} up={aloft} mount={saddle ? mounted : null} shape={form && SHAPES[form].length > 1 ? t(shapeOf(form, nextShape(form, modes)).name) : null} onShape={() => shift()} onPals={() => setAbout('pals')} onRide={() => mount()} onUse={wield} onFly={toggleFly} onOpen={() => setAbout('bag')} />}
+      {about === 'pack' && <Pack ding={(s) => sfx.ding(s)} onClose={() => setAbout(null)} />}
       {about === 'pals' && <PalsPanel pals={pals} pet={pet} grown={grown} fox={fox} riding={mounted} onClose={() => setAbout(null)} onLeave={release} onCall={(id) => { setAbout(null); callPal(id) }} onRide={(id) => { setAbout(null); mount(id) }} />}
       {about === 'bag' && <BagPanel life={life} onMake={(i) => tell({ life: make(game.life, i), sound: 'gold', say: { en: `Made it: ${ITEMS[i].name.en}`, zh: `做好了：${ITEMS[i].name.zh}` } })} onHold={(i) => { const h = hold(game.life, i); tell({ life: h }); sfx.ding(h.hands.includes(i) ? 'pick' : 'back') }} onUse={wield} onClose={() => setAbout(null)} />}
       {area === 'planet' && <i ref={gauge} className="base-air" aria-hidden><b>{t({ en: 'Air', zh: '氧气' })}</b></i>}

@@ -2,6 +2,7 @@ import { type Act, type AreaId, type AreaRules, type CardId, CREW, type HeroId, 
 import { spotsOf } from '../cast.ts'
 import { FOLK, GOLD, GOLD_BLOCKS } from '../gold.ts'
 import { LEAGUE, LEAGUE_BLOCKS } from '../league.ts'
+import { MOOR_BLOCKS } from '../stones.ts'
 import { PEOPLE } from '../people.ts'
 import type { L } from '../../i18n/types.ts'
 import { GIANTS, giantSees, MASKS, maskSees } from '../gallery.ts'
@@ -176,9 +177,10 @@ export const CARDS: { id: CardId; x: number; z: number; name: L }[] = [
 const cards: AreaRules = {
   id: 'cards',
   name: { en: 'The card table', zh: '牌桌世界' },
-  half: [15.2, 6.4],
+  half: [15.2, 29.4],
   spawn: [0, 3.6, Math.PI],
   blocks: [
+    ...MOOR_BLOCKS,
     ...CARDS.map((c) => ({ x: c.x, z: c.z, r: 0.75 })),
     { x: 0, z: -2.3, r: 1.05 },
     // camp
@@ -196,15 +198,11 @@ const cards: AreaRules = {
     { id: 'home', x: 0, z: 4.9, r: 0.9, h: 2.2, name: { en: 'Back to the ship', zh: '回飞船' }, act: { go: 'ship' } },
     ...CARDS.map((c): Spot => ({ id: c.id, x: c.x, z: c.z + 1.65, r: 0.65, h: 0.75, name: c.name, act: { summon: c.id }, at: { x: c.x, z: c.z, w: 1, d: 1.35, h: 0.7 } })),
     { id: 'swipe', x: 3.5, z: 4.75, r: 0.55, h: 2.9, name: { en: 'Swipe a card', zh: '刷一张卡' }, act: { grow: [{ en: 'The blue card needs somebody to land on. Bring a partner first.', zh: '蓝色卡片要刷在伙伴身上才有用，先带一只来。' }] } },
+    { id: 'meteor', x: 0, z: 18.7, r: 0.6, h: 1.5, name: { en: 'Call the sky', zh: '呼叫宇宙' }, act: { meteor: true }, at: { x: 0, z: 21, w: 1.4, d: 1.4, h: 0.5 } },
+    say('ring', -4.1, 14.4, 0.5, 2.9, { en: 'Standing stones', zh: '石头圈' }, { en: 'A calendar, a temple, a graveyard. Nobody dared to write “telephone” in the paper.', zh: '有人说是历法，有人说是神庙，有人说是墓地。论文里没人敢写：这是电话。' }, { en: 'Nobody knows how they moved the stones. The stones say they walked.', zh: '没人知道石头是怎么搬来的。石头说是自己走来的。' }),
     say('hearth', -12.8, -4.55, 0.6, 2.4, { en: 'Tavern fireplace', zh: '酒馆壁炉' }, { en: 'Pull up a chair by the fire. The innkeeper has been saying that for years and still means it.', zh: '来炉火边坐坐吧。老板这句话说了很多年，每次都是真心的。' }, { en: 'Ten crystals by the door. Seven lit: exactly one short of the card in your hand.', zh: '门口摆着十颗水晶，亮了七颗，刚好比你手上那张牌少一费。' }),
     say('stone', -12.8, -1.0, 0.5, 2.4, { en: 'The swirling stone', zh: '旋涡石' }, { en: 'Hold it for ten seconds and it takes you home. Nobody has ever sat still that long.', zh: '握住它读条十秒，就能回家。可惜每次都有人在第九秒打断你。' }),
-    { id: 'pack', x: -11.6, z: 2.95, r: 0.5, h: 1.9, name: { en: 'Open a pack', zh: '开一包' }, act: { pack: true, draw: [
-      { en: 'Four commons and a rare. As it always was.', zh: '四张白卡，一张蓝卡。一切如常。' },
-      { en: 'Orange light! …It is the one you already have.', zh: '橙光！……是你已经有的那张。' },
-      { en: 'Purple. You have been told it is playable.', zh: '紫的。听说这张能玩。' },
-      { en: 'A golden common. It shines, and it does nothing.', zh: '金色普通卡。很闪，除了闪没有别的用。' },
-      { en: 'The coin fell out of the pack. You are going second.', zh: '包里掉出一枚硬币，看来你是后手。' },
-    ] } },
+    { id: 'pack', x: -11.6, z: 2.95, r: 0.5, h: 1.9, name: { en: 'Open a pack', zh: '开一包' }, act: { same: true } },
     { id: 'flip', x: 13.7, z: 2.2, see: { look: [14.6, 1, 1.5], eye: [12.7, 1.5, 2.6] }, r: 0.5, h: 1.6, name: { en: 'Flip the coin', zh: '抛硬币' }, act: { draw: [
       { en: 'Heads. Of course: it did not matter this time.', zh: '正面。果然，不需要的时候总是正面。' },
       { en: 'Tails.', zh: '反面。' },
@@ -214,7 +212,7 @@ const cards: AreaRules = {
     ] } },
     { ...say('prize', 12.35, -2.75, 0.5, 1.2, { en: 'Prize cards', zh: '奖赏卡' }, { en: 'One taken, five to go. The card you need is certainly in there.', zh: '拿了一张，还剩五张。你最需要的那张，肯定就在里面。' }), see: { look: [11.4, 0.1, -3.2], eye: [12.4, 2, -1.6] } },
     say('foil', 12.8, -4.35, 0.5, 3.2, { en: 'The foil card', zh: '闪卡' }, { en: 'It has been in a sleeve, inside a sleeve, inside a case since the day it was opened.', zh: '从开出来那天起，它就住在卡套里的卡套里的卡砖里。' }),
-    { id: 'draw', x: 0, z: -0.85, r: 0.6, h: 1.5, name: { en: 'Draw a card', zh: '抽一张牌' }, act: { draw: [
+    { id: 'draw', x: 0, z: -0.85, r: 0.6, h: 1.5, name: { en: 'Draw a card', zh: '抽一张牌' }, act: { pack: true, draw: [
       { en: 'A peach. Keep it. Somebody always ends up shouting for help.', zh: '抽到一个桃。留着吧，总有人会喊救命。' },
       { en: 'A dodge. Just in time, too.', zh: '抽到一张闪。来得刚刚好。' },
       { en: 'Lightning. It went once round the table and came back to you.', zh: '抽到闪电。它绕着桌子转了一圈，又回到你头上。' },

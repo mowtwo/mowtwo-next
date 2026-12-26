@@ -1,0 +1,24 @@
+.pack { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; padding: 20px; background: radial-gradient(circle at 50% 45%, rgba(60, 32, 14, 0.62), rgba(10, 6, 16, 0.9)); color: #f6ead2; }
+.pack button { border: 0; background: none; padding: 0; color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.pack button:focus-visible { outline: 1px solid #ffd98a; outline-offset: 4px; }
+.pack-say { margin: 0; min-height: 1.5em; font-weight: 300; font-size: 19px; letter-spacing: 0.06em; text-align: center; text-shadow: 0 0 16px rgba(255, 170, 60, 0.5); }
+.pack-foil { width: 190px; height: 262px; border-radius: 10px; perspective: 700px; animation: pack-in 0.4s ease-out both; }
+.pack-foil i { position: relative; display: block; width: 100%; height: 100%; border-radius: 10px; background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.16) 0 3px, transparent 3px 7px) top / 100% 16px no-repeat, repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.16) 0 3px, transparent 3px 7px) bottom / 100% 16px no-repeat, linear-gradient(112deg, transparent 38%, rgba(255, 255, 255, 0.28) 48%, transparent 58%), radial-gradient(circle at 50% 50%, #ffd98a 0 22px, #c98a2e 23px 34px, transparent 35px), linear-gradient(#3a6ac8, #203a86); box-shadow: 0 16px 50px rgba(0, 0, 0, 0.5); transition: transform 0.2s; }
+.pack-foil:hover i { transform: rotate(-1.6deg) scale(1.03); }
+.pack-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; max-width: 980px; }
+.pack-card { width: clamp(92px, 15vw, 168px); aspect-ratio: 400 / 570; perspective: 900px; animation: pack-in 0.45s ease-out both; }
+.pack-card span { position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform 0.6s cubic-bezier(0.3, 1.3, 0.5, 1); }
+.pack-card.up span { transform: rotateY(180deg); }
+.pack-card i, .pack-card img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 8%; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.pack-card i { background: radial-gradient(circle at 50% 50%, #7ec4ff 0 9%, transparent 10%), repeating-radial-gradient(circle at 50% 50%, transparent 0 9%, rgba(224, 176, 74, 0.55) 9.5% 10.5%), linear-gradient(150deg, #6b4327, #3a2416); border: 3px solid #c98a2e; box-sizing: border-box; }
+.pack-card img { transform: rotateY(180deg); box-shadow: 0 0 26px rgba(255, 160, 40, 0.55); }
+.pack-card.next i { box-shadow: 0 0 22px rgba(255, 170, 50, 0.75); }
+.pack-card.foil.up span::after { content: ''; position: absolute; inset: 0; border-radius: 8%; transform: rotateY(180deg) translateZ(1px); backface-visibility: hidden; -webkit-backface-visibility: hidden; mix-blend-mode: screen; background: linear-gradient(115deg, transparent 20%, rgba(120, 220, 255, 0.5) 38%, rgba(255, 150, 230, 0.5) 50%, rgba(255, 240, 140, 0.5) 62%, transparent 80%) 0 0 / 300% 100%; animation: pack-shine 3s linear infinite; }
+.pack-foot { margin: 0; display: flex; align-items: center; gap: 22px; min-height: 32px; font-weight: 300; font-size: 14px; }
+.pack-foot small { opacity: 0.65; font-size: 13px; }
+.pack-foot button { padding: 8px 4px; border-bottom: 1px solid rgba(255, 217, 138, 0.5); }
+@keyframes pack-in { from { opacity: 0; transform: translateY(26px) scale(0.92); } }
+@keyframes pack-shine { from { background-position: 150% 0; } to { background-position: -150% 0; } }
+@media (max-width: 600px) { .pack-row { gap: 12px; max-width: 340px; } .pack-card { width: 100px; } .pack { gap: 18px; } }
+@media (max-height: 460px) { .pack { gap: 10px; } .pack-row { flex-wrap: nowrap; } .pack-card { width: min(92px, 15vw); } .pack-foil { width: 126px; height: 174px; } }
+@media (prefers-reduced-motion: reduce) { .pack *, .pack *::after { animation: none !important; transition: none !important; } }

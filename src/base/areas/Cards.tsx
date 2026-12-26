@@ -4,6 +4,8 @@ import * as THREE from 'three'
 import { block, plate, prism, rock, solid } from '../shape'
 import { type Figure, FIGURES } from './Figures'
 import { Decks, floors } from './Decks'
+import type { Game } from '../game'
+import Stones from './Stones'
 import { CARDS } from './rules'
 import { ball, box, cone, cyl, flat, type G, Gate, Lit, painted, put, Solid, Spin, torus, type V3 } from './shared'
 
@@ -164,7 +166,7 @@ const temple = (): G[] => {
 }
 /** the table itself, and the things people leave on one */
 const table = (): G[] => [
-  put(block(32, 0.9, 15.3, 0.2), '#5a3626', [0, -0.52, 0]), ...[-1, 1].flatMap((s) => [put(block(32.4, 0.34, 0.6, 0.1), '#7a4a30', [0, 0.02, s * 7.5]), put(block(0.6, 0.34, 15.4, 0.1), '#7a4a30', [s * 15.9, 0.02, 0])]), ...[-1, 1].flatMap((s) => [-1, 1].map((k) => put(prism(0.44, 0.44, 0.4), '#e3b04a', [s * 15.9, 0.04, k * 7.5]))),
+  put(block(32, 0.9, 15.3, 0.2), '#5a3626', [0, -0.52, 0]), ...[-1, 1].flatMap((s) => [...(s < 0 ? [put(block(32.4, 0.34, 0.6, 0.1), '#7a4a30', [0, 0.02, -7.5])] : [-1, 1].map((k) => put(block(14.4, 0.34, 0.6, 0.1), '#7a4a30', [k * 9, 0.02, 7.5]))), put(block(0.6, 0.34, 15.4, 0.1), '#7a4a30', [s * 15.9, 0.02, 0])]), ...[-1, 1].flatMap((s) => [-1, 1].map((k) => put(prism(0.44, 0.44, 0.4), '#e3b04a', [s * 15.9, 0.04, k * 7.5]))),
   // the two piles
   put(prism(0.95, 1.08, 0.5), '#3c2a44', [0, 0.25, -2.3]), put(prism(1, 1, 0.08), '#f0c060', [0, 0.52, -2.3]), ...[-1, 1].flatMap((s) => [0, 1, 2, 3, 4].map((i) => put(box, i % 2 ? '#efe6d2' : s < 0 ? '#7a1f1c' : '#6a4320', [s * 0.42 + (i % 3) * 0.012, 0.6 + i * 0.05, -2.3], [0.56, 0.045, 0.78], [0, (i % 3) * 0.05, 0]))),
   // four jade commas: how much life you have left
@@ -198,7 +200,7 @@ function Sky({ art }: { art: THREE.Texture[] }) {
   )
 }
 
-export default function Cards({ called, pals }: { called: string[]; /** a card you have picked up is not on the table */ pals: string[] }) {
+export default function Cards({ game, called, pals }: { game: Game; called: string[]; /** a card you have picked up is not on the table */ pals: string[] }) {
   const map = useMemo(felt, [])
   const art = useMemo(() => ({ faces: Object.fromEntries(CARDS.map((c) => [c.id, face(c.id)])), backs: [back(true), back(false)] }), [])
   const sky = useMemo(() => painted(1024, 512, (x) => {
@@ -260,6 +262,7 @@ export default function Cards({ called, pals }: { called: string[]; /** a card y
       ))}
       {west && east && <Clash />}
       <Decks />
+      <Stones game={game} />
       <Gate at={[0, 0, 4.9]} color="#b48aff" size={0.8} />
     </>
   )

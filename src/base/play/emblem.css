@@ -62,3 +62,7 @@
 }
 @media (max-height: 480px) { .em-card { width: 280px; right: auto; bottom: 10px; padding: 6px 10px; } .em-card img { width: 56px; height: 56px; } .em-says { display: none; } .em-do { left: auto; bottom: 10px; } .em-odds dl { grid-template-columns: repeat(3, auto 1fr); } .em-odds section > p { font-size: 12px; } .em-odds img { width: 44px; height: 44px; } .em-pick button { min-height: 100px; } .em-hint { top: 60px; } .em-talk > img { bottom: 90px; width: 34vh; min-width: 200px; } }
 @media (prefers-reduced-motion: reduce) { .em-banner { animation-duration: 1.25s; animation-timing-function: step-end; } }
+
+.em-home ol i { font-style: normal; font-size: 13px; color: #ffd8a0; }
+.em-talk.here { z-index: 4; background: linear-gradient(180deg, transparent 45%, rgba(12, 5, 6, 0.6)); } .em-talk.here > img { width: min(34vw, 260px); bottom: 170px; } .em-talk.here > button { left: auto; right: calc(16px + env(safe-area-inset-right)); top: calc(70px + env(safe-area-inset-top)); }
+@media (max-height: 480px) { .em-talk.here > img { width: 34vh; min-width: 120px; bottom: 130px; } }

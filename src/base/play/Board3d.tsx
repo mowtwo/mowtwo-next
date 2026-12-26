@@ -2,7 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { type Field, type FoodId, type News, type Strike, TILE, type Unit } from '../chess/emblem'
+import { type Field, type FoodId, type Line, type News, type Place, type Strike, type Tile, TILE, type Treat, type Unit } from '../chess/emblem'
 import { FOOD3D, TILE3D } from '../chess/foods3d'
 import { HUE } from '../chess/troop'
 import type { FormId, HeroId } from '../game'
@@ -13,7 +13,7 @@ import { block, type G, prism, put } from '../shape'
 
 /** The table, the pieces on it, and how they go about hitting one another. */
 const { sin, cos, min, max, PI, abs } = Math
-type Piece = { n: number; x: number; z: number; y: number; yaw: number; lean: number; size: number; hurt: number; gone: number; hp: number; big: boolean; lit: number }
+type Piece = { n: number; x: number; z: number; y: number; yaw: number; lean: number; size: number; hurt: number; gone: number; hp: number; big: boolean; lit: number; /** in the picture at all */ seen: boolean }
 export type Float = { id: number; x: number; y: number; z: number; t: number; text: string; kind: 'hurt' | 'crit' | 'miss' | 'heal' | 'word' }
 type Puff = { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; T: number; c: THREE.Color; s: number }
 type Shot = { a: THREE.Vector3; b: THREE.Vector3; t: number; T: number; high: number; c: string }
@@ -34,18 +34,34 @@ export class Stage {
   /** what is on the board that is not a piece */
   marks: { x: number; z: number; c: 'go' | 'hit' | 'fear' | 'blast' | 'me' }[] = []
   marksNo = 0
+  /** the board as it has been shown so far: the rules may be a step ahead */
+  tiles: Tile[][]
+  used = new Set<string>()
+  tilesNo = 0
+  /** somebody has something to say, and nothing else happens until they have */
+  talk: (lines: Line[]) => Promise<void> = async () => {}
+  gives: (g: Treat) => string = () => ''
   cursor: { x: number; z: number } | null = null
   ding: (s: Sound) => void = () => {}
   private jobs: { t: number; T: number; f: (k: number, dt: number) => void; done: () => void }[] = []
   private ids = 0
   says = { shield: '', miss: '', help: '', again: '' }
   dead = false
-  constructor(field: Field) { this.field = field; for (const u of field.units) this.add(u); this.eye.x = this.eye.wantX = (field.w - 1) / 2; this.eye.z = this.eye.wantZ = field.h / 2 }
-  private add(u: Unit) { this.pieces.set(u.n, { n: u.n, x: u.x, z: u.z, y: 0, yaw: REST, lean: 0, size: 1, hurt: 0, gone: 0, hp: u.hp, big: !!u.big, lit: 0 }) }
+  /** all of it, from high up */
+  get whole() { return max(13, this.field.w * 0.92, this.field.h * 1.25) }
+  constructor(field: Field) {
+    this.field = field; this.tiles = field.tiles.map((r) => [...r]); this.used = new Set(field.used)
+    for (const u of field.units) if (u.hp > 0) this.add(u)
+    // from the whole of it down to where you are
+    const us = field.alive(0); const e = this.eye
+    e.x = (field.w - 1) / 2; e.z = field.h / 2; e.far = this.whole
+    this.look(us.reduce((s, u) => s + u.x, 0) / max(1, us.length), us.reduce((s, u) => s + u.z, 0) / max(1, us.length) - 1)
+  }
+  private add(u: Unit) { this.pieces.set(u.n, { n: u.n, x: u.x, z: u.z, y: 0, yaw: REST, lean: 0, size: 1, hurt: 0, gone: 0, hp: u.hp, big: !!u.big, lit: 0, seen: true }) }
   mark(all: Stage['marks']) { this.marks = all; this.marksNo++ }
   look(x: number, z: number, far?: number) {
     // from far off there is no need to lean over the edge
-    const { w, h } = this.field; const loose = this.eye.close || far ? 0 : max(0, min(1, (this.eye.wantFar - 7) / 8)) * 0.42
+    const { w, h } = this.field; const loose = this.eye.close || far ? 0 : max(0, min(0.5, (this.eye.wantFar * 0.3) / max(w, h)))
     this.eye.wantX = max((w - 1) * loose, min((w - 1) * (1 - loose), x)); this.eye.wantZ = max((h - 1) * loose + 0.4, min((h - 1) * (1 - loose) + 0.9, z)); if (far) this.eye.wantFar = far
   }
   /** f is told how far along it is; the promise keeps when it is over */
@@ -99,8 +115,9 @@ export class Stage {
       word(w)
       if (w.what === 'walk') {
         const p = this.pieces.get(w.n)!; const wide = this.eye.wantFar
-        if (this.field.get(w.n).side) this.look(p.x, p.z, wide)
-        for (const [x, z] of w.path.slice(1)) { const [ox, oz] = [p.x, p.z]; this.face(p, { x, z }); await this.run(0.13, (k) => { p.x = ox + (x - ox) * k; p.z = oz + (z - oz) * k; p.y = sin(k * PI) * 0.13 }); p.y = 0 }
+        const theirs = this.field.get(w.n).side
+        if (theirs) { const [x, z] = w.path[w.path.length - 1]; this.look(x, z, wide) }
+        for (const [x, z] of w.path.slice(1)) { const [ox, oz] = [p.x, p.z]; this.face(p, { x, z }); await this.run(theirs ? 0.095 : 0.13, (k) => { p.x = ox + (x - ox) * k; p.z = oz + (z - oz) * k; p.y = sin(k * PI) * 0.13 }); p.y = 0 }
         this.ding('pick')
       } else if (w.what === 'fight') {
         const [a, b] = [this.pieces.get(w.a)!, this.pieces.get(w.b)!]
@@ -138,10 +155,17 @@ export class Stage {
       } else if (w.what === 'heal') { const p = this.pieces.get(w.n)!; p.hp = min(this.field.get(w.n).s.hp, p.hp + w.hp); this.float(p, `+${w.hp}`, 'heal'); this.ding('splash'); await this.run(0.24) }
       else if (w.what === 'level') { const p = this.pieces.get(w.n)!; p.lit = 1; p.hp = this.field.get(w.n).hp; this.ding('gold'); this.spray(p, '#ffe066', 16); await this.run(1.3) }
       else if (w.what === 'again') { this.float(this.pieces.get(w.n)!, this.says.again, 'word'); this.ding('coin'); await this.run(0.4) }
-      else if (w.what === 'come') { const u = this.field.get(w.n); this.add(u); const p = this.pieces.get(w.n)!; this.look(p.x, p.z); this.ding('horn'); await this.run(0.45, (k) => { p.y = (1 - ease(k)) * 3 }); p.y = 0; this.spray(p, '#fff0d0', 12, 0.1) }
+      else if (w.what === 'say') await this.talk(w.lines)
+      else if (w.what === 'set') {
+        const [x, z] = w.all[0]; this.look(w.all.reduce((s, q) => s + q[0], 0) / w.all.length || x, w.all.reduce((s, q) => s + q[1], 0) / w.all.length || z); await this.run(0.5)
+        for (const [ax, az, t] of w.all) { this.tiles[az][ax] = t; this.spray({ x: ax, z: az }, '#ffe0a0', 9, 0.3, 2) }
+        this.tilesNo++; this.ding('boom'); this.eye.shake = 0.8; await this.run(0.7)
+      } else if (w.what === 'treat') { const p = this.pieces.get(w.n)!; const u = this.field.get(w.n); this.used = new Set(this.field.used); this.tilesNo++; p.lit = 1; if (w.gives.heal || w.gives.up?.hp) p.hp = u.hp; this.ding('gold'); this.spray(p, '#ffe066', 14); const say = this.gives(w.gives); if (say) this.float(p, say, 'word'); await this.run(0.8) }
+      else if (w.what === 'come' || w.what === 'join') { const u = this.field.get(w.n); this.add(u); const p = this.pieces.get(w.n)!; this.look(p.x, p.z); this.ding('horn'); await this.run(0.45, (k) => { p.y = (1 - ease(k)) * 3 }); p.y = 0; this.spray(p, '#fff0d0', 12, 0.1) }
       else if (w.what === 'turn') { this.ding(w.side ? 'horn' : 'standby'); await this.run(0.95) }
     }
     // whatever was shown, this is how things are
+    if (this.used.size !== this.field.used.size) { this.used = new Set(this.field.used); this.tilesNo++ }
     for (const u of this.field.units) { const p = this.pieces.get(u.n); if (p && u.hp > 0) { p.x = u.x; p.z = u.z; p.hp = u.hp; p.big = !!u.big; const was = p.yaw % (PI * 2); if (abs(was - REST) > 0.05) { p.yaw = was; void this.run(0.3, (k) => { p.yaw = was + (REST - was) * ease(k) }) } } }
   }
   /** a move taken back */
@@ -149,22 +173,73 @@ export class Stage {
 }
 
 const solidLook = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.02, side: THREE.DoubleSide })
-/** wood, soup, and everything standing on it, in one piece */
-function table(f: Field): G {
-  const list: G[] = []
-  for (let z = 0; z < f.h; z++) for (let x = 0; x < f.w; x++) {
-    const t = f.tiles[z][x]; const n = x * 7 + z * 13
-    if (t === '~') continue
-    const c = t === '#' ? '#c0dcea' : t === 'T' ? ((x + z) % 2 ? '#c8c888' : '#d2d294') : (x + z) % 2 ? '#e2bc84' : '#edca96'
-    list.push(put(block(0.985, 0.5, 0.985, 0.03), c, [x, -0.25, z]), ...TILE3D[t](n).map((g) => g.translate(x, 0, z)))
-  }
-  // a tray round it all, and four feet
-  const [w, h, cx, cz] = [f.w + 0.7, f.h + 0.7, (f.w - 1) / 2, (f.h - 1) / 2]
-  list.push(put(block(w, 0.3, h, 0.08), '#8a5a34', [cx, -0.62, cz]), ...[-1, 1].flatMap((s) => [put(block(0.34, 0.62, h, 0.06), '#a4703f', [cx + (s * w) / 2, -0.36, cz]), put(block(w, 0.62, 0.34, 0.06), '#a4703f', [cx, -0.36, cz + (s * h) / 2])]))
-  // a bowl, a plate of something and a pair of chopsticks, for the size of it
-  const [bx, bz] = [cx + w / 2 + 2.1, cz - 1]
-  list.push(put(prism(1.2, 0.62, 0.8, 20), '#f4f6fa', [bx, -1.1, bz]), put(prism(1.05, 1.05, 0.04, 20), '#5a2a1a', [bx, -0.69, bz]), put(prism(1.6, 1.3, 0.16, 22), '#3a6ab0', [cx - w / 2 - 2.6, -1.42, cz + 1]), ...[0, 1, 2, 3, 4].map((i) => put(prism(0.36, 0.36, 0.09, 12), i % 2 ? '#f4a8a0' : '#e85a4a', [cx - w / 2 - 2.6 + cos(i * 1.26) * 0.75, -1.27, cz + 1 + sin(i * 1.26) * 0.75], 1, [0.3, 0, 0.1])), ...[0, 0.32].map((d) => put(prism(0.06, 0.09, 5.6, 8), '#c8322c', [bx - 0.4 + d, -1.36, bz + 4], 1, [PI / 2, 0, 0.1])))
-  return mergeGeometries(list)
+type Look = { /** two shades of floor, and the way across it */ a: string; b: string; way: string; wall: string; soup: string; hot: string; sky: string; table: string; tray: string; light: string; rim: string }
+const PLACES: Record<Place, Look> = {
+  stove: { a: '#e2bc84', b: '#edca96', way: '#c99a62', wall: '#a8785a', soup: '#d8381c', hot: '#ff8a4a', sky: '#3a2419', table: '#6e4128', tray: '#a4703f', light: '#fff2dc', rim: '#ff9a5a' },
+  buffet: { a: '#e8d8c4', b: '#f4e8d8', way: '#b8453c', wall: '#8a5a4a', soup: '#d8381c', hot: '#ff8a4a', sky: '#301820', table: '#5a2a30', tray: '#8a4a3a', light: '#fff0e0', rim: '#ffb070' },
+  freezer: { a: '#b8d4e8', b: '#c8e2f2', way: '#98bcd8', wall: '#dff4ff', soup: '#4aa0d8', hot: '#bfe8ff', sky: '#122840', table: '#1c3a56', tray: '#6a8aa8', light: '#e0f2ff', rim: '#6ac0ff' },
+  border: { a: '#dcc48c', b: '#e8d49e', way: '#b88a58', wall: '#9a9aa8', soup: '#d8381c', hot: '#ff8a4a', sky: '#2c2a20', table: '#5a5030', tray: '#8a8a94', light: '#fff6da', rim: '#ffb060' },
+  queue: { a: '#c8c0d0', b: '#d6cede', way: '#e0a85a', wall: '#b04a5a', soup: '#d8381c', hot: '#ff8a4a', sky: '#241c34', table: '#3c3054', tray: '#6a5a84', light: '#f4ecff', rim: '#ff8ab0' },
+  dishes: { a: '#a8c8c0', b: '#b8d8d0', way: '#8ab0a8', wall: '#e4ece8', soup: '#5ab4c8', hot: '#e8fcff', sky: '#10242a', table: '#1e4048', tray: '#8a98a0', light: '#e4fff8', rim: '#5ad8e8' },
+  throne: { a: '#b8cc94', b: '#c6d8a2', way: '#a8a078', wall: '#7a9468', soup: '#4a9a4a', hot: '#c8f08a', sky: '#142818', table: '#2a4a2a', tray: '#5a7a4a', light: '#f2ffe0', rim: '#a8e85a' },
+}
+/** the same few shapes over and over: each kind is drawn in one go, however large the board */
+const KINDS = new Map<string, G | null>()
+const kindOf = (t: Tile, n: number) => { const key = t + n; let g = KINDS.get(key); if (g === undefined) { const list = TILE3D[t](n * 5 + 4); g = list.length ? mergeGeometries(list) : null; KINDS.set(key, g) } return g }
+const VARY: Partial<Record<Tile, number>> = { T: 3, H: 2, '#': 3 }
+let slab: G | null = null
+let gem: G | null = null
+function Ground({ stage, look }: { stage: Stage; look: Look }) {
+  const f = stage.field
+  const root = useRef<THREE.Group>(null)
+  const had = useRef(-1)
+  const kit = useMemo(() => {
+    const n = f.w * f.h; const o = new THREE.Object3D(); const c = new THREE.Color()
+    const floor = new THREE.InstancedMesh((slab ??= put(block(0.985, 0.5, 0.985, 0.03), '#ffffff', [0, -0.25, 0])), solidLook, n)
+    const soup = new THREE.InstancedMesh(square(), new THREE.MeshStandardMaterial({ color: look.soup, roughness: 0.18, metalness: 0.1, emissive: look.soup, emissiveIntensity: 0.28 }), n)
+    const gems = new THREE.InstancedMesh((gem ??= put(new THREE.OctahedronGeometry(0.13).toNonIndexed(), '#ffd23a')), new THREE.MeshBasicMaterial({ color: '#ffd23a' }), 16)
+    const bits = new Map<string, THREE.InstancedMesh>()
+    for (const m of [floor, soup, gems]) m.frustumCulled = false
+    return { n, o, c, floor, soup, gems, bits, open: [] as [number, number][] }
+  }, [f, look])
+  // a tray round it all, and dinner beside it, for the size of it
+  const tray = useMemo(() => {
+    const [w, h, cx, cz] = [f.w + 0.7, f.h + 0.7, (f.w - 1) / 2, (f.h - 1) / 2]; const [bx, bz] = [cx + w / 2 + 2.1, cz - 1]; const px = cx - w / 2 - 2.6
+    return mergeGeometries([put(block(w, 0.3, h, 0.08), look.tray, [cx, -0.62, cz]), ...[-1, 1].flatMap((s) => [put(block(0.34, 0.62, h, 0.06), look.tray, [cx + (s * w) / 2, -0.36, cz]), put(block(w, 0.62, 0.34, 0.06), look.tray, [cx, -0.36, cz + (s * h) / 2])]),
+      put(prism(1.2, 0.62, 0.8, 20), '#f4f6fa', [bx, -1.1, bz]), put(prism(1.05, 1.05, 0.04, 20), '#5a2a1a', [bx, -0.69, bz]), put(prism(1.6, 1.3, 0.16, 22), '#3a6ab0', [px, -1.42, cz + 1]),
+      ...[0, 1, 2, 3, 4].map((i) => put(prism(0.36, 0.36, 0.09, 12), i % 2 ? '#f4a8a0' : '#e85a4a', [px + cos(i * 1.26) * 0.75, -1.27, cz + 1 + sin(i * 1.26) * 0.75])), ...[0, 0.26].map((x) => put(block(0.09, 0.09, 6, 0.03), '#d8a868', [bx + 1.7 + x, -1.42, bz + 1], 1, [0, 0.12, 0]))])
+  }, [f, look])
+  useEffect(() => () => { tray.dispose(); kit.floor.dispose(); kit.soup.dispose(); (kit.soup.material as THREE.Material).dispose(); kit.gems.dispose(); (kit.gems.material as THREE.Material).dispose(); kit.bits.forEach((m) => m.dispose()) }, [kit, tray])
+  useFrame(({ clock }) => {
+    const g = root.current
+    if (!g) return
+    if (had.current !== stage.tilesNo) {
+      had.current = stage.tilesNo
+      const { floor, soup, bits, o, c, n } = kit
+      let [i, j] = [0, 0]; const at = new Map<string, number>()
+      const seat = (m: THREE.InstancedMesh, k: number, x: number, y: number, z: number, s = 1) => { o.position.set(x, y, z); o.scale.setScalar(s); o.updateMatrix(); m.setMatrixAt(k, o.matrix) }
+      stage.tiles.forEach((row, z) => row.forEach((t, x) => {
+        if (t === '~' || t === 'B') seat(soup, j++, x, -0.17, z, 1.09)
+        if (t !== '~' && t !== 'B') { seat(floor, i, x, 0, z); const odd = (x + z) % 2; c.set(t === ',' ? look.way : t === '#' ? look.wall : odd ? look.a : look.b); if (t === ',' && odd) c.multiplyScalar(0.95); if (t === 'T') c.multiply(new THREE.Color('#c8dc98')); floor.setColorAt(i++, c) }
+        const v = (x * 7 + z * 13) % (VARY[t] ?? 1); const shape = kindOf(t, v)
+        if (!shape || (t === '.' && (x * 5 + z * 11) % 9)) return
+        const key = t + v; let m = bits.get(key)
+        if (!m) { m = new THREE.InstancedMesh(shape, solidLook, n); m.frustumCulled = false; bits.set(key, m); g.add(m) }
+        const k = at.get(key) ?? 0; at.set(key, k + 1); seat(m, k, x, 0, z)
+        m.setColorAt(k, c.set(t === '#' ? look.wall : stage.used.has(`${x},${z}`) ? '#8a8a92' : '#ffffff'))
+      }))
+      floor.count = i; soup.count = j
+      for (const [k, m] of bits) m.count = at.get(k) ?? 0
+      for (const m of [floor, soup, ...bits.values()]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true }
+      kit.open = (f.level.things ?? []).filter((q) => !stage.used.has(`${q.at[0]},${q.at[1]}`)).map((q) => q.at)
+    }
+    // something to be had there
+    const { gems, o } = kit
+    gems.count = min(16, kit.open.length)
+    kit.open.slice(0, 16).forEach(([x, z], i) => { o.position.set(x, 1.12 + sin(clock.elapsedTime * 2.4 + i) * 0.07, z - 0.2); o.rotation.set(0, clock.elapsedTime * 1.5, 0); o.scale.setScalar(1); o.updateMatrix(); gems.setMatrixAt(i, o.matrix) })
+    o.rotation.set(0, 0, 0); gems.instanceMatrix.needsUpdate = true
+  })
+  return <><group ref={root}><primitive object={kit.floor} /><primitive object={kit.soup} /><primitive object={kit.gems} /><mesh geometry={tray} material={solidLook} /></group><Bubbles stage={stage} color={look.hot} /></>
 }
 const FOODS = new Map<FoodId, G>()
 const foodOf = (id: FoodId) => { let g = FOODS.get(id); if (!g) { g = mergeGeometries(FOOD3D[id]()); FOODS.set(id, g) } return g }
@@ -191,7 +266,8 @@ function One({ stage, u }: { stage: Stage; u: Unit }) {
     const p = stage.pieces.get(u.n)
     const g = root.current
     if (!p || !g || !body.current) return
-    g.visible = p.gone < 1
+    g.visible = p.gone < 1 && p.seen
+    if (!g.visible) return
     const t = clock.elapsedTime + u.n * 1.7
     g.position.set(p.x, 0, p.z)
     const breathe = u.done && u.side === stage.field.side ? 0 : sin(t * 3) * 0.018
@@ -233,12 +309,12 @@ function Marks({ stage }: { stage: Stage }) {
     ;(m.material as THREE.MeshBasicMaterial).opacity = 0.62 + sin(clock.elapsedTime * 3.2) * 0.08
     if (had.current === stage.marksNo) return
     had.current = stage.marksNo
-    m.count = min(200, stage.marks.length)
-    stage.marks.slice(0, 200).forEach((q, i) => { const t = stage.field.tile(q.x, q.z); d.o.position.set(q.x, t === 'F' ? 0.15 : t === 'P' ? 0.22 : q.c === 'fear' ? 0.022 : 0.03, q.z); d.o.scale.setScalar(q.c === 'me' ? 1.06 : 1); d.o.updateMatrix(); m.setMatrixAt(i, d.o.matrix); m.setColorAt(i, d.c.set(PAINT[q.c])) })
+    m.count = min(720, stage.marks.length)
+    stage.marks.slice(0, 720).forEach((q, i) => { const t = stage.field.tile(q.x, q.z); d.o.position.set(q.x, t === 'F' ? 0.15 : t === 'P' ? 0.22 : q.c === 'fear' ? 0.022 : 0.03, q.z); d.o.scale.setScalar(q.c === 'me' ? 1.06 : 1); d.o.updateMatrix(); m.setMatrixAt(i, d.o.matrix); m.setColorAt(i, d.c.set(PAINT[q.c])) })
     m.instanceMatrix.needsUpdate = true
     if (m.instanceColor) m.instanceColor.needsUpdate = true
   })
-  return <instancedMesh ref={ref} args={[square(), undefined, 200]} frustumCulled={false} renderOrder={2}><meshBasicMaterial transparent opacity={0.45} depthWrite={false} /></instancedMesh>
+  return <instancedMesh ref={ref} args={[square(), undefined, 720]} frustumCulled={false} renderOrder={2}><meshBasicMaterial transparent opacity={0.45} depthWrite={false} /></instancedMesh>
 }
 function Cursor({ stage }: { stage: Stage }) {
   const ref = useRef<THREE.Group>(null)
@@ -271,22 +347,20 @@ function Flying({ stage }: { stage: Stage }) {
   })
   return <><instancedMesh ref={ref} args={[undefined, undefined, 160]} frustumCulled={false}><icosahedronGeometry args={[1, 0]} /><meshBasicMaterial /></instancedMesh><mesh ref={orb}><icosahedronGeometry args={[0.16, 1]} /><meshBasicMaterial /></mesh></>
 }
-/** red, slow, and too hot to stand in */
-function Soup({ f }: { f: Field }) {
+/** what comes up in the soup, and is gone; only near where you are looking */
+function Bubbles({ stage, color }: { stage: Stage; color: string }) {
+  const f = stage.field
   const spots = useMemo(() => f.tiles.flatMap((row, z) => row.flatMap((t, x) => (t === '~' ? [[x, z] as const] : []))), [f])
   const ref = useRef<THREE.InstancedMesh>(null)
   const d = useMemo(() => new THREE.Object3D(), [])
-  const look = useMemo(() => new THREE.MeshStandardMaterial({ color: '#d8381c', roughness: 0.18, metalness: 0.1, emissive: '#5a0c00', emissiveIntensity: 0.6 }), [])
-  useEffect(() => () => look.dispose(), [look])
   useFrame(({ clock }) => {
     const m = ref.current
     if (!m) return
-    // bubbles that come up and are gone
-    for (let i = 0; i < m.count; i++) { const [x, z] = spots[i % spots.length]; const t = clock.elapsedTime * 0.7 + i * 0.37; const n = Math.floor(t); const k = t - n; d.position.set(x + sin(n * 12.9 + i) * 0.4, -0.16, z + cos(n * 7.3 + i) * 0.4); d.scale.setScalar(max(0.001, sin(k * PI) * 0.11)); d.updateMatrix(); m.setMatrixAt(i, d.matrix) }
+    for (let i = 0; i < m.count; i++) { const t = clock.elapsedTime * 0.7 + i * 0.37; const n = Math.floor(t); const k = t - n; const [x, z] = spots[(i * 7 + n * 3) % spots.length]; d.position.set(x + sin(n * 12.9 + i) * 0.4, -0.16, z + cos(n * 7.3 + i) * 0.4); d.scale.setScalar(stage.tiles[z][x] === '~' ? max(0.001, sin(k * PI) * 0.11) : 0.001); d.updateMatrix(); m.setMatrixAt(i, d.matrix) }
     m.instanceMatrix.needsUpdate = true
   })
   if (!spots.length) return null
-  return <>{spots.map(([x, z]) => <mesh key={`${x},${z}`} geometry={square()} material={look} position={[x, -0.17, z]} scale={1.09} />)}<instancedMesh ref={ref} args={[undefined, undefined, min(60, spots.length * 4)]} frustumCulled={false}><sphereGeometry args={[1, 8, 6]} /><meshStandardMaterial color="#ff8a4a" roughness={0.2} /></instancedMesh></>
+  return <instancedMesh ref={ref} args={[undefined, undefined, min(48, spots.length * 3)]} frustumCulled={false}><sphereGeometry args={[1, 7, 5]} /><meshStandardMaterial color={color} roughness={0.2} /></instancedMesh>
 }
 /** bars over heads and figures in the air are plain text, moved to where the heads are */
 export type Tags = { bars: Map<number, HTMLElement>; air: HTMLElement | null }
@@ -312,10 +386,11 @@ function Lens({ stage, tags }: { stage: Stage; tags: Tags }) {
       const p = stage.pieces.get(n)
       if (!p) continue
       const u = stage.field.get(n)
-      const off = p.gone > 0
-      if (off) { el.style.opacity = '0'; continue }
       v.set(p.x, (u.boss ? 1.6 : 1.12) + p.y, p.z).project(camera)
-      el.style.opacity = '1'
+      p.seen = p.gone < 1 && abs(v.x) < 1.2 && abs(v.y) < 1.35
+      const show = p.seen && !p.gone
+      if ((el.style.display !== 'none') !== show) el.style.display = show ? '' : 'none'
+      if (!show) continue
       el.style.transform = `translate(${((v.x + 1) / 2) * size.width}px, ${((1 - v.y) / 2) * size.height}px) translate(-50%, -100%)`
       el.style.setProperty('--k', String(p.hp / u.s.hp))
     }
@@ -335,8 +410,7 @@ function Lens({ stage, tags }: { stage: Stage; tags: Tags }) {
 export function Board({ stage, tags, onTile, onHover }: { stage: Stage; tags: Tags; onTile: (x: number, z: number) => void; onHover: (x: number, z: number) => void }) {
   const f = stage.field
   const { gl, camera } = useThree()
-  const top = useMemo(() => table(f), [f])
-  useEffect(() => () => top.dispose(), [top])
+  const look = PLACES[f.level.place ?? 'stove']
   // fingers: a tap is a square, a drag moves the table, two fingers or a wheel come closer
   const act = useRef({ onTile, onHover })
   useEffect(() => { act.current = { onTile, onHover } })
@@ -346,7 +420,7 @@ export function Board({ stage, tags, onTile, onHover }: { stage: Stage; tags: Ta
     const tileAt = (e: PointerEvent | MouseEvent) => { const r = el.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), camera); return ray.ray.intersectPlane(plane, at) ? ([Math.round(at.x), Math.round(at.z)] as const) : null }
     const down = new Map<number, { x: number; y: number }>()
     let [moved, gap] = [0, 0]
-    const zoom = (k: number) => { stage.eye.wantFar = max(7, min(20, stage.eye.wantFar * k)) }
+    const zoom = (k: number) => { stage.eye.wantFar = max(6.5, min(stage.whole, stage.eye.wantFar * k)) }
     const press = (e: PointerEvent) => { el.setPointerCapture(e.pointerId); if (!down.size) moved = 0; down.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (down.size === 2) { const [a, b] = [...down.values()]; gap = Math.hypot(a.x - b.x, a.y - b.y); moved = 99 } }
     const move = (e: PointerEvent) => {
       const p = down.get(e.pointerId)
@@ -365,14 +439,13 @@ export function Board({ stage, tags, onTile, onHover }: { stage: Stage; tags: Ta
   }, [gl, camera, stage, f])
   return (
     <>
-      <color attach="background" args={['#3a2419']} />
-      <fog attach="fog" args={['#3a2419', 22, 44]} />
-      <hemisphereLight args={['#fff2dc', '#6a4430', 1.7]} />
+      <color attach="background" args={[look.sky]} />
+      <fog attach="fog" args={[look.sky, 34, 74]} />
+      <hemisphereLight args={[look.light, '#6a4430', 1.7]} />
       <directionalLight position={[f.w * 0.2, 12, f.h + 3]} intensity={2.3} color="#fff0d8" />
-      <directionalLight position={[-6, 7, -6]} intensity={0.9} color="#ff9a5a" />
-      <mesh rotation={[-PI / 2, 0, 0]} position={[f.w / 2, -1.5, f.h / 2]}><planeGeometry args={[90, 90]} /><meshStandardMaterial color="#6e4128" roughness={0.75} /></mesh>
-      <mesh geometry={top} material={solidLook} />
-      <Soup f={f} />
+      <directionalLight position={[-6, 7, -6]} intensity={0.9} color={look.rim} />
+      <mesh rotation={[-PI / 2, 0, 0]} position={[f.w / 2, -1.5, f.h / 2]}><planeGeometry args={[160, 160]} /><meshStandardMaterial color={look.table} roughness={0.75} /></mesh>
+      <Ground stage={stage} look={look} />
       <Marks stage={stage} /><Cursor stage={stage} /><Flying stage={stage} />
       <Pieces stage={stage} />
       <Lens stage={stage} tags={tags} />

@@ -1,8 +1,8 @@
-import { type CSSProperties, useCallback, useEffect, useMemo, useState } from 'react'
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { useLocale } from '../../i18n/context'
 import type { L } from '../../i18n/types'
-import { FOOD, type FoodId, FOODS, grow, type Level, type Mate, mate, SAUCE_IDS, type SauceId, SAUCES, SOUPS, soupOf, statsOf } from '../chess/emblem'
+import { FOOD, type FoodId, FOODS, grow, type Level, type Mate, mate, SAUCE_IDS, type SauceId, SAUCES, type Op, SOUPS, soupOf, statsOf } from '../chess/emblem'
 import { FOOD3D } from '../chess/foods3d'
 import { board, type Chapter, FLOORS, type Gift, type Line, type Odd, ODDS, type Prize, prizes, type Stop, STOPS, TALE, ways } from '../chess/tale'
 import { cast, dice, pick, ROLES, troopOf, type Who } from '../chess/troop'
@@ -10,14 +10,20 @@ import type { FormId, HeroId } from '../game'
 import type { Guest, GuestId } from '../guests'
 import type { Sound } from '../life'
 import type { G } from '../shape'
+import Talk from './Talk'
 import EmblemFight, { type Pic, STAT } from './EmblemFight'
 import './emblem.css'
 
-/** 《火锅纹章》: a story in six pots, and a pot without a bottom. */
+/** 《火锅纹章》: a story in eight pots, and a pot without a bottom. */
 const l = (zh: string, en: string): L => ({ zh, en })
 type Road = { seed: number; floor: number; team: Mate[]; sauces: SauceId[]; coin: number; /** a fight won, and nothing chosen yet */ owed: Stop | null }
 type Save = { story: number; team: Mate[]; best: number; road: Road | null }
 const KEY = 'm2.emblem'
+/** a fight left in the middle: who went in, and everything done since */
+type Mid = { i: number; seed: number; team: Mate[]; log: Op[]; turn: number }
+const MID = 'm2.emblem.mid'
+const middle = (): Mid | null => { try { const m = JSON.parse(localStorage.getItem(MID) ?? 'null') as Mid | null; return m && TALE[m.i] && Array.isArray(m.team) && Array.isArray(m.log) ? m : null } catch { return null } }
+const keepMid = (m: Mid | null) => { try { if (m) localStorage.setItem(MID, JSON.stringify(m)); else localStorage.removeItem(MID) } catch { /* only for today */ } }
 const FRESH: Save = { story: 0, team: [], best: 0, road: null }
 function load(): Save {
   try {
@@ -30,7 +36,7 @@ function load(): Save {
 type Screen =
   | { on: 'home' }
   | { on: 'talk'; lines: Line[]; then: () => void }
-  | { on: 'fight'; level: Level; team: Mate[]; sauces: SauceId[]; seed: number; over: (won: boolean, turn: number) => void }
+  | { on: 'fight'; level: Level; team: Mate[]; sauces: SauceId[]; seed: number; /** pick up from here */ log?: Op[]; onTurn?: (log: Op[], turn: number) => void; over: (won: boolean, turn: number) => void }
   | { on: 'road' } | { on: 'prize'; stop: Stop } | { on: 'shop' } | { on: 'odd'; odd: Odd; said: L | null } | { on: 'rest' }
   | { on: 'end'; won: boolean; say: L; sub: L; then: () => void; go: L }
 const Icon = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" aria-hidden><path d={d} /></svg>
@@ -60,6 +66,24 @@ export default function Emblem({ self, friends, touch, face, photo, ding, onRoll
   }, [screen.on, home, onClose])
 
   /* --- the story */
+  const battle = useRef<(i: number, team: Mate[], seed: number, log?: Op[]) => void>(() => {})
+  const fight = (i: number, start: Mate[], seed: number, log?: Op[]) => {
+    const c = TALE[i]; const line = structuredClone(start); const base = structuredClone(start)
+    setScreen({
+      on: 'fight', level: c, team: line, sauces: [], seed, log,
+      onTurn: (all, turn) => keepMid({ i, seed, team: base, log: all, turn }),
+      over: (won) => {
+        const first = won && i >= save.story
+        keepMid(null)
+        // what was learnt is kept, win or lose
+        keep({ ...save, team: line.map((m) => ({ ...m, out: undefined })), story: won ? Math.max(save.story, i + 1) : save.story })
+        if (first) onWin()
+        if (!won) return setScreen({ on: 'end', won, say: l('糊锅了', 'Burnt it'), sub: l('学到的经验都留着，再来一次会更强', 'What they learnt is kept. Next time they are stronger'), then: () => { setTries((n) => n + 1); battle.current(i, line.map((m) => ({ ...m, out: undefined })), Date.now() & 0xffffff) }, go: l('重新开锅', 'Again') })
+        setScreen({ on: 'talk', lines: c.after, then: home })
+      },
+    })
+  }
+  useEffect(() => { battle.current = fight })
   const chapter = useCallback((i: number) => {
     const c: Chapter = TALE[i]
     const r = dice(Date.now() & 0xffffff)
@@ -73,19 +97,8 @@ export default function Emblem({ self, friends, touch, face, photo, ding, onRoll
     // the board takes as many as it has places: you, the newest, then the strongest
     const fresh = new Set(c.join ?? [])
     const line = [team[0], ...team.slice(1).sort((a, b) => Number(fresh.has(b.id)) - Number(fresh.has(a.id)) || b.lv - a.lv)]
-    const go = () => setScreen({
-      on: 'fight', level: c, team: line, sauces: [], seed: Date.now() & 0xffffff,
-      over: (won) => {
-        const first = won && i >= save.story
-        // what was learnt is kept, win or lose
-        keep({ ...save, team: line.map((m) => ({ ...m, out: undefined })), story: won ? Math.max(save.story, i + 1) : save.story })
-        if (first) onWin()
-        if (!won) return setScreen({ on: 'end', won, say: l('糊锅了', 'Burnt it'), sub: l('学到的经验都留着，再来一次会更强', 'What they learnt is kept. Next time they are stronger'), then: () => { setTries((n) => n + 1); go() }, go: l('重新开锅', 'Again') })
-        setScreen({ on: 'talk', lines: c.after, then: home })
-      },
-    })
-    setScreen({ on: 'talk', lines: c.before, then: go })
-  }, [save, self, guestOf, keep, onWin, home])
+    setScreen({ on: 'talk', lines: c.before, then: () => battle.current(i, line, Date.now() & 0xffffff) })
+  }, [save, self, guestOf])
 
   /* --- the endless pot */
   const road = save.road
@@ -126,6 +139,7 @@ export default function Emblem({ self, friends, touch, face, photo, ding, onRoll
     if (g.hurt && r.team[0].up.hp > 0) r.team[0].up.hp--
     return r
   }
+  const mid = screen.on === 'home' ? middle() : null
   const crew = useMemo(() => cast(friends).map((x) => x.id).filter((x) => x !== self), [friends, self])
   const take = (p: Prize) => { if (!road) return; ding('gold'); const r = structuredClone(road); if ('join' in p) r.team.push(mate(p.join, Math.max(1, road.floor + 1), dice(road.seed + road.floor * 3), troopOf(p.join, guestOf(p.join)))); else if ('sauce' in p) r.sauces.push(p.sauce); onward(r, 'coin' in p ? p.coin : 0) }
 
@@ -134,7 +148,7 @@ export default function Emblem({ self, friends, touch, face, photo, ding, onRoll
     return <><img src={face(id as HeroId)} alt="" className={more?.out ? 'out' : ''} /><b>{t(x.name)}</b><small style={{ color: soup.color }}>{t(soup.name)} · {t(ROLES[x.role].name)}{lv ? ` · Lv ${lv}` : ''}</small>{more?.out && <em>{t(l('洗碗中', 'Washing up'))}</em>}</>
   }
   const sauce = (id: SauceId) => <><i className="em-dish" style={{ '--c': SAUCES[id].color } as CSSProperties} /><b>{t(SAUCES[id].name)}</b><small>{t(SAUCES[id].does)}</small></>
-  if (screen.on === 'fight') return <div className="emblem"><EmblemFight key={`${screen.seed}-${tries}`} level={screen.level} team={screen.team} sauces={screen.sauces} seed={screen.seed} friends={friends} touch={touch} pic={pic} ding={ding} onOver={screen.over} onLeave={() => setScreen(screen.sauces.length || (road && screen.level.name.zh.startsWith('无尽')) ? { on: 'road' } : { on: 'home' })} /></div>
+  if (screen.on === 'fight') return <div className="emblem"><EmblemFight key={`${screen.seed}-${tries}`} level={screen.level} team={screen.team} sauces={screen.sauces} seed={screen.seed} friends={friends} touch={touch} pic={pic} ding={ding} onOver={screen.over} look={look} nameOf={nameOf} log={screen.log} onTurn={screen.onTurn} onLeave={() => setScreen(screen.sauces.length || (road && screen.level.name.zh.startsWith('无尽')) ? { on: 'road' } : { on: 'home' })} /></div>
   return (
     <div className="emblem">
       <button className="base-x" aria-label={t(l('关闭', 'Close'))} onClick={() => (screen.on === 'home' ? onClose() : home())}><Icon d="M5 5l14 14M19 5L5 19" /></button>
@@ -142,7 +156,8 @@ export default function Emblem({ self, friends, touch, face, photo, ding, onRoll
         <div className="em-home">
           <h1><Icon d={POT} />{t(l('火锅纹章', 'The Hotpot Crest'))}</h1>
           <p>{t(l('一场关于吃饭的史诗', 'An epic, about dinner'))}</p>
-          <ol>{TALE.map((c, i) => <li key={i}><button disabled={i > save.story} className={i === save.story ? 'now' : ''} onClick={() => { ding('standby'); chapter(i) }}><b>{t(c.name)}</b><small>{i > save.story ? t(l('还没上菜', 'Not served yet')) : i < save.story ? t(l('已通关 · 再打一次', 'Done · play again')) : t(l('开始', 'Begin'))}</small></button></li>)}</ol>
+          {mid && <button className="main" onClick={() => { ding('standby'); fight(mid.i, mid.team, mid.seed, mid.log) }}>{t(l(`接着打 · ${TALE[mid.i].name.zh} · 第 ${mid.turn} 回合`, `Carry on · ${TALE[mid.i].name.en} · turn ${mid.turn}`))}</button>}
+          <ol>{TALE.map((c, i) => <li key={i}><button disabled={i > save.story} className={i === save.story ? 'now' : ''} onClick={() => { ding('standby'); chapter(i) }}><b>{t(c.name)}</b><i>{t(c.where)}</i><small>{i > save.story ? t(l('还没上菜', 'Not served yet')) : i < save.story ? t(l('已通关 · 再打一次', 'Done · play again')) : t(l('开始', 'Begin'))}</small></button></li>)}</ol>
           <div className="em-pot">
             <h2>{t(l('无尽火锅', 'The endless pot'))}<small>{t(l(`每次都不一样 · 共 ${FLOORS} 锅 · 最好 ${save.best}`, `Different every time · ${FLOORS} pots · best ${save.best}`))}</small></h2>
             {road && <button className="main" onClick={() => { ding('standby'); setScreen(road.owed ? { on: 'prize', stop: road.owed } : { on: 'road' }) }}>{t(l(`继续第 ${road.floor + 1} 锅`, `On with pot ${road.floor + 1}`))}</button>}
@@ -191,27 +206,4 @@ export default function Emblem({ self, friends, touch, face, photo, ding, onRoll
 function Crew({ team, person, stats }: { team: Mate[]; person: (id: Who, lv?: number, more?: { out?: boolean }) => React.ReactNode; stats: (m: Mate) => ReturnType<typeof statsOf> }) {
   const { t } = useLocale()
   return <div className="em-crew">{team.map((m) => { const s = stats(m); return <div key={m.id} title={(['hp', 'atk', 'def', 'res', 'spd'] as const).map((k) => `${t(STAT[k])} ${s[k]}`).join(' · ')}>{person(m.id, m.lv, { out: m.out })}</div> })}</div>
-}
-/** one line at a time, letter by letter; a tap finishes the line, another goes on */
-function Talk({ lines, look, nameOf, ding, then }: { lines: Line[]; look: (by: Line['by']) => string | null; nameOf: (by: NonNullable<Line['by']>) => L; ding: (s: Sound) => void; then: () => void }) {
-  const { t } = useLocale()
-  const [i, setI] = useState(0)
-  const [n, setN] = useState(0)
-  const line = lines[i]; const text = t(line.say)
-  useEffect(() => { if (n >= text.length) return; const id = window.setTimeout(() => setN(n + 1), 26); return () => clearTimeout(id) }, [n, text])
-  const go = useCallback(() => { if (n < text.length) return setN(text.length); ding('pick'); if (i + 1 < lines.length) { setI(i + 1); setN(0) } else then() }, [n, text, i, lines, then, ding])
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (['Space', 'Enter', 'KeyJ', 'KeyE'].includes(e.code) && !e.repeat) { e.preventDefault(); e.stopPropagation(); go() } }
-    window.addEventListener('keydown', key, true)
-    return () => window.removeEventListener('keydown', key, true)
-  }, [go])
-  // the two who last spoke stay in the picture
-  const [left, right] = useMemo(() => { let [a, b]: [Line['by'], Line['by']] = [null, null]; for (const q of lines.slice(0, i + 1)) { if (!q.by) continue; if (q.by === 'you') a = q.by; else b = q.by } return [a, b] }, [lines, i])
-  return (
-    <div className="em-talk" onClick={go}>
-      {([left, right] as const).map((by, k) => by && <img key={k} className={`${k ? 'right' : 'left'} ${line.by === by ? 'on' : ''}`} src={look(by) ?? ''} alt="" />)}
-      <div className={line.by ? '' : 'quiet'}>{line.by && <b>{t(nameOf(line.by))}</b>}<p>{text.slice(0, n)}<span aria-hidden>{text.slice(n)}</span></p></div>
-      <button onClick={(e) => { e.stopPropagation(); then() }}>{t(l('跳过', 'Skip'))}</button>
-    </div>
-  )
 }

@@ -29,9 +29,15 @@ export const FOOD: Record<FoodId, Kind> = {
   parsley: { name: l('香菜大王', 'The Coriander King'), say: l('世上只有两种人：爱我的，和还没习惯的', 'There are two sorts of people: those who love me, and those who will'), role: 'mage', soup: 'tomato', at: { hp: 54, atk: 13, def: 6, res: 7, spd: 8, move: 3 }, near: 1, far: 2, boss: true },
 }
 /* -------------------------------------------------------------------- ground -- */
-export type Tile = '.' | 'T' | 'H' | '~' | '#' | 'P' | 'F' | 'G'
+export type Tile = '.' | ',' | 'T' | 'H' | '~' | '#' | 'P' | 'F' | 'G' | 'B' | 'D' | 'V' | 'C' | 'L'
 export const TILE: Record<Tile, { name: L; cost: number; dodge: number; def: number; heal: number; does: L }> = {
   '.': { name: l('砧板', 'Chopping board'), cost: 1, dodge: 0, def: 0, heal: 0, does: l('平地', 'Nothing to hide behind') },
+  ',': { name: l('走出来的路', 'A well-trodden way'), cost: 1, dodge: 0, def: 0, heal: 0, does: l('平地', 'Nothing to hide behind') },
+  B: { name: l('筷子桥', 'Chopstick bridge'), cost: 1, dodge: 0, def: 0, heal: 0, does: l('底下很烫', 'Do not look down') },
+  V: { name: l('人家', 'A house'), cost: 1, dodge: 10, def: 1, heal: 0.1, does: l('停在这里可以敲门', 'Stop here to knock') },
+  C: { name: l('打包盒', 'A takeaway box'), cost: 1, dodge: 0, def: 0, heal: 0, does: l('停在这里打开看看', 'Stop here to open it') },
+  L: { name: l('拉闸', 'A lever'), cost: 1, dodge: 0, def: 0, heal: 0, does: l('停在这里拉一下', 'Stop here to pull it') },
+  D: { name: l('锁着的门', 'A locked door'), cost: 99, dodge: 0, def: 0, heal: 0, does: l('得想办法打开', 'There must be a way') },
   T: { name: l('西兰花林', 'Broccoli wood'), cost: 2, dodge: 20, def: 1, heal: 0, does: l('回避 +20', 'Dodge +20') },
   H: { name: l('土豆山', 'Potato hill'), cost: 3, dodge: 10, def: 3, heal: 0, does: l('防御 +3', 'Defence +3') },
   F: { name: l('藕片堡垒', 'Lotus root fort'), cost: 1, dodge: 15, def: 2, heal: 0.1, does: l('防御 +2，每回合回一点血', 'Defence +2, mends a little') },
@@ -89,8 +95,18 @@ export const statsOf = (m: Mate, t: Troop, sauces: readonly SauceId[] = []): Sta
   return { hp: b.hp + m.up.hp + dear, atk: b.atk + m.up.atk + (dear > 1 ? 1 : 0) + (sauces.includes('garlic') ? 2 : 0), def: b.def + m.up.def + (sauces.includes('sesame') ? 2 : 0), res: b.res + m.up.res + (sauces.includes('sesame') ? 2 : 0), spd: b.spd + m.up.spd + (sauces.includes('oil') ? 2 : 0), move: b.move }
 }
 /* -------------------------------------------------------------------- fight -- */
-export type Aim = { rout: true } | { boss: true } | { hold: number } | { reach: true }
-export type Level = { name: L; rows: string[]; foes: { who: FoodId; at: [number, number]; lv: number; still?: boolean }[]; /** late arrivals */ late?: { turn: number; who: FoodId; at: [number, number]; lv: number }[]; aim: Aim }
+export type Aim = { rout: true } | { boss: true } | { hold: number } | { reach: true } | { /** whoever, or whatever, is marked as the one to find */ find: true }
+/** who says it: you, somebody who joined, something out of the fridge, or nobody in particular */
+export type Line = { by: 'you' | Who | FoodId | null; say: L; /** what everybody looks at meanwhile */ look?: [number, number] }
+export type Come = { who: FoodId; at: [number, number]; lv: number; still?: boolean }
+export type Change = [number, number, Tile]
+/** what whoever knocks, or opens, or pulls gets out of it */
+export type Treat = { level?: true; heal?: true; charge?: true; up?: Partial<Stats> }
+export type Thing = { at: [number, number]; say: Line[]; gives?: Treat; set?: Change[]; join?: Who; /** the one everybody is looking for */ key?: true }
+export type When = { turn: number } | { /** one of yours stops in there */ enter: [number, number, number, number] } | { down: FoodId } | { left: number } | { found: true } | { /** so many turns after that one */ after: [string, number] }
+export type Turn = { id: string; when: When; say?: Line[]; come?: Come[]; join?: { who: Who; at: [number, number] }[]; set?: Change[]; aim?: Aim; /** whoever was standing about stops standing about */ wake?: true; /** and whoever was against you has had enough */ flee?: true }
+export type Place = 'stove' | 'buffet' | 'freezer' | 'border' | 'queue' | 'dishes' | 'throne'
+export type Level = { name: L; rows: string[]; place?: Place; /** said on the spot, before anybody moves, and once it is over */ before?: Line[]; after?: Line[]; things?: Thing[]; turns?: Turn[]; /** what somebody new is worth */ level?: number; foes: Come[]; /** late arrivals */ late?: { turn: number; who: FoodId; at: [number, number]; lv: number }[]; aim: Aim }
 export type Strike = { by: number; to: number; hit: boolean; crit: boolean; dmg: number; /** what the one hit has left */ left: number; /** a friend standing next to it could not resist */ help?: boolean; shield?: boolean }
 export type News =
   | { what: 'walk'; n: number; path: [number, number][] }
@@ -105,8 +121,20 @@ export type News =
   | { what: 'come'; n: number }
   | { what: 'turn'; side: 0 | 1; turn: number }
   | { what: 'end'; won: boolean }
+  | { what: 'say'; lines: Line[] }
+  | { what: 'set'; all: Change[] }
+  | { what: 'treat'; n: number; gives: Treat; thing: Tile }
+  | { what: 'aim'; aim: Aim }
+  | { what: 'join'; n: number }
 export type Odds = { dmg: number; hit: number; crit: number; times: number }
 const at = (x: number, z: number) => `${x},${z}`
+/** the cheapest first; costs are small whole numbers, so a row of buckets does it */
+class Queue<T> { private b: T[][] = []; private k = 0; private n = 0
+  put(c: number, q: T) { (this.b[c] ??= []).push(q); this.n++; if (c < this.k) this.k = c }
+  take(): T | null { if (!this.n) return null; while (!this.b[this.k]?.length) this.k++; this.n--; return this.b[this.k].pop()! }
+}
+const STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const
+export type Op = [string, ...number[]]
 const far = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.abs(a.x - b.x) + Math.abs(a.z - b.z)
 
 export class Field {
@@ -124,17 +152,43 @@ export class Field {
   private r: () => number
   private n = 0
   private rang = false
+  aim: Aim
+  /** knocked at, opened, pulled; and what has already happened */
+  used = new Set<string>()
+  happened = new Map<string, number>()
+  private found = false
+  private friends: Guest[]
+  /** everything that was decided, in order: played again from the start it comes out the same */
+  log: Op[] = []
+  private deep = 0
+  private note(...op: Op) { if (!this.deep) this.log.push(op) }
+  private quietly<T>(f: () => T): T { this.deep++; try { return f() } finally { this.deep-- } }
+  /** pick up where it was left */
+  replay(log: Op[]) {
+    for (const [op, a, b, c] of log) {
+      if (this.over) break
+      const u = a === undefined ? null : this.get(a)
+      if (op === 'w') this.walk(u!, b, c); else if (op === 'f') this.fight(u!, this.get(b)); else if (op === 'u') this.ult(u!, b, c); else if (op === 'g') this.grow(u!); else if (op === 'z') this.wait(u!); else if (op === 'b') this.back(u!, b, c); else if (op === 'e') this.end(); else if (op === 't') this.think()
+    }
+    this.news = []
+  }
   constructor(level: Level, team: Mate[], sauces: readonly SauceId[], seed: number, friends: Guest[] = []) {
-    this.level = level; this.sauces = sauces; this.team = team; this.r = dice(seed)
+    this.level = level; this.aim = level.aim; this.friends = friends; this.sauces = sauces; this.team = team; this.r = dice(seed)
     this.h = level.rows.length; this.w = level.rows[0].length
     const starts: [number, number][] = []
     this.tiles = level.rows.map((row, z) => [...row].map((c, x): Tile => { if (c === '@') { starts.push([x, z]); return '.' } return c as Tile }))
-    team.filter((m) => !m.out).slice(0, starts.length).forEach((m, i) => {
-      const t = troopOf(m.id, friends.find((g) => g.id === m.id)); const s = statsOf(m, t, sauces)
-      const reach = t.role === 'shooter' ? [2, 3] : t.role === 'mage' ? [1, 2] : [1, sauces.includes('sticks') ? 2 : 1]
-      this.units.push({ n: this.n++, side: 0, who: m.id, id: m.id, food: null, name: t.name, role: t.role, soup: soupOf(t), boss: false, lv: m.lv, xp: m.xp, s, hp: s.hp, near: reach[0], far: reach[1], x: starts[i][0], z: starts[i][1], done: false, charge: sauces.includes('plum') ? 2 : 0, big: 0, form: t.form, mode: t.mode, shield: sauces.includes('jelly'), still: false, troop: t })
-    })
+    // whoever comes in halfway through is not here yet
+    const later = new Set([...(level.turns ?? []).flatMap((e) => e.join?.map((j) => j.who) ?? []), ...(level.things ?? []).flatMap((q) => q.join ?? [])])
+    team.filter((m, i) => !m.out && (!i || !later.has(m.id))).slice(0, starts.length).forEach((m, i) => this.stand(m, starts[i]))
     for (const f of level.foes) this.enter(f.who, f.at, f.lv, !!f.still)
+  }
+  private stand(m: Mate, [x, z]: [number, number]) {
+      const sauces = this.sauces
+      const t = troopOf(m.id, this.friends.find((g) => g.id === m.id)); const s = statsOf(m, t, sauces)
+      const reach = t.role === 'shooter' ? [2, 3] : t.role === 'mage' ? [1, 2] : [1, sauces.includes('sticks') ? 2 : 1]
+      const u: Unit = { n: this.n++, side: 0, who: m.id, id: m.id, food: null, name: t.name, role: t.role, soup: soupOf(t), boss: false, lv: m.lv, xp: m.xp, s, hp: s.hp, near: reach[0], far: reach[1], x, z, done: false, charge: sauces.includes('plum') ? 2 : 0, big: 0, form: t.form, mode: t.mode, shield: sauces.includes('jelly'), still: false, troop: t }
+      this.units.push(u)
+      return u
   }
   private enter(who: FoodId, [x, z]: [number, number], lv: number, still: boolean) {
     const k = FOOD[who]; const up = lv - 1
@@ -150,17 +204,16 @@ export class Field {
   /** everywhere somebody can stand this turn, and the way there */
   reach(u: Unit, steps = u.s.move): Map<string, { x: number; z: number; cost: number; from: string | null }> {
     const out = new Map([[at(u.x, u.z), { x: u.x, z: u.z, cost: 0, from: null as string | null }]])
-    const open = [{ x: u.x, z: u.z, cost: 0 }]
-    while (open.length) {
-      open.sort((a, b) => a.cost - b.cost)
-      const c = open.shift()!
+    const open = new Queue<{ x: number; z: number; cost: number }>()
+    open.put(0, { x: u.x, z: u.z, cost: 0 })
+    for (let c = open.take(); c; c = open.take()) {
       if (c.cost > out.get(at(c.x, c.z))!.cost) continue
-      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      for (const [dx, dz] of STEPS) {
         const [x, z] = [c.x + dx, c.z + dz]; const t = this.tile(x, z)
-        if (!t) continue
+        if (!t || TILE[t].cost > 9) continue
         const cost = c.cost + TILE[t].cost; const who = this.on(x, z)
         if (cost > steps || (who && who.side !== u.side) || cost >= (out.get(at(x, z))?.cost ?? 1e9)) continue
-        out.set(at(x, z), { x, z, cost, from: at(c.x, c.z) }); open.push({ x, z, cost })
+        out.set(at(x, z), { x, z, cost, from: at(c.x, c.z) }); open.put(cost, { x, z, cost })
       }
     }
     return out
@@ -168,7 +221,7 @@ export class Field {
   /** where of that you can stop */
   stops(u: Unit, steps?: number) { return [...this.reach(u, steps).values()].filter((p) => { const o = this.on(p.x, p.z); return !o || o === u }) }
   path(u: Unit, x: number, z: number): [number, number][] {
-    const all = this.reach(u, 60); const out: [number, number][] = []
+    const all = this.reach(u, 400); const out: [number, number][] = []
     for (let k: string | null = at(x, z); k; k = all.get(k)?.from ?? null) { const p = all.get(k); if (!p) return []; out.unshift([p.x, p.z]) }
     return out
   }
@@ -199,11 +252,15 @@ export class Field {
   }
   walk(u: Unit, x: number, z: number) {
     if (u.x === x && u.z === z) return
+    this.note('w', u.n, x, z)
     const path = this.path(u, x, z)
     u.x = x; u.z = z
     this.news.push({ what: 'walk', n: u.n, path })
   }
+  /** thought better of it */
+  back(u: Unit, x: number, z: number) { this.note('b', u.n, x, z); u.x = x; u.z = z }
   fight(a: Unit, b: Unit) {
+    this.note('f', a.n, b.n)
     const s: Strike[] = []
     const [x, y] = [this.odds(a, b), this.odds(b, a)]; const back = this.can(b, a)
     const live = () => a.hp > 0 && b.hp > 0
@@ -220,17 +277,18 @@ export class Field {
   /** three fights and it is ready: those who can change, change; the rest let go of it */
   ready(u: Unit) { return u.side === 0 && u.charge >= 3 && !u.big }
   changes(u: Unit) { return !!u.form }
-  grow(u: Unit) { u.charge = 0; u.big = 3; u.hp = Math.min(u.s.hp, u.hp + Math.round(u.s.hp * 0.4)); this.news.push({ what: 'big', n: u.n }) }
+  grow(u: Unit) { this.note('g', u.n); u.charge = 0; u.big = 3; u.hp = Math.min(u.s.hp, u.hp + Math.round(u.s.hp * 0.4)); this.news.push({ what: 'big', n: u.n }) }
   /** where it could land, and who would be under it */
   blast(u: Unit, x: number, z: number) { return Math.abs(u.x - x) + Math.abs(u.z - z) <= 4 ? this.units.filter((q) => q.hp > 0 && q.side !== u.side && Math.abs(q.x - x) <= 1 && Math.abs(q.z - z) <= 1) : [] }
   ult(u: Unit, x: number, z: number) {
+    this.note('u', u.n, x, z)
     const s: Strike[] = []; const hit = this.blast(u, x, z)
     u.charge = 0
     for (const b of hit) { const o = this.odds(u, b); const near = b.x === x && b.z === z; this.hit(u, b, { dmg: Math.round(o.dmg * (near ? 1.6 : 1)) + 3, hit: 100, crit: 0 }, s) }
     this.news.push({ what: 'ult', n: u.n, at: [x, z], strikes: s })
     this.after(u, hit); this.rest(u, hit.some((b) => b.hp <= 0))
   }
-  wait(u: Unit) { this.rest(u, false) }
+  wait(u: Unit) { this.note('z', u.n); this.rest(u, false) }
   private after(a: Unit, hit: Unit[], first = true) {
     for (const b of hit) if (b.hp <= 0 && first) this.news.push({ what: 'fall', n: b.n })
     if (!first && a.hp > 0 && hit[0].hp <= 0) this.news.push({ what: 'fall', n: hit[0].n })
@@ -239,35 +297,101 @@ export class Field {
     if (!m) return
     m.xp += hit.reduce((s, b) => s + (b.hp <= 0 ? (b.boss ? 100 : 45) + Math.max(0, b.lv - a.lv) * 6 : 14), 0)
     while (m.xp >= 100) {
-      m.xp -= 100
-      const got = grow(m, a.role, this.r)
-      for (const [k, v] of Object.entries(got)) a.s[k as keyof Stats] += v
-      a.hp += got.hp ?? 0; a.lv = m.lv
-      this.news.push({ what: 'level', n: a.n, lv: m.lv, got })
+      m.xp -= 100; this.lift(a, m)
     }
     a.xp = m.xp
+  }
+  private lift(a: Unit, m: Mate) {
+    const got = grow(m, a.role, this.r)
+    for (const [k, v] of Object.entries(got)) a.s[k as keyof Stats] += v
+    a.hp += got.hp ?? 0; a.lv = m.lv
+    this.news.push({ what: 'level', n: a.n, lv: m.lv, got })
   }
   private rest(u: Unit, downed: boolean) {
     u.done = true
     if (downed && u.side === 0 && u.hp > 0 && !this.rang && this.sauces.includes('bell')) { this.rang = true; u.done = false; this.news.push({ what: 'again', n: u.n }) }
+    if (u.side === 0 && u.hp > 0) this.visit(u)
     this.check()
   }
+  /** what stands where somebody has just stopped */
+  thing(x: number, z: number) { return this.used.has(at(x, z)) ? null : this.level.things?.find((q) => q.at[0] === x && q.at[1] === z) ?? null }
+  private visit(u: Unit) {
+    const q = this.thing(u.x, u.z)
+    if (!q) return
+    this.used.add(at(u.x, u.z))
+    if (q.say.length) this.news.push({ what: 'say', lines: q.say })
+    const g = q.gives
+    if (g) {
+      const m = this.team.find((k) => k.id === u.id)
+      if (g.heal) u.hp = u.s.hp
+      if (g.charge) u.charge = 3
+      if (g.up && m) for (const [k, v] of Object.entries(g.up) as [keyof Stats, number][]) { m.up[k] += v; u.s[k] += v; if (k === 'hp') u.hp += v }
+      this.news.push({ what: 'treat', n: u.n, gives: g, thing: this.tile(u.x, u.z)! })
+      if (g.level && m) this.lift(u, m)
+    }
+    if (q.set) this.change(q.set)
+    if (q.join) this.arrive(q.join, [u.x, u.z])
+    if (q.key) this.found = true
+  }
+  private change(all: Change[]) {
+    // nobody is dropped into the soup: where somebody stands it waits
+    const done = all.filter(([x, z, t]) => this.tile(x, z) && !(TILE[t].cost > 9 && this.on(x, z)))
+    for (const [x, z, t] of done) this.tiles[z][x] = t
+    if (done.length) this.news.push({ what: 'set', all: done })
+  }
+  /** the nearest square with nobody on it */
+  private room([x, z]: [number, number]): [number, number] | null {
+    const seen = new Set([at(x, z)]); const open: [number, number][] = [[x, z]]
+    for (let q = open.shift(); q; q = open.shift()) { const t = this.tile(...q); if (t && TILE[t].cost < 9 && !this.on(...q)) return q; if (seen.size > 160) return null; for (const [dx, dz] of STEPS) { const k = at(q[0] + dx, q[1] + dz); if (!seen.has(k) && this.tile(q[0] + dx, q[1] + dz)) { seen.add(k); open.push([q[0] + dx, q[1] + dz]) } } }
+    return null
+  }
+  /** somebody new, or somebody of yours who was not here yet */
+  private arrive(who: Who, near: [number, number]) {
+    if (this.units.some((u) => u.id === who)) return
+    let m = this.team.find((q) => q.id === who)
+    if (!m) { m = mate(who, this.level.level ?? 1, this.r, troopOf(who, this.friends.find((g) => g.id === who))); this.team.push(m) }
+    const p = this.room(near)
+    if (!p) return
+    const u = this.stand(m, p); u.done = this.side === 0 ? false : u.done
+    this.news.push({ what: 'join', n: u.n })
+  }
+  private due(w: When) {
+    return 'turn' in w ? this.side === 0 && this.turn >= w.turn : 'enter' in w ? this.alive(0).some((u) => u.done && u.x >= w.enter[0] && u.z >= w.enter[1] && u.x <= w.enter[2] && u.z <= w.enter[3]) : 'down' in w ? this.units.some((u) => u.food === w.down) && !this.units.some((u) => u.food === w.down && u.hp > 0) : 'left' in w ? this.alive(1).length <= w.left : 'found' in w ? this.found : this.side === 0 && this.happened.has(w.after[0]) && this.turn >= this.happened.get(w.after[0])! + w.after[1]
+  }
+  /** the story, wherever it has got to */
+  private unfold() {
+    if (!this.alive(0).length) return
+    for (const e of this.level.turns ?? []) {
+      if (this.happened.has(e.id) || !this.due(e.when)) continue
+      this.happened.set(e.id, this.turn)
+      if (e.say) this.news.push({ what: 'say', lines: e.say })
+      if (e.flee) for (const u of this.alive(1)) { u.hp = 0; this.news.push({ what: 'fall', n: u.n }) }
+      if (e.set) this.change(e.set)
+      for (const j of e.join ?? []) this.arrive(j.who, j.at)
+      for (const q of e.come ?? []) this.come(q)
+      if (e.wake) for (const u of this.alive(1)) u.still = false
+      if (e.aim) { this.aim = e.aim; this.news.push({ what: 'aim', aim: e.aim }) }
+    }
+  }
+  private come(q: Come) { const p = this.room(q.at); if (p) this.news.push({ what: 'come', n: this.enter(q.who, p, q.lv, !!q.still).n }) }
+  /** is there more of them on the way, whatever happens? */
+  private get more() { return (this.level.late ?? []).some((q) => q.turn > this.turn) || (this.level.turns ?? []).some((e) => !this.happened.has(e.id) && 'turn' in e.when && e.come) }
   private check() {
     if (this.over) return
-    const aim = this.level.aim
+    this.unfold()
+    const aim = this.aim
     const [us, them] = [this.alive(0), this.alive(1)]
     if (!us.length) this.over = 'lost'
-    else if ('boss' in aim ? !them.some((u) => u.boss) : 'reach' in aim ? us.some((u) => u.done && this.tile(u.x, u.z) === 'G') || !them.length : !them.length && !(this.level.late ?? []).some((q) => q.turn > this.turn)) this.over = 'won'
+    else if ('boss' in aim ? !them.some((u) => u.boss) : 'reach' in aim ? us.some((u) => u.done && this.tile(u.x, u.z) === 'G') : 'find' in aim ? this.found : 'hold' in aim ? false : !them.length && !this.more) this.over = 'won'
     if (this.over) this.news.push({ what: 'end', won: this.over === 'won' })
   }
   /** yours are done: theirs start */
   end() {
     if (this.over) return
+    this.note('e')
     if (this.side === 1) {
       this.turn++
-      const aim = this.level.aim
-      if ('hold' in aim && this.turn > aim.hold) { this.over = 'won'; this.news.push({ what: 'end', won: true }); return }
-      for (const q of this.level.late ?? []) if (q.turn === this.turn) { const free = [q.at, ...[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, z]): [number, number] => [q.at[0] + x, q.at[1] + z])].find(([x, z]) => { const t = this.tile(x, z); return t && TILE[t].cost < 9 && !this.on(x, z) }); if (free) this.news.push({ what: 'come', n: this.enter(q.who, free, q.lv, false).n }) }
+for (const q of this.level.late ?? []) if (q.turn === this.turn) this.come({ ...q, still: false })
     }
     this.side = this.side ? 0 : 1; this.rang = false
     this.news.push({ what: 'turn', side: this.side, turn: this.turn })
@@ -277,10 +401,17 @@ export class Field {
       const heal = Math.min(u.s.hp - u.hp, Math.round(u.s.hp * TILE[this.tile(u.x, u.z)!].heal))
       if (heal > 0) { u.hp += heal; this.news.push({ what: 'heal', n: u.n, hp: heal }) }
     }
+    if (this.side) return
+    this.unfold()
+    if (!this.over && 'hold' in this.aim && this.turn > this.aim.hold) { this.over = 'won'; this.news.push({ what: 'end', won: true }) }
   }
   /** one of theirs makes up its mind (or one of yours, if you would rather watch); false: that was the last of them */
   think(): boolean {
     if (this.over) return false
+    this.note('t')
+    return this.quietly(() => this.decide())
+  }
+  private decide(): boolean {
     const u = this.alive(this.side).find((q) => !q.done)
     if (!u) return false
     if (this.ready(u) && this.changes(u)) this.grow(u)
@@ -299,8 +430,14 @@ export class Field {
     if (best) { u.still = false; this.walk(u, best.p.x, best.p.z); this.fight(u, best.b); return true }
     if (!u.still) {
       // nobody in reach: go towards the nearest, by the way there really is
-      const aim = this.level.aim; const all = this.reach(u, 60)
-      const goal = u.side === 0 && 'reach' in aim ? [...all.values()].filter((p) => this.tile(p.x, p.z) === 'G') : them.map((b) => ({ x: b.x, z: b.z }))
+      const aim = this.aim; const near = this.flow([{ x: u.x, z: u.z }])
+      const spot = (c: Tile) => this.tiles.flatMap((row, z) => row.flatMap((q, x) => (q === c ? [{ x, z }] : [])))
+      const open = (g: { x: number; z: number }[]) => g.filter((p) => near.has(at(p.x, p.z)))
+      let goal = u.side === 0 && 'reach' in aim ? spot('G') : u.side === 0 && 'find' in aim ? (this.level.things ?? []).filter((q) => q.key).map((q) => ({ x: q.at[0], z: q.at[1] })) : them.map((b) => ({ x: b.x, z: b.z }))
+      // something in the way: whatever has not been pulled or walked into yet
+      if (u.side === 0 && !open(goal).length) goal = [...spot('L').filter((p) => this.thing(p.x, p.z)), ...(this.level.turns ?? []).flatMap((e) => (!this.happened.has(e.id) && 'enter' in e.when ? [{ x: e.when.enter[0], z: e.when.enter[1] }, { x: e.when.enter[2], z: e.when.enter[3] }] : []))]
+      if (u.side === 0 && !open(goal).length) goal = them.map((b) => ({ x: b.x, z: b.z }))
+      goal = open(goal)
       let to: { x: number; z: number; v: number } | null = null
       const flow = this.flow(goal)
       for (const p of this.stops(u)) { const v = flow.get(at(p.x, p.z)) ?? 1e6; if (!to || v < to.v) to = { x: p.x, z: p.z, v } }
@@ -310,8 +447,9 @@ export class Field {
     return true
   }
   private flow(goals: { x: number; z: number }[]) {
-    const out = new Map(goals.map((g) => [at(g.x, g.z), 0])); const open = goals.map((g) => ({ ...g, c: 0 }))
-    while (open.length) { open.sort((a, b) => a.c - b.c); const q = open.shift()!; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const [x, z] = [q.x + dx, q.z + dz]; const t = this.tile(x, z); if (!t || TILE[t].cost > 9) continue; const c = q.c + TILE[t].cost; if (c < (out.get(at(x, z)) ?? 1e9)) { out.set(at(x, z), c); open.push({ x, z, c }) } } }
+    const out = new Map(goals.map((g) => [at(g.x, g.z), 0])); const open = new Queue<{ x: number; z: number; c: number }>()
+    for (const g of goals) open.put(0, { ...g, c: 0 })
+    for (let q = open.take(); q; q = open.take()) { if (q.c > out.get(at(q.x, q.z))!) continue; for (const [dx, dz] of STEPS) { const [x, z] = [q.x + dx, q.z + dz]; const t = this.tile(x, z); if (!t || TILE[t].cost > 9) continue; const c = q.c + TILE[t].cost; if (c < (out.get(at(x, z)) ?? 1e9)) { out.set(at(x, z), c); open.put(c, { x, z, c }) } } }
     return out
   }
   /** when it is over: who is washing up */

@@ -2,11 +2,12 @@ import { Canvas } from '@react-three/fiber'
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocale } from '../../i18n/context'
 import type { L } from '../../i18n/types'
-import { Field, FOOD, type Level, type Mate, type News, type SauceId, SAUCES, SOUPS, type Stats, TILE, type Unit } from '../chess/emblem'
+import { type Aim, Field, FOOD, type Level, type Line, type Mate, type News, type Op, type SauceId, SAUCES, SOUPS, type Stats, TILE, type Unit } from '../chess/emblem'
 import { aimText } from '../chess/tale'
 import { ROLES } from '../chess/troop'
 import type { Guest } from '../guests'
 import type { Sound } from '../life'
+import Talk from './Talk'
 import { Board, canStop, Stage, type Tags } from './Board3d'
 
 /** One fight on the chopping board: what you tap, what you are told, and whose turn it is. */
@@ -18,9 +19,11 @@ const Sign = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" aria-hidden><pat
 const PACE = 'm2.emblem.pace'
 export type Pic = (u: Pick<Unit, 'id' | 'food' | 'form' | 'big'>) => string
 
-export default function EmblemFight({ level, team, sauces, seed, friends, touch, pic, ding, onOver, onLeave }: { level: Level; team: Mate[]; sauces: readonly SauceId[]; seed: number; friends: Guest[]; touch: boolean; pic: Pic; ding: (s: Sound) => void; onOver: (won: boolean, turn: number) => void; onLeave: () => void }) {
+export default function EmblemFight({ level, team, sauces, seed, friends, touch, pic, ding, look, nameOf, log, onTurn, onOver, onLeave }: { look: (by: Line['by']) => string | null; nameOf: (by: NonNullable<Line['by']>) => L; log?: Op[]; onTurn?: (log: Op[], turn: number) => void; level: Level; team: Mate[]; sauces: readonly SauceId[]; seed: number; friends: Guest[]; touch: boolean; pic: Pic; ding: (s: Sound) => void; onOver: (won: boolean, turn: number) => void; onLeave: () => void }) {
   const { t } = useLocale()
-  const [stage] = useState(() => new Stage(new Field(level, team, sauces, seed, friends)))
+  const [stage] = useState(() => { const make = () => new Field(level, team, sauces, seed, friends); const all = make(); if (log) try { all.replay(log) } catch { /* the rules have moved on: from the top */ return new Stage(new Field(level, structuredClone(team), sauces, seed, friends)) } return new Stage(all) })
+  const [talk, setTalk] = useState<{ lines: Line[]; done: () => void } | null>(null)
+  const [aim, setAim] = useState<Aim>(stage.field.aim)
   const f = stage.field
   const [tags] = useState<Tags>(() => ({ bars: new Map(), air: null }))
   const [phase, setPhase] = useState<Phase>('free')
@@ -39,6 +42,11 @@ export default function EmblemFight({ level, team, sauces, seed, friends, touch,
   const live = useRef(true)
   const ended = useRef(false)
   useEffect(() => { live.current = true; stage.dead = false; return () => { live.current = false; stage.dead = true } }, [stage])
+  useEffect(() => {
+    stage.talk = (lines) => new Promise((done) => setTalk({ lines, done: () => { setTalk(null); done() } }))
+    stage.gives = (g) => t(g.up ? l(Object.entries(g.up).map(([k, v]) => `${STAT[k as keyof Stats].zh} +${v}`).join('  '), Object.entries(g.up).map(([k, v]) => `${STAT[k as keyof Stats].en} +${v}`).join('  ')) : g.heal ? l('回满了', 'Mended') : g.charge ? l('大招好了', 'Big move ready') : l('', ''))
+  }, [stage, t])
+  const spoken = useCallback((q: Line) => { if (q.look) stage.look(...q.look) }, [stage])
   useEffect(() => { stage.ding = ding; stage.quick = quick * (f.side ? 1.15 : 1); stage.says = { shield: t(l('冰粉挡住了', 'Jelly!')), miss: t(l('闪开', 'Missed')), help: t(l('顺手夹一筷子', 'While I am here')), again: t(l('叮！再来一份', 'Ding! Again')) } })
   useEffect(() => { try { localStorage.setItem(PACE, String(quick)) } catch { /* only for today */ } }, [quick])
 
@@ -62,6 +70,7 @@ export default function EmblemFight({ level, team, sauces, seed, friends, touch,
 
   const word = useCallback((n: News) => {
     if (n.what === 'turn') setBanner({ n: n.turn * 2 + n.side, side: n.side, say: n.side ? l('食材的回合', 'Their turn') : l(`第 ${n.turn} 回合`, `Turn ${n.turn}`) })
+    if (n.what === 'aim') { setAim(n.aim); setBanner({ n: 5000 + f.turn, side: 0, say: aimText(n.aim) }) }
     if (n.what === 'level') { setUp({ u: f.get(n.n), lv: n.lv, got: n.got }) } else setUp(null)
   }, [f])
   const show = useCallback(async () => { setPhase('busy'); await stage.play(f.news.splice(0), word); setUp(null); paint((x) => x + 1) }, [stage, f, word])
@@ -82,10 +91,11 @@ export default function EmblemFight({ level, team, sauces, seed, friends, touch,
     if (!live.current || await over()) return
     f.end(); await show()
     if (!live.current || await over()) return
+    onTurn?.([...f.log], f.turn)
     const me = f.alive(0)[0]
-    if (me) { stage.cursor = { x: me.x, z: me.z }; stage.look(f.alive(0).reduce((s, u) => s + u.x, 0) / f.alive(0).length, f.alive(0).reduce((s, u) => s + u.z, 0) / f.alive(0).length + 0.6) }
+    if (me) { stage.cursor = { x: me.x, z: me.z }; stage.look(me.x, me.z) }
     setPhase('free')
-  }, [f, show, stage, over])
+  }, [f, show, stage, over, onTurn])
   /** what you decided has been done: what now? */
   const after = useCallback(async (u: Unit) => {
     await show()
@@ -98,9 +108,9 @@ export default function EmblemFight({ level, team, sauces, seed, friends, touch,
   const undo = useCallback(() => {
     if (phase === 'sure') { setFoe(null); return setPhase('moved') }
     if (phase === 'ult') { setAt(null); return setPhase('moved') }
-    if (sel && phase === 'moved') { [sel.x, sel.z] = from.current; stage.snap(sel); ding('back'); return setPhase('picked') }
+    if (sel && phase === 'moved') { f.back(sel, ...from.current); stage.snap(sel); ding('back'); return setPhase('picked') }
     setSel(null); setInfo(null); setPhase('free')
-  }, [phase, sel, stage, ding])
+  }, [phase, sel, stage, f, ding])
   const walk = useCallback(async (u: Unit, x: number, z: number, then: Phase, b: Unit | null = null) => { f.walk(u, x, z); await show(); if (!live.current) return; setFoe(b); setPhase(then) }, [f, show])
   const strike = useCallback(() => { if (sel && foe) { f.fight(sel, foe); void after(sel) } }, [sel, foe, f, after])
   const wait = useCallback(() => { if (sel && (phase === 'moved' || phase === 'picked')) { f.wait(sel); void after(sel) } }, [sel, phase, f, after])
@@ -134,6 +144,7 @@ export default function EmblemFight({ level, team, sauces, seed, friends, touch,
     if (u && !u.side && !u.done) return choose(u)
     setInfo(u); if (u) ding('pick')
   }, [phase, quit, f, stage, foe, sel, at, strike, undo, drop, walk, choose, ding])
+  const survey = useCallback(() => { const near = stage.eye.wantFar > stage.whole * 0.8; const c = stage.cursor ?? f.alive(0)[0] ?? { x: 0, z: 0 }; stage.look(near ? c.x : (f.w - 1) / 2, near ? c.z : f.h / 2, near ? 12 : stage.whole) }, [stage, f])
   const next = useCallback(() => {
     if (phase !== 'free' && phase !== 'picked') return
     const all = f.alive(0).filter((u) => !u.done); if (!all.length) return
@@ -154,29 +165,33 @@ export default function EmblemFight({ level, team, sauces, seed, friends, touch,
       if (e.code === 'KeyQ') return power()
       if (e.code === 'KeyZ') return wait()
       if (e.code === 'KeyE' && phase === 'free') return void pass()
+      if (e.code === 'KeyV') return survey()
       if (e.code === 'KeyR') setFear((w) => !w)
       if (e.code === 'KeyX') setQuick((w) => (w === 1 ? 2 : 1))
     }
     window.addEventListener('keydown', key, true)
     return () => window.removeEventListener('keydown', key, true)
-  }, [phase, quit, info, stage, f, undo, strike, drop, tap, next, power, wait, pass])
+  }, [phase, quit, info, stage, f, undo, strike, drop, tap, next, power, wait, pass, survey])
 
   const card = phase === 'sure' ? sel : info ?? sel
   const [mine, back] = sel && foe && phase === 'sure' ? [f.odds(sel, foe), f.can(foe, sel) ? f.odds(foe, sel) : null] : [null, null]
+  const spot = sel && phase === 'moved' && f.thing(sel.x, sel.z) ? f.tile(sel.x, sel.z) : null
+  const knock = spot === 'V' ? l('敲门', 'Knock') : spot === 'C' ? l('打开', 'Open it') : spot === 'L' ? l('拉闸', 'Pull it') : null
   const ground = card ? f.tile(card.x, card.z) : null
   const left = f.alive(0).filter((u) => !u.done).length
   const kbd = (k: string) => (touch ? null : <kbd>{k}</kbd>)
   const list = useMemo(() => f.units.slice(), [f, f.units.length]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="em-fight">
-      <Canvas dpr={[1, 1.75]} camera={{ fov: 38, near: 0.1, far: 70 }}><Board stage={stage} tags={tags} onTile={tap} onHover={(x, z) => { if (phase !== 'busy' && f.tile(x, z)) stage.cursor = { x, z } }} /></Canvas>
+      <Canvas dpr={[1, 1.75]} camera={{ fov: 38, near: 0.1, far: 130 }}><Board stage={stage} tags={tags} onTile={tap} onHover={(x, z) => { if (phase !== 'busy' && f.tile(x, z)) stage.cursor = { x, z } }} /></Canvas>
       <div className="em-tags" ref={(e) => { tags.air = e }} aria-hidden>
         {list.map((u) => <div key={u.n} ref={(e) => { if (e) tags.bars.set(u.n, e); else tags.bars.delete(u.n) }} className={`em-bar ${u.side ? 'foe' : ''}`} style={{ '--soup': SOUPS[u.soup].color } as CSSProperties}><i /><u /></div>)}
       </div>
-      <div className="em-top"><b>{t(level.name)}</b><span>{t(aimText(level.aim))}</span><em>{t(l(`第 ${f.turn} 回合`, `Turn ${f.turn}`))}{'hold' in level.aim ? ` / ${level.aim.hold}` : ''}</em>
+      <div className="em-top"><b>{t(level.name)}</b><span>{t(aimText(aim))}</span><em>{t(l(`第 ${f.turn} 回合`, `Turn ${f.turn}`))}{'hold' in aim ? ` / ${aim.hold}` : ''}</em>
         {!!sauces.length && <p>{sauces.map((s) => <i key={s} style={{ background: SAUCES[s].color }} title={`${t(SAUCES[s].name)}: ${t(SAUCES[s].does)}`} />)}</p>}
       </div>
       <div className="em-tools">
+        <button title={t(l('看全图', 'The whole board'))} onClick={survey}><Sign d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5M9 9h6v6H9Z" />{kbd('V')}</button>
         <button className={fear ? 'on' : ''} title={t(l('敌人够得着的地方', 'Where they can reach'))} onClick={() => setFear(!fear)}><Sign d="M12 4 2.500 20h19ZM12 10v5M12 17.500v.1" />{kbd('R')}</button>
         <button className={quick > 1 ? 'on' : ''} title={t(l('快进', 'Faster'))} onClick={() => setQuick(quick > 1 ? 1 : 2)}><Sign d="M4 6l7 6-7 6ZM13 6l7 6-7 6Z" />{kbd('X')}</button>
         <button title={t(l('离开', 'Leave'))} onClick={() => setQuit(true)}><Sign d="M5 5l14 14M19 5L5 19" /></button>
@@ -210,7 +225,7 @@ export default function EmblemFight({ level, team, sauces, seed, friends, touch,
         <div className="em-do">
           {sel && phase !== 'ult' && f.ready(sel) && <button className="big" onClick={power}>{t(f.changes(sel) ? l('变身', 'Change') : sel.troop?.ult.name ?? l('大招', 'The big one'))}{kbd('Q')}</button>}
           {phase === 'ult' && <button className="big" onClick={drop}>{t(l('就这儿', 'Here'))}{kbd('J')}</button>}
-          {sel && (phase === 'moved' || phase === 'picked') && <button onClick={wait}>{t(l('待机', 'Wait'))}{kbd('Z')}</button>}
+          {sel && (phase === 'moved' || phase === 'picked') && <button className={knock ? 'main' : ''} onClick={wait}>{t(knock ?? l('待机', 'Wait'))}{kbd('Z')}</button>}
           {sel && <button onClick={undo}>{t(phase === 'moved' ? l('撤回', 'Take it back') : l('取消', 'Cancel'))}{kbd('Esc')}</button>}
           {!sel && <button onClick={next}>{t(l('下一个人', 'Next'))}{kbd('Tab')}</button>}
           {!sel && <button className="main" onClick={() => void pass()}>{t(l('结束回合', 'End turn'))}{left ? <small>{t(l(`还有 ${left} 人没动`, `${left} still to go`))}</small> : null}{kbd('E')}</button>}
@@ -219,9 +234,10 @@ export default function EmblemFight({ level, team, sauces, seed, friends, touch,
       {phase === 'moved' && sel && <p className="em-hint">{t(f.alive(1).some((b) => f.can(sel, b)) ? l('点红格里的敌人开打', 'Tap somebody on a red square') : l('这里够不着敌人', 'Nobody in reach from here'))}</p>}
       {phase === 'picked' && <p className="em-hint">{t(l('点蓝格走过去，或直接点红格里的敌人', 'Tap a blue square to go there, or an enemy on red'))}</p>}
       {phase === 'free' && f.turn === 1 && !info && <p className="em-hint">{t(l('点一个自己人开始 · 红汤克清汤，清汤克番茄，番茄克红汤', 'Tap one of yours · Spicy beats clear, clear beats tomato, tomato beats spicy'))}</p>}
+      {talk && <Talk key={talk.lines[0].say.zh} here lines={talk.lines} look={look} nameOf={nameOf} ding={ding} then={talk.done} onLine={spoken} />}
       {banner && <p key={banner.n} className={`em-banner ${banner.side ? 'foe' : ''}`}>{t(banner.say)}</p>}
       {up && <div className="em-up"><img src={pic(up.u)} alt="" /><h3>{t(up.u.name)} · Lv {up.lv}</h3><p>{Object.keys(up.got).map((k) => <span key={k}>{t(STAT[k as keyof Stats])} +1</span>)}</p></div>}
-      {quit && <div className="em-ask"><p>{t(l('不打了？这一场要从头来，之前的进度都在。', 'Leave? This fight starts over; everything before it is kept.'))}</p><button className="main" onClick={onLeave}>{t(l('离开', 'Leave'))}</button><button onClick={() => setQuit(false)}>{t(l('接着打', 'Stay'))}</button></div>}
+      {quit && <div className="em-ask"><p>{t(onTurn ? l('先走？进度存到这一回合开头，随时回来接着打。', 'Leave? It is kept from the start of this turn. Carry on whenever you like.') : l('不打了？这一场要从头来，之前的进度都在。', 'Leave? This fight starts over; everything before it is kept.'))}</p><button className="main" onClick={onLeave}>{t(l('离开', 'Leave'))}</button><button onClick={() => setQuit(false)}>{t(l('接着打', 'Stay'))}</button></div>}
     </div>
   )
 }

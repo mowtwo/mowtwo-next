@@ -2,9 +2,11 @@ import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import type { Game } from '../game'
-import { rock, solid } from '../shape'
+import { rivalFrame } from '../acts'
+import { Hero } from '../Hero'
+import { plate, rock, solid } from '../shape'
 import { SCROLLERS } from '../side'
-import { BOXES, CAR, CAVE, COINS, END, FLAG, GATE, PLANKS, SLABS } from '../sideways'
+import { BOXES, CAR, CAVE, COINS, DEN, DUMMY, END, FLAG, GATE, PLANKS, SLABS, snap, SNAPPER } from '../sideways'
 import { Chatter, hop, type Move, One, shake } from './cast'
 import { b, block, bone, hull, INK, mop, pair, person, prism, put, torus } from './person'
 import { box, type G, Lit, painted, Solid, Spin } from './shared'
@@ -39,7 +41,7 @@ const ground = (): G[] => {
   // the thin roof of the mine, where the blocks do not fit
   for (let x = -11.5; x < 3.5; x++) if (x < -9 || x > -6) out.push(put(block(0.97, 0.6, DEEP, 0.05), pick(['#5f6470', '#6c727e'], x), [Math.min(x, 3), -1.3, MID]))
   // steps out of the mine
-  SLABS.slice(11).forEach(([a, c, d, e], i) => { for (let y = d; y < e; y += 1.2) out.push(put(block(c - a - 0.03, 1.17, DEEP, 0.05), pick(['#6c727e', '#5f6470', '#787e8a'], i + y), [(a + c) / 2, y + 0.6, MID])) })
+  SLABS.slice(-4).forEach(([a, c, d, e], i) => { for (let y = d; y < e; y += 1.2) out.push(put(block(c - a - 0.03, 1.17, DEEP, 0.05), pick(['#6c727e', '#5f6470', '#787e8a'], i + y), [(a + c) / 2, y + 0.6, MID])) })
   // the wall behind the mine
   out.push(put(box, '#2c2a36', [0, -3.6, BACK - 0.1], [24.4, 5.2, 0.2]))
   for (let i = 0; i < 46; i++) out.push(put(block(0.95, 0.95, 0.16, 0.04), pick(['#38353f', '#33303c', '#403c48'], i), [-11.5 + (i * 7) % 23, -5.5 + Math.floor(rnd(i) * 4), BACK + 0.02]))
@@ -55,7 +57,7 @@ const plumbing = (): G[] => [
   ...([[-44, 2.6], [-31.6, 1.7], [-20, 2.9]] as const).flatMap(([x, r]) => [put(new THREE.SphereGeometry(r, 14, 9), '#6ac85a', [x, 0, -5.4], [1, 1.25, 0.6]), ...pair((s) => [b('#234a24', [x + s * 0.3, r * 0.72, -5.4 + r * 0.5], [0.09, 0.24, 0.05])])]), ...[-40.6, -34.8, -23, -18.8].flatMap((x) => [-0.55, 0, 0.55].map((d) => b('#4ab04a', [x + d, 0.12 + (d ? 0 : 0.18), -2.9], [0.5, 0.42, 0.4]))),
 ]
 const mining = (): G[] => [
-  ...PLANKS.flatMap(([a, c, y], i) => Array.from({ length: Math.round(c - a) }, (_, k) => put(block(0.95, 0.18, i < 2 ? DEEP - 0.2 : 1.5, 0.03), k % 2 ? '#b8854a' : '#a8743c', [a + k + 0.5, y - 0.09, i < 2 ? MID : 0]))),
+  ...PLANKS.filter((p) => p[2] > DEN / 2).flatMap(([a, c, y], i) => Array.from({ length: Math.round(c - a) }, (_, k) => put(block(0.95, 0.18, i < 2 ? DEEP - 0.2 : 1.5, 0.03), k % 2 ? '#b8854a' : '#a8743c', [a + k + 0.5, y - 0.09, i < 2 ? MID : 0]))),
   // square trees, a hut with no door, a work bench, a chest
   ...([[-5.2, 3.4], [2.6, 4.2], [12.2, 3.2], [17.6, 3.8]] as const).flatMap(([x, h], i) => [put(block(0.46, h, 0.46, 0.03), '#7a5232', [x, h / 2, -3.4]), ...[[0, 0, 2.4, 1.2], [-0.3, 0.8, 1.7, 0.9], [0.2, 1.4, 1, 0.6]].map(([dx, dy, w, hh]) => put(block(w, hh, 1.5, 0.05), pick(['#4aa84a', '#3f983f', '#5ab854'], i + dy), [x + dx, h + dy, -3.4]))]),
   put(block(4, 0.2, 1.4, 0.02), '#8a5f3c', [14.9, 4.6, -3.2]), ...pair((s) => [put(block(0.3, 4.5, 0.4, 0.02), '#9a6d45', [14.9 + s * 1.8, 2.3, -3.2])]), put(box, '#5a4030', [14.9, 2.3, -3.7], [3.4, 4.4, 0.1]), put(solid([[-2.4, 0, -0.8], [2.4, 0, -0.8], [-2.4, 0, 0.8], [2.4, 0, 0.8], [0, 1.5, -0.8], [0, 1.5, 0.8]]), '#b8503a', [14.9, 4.7, -3.2]), put(block(1.1, 0.12, 0.6, 0.02), '#a8743c', [14.2, 0.75, -2.9]), ...pair((s) => [put(box, '#8a5f3c', [14.2 + s * 0.42, 0.36, -2.9], [0.12, 0.72, 0.45])]),
@@ -95,13 +97,34 @@ const digger = (): G[] => [
   put(box, '#8a5a34', [0.31, 1.45, 0.46], [0.06, 1, 0.06]), ...[-0.3, -0.15, 0, 0.15, 0.3].map((x) => put(box, '#7ad8e8', [0.31, 1.95 - Math.abs(x) * 0.5, 0.46 + x], [0.09, 0.12, 0.16])),
 ]
 const referee = (): G[] => person({ skin: '#d8a078', top: '#f4f2ec', legs: '#22242e', boots: '#15161c', arms: ['point', [[0.46, 1.4, 0.05], [0.48, 1.8, 0.08]]], mouth: 'open', brow: '#1c1a1a', extra: [...mop('#1c1a1a', 1.69), ...[-0.12, 0, 0.12].map((x) => put(box, INK, [x, 1.18, 0.155], [0.055, 0.5, 0.02])), put(hull([[0.08, 0.02, 0], [0.08, -0.03, 0], [0.02, 0, 0.04]]), '#c8202a', [0, 1.44, 0.17])] })
-/** white suit, red band, bare feet, no small talk */
-const rivalBody = (): G[] => person({ skin: '#e0a878', top: '#f4f2ea', legs: '#f4f2ea', boots: '#e0a878', gloves: '#c8202a', belt: '#1c1a1e', wide: 1.2, arms: ['down', 'down'], mouth: 'grim', brow: '#2a1a12', extra: [
-  ...mop('#3a2416', 1.69, undefined, 1.12), put(torus(0.22, 0.03), '#c8202a', [0, 1.77, 0.01], [1, 1.04, 1], [PI / 2 - 0.1, 0, 0]), ...[0, 1].map((i) => bone('#c8202a', [0.03, 1.76, -0.23], [0.1 + i * 0.12, 1.5 - i * 0.14, -0.52], 0.04, 0.02)), put(hull([[0.13, 1.42, 0.14], [0.02, 1.12, 0.18], [0, 1.44, 0.15]]), '#e0a878'), ...[0, 1].map((i) => bone('#1c1a1e', [0, 0.92, 0.17], [-0.1 + i * 0.2, 0.62, 0.22], 0.03, 0.025)),
-] }).slice()
+/** red, round, never on holiday */
+const redbro = (): G[] => person({ skin: '#f8c49a', top: '#d8302a', legs: '#2a4ab0', boots: '#7a4a24', gloves: '#ffffff', wide: 1.2, arms: ['hips', 'hips'], eyes: 'dots', mouth: 'smile', brow: '#4a2c14', extra: [
+  b('#d8302a', [0, 1.84, -0.02], [0.26, 0.17, 0.26]), put(block(0.36, 0.05, 0.2, 0.02), '#b8241e', [0, 1.78, 0.24], 1, [0.1, 0, 0]), b('#ffffff', [0, 1.87, 0.21], [0.085, 0.085, 0.03]), b('#f0b088', [0, 1.63, 0.24], [0.085, 0.075, 0.09]), ...pair((s) => [b('#4a2c14', [s * 0.08, 1.56, 0.21], [0.09, 0.045, 0.03]), put(block(0.07, 0.42, 0.03, 0.01), '#2a4ab0', [s * 0.13, 1.2, 0.17]), b('#ffd23a', [s * 0.13, 1.08, 0.19], 0.035)]), put(block(0.42, 0.22, 0.05, 0.02), '#2a4ab0', [0, 1.0, 0.16]),
+] })
+/** the living room under the pipes */
+const den = (): G[] => {
+  const pipe = (x: number, h: number): G[] => [put(prism(0.66, 0.66, h - 0.4, 16), '#3aa848', [x, DEN + (h - 0.4) / 2, 0]), put(prism(0.8, 0.8, 0.45, 16), '#4ac058', [x, DEN + h - 0.225, 0]), put(prism(0.6, 0.6, 0.02, 16), '#143a1c', [x, DEN + h + 0.005, 0])]
+  return [
+    // everything outside is earth
+    put(box, '#141824', [-28.5, DEN + 3, BACK - 1.2], [70, 34, 0.2]), put(box, '#1c2234', [-28.5, DEN - 5, MID], [64, 8, DEEP]), put(box, '#1c2234', [-28.5, DEN + 10.6, MID], [64, 8.4, DEEP]), ...pair((s) => [put(box, '#1c2234', [-28.5 + s * 22, DEN + 3, MID], [19, 7, DEEP])]),
+    ...Array.from({ length: 25 }, (_, i) => [put(block(0.97, 0.97, DEEP, 0.05), pick(['#2f6ab8', '#3a78c8', '#2a5ea8'], i), [-40.5 + i, DEN - 0.5, MID]), put(block(0.97, 0.97, DEEP, 0.05), pick(['#2f6ab8', '#3a78c8'], i + 9), [-40.5 + i, DEN + 6.9, MID])]).flat(),
+    ...Array.from({ length: 6 }, (_, i) => [-39.5, -17.1].map((x) => put(block(0.97, 1.04, DEEP, 0.05), pick(['#2f6ab8', '#2a5ea8'], i + x), [x, DEN + 0.53 + i * 1.06, MID]))).flat(),
+    put(box, '#24406e', [-28.4, DEN + 3.2, BACK], [22, 6.4, 0.12]), ...Array.from({ length: 44 }, (_, i) => put(block(1.9, 0.62, 0.1, 0.02), pick(['#28487a', '#223c68', '#2c4e84'], i * 3), [-38 + (i % 11) * 1.95 + (Math.floor(i / 11) % 2) * 0.6, DEN + 0.6 + Math.floor(i / 11) * 1.5, BACK + 0.08])),
+    ...pipe(-37.5, 1.4), ...pipe(-20, 1.4), ...Array.from({ length: 3 }, (_, i) => put(block(0.95, 0.18, 1.5, 0.03), i % 2 ? '#b8854a' : '#a8743c', [-28.9 + i, DEN + 2.51, 0])),
+    // the flower pot
+    put(prism(0.72, 0.52, 0.8, 14), '#c86a3a', [-24, DEN + 0.4, 0]), put(prism(0.8, 0.8, 0.24, 14), '#d87a48', [-24, DEN + 0.88, 0]), put(prism(0.66, 0.66, 0.02, 14), '#3a2416', [-24, DEN + 1.005, 0]),
+    // sofa, telly with one channel, a plunger on a plinth, spare hats
+    put(block(2.6, 0.5, 0.9, 0.12), '#c8382e', [-33.6, DEN + 0.42, -1.75]), put(block(2.6, 0.9, 0.3, 0.1), '#a82a22', [-33.6, DEN + 0.9, -2.1]), ...pair((s) => [put(block(0.32, 0.8, 0.95, 0.1), '#a82a22', [-33.6 + s * 1.35, DEN + 0.55, -1.75])]), put(block(1.2, 0.5, 0.6, 0.04), '#7a5232', [-30.3, DEN + 0.25, -1.9]), put(block(1, 0.8, 0.6, 0.08), '#2a2c38', [-30.3, DEN + 0.92, -1.9]), ...pair((s) => [bone('#c8ccd4', [-30.3, DEN + 1.3, -1.9], [-30.3 + s * 0.35, DEN + 1.85, -1.9], 0.02, 0.012)]),
+    put(prism(0.3, 0.36, 0.7, 6), '#e8e4da', [-22, DEN + 0.35, -1.8]), put(prism(0.12, 0.24, 0.2, 12), '#c8202a', [-22, DEN + 0.82, -1.8]), bone('#e8b83a', [-22, DEN + 0.9, -1.8], [-22, DEN + 1.7, -1.8], 0.045, 0.045),
+  ]
+}
+const snapper = (): G[] => [bone('#3aa848', [0, -1.1, 0], [0, 0.1, 0], 0.1, 0.12), ...pair((s) => [put(hull([[0.16, 0, 0], [0.05, 0.1, 0.12], [0.3, 0.25, 0]]), '#4ac058', [s * 0.1, -0.45, 0])])]
+const jaw = (up: 1 | -1) => (): G[] => [b('#d8302a', [0, up * 0.13, 0], [0.4, 0.27, 0.38]), put(box, '#ffffff', [0, up * 0.02, 0.06], [0.68, 0.06, 0.62]), ...[-0.22, 0.02, 0.24].map((x, i) => b('#ffffff', [x, up * (0.24 + (i % 2) * 0.08), 0.22 - Math.abs(x) * 0.2], [0.08, 0.06, 0.05])), ...[-0.24, -0.08, 0.08, 0.24].map((x) => put(solid([[-0.06, 0, 0], [0.06, 0, 0], [0, 0, 0.06], [0, -up * 0.13, 0.02]]), '#ffffff', [x, 0, 0.3]))]
+/** a wooden man who has never once hit back */
+const dummy = (): G[] => [put(prism(0.5, 0.6, 0.2, 10), '#6a4a2c', [0, 0.1, 0]), bone('#a8743c', [0, 0.2, 0], [0, 1.5, 0], 0.17, 0.19), b('#d8b070', [0, 1.72, 0], [0.24, 0.26, 0.23]), ...pair((s) => [bone('#8a5f3c', [0, 1.2, 0], [s * 0.6, 1.3, 0.1], 0.065, 0.06), put(plate([[-0.05, 0.05], [0.05, -0.05]].flatMap(([a, c]) => [[a - 0.012, c + 0.012], [a + 0.012, c - 0.012]]) as [number, number][], 0.02), INK, [s * 0.09, 1.76, 0.22])]), put(prism(0.27, 0.27, 0.2, 12), '#c8202a', [0, 0.95, 0]), put(prism(0.14, 0.14, 0.03, 12), '#f4f0e6', [0, 0.95, 0.27], 1, [PI / 2, 0, 0])]
 const poke: Move = (g, t, p) => { g.rotation.z = Math.sin(t * 1.3) * 0.02; g.position.y = Math.abs(Math.sin(p * 8)) * 0.12 * shake(p) }
 const ACTS: Record<string, [() => G[], Move, number]> = {
-  greenbro: [greenbro, hop, 0], toadling: [toadling, hop, 0], digger: [digger, (g, t, p) => { g.position.y = CAVE + Math.abs(Math.sin(p * 8)) * 0.12 * shake(p); g.rotation.x = Math.max(0, Math.sin(t * 3)) * 0.22 }, CAVE], referee: [referee, poke, 0],
+  greenbro: [greenbro, hop, 0], redbro: [redbro, (g, t, p) => { g.position.y = DEN + Math.abs(Math.sin(t * 2.2)) * 0.04 + Math.abs(Math.sin(p * 8)) * 0.3 * shake(p) }, DEN], toadling: [toadling, hop, 0], digger: [digger, (g, t, p) => { g.position.y = CAVE + Math.abs(Math.sin(p * 8)) * 0.12 * shake(p); g.rotation.x = Math.max(0, Math.sin(t * 3)) * 0.22 }, CAVE], referee: [referee, poke, 0],
 }
 const capBody = (): G[] => [bone('#f4d8a8', [0, 0.1, 0], [0, 0.42, 0], 0.22, 0.2), ...pair((s) => [b('#2a1a14', [s * 0.17, 0.08, 0.05], [0.15, 0.09, 0.2]), b('#ffffff', [s * 0.12, 0.62, 0.34], [0.08, 0.12, 0.04]), b(INK, [s * 0.1, 0.61, 0.38], [0.035, 0.07, 0.02]), bone(INK, [s * 0.05, 0.72, 0.36], [s * 0.24, 0.82, 0.3], 0.03, 0.03), put(hull([[0.03, 0, 0], [0, 0.09, 0], [0, 0, 0.03]]), '#ffffff', [s * 0.12, 0.42, 0.32])]), b('#a8603a', [0, 0.66, 0], [0.42, 0.34, 0.38])]
 const slimeBody = (): G[] => [b('#5a9af0', [0, 0.3, 0], [0.44, 0.34, 0.4]), b('#a8d0ff', [-0.14, 0.44, 0.24], [0.09, 0.06, 0.05]), ...pair((s) => [b(INK, [s * 0.12, 0.32, 0.38], [0.04, 0.07, 0.02])])]
@@ -115,6 +138,8 @@ export default function SideWorld({ game }: { game: Game }) {
   const s = game.side
   const [coins, boxes, dots] = [useRef<THREE.InstancedMesh>(null), useRef<THREE.InstancedMesh>(null), useRef<THREE.InstancedMesh>(null)]
   const o = useMemo(() => new THREE.Object3D(), [])
+  const lamps = useRef<(THREE.PointLight | null)[]>([])
+  const glow = useMemo(() => [new THREE.Color(3, 1.9, 0.5), new THREE.Color(0.6, 1.7, 3), new THREE.Color(3, 2.8, 2.2)], [])
   const shade = useMemo(() => [new THREE.Color('#ffc02a'), new THREE.Color('#9a7450')], [])
   useFrame(() => {
     if (coins.current) {
@@ -132,12 +157,31 @@ export default function SideWorld({ game }: { game: Game }) {
       if (boxes.current.instanceColor) boxes.current.instanceColor.needsUpdate = true
     }
     if (dots.current) {
-      // a puff where the fist lands
+      // rays from where a blow lands, a ring behind them, and a flash in the middle
       let n = 0
-      if (s.hit < 0.22) for (let i = 0; i < 9; i++) { const [a, k] = [i * 0.7 + s.dir, 0.3 + s.hit * 4]; o.position.set(game.x + s.dir * 1.15 + Math.cos(a) * k * 0.55, s.y + 1.1 + Math.sin(a) * k * 0.55, 0.4); o.rotation.set(0, 0, a); o.scale.set(0.24 * (1 - s.hit * 4), 0.05, 0.05); o.updateMatrix(); dots.current.setMatrixAt(n++, o.matrix) }
+      for (const q of s.sparks) {
+        const u = q.t / 0.26
+        if (u >= 1) continue
+        for (let i = 0; i < PUFFS; i++) {
+          const a = i * (PI * 2 / PUFFS) + q.x
+          const k = (0.25 + (1 - (1 - u) ** 3) * (0.8 + (i % 3) * 0.35)) * q.size
+          o.position.set(q.x + Math.cos(a) * k, q.y + Math.sin(a) * k, 0.55)
+          o.rotation.set(0, 0, a)
+          o.scale.set(0.5 * q.size * (1 - u), 0.09 * q.size * (1 - u * 0.6), 0.05)
+          o.updateMatrix(); dots.current.setMatrixAt(n, o.matrix); dots.current.setColorAt(n++, glow[q.blue ? 1 : i % 3 ? 0 : 2])
+        }
+        o.position.set(q.x, q.y, 0.5); o.rotation.set(0, 0, PI / 4 + q.y); o.scale.setScalar(Math.max(0.001, 0.75 * q.size * (1 - u * 2.4))); o.scale.z = 0.05; o.updateMatrix(); dots.current.setMatrixAt(n, o.matrix); dots.current.setColorAt(n++, glow[2])
+      }
+      // gathering it
+      const m = s.move
+      if (m?.id === 'blast' && !m.done) for (let i = 0; i < PUFFS; i++) { const [a, k] = [i * 0.524 + s.t * 3, 1.4 * (1 - ((m.t * 3 + i * 0.13) % 1))]; o.position.set(game.x - s.dir * 0.35 + Math.cos(a) * k, s.y + 0.75 + Math.sin(a) * k, 0.4); o.rotation.set(0, 0, a); o.scale.set(0.3, 0.05, 0.05); o.updateMatrix(); dots.current.setMatrixAt(n, o.matrix); dots.current.setColorAt(n++, glow[0]) }
       dots.current.count = n
       dots.current.instanceMatrix.needsUpdate = true
+      if (dots.current.instanceColor) dots.current.instanceColor.needsUpdate = true
     }
+    // the two lamps are wherever you are
+    const under = game.height < -15
+    lamps.current.forEach((p, i) => p?.position.set(under ? [-34, -24][i] : [-8, 1][i], under ? DEN + 4.6 : -3.4, under ? 1.4 : 0.6))
   }, -0.5)
   return (
     <>
@@ -147,56 +191,62 @@ export default function SideWorld({ game }: { game: Game }) {
       <Solid rough={0.5} build={plumbing} />
       <Solid rough={0.8} build={mining} />
       <Solid rough={0.6} build={street} />
+      <Solid rough={0.7} build={den} />
+      <Lit color={[0.6, 1.5, 0.9]} build={() => [put(box, '#fff', [-30.35, DEN + 0.94, -1.58], [0.7, 0.5, 0.02])]} />
+      <Spin f={(g) => { const k = snap(game.side.t); g.position.set(SNAPPER.x, SNAPPER.top - 0.75 + k * 1.5, 0); g.visible = k > 0.02 }}>
+        <Solid rough={0.45} build={snapper} />
+        {([1, -1] as const).map((up) => <Spin key={up} f={(g, t) => { g.position.y = 0.38; g.rotation.x = -up * (0.25 + Math.abs(Math.sin(t * 7)) * 0.45) }}><Solid rough={0.45} build={jaw(up)} /></Spin>)}
+      </Spin>
+      <Spin f={(g) => { const u = game.side.dummy; g.position.set(DUMMY, 0, -0.9); g.rotation.z = u < 1.2 ? -game.side.dir * Math.exp(-u * 3.5) * Math.cos(u * 16) * 0.5 : 0 }}><Solid rough={0.8} build={dummy} /></Spin>
       <Spin f={(g, t) => { g.position.x = Math.sin(t * 0.05) * 3 }}><Lit color={[0.95, 0.97, 1]} build={() => [[-43, 6.4, 1.2], [-35, 7.4, 0.9], [-27, 6.2, 1.3], [-19, 7.2, 1], [-7, 6.8, 1.2], [5, 7.4, 1], [12, 6.6, 0.9]].flatMap(([x, y, k]) => cloud(x, y, -8, k))} /></Spin>
       <Lit color={[2.4, 1.3, 0.5]} build={() => [[-10, -3.4], [-4.6, -3.4], [3.6, -3.2]].map(([x, y]) => put(rock, '#fff', [x, y, -2], 0.15)).concat([26, 29, 32, 35, 38, 41].map((x) => put(new THREE.SphereGeometry(0.27, 10, 7), '#fff', [x, 3.75 + Math.sin(x) * 0.12, -2.9], [1, 1.2, 1])))} />
       <Solid build={() => [[-10, -3.4], [-4.6, -3.4], [3.6, -3.2]].map(([x, y]) => bone('#7a5232', [x, y - 0.5, -2.2], [x, y - 0.1, -2.02], 0.05, 0.05))} />
-      <pointLight position={[-8, -3.4, 0.6]} color="#ffb05a" intensity={26} distance={8} />
-      <pointLight position={[1, -3.4, 0.6]} color="#ffb05a" intensity={26} distance={8} />
+      <pointLight ref={(p) => void (lamps.current[0] = p)} position={[-8, -3.4, 0.6]} color="#ffb05a" intensity={26} distance={8} />
+      <pointLight ref={(p) => void (lamps.current[1] = p)} position={[1, -3.4, 0.6]} color="#ffb05a" intensity={26} distance={8} />
       <instancedMesh ref={coins} args={[undefined, undefined, COINS.length + BOXES.length]} frustumCulled={false}><cylinderGeometry args={[0.26, 0.26, 0.09, 14]} /><meshStandardMaterial color="#ffd23a" roughness={0.25} metalness={0.5} emissive="#a86a00" emissiveIntensity={0.5} /></instancedMesh>
       <instancedMesh ref={boxes} args={[undefined, undefined, BOXES.length]} frustumCulled={false} castShadow><boxGeometry args={[0.98, 0.98, 0.98]} /><meshStandardMaterial map={useMemo(() => painted(128, 128, (x) => { x.fillStyle = '#ffffff'; x.fillRect(0, 0, 128, 128); x.strokeStyle = '#a86a30'; x.lineWidth = 10; x.strokeRect(5, 5, 118, 118); x.fillStyle = '#8a4a14'; x.font = '900 92px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('?', 64, 70); for (const a of [20, 108]) for (const c of [20, 108]) x.fillRect(a - 5, c - 5, 10, 10) }), [])} roughness={0.5} /></instancedMesh>
-      <instancedMesh ref={dots} args={[box, undefined, 9]} frustumCulled={false}><meshBasicMaterial color={[2.4, 2, 1]} toneMapped={false} /></instancedMesh>
+      <instancedMesh ref={dots} args={[box, undefined, PUFFS * 8]} frustumCulled={false}><meshBasicMaterial toneMapped={false} /></instancedMesh>
       {s.foes.map((f, i) => (
-        <Spin key={i} f={(g, t) => { const e = game.side.foes[i]; const flat_ = e.gone && e.t < 0.4; g.visible = !e.gone || !!flat_; g.position.set(e.x, e.y, 0); g.rotation.y = e.dir * 0.7; g.scale.set(flat_ ? 1.3 : 1, flat_ ? 0.2 : e.kind === 'slime' ? 1 + THREE.MathUtils.clamp(e.vy * 0.04, -0.2, 0.25) : 1 + Math.sin(t * 9) * 0.04, 1); g.rotation.z = e.kind === 'cap' ? Math.sin(t * 7) * 0.08 : 0 }}><Solid rough={0.4} build={f.kind === 'cap' ? capBody : slimeBody} /></Spin>
+        <Spin key={i} f={(g, t) => { const e = game.side.foes[i]; const flung = !!e.fly && e.t < 1; const flat_ = !flung && e.gone && e.t < 0.4; g.visible = !e.gone || !!flat_ || flung; g.position.set(e.x, e.y, 0); g.rotation.y = e.dir * 0.7; g.scale.set(flat_ ? 1.3 : 1, flat_ ? 0.2 : e.kind === 'slime' ? 1 + THREE.MathUtils.clamp(e.vy * 0.04, -0.2, 0.25) : 1 + Math.sin(t * 9) * 0.04, 1); g.rotation.z = flung ? -Math.sign(e.fly) * e.t * 16 : e.kind === 'cap' ? Math.sin(t * 7) * 0.08 : 0 }}><Solid rough={0.4} build={f.kind === 'cap' ? capBody : slimeBody} /></Spin>
       ))}
       {/* the car: worse every time you hit it */}
       <Spin f={(g, t) => { const k = game.side.car / CAR.hits; const j = game.side.hit < 0.15 && Math.abs(game.x - CAR.x) < 2.7 && k > 0 ? Math.sin(t * 90) * 0.04 : 0; g.position.set(CAR.x + j, 0, -1.25); g.rotation.z = (1 - k) * 0.09; g.scale.set(1 + (1 - k) * 0.08, 0.35 + k * 0.65, 1) }}><Solid rough={0.3} metal={0.2} build={carBody} /></Spin>
       {/* the shutter that opens for a winner */}
-      <Spin f={(g) => { const q = game.side.rival; g.position.set(GATE + 0.25, q.mode === 'down' ? Math.min(6, q.t * 3) : 0, 0) }}><Solid rough={0.5} build={() => Array.from({ length: 9 }, (_, i) => put(block(0.42, 0.42, DEEP - 0.3, 0.04), i % 2 ? '#e8b83a' : '#2a2c38', [0, 0.24 + i * 0.46, MID]))} /></Spin>
+      <Spin f={(g) => { const q = game.side.rival; g.position.set(GATE + 0.25, game.side.won ? Math.min(6, q.t * 3) : 0, 0) }}><Solid rough={0.5} build={() => Array.from({ length: 9 }, (_, i) => put(block(0.42, 0.42, DEEP - 0.3, 0.04), i % 2 ? '#e8b83a' : '#2a2c38', [0, 0.24 + i * 0.46, MID]))} /></Spin>
       <Rival game={game} />
       {SCROLLERS.map((f) => <One key={f.id} who={f} game={game} move={ACTS[f.id][1]}><Solid rough={0.6} build={ACTS[f.id][0]} /></One>)}
       <Chatter game={game} cast={SCROLLERS} />
     </>
   )
 }
+/** the two who hit back: the same joints as you have */
+const PUFFS = 12
 function Rival({ game }: { game: Game }) {
-  const [g, fist, wave] = [useRef<THREE.Group>(null), useRef<THREE.Group>(null), useRef<THREE.Group>(null)]
+  const [wave, shot, rope] = [useRef<THREE.Group>(null), useRef<THREE.Group>(null), useRef<THREE.Group>(null)]
   useFrame(({ clock }) => {
-    const [{ rival: r, wave: w }, t] = [game.side, clock.elapsedTime]
-    if (g.current) {
-      const to = game.x < r.x ? -1 : 1
-      g.current.position.set(r.x, r.mode === 'down' ? Math.max(0.15, Math.sin(Math.min(1, r.t * 1.6) * PI) * 1.4) : r.mode === 'walk' ? Math.abs(Math.sin(t * 9)) * 0.08 : Math.abs(Math.sin(t * 5)) * 0.04, 0)
-      g.current.rotation.set(0, to * 1.25, 0)
-      // back before the blow, forward with it, bent over after it
-      g.current.rotation.x = r.mode === 'wind' ? -0.22 : r.mode === 'blow' ? 0.3 : r.mode === 'rest' ? 0.24 + Math.sin(t * 9) * 0.04 : r.mode === 'hit' ? -0.35 : r.mode === 'down' ? -Math.min(1.5, r.t * 3.4) : 0
-      g.current.rotation.order = 'YXZ'
-    }
-    if (fist.current) {
-      const [z, y, k] = r.mode === 'wind' ? [r.far ? 0.35 : -0.1, 1.5, 1 + r.t * 1.6] : r.mode === 'blow' ? [1.05, 1.25, 1.7] : [0.42, 1.2, 1]
-      fist.current.position.set(0.24, THREE.MathUtils.lerp(fist.current.position.y, y, 0.4), THREE.MathUtils.lerp(fist.current.position.z, z, 0.5))
-      fist.current.scale.setScalar(k)
-      ;(fist.current.children[1] as THREE.Mesh).visible = r.mode === 'wind' || r.mode === 'blow'
-    }
+    const [{ rival: r, wave: w, shot: q }, t] = [game.side, clock.elapsedTime]
     if (wave.current) { wave.current.visible = !!w; if (w) { wave.current.position.set(w.x, 0.95, 0); wave.current.rotation.set(t * 9, 0, w.dir > 0 ? 0 : PI); wave.current.scale.setScalar(1 + Math.sin(t * 30) * 0.1) } }
+    if (shot.current) { shot.current.visible = !!q; if (q) { shot.current.position.set(q.x, q.y, 0); shot.current.rotation.set(t * 12, 0, q.dir > 0 ? 0 : PI); shot.current.scale.setScalar(1.7 + Math.sin(t * 40) * 0.15) } }
+    if (rope.current) { rope.current.visible = r.rope > 0; if (r.rope > 0) { const to = game.x < r.x ? -1 : 1; rope.current.position.set(r.x + to * 0.5, 1.15, 0); rope.current.rotation.y = to > 0 ? 0 : PI; (rope.current.children[0] as THREE.Group).scale.x = r.rope; (rope.current.children[1] as THREE.Group).position.x = r.rope } }
   })
+  const who = (n: 0 | 1) => (g: THREE.Group, t: number) => {
+    const r = game.side.rival
+    const to = game.x < r.x ? -1 : 1
+    const shake = game.side.stop > 0 && (r.mode === 'hit' || r.mode === 'air' || r.mode === 'down') ? Math.sin(t * 130) * 0.07 : 0
+    g.position.set(r.x + shake, r.y, 0)
+    // knocked down he keeps facing the way he fell
+    if (r.mode !== 'air' && r.mode !== 'lie' && r.mode !== 'down') g.rotation.y = to * 1.57
+    g.scale.setScalar(1.2)
+    return { pace: r.mode === 'walk' ? 0.8 : 0, frame: r.mode === 'walk' && r.t > 0.05 ? null : rivalFrame(r, t), show: r.who === n && Math.abs(game.x - r.x) < 24 }
+  }
   return (
     <>
-      <group ref={g}>
-        <Solid rough={0.65} build={rivalBody} />
-        <group ref={fist}><Solid rough={0.5} build={() => [b('#c8202a', [0, 0, 0], 0.13)]} /><mesh><sphereGeometry args={[0.19, 12, 8]} /><meshBasicMaterial color={[2.6, 1.5, 0.4]} transparent opacity={0.55} toneMapped={false} /></mesh></group>
-      </group>
-      <group ref={wave} visible={false}>
-        <Lit color={[0.7, 1.8, 3]} build={() => [b('#fff', [0, 0, 0], 0.34), ...[0, 1, 2, 3].map((i) => bone('#fff', [-0.1, Math.cos(i * 1.57) * 0.28, Math.sin(i * 1.57) * 0.28], [-1.1, Math.cos(i * 1.57) * 0.1, Math.sin(i * 1.57) * 0.1], 0.1, 0.01))]} />
-      </group>
+      <Hero id="karate" pose={who(0)} />
+      <Hero id="shinobi" pose={who(1)} />
+      <group ref={wave} visible={false}><Lit color={[0.7, 1.8, 3]} build={ball} /></group>
+      <group ref={shot} visible={false}><Lit color={[3, 2.2, 0.7]} build={ball} /></group>
+      <group ref={rope} visible={false}><group><Solid build={() => [put(box, '#c8a868', [0.5, 0, 0], [1, 0.045, 0.045])]} /></group><group><Solid metal={0.6} rough={0.3} build={() => [put(solid([[0, 0.12, 0], [0, -0.12, 0], [0, 0, 0.05], [0, 0, -0.05], [0.42, 0, 0]]), '#d8dce4')]} /></group></group>
     </>
   )
 }
+const ball = (): G[] => [b('#fff', [0, 0, 0], 0.34), ...[0, 1, 2, 3].map((i) => bone('#fff', [-0.1, Math.cos(i * 1.57) * 0.28, Math.sin(i * 1.57) * 0.28], [-1.1, Math.cos(i * 1.57) * 0.1, Math.sin(i * 1.57) * 0.1], 0.1, 0.01))]

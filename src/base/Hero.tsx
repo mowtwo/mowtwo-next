@@ -10,8 +10,8 @@ import { MORE } from './people3d'
 import { isOut, swingOf } from './blades.ts'
 import { isBig, Thing } from './Held'
 import type { Frame } from './acts'
-import { FRIENDS } from './friends3d'
-import { type GuestId, isGuestId } from './guests'
+import { type FighterId, FRIENDS } from './friends3d'
+import type { GuestId } from './guests'
 import { useRobot } from '../robot/Robot'
 import type { ItemId } from './items'
 
@@ -121,10 +121,10 @@ const LOOKS: Record<HeroId, () => Look> = {
 }
 const LEG_Y = 0.36
 const cache = new Map<string, { body: G; head: G; glow: G; arms: G[]; legs: G[]; look: Look }>()
-function parts(id: HeroId | FormId | GuestId, mode = 0) {
+function parts(id: HeroId | FormId | GuestId | FighterId, mode = 0) {
   let p = cache.get(id + mode)
   if (!p) {
-    const look = id in FORMS ? lookOf(id as FormId, mode) : isGuestId(id) ? FRIENDS[id]() : LOOKS[id as HeroId]()
+    const look = id in FORMS ? lookOf(id as FormId, mode) : id in FRIENDS ? FRIENDS[id as GuestId]() : LOOKS[id as HeroId]()
     p = { look, body: mergeGeometries(look.body), head: mergeGeometries(look.head), glow: mergeGeometries(look.glow), arms: ([1, -1] as const).map((s) => mergeGeometries(look.arm(s))), legs: ([1, -1] as const).map((s) => mergeGeometries(look.leg(s))) }
     cache.set(id + mode, p)
   }
@@ -156,7 +156,7 @@ function Mask() {
   return <group position={[0, 0.34, 0.02]} scale={0.36}><primitive object={model} /></group>
 }
 const mix = (a: number, b: number, k: number) => a + (b - a) * k
-export function Hero({ id, mode = 0, held = NONE, whirl = false, pose }: { id: HeroId | FormId | GuestId; /** which shape of the change */ mode?: number; held?: ItemId[]; /** the propeller is on */ whirl?: boolean; pose: (root: THREE.Group, t: number) => Pose }) {
+export function Hero({ id, mode = 0, held = NONE, whirl = false, pose }: { id: HeroId | FormId | GuestId | FighterId; /** which shape of the change */ mode?: number; held?: ItemId[]; /** the propeller is on */ whirl?: boolean; pose: (root: THREE.Group, t: number) => Pose }) {
   const root = useRef<THREE.Group>(null)
   const whole = useRef<THREE.Group>(null)
   const moves = useRef<{ k: number; f: Frame | null }>({ k: 0, f: null })
@@ -204,10 +204,10 @@ export function Hero({ id, mode = 0, held = NONE, whirl = false, pose }: { id: H
     // a move eases in over the walk, and out again
     const m = moves.current
     if (frame) m.f = frame
-    m.k = mix(m.k, frame ? 1 : 0, 1 - Math.exp(-Math.min(dt, 0.1) * 15))
+    m.k = mix(m.k, frame ? 1 : 0, 1 - Math.exp(-Math.min(dt, 0.1) * (frame?.z === undefined ? 15 : 38)))
     if (whole.current) {
       const f = m.k > 0.01 ? m.f : null
-      whole.current.position.y = f ? (f.y ?? 0) * m.k : 0
+      whole.current.position.set(0, f ? (f.y ?? 0) * m.k : 0, f ? (f.z ?? 0) * m.k : 0)
       whole.current.rotation.set(f ? (f.lean ?? 0) * m.k : 0, f ? (f.turn ?? 0) * m.k : 0, f ? (f.roll ?? 0) * m.k : 0)
       if (f && !p.look.four) {
         limbs.current.forEach((g, i) => {
@@ -257,7 +257,7 @@ export function Hero({ id, mode = 0, held = NONE, whirl = false, pose }: { id: H
 const bare = skin.clone()
 bare.onBeforeCompile = () => { /* these are your own: never thinned out */ }
 /** Your own two arms, in first person. Drawn small and close, so that they never go into a wall. */
-export function OwnArms({ id, mode = 0, held = NONE, game }: { id: HeroId | FormId | GuestId; mode?: number; held?: ItemId[]; game: Game }) {
+export function OwnArms({ id, mode = 0, held = NONE, game }: { id: HeroId | FormId | GuestId | FighterId; mode?: number; held?: ItemId[]; game: Game }) {
   const root = useRef<THREE.Group>(null)
   const arms = useRef<(THREE.Group | null)[]>([])
   const p = useMemo(() => parts(id, mode), [id, mode])

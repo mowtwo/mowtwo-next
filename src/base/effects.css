@@ -1,0 +1,14 @@
+/* what is at work: under the name of the place, over nothing you have to press */
+.effects { position: absolute; top: calc(104px + env(safe-area-inset-top)); left: calc(24px + env(safe-area-inset-left)); display: grid; gap: 8px; width: min(270px, calc(100vw - 120px)); margin: 0; padding: 0; list-style: none; pointer-events: none; color: var(--hud, #dff6ff); }
+.effects li { position: relative; padding: 7px 12px 9px; background: rgba(8, 16, 34, 0.55); border-left: 2px solid #7fe9ff; animation: effect-in 0.25s ease-out; }
+.effects li.bad { border-color: #ff8a6a; }
+.effects b { display: flex; justify-content: space-between; gap: 10px; font-size: 15px; font-weight: 400; }
+.effects em { font-style: normal; color: #ffe066; }
+.effects small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.45; }
+.effects i { position: absolute; right: 0; bottom: 0; left: 0; height: 2px; background: currentColor; transform-origin: left; transition: transform 0.2s linear; }
+@keyframes effect-in { from { opacity: 0; transform: translateX(-14px); } }
+.base:has(.side-top, .sea-top) .effects { top: calc(186px + env(safe-area-inset-top)); }
+.base:has(.duel, .side-vs) .effects { display: none; }
+@media (max-width: 640px) { .effects { top: calc(150px + env(safe-area-inset-top)); } .base:has(.side-top, .sea-top) .effects { top: calc(196px + env(safe-area-inset-top)); } }
+@media (max-height: 460px) { .effects { top: 92px; } .base:has(.side-top, .sea-top) .effects { top: 172px; } }
+@media (prefers-reduced-motion: reduce) { .effects li { animation: none; } }

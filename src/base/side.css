@@ -23,3 +23,14 @@
   .base:has(.side-pad) .base-pocket { bottom: 164px; }
 }
 .base:has(.side-vs) .base-place { display: none; }
+
+.side-power { position: absolute; top: calc(164px + env(safe-area-inset-top)); left: calc(24px + env(safe-area-inset-left)); width: 132px; height: 5px; background: rgba(10, 14, 30, 0.45); border: 0.5px solid #fff; pointer-events: none; }
+.side-power > i { display: block; height: 100%; background: #5ac8ff; transform-origin: left; transition: transform 0.15s; }
+.side-power.full > i { background: #ffd83a; animation: side-full 0.5s infinite alternate; }
+@keyframes side-full { to { background: #fff; } }
+.side-combo { position: absolute; top: 30%; left: 9%; margin: 0; color: #fff; font-size: 22px; font-style: italic; text-shadow: 0 2px 8px #000; pointer-events: none; animation: side-hit 0.14s ease-out; }
+.side-combo b { margin-right: 6px; color: #ffd83a; font-size: 58px; font-weight: 800; }
+@keyframes side-hit { from { transform: scale(1.7); } }
+.base .side-pad .blast { color: #1a1408; background: #ffd83a; box-shadow: 0 0 22px #ffb02a; }
+@media (max-height: 460px) { .side-power { top: 156px; } .side-combo { top: 44%; } }
+@media (prefers-reduced-motion: reduce) { .side-combo, .side-power.full > i { animation: none; } }

@@ -12,6 +12,8 @@ const ART: Record<Piece['kind'], string> = {
   top: 'M12 3v3M5 9c0-2 3-3 7-3s7 1 7 3-3 4-7 4-7-2-7-4ZM8 12.500l4 8.500 4-8.500', ball: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16M4.500 10h15M4.500 14h15M9 10l1.500 4M15 10l-1.500 4',
   yoyo: 'M9 8a6 6 0 1 0 0 12 6 6 0 0 0 0-12M9 12.500a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3M15 14C18 10 16 6 19 3', pal: 'M7 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4M17 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4M12 12c-3 0-5 3-5 5s2 2.500 5 2.500 5-.5 5-2.500-2-5-5-5',
 }
+/** seconds the result stays up */
+const STAYS = 6
 const paint = (c: string) => ({ '--c': c }) as React.CSSProperties
 type Props = { game: Game; id: string; pals: PetId[]; grown: PetId[]; fox: number; touch: boolean; ding: (s: Sound) => void; onFight: (c: Clash | null) => void; onEnd: (won: boolean, piece: Piece) => void; onClose: () => void }
 export function Duel({ game, id, pals, grown, fox, touch, ding, onFight, onEnd, onClose }: Props) {
@@ -25,8 +27,7 @@ export function Duel({ game, id, pals, grown, fox, touch, ding, onFight, onEnd, 
   const [ring, box, meBar, foeBar, mark] = [useRef<SVGCircleElement>(null), useRef<HTMLDivElement>(null), useRef<HTMLElement>(null), useRef<HTMLElement>(null), useRef<HTMLElement>(null)]
   const fn = useRef({ ding, onFight, onEnd, onClose })
   useEffect(() => void (fn.current = { ding, onFight, onEnd, onClose }))
-  // look at the dish from the moment you choose
-  useEffect(() => () => { game.duel = null; fn.current.onFight(null) }, [game, fn])
+  // look at the dish from the moment you choose. Each fight cleans up after itself and nobody else's
   useEffect(() => {
     if (!mine) return
     const theirs = foe.kind === 'pal' ? palPiece(foe.piece as PetId, palName(foe.piece as PetId, [], 0)) : { ...PIECES.find((p) => p.id === foe.piece)! }
@@ -35,7 +36,7 @@ export function Duel({ game, id, pals, grown, fox, touch, ding, onFight, onEnd, 
     const c = new Clash(mine, theirs, foe.skill)
     game.duel = c
     fn.current.onFight(c)
-    let [last, raf, over] = [0, 0, false]
+    let [last, raf, over, bell] = [0, 0, false, 0]
     fn.current.ding('whirr')
     const frame = (ms: number) => {
       raf = requestAnimationFrame(frame)
@@ -46,7 +47,7 @@ export function Duel({ game, id, pals, grown, fox, touch, ding, onFight, onEnd, 
       else if (news) {
         box.current?.classList.remove('bang')
         setWord({ g: c.grade, n: c.n })
-        if (news === 'won' || news === 'lost') { over = true; fn.current.ding('boom'); window.setTimeout(() => { if (game.duel === c) { setEnd(news); fn.current.onEnd(news === 'won', mine) } }, 1100) }
+        if (news === 'won' || news === 'lost') { over = true; fn.current.ding('boom'); bell = window.setTimeout(() => { setEnd(news); fn.current.onEnd(news === 'won', mine) }, 1100) }
         else if (news === 'perfect') fn.current.ding('mark')
       }
       const k = c.closing
@@ -61,14 +62,33 @@ export function Duel({ game, id, pals, grown, fox, touch, ding, onFight, onEnd, 
     const tap = (e: PointerEvent) => { if (!(e.target as Element).closest?.('.duel button')) press() }
     window.addEventListener('keydown', key)
     window.addEventListener('pointerdown', tap)
-    return () => { cancelAnimationFrame(raf); window.removeEventListener('keydown', key); window.removeEventListener('pointerdown', tap) }
+    return () => { cancelAnimationFrame(raf); window.clearTimeout(bell); if (game.duel === c) game.duel = null; fn.current.onFight(null); window.removeEventListener('keydown', key); window.removeEventListener('pointerdown', tap) }
   }, [mine, round, foe, game, ring, box, meBar, foeBar, mark])
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.code === 'Escape') { e.preventDefault(); fn.current.onClose() } }
     window.addEventListener('keydown', esc)
     return () => window.removeEventListener('keydown', esc)
   }, [])
-  const again = (p: Piece | null) => { setEnd(null); setWord(null); setMine(p); setRound((n) => n + 1); if (!p) { game.duel = null; onFight(null) } }
+  // when it is over it clears itself away: after a few seconds, or as soon as you walk off
+  const [left, setLeft] = useState(STAYS)
+  const [held, setHeld] = useState(false)
+  useEffect(() => {
+    if (!end || held) return
+    const id = window.setInterval(() => setLeft((n) => n - 1), 1000)
+    return () => window.clearInterval(id)
+  }, [end, held])
+  useEffect(() => { if (end && left <= 0) fn.current.onClose() }, [end, left])
+  useEffect(() => {
+    if (mine && !end) return
+    const since = performance.now()
+    const walk = (e: KeyboardEvent) => { if (!e.repeat && /^(Key[WASD]|Arrow(Up|Down))$/.test(e.code)) fn.current.onClose() }
+    // a tap beside the panel; not the last one of the fight
+    const away = (e: PointerEvent) => { if (performance.now() - since > 700 && !(e.target as Element).closest?.('.duel.pick, .duel-end')) fn.current.onClose() }
+    window.addEventListener('keydown', walk)
+    window.addEventListener('pointerdown', away)
+    return () => { window.removeEventListener('keydown', walk); window.removeEventListener('pointerdown', away) }
+  }, [mine, end])
+  const again = (p: Piece | null) => { setEnd(null); setLeft(STAYS); setHeld(false); setWord(null); setMine(p); setRound((n) => n + 1); }
   if (!mine)
     return (
       <div className="duel pick" role="dialog" aria-label={t({ en: 'Choose one', zh: '选一个上场' })}>
@@ -99,14 +119,14 @@ export function Duel({ game, id, pals, grown, fox, touch, ding, onFight, onEnd, 
       {word && !end && <p key={word.n} className={`duel-word ${word.g}`} aria-live="polite">{t(TOLD[word.g])}</p>}
       {!end && <p className="duel-hint">{t(touch ? { en: 'Tap when the rings meet', zh: '两个圈重合的时候点一下' } : { en: 'Space or a click when the rings meet', zh: '两个圈重合时按空格或点一下' })}</p>}
       {end && (
-        <div className="duel-end" role="status">
+        <div className="duel-end" role="status" onPointerEnter={(e) => e.pointerType === 'mouse' && setHeld(true)} onPointerLeave={() => setHeld(false)} onFocus={() => setHeld(true)}>
           <h2>{t(end === 'won' ? { en: 'Yours!', zh: '撞赢了！' } : { en: 'Not this time', zh: '被撞飞了' })}</h2>
           <p>{t(end === 'won' ? foe.lost : foe.won)}</p>
           <div>
             {/* not focused by itself: whoever is still hammering the space bar would start over and over */}
             <button onClick={() => again(mine)}>{t({ en: 'Again', zh: '再来' })}</button>
             <button onClick={() => again(null)}>{t({ en: 'Another one', zh: '换一个' })}</button>
-            <button onClick={onClose}>{t({ en: 'Done', zh: '不玩了' })}</button>
+            <button onClick={onClose}>{t({ en: `Done · ${left}`, zh: `不玩了 · ${left}` })}</button>
           </div>
         </div>
       )}

@@ -68,6 +68,8 @@ export function Helper({ game, hero, time, at }: { game: Game; hero: HeroId; tim
         const a = first ? game.look.yaw : game.yaw
         const [side, ahead, up] = first ? [slim ? -0.5 : -1.15, 2.3, slim ? 1.75 : 1.42] : [0.85, -0.25, 1.62]
         s.want.set(ox + game.x + Math.cos(a) * side + Math.sin(a) * ahead, oy + game.height + up + Math.sin(t * 2.2) * 0.07, oz + game.z - Math.sin(a) * side + Math.cos(a) * ahead)
+        // out of the way of the fists
+        if (game.area.side && game.side.fighting) s.want.set(game.x - game.side.dir * 2.1, game.height + 2 + Math.sin(t * 2.2) * 0.07, -1.7)
         if (s.area !== game.area) {
           g.position.copy(s.want)
           s.area = game.area

@@ -7,6 +7,9 @@ export const PILLARS: [number, number, number][] = [[-4.4, 4.1, 5.2], [4.6, 3.7,
 export const LAVA = { x: -14, z: -3.6, r: 2.5 }
 export const SHROOMS: [number, number, number][] = [[10.4, -4.6, 1.3], [14.6, 2.4, 1.7], [16.8, -1.2, 1.1], [12.6, -6.8, 1.6], [9.4, 3.2, 0.9]]
 export const TREES: [number, number, number][] = [[-5.6, -12.4, 1.1], [-2.6, -16.4, 1.3], [5.9, -13.4, 1.2], [2.2, -17, 1], [8.3, -11, 0.9]]
+/** who goes when the big purple one snaps, and from when to when */
+export const DUSTED = ['joker', 'negative', 'noseless', 'fifty3', 'guide', 'trader', 'tall', 'genius']
+export const DUST = [0.6, 4.6] as const
 export const VILLAINS: Folk[] = [
   { id: 'eclipse', x: -5.6, z: 9.6, yaw: 0.35, r: 0.95, h: 4.3, name: l('黑掉的光之巨人', 'The giant of light, gone dark'), sound: 'beam', lines: [l('（胸口的灯是红的，一直是红的）', '(the lamp on the chest is red. It has always been red)'), l('你见过光吗？我见过。太亮了，睡不着', 'You have seen the light? So have I. I could not sleep'), l('三分钟？那是给好人算的', 'Three minutes? That is for the good ones')] },
   { id: 'negative', x: -2.5, z: 7.6, yaw: 0.15, r: 0.45, h: 2.4, name: l('底片色的路过骑士', 'The passing rider, in negative'), sound: 'standby', lines: [l('我只是个路过的……反派，给我记好了', 'Just a… villain, passing through. Remember it'), l('这里是所有主角的背面', 'This is the back of every hero there is'), l('你的世界，我已经洗成底片了', 'I have developed your world. As a negative')] },

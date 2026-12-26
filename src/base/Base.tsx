@@ -42,12 +42,13 @@ import { carOf, type Guest, type GuestId } from './guests'
 import { type ActId, ACTS, frameOf } from './acts'
 import { GEAR, type GearId, isVehicle, RIDE } from './gear'
 import { GearInUse } from './Ride'
+import { Effects } from './Effects'
 import { StarMap } from './StarMap'
 import { Anywhere, Moves } from './Tools'
 import { type DeepNews, FISHES } from './deep'
 import { type CarId, CAR, CARS, type RaceNews } from './race'
 import type { Sound } from './life'
-import { BOXES, COINS, type SideNews } from './sideways'
+import { BOXES, COINS, DEN, type SideNews } from './sideways'
 import { VILLAINS } from './dark'
 import { craft, HOUSE, KITS, lay, mined, ORES } from './planet'
 import { Capped } from './areas/Life'
@@ -198,11 +199,15 @@ function Rig({ game, world, landed }: { game: Game; world: RefObject<THREE.Group
     } else if (area.side) {
       // straight from the side, a little ahead of you
       fov = 38
-      const far = slim ? 19 : 14.5
+      // closer once it comes to blows, with both of you in the picture
+      const duel = game.side.fighting && game.height < 4
+      const far = duel ? (slim ? 12.5 : 9) : slim ? 19 : 14.5
       const seen = Math.tan((fov / 2) * (Math.PI / 180)) * (size.width / size.height) * far
-      const x = THREE.MathUtils.clamp(game.x + game.side.dir * (slim ? 0.6 : 1.4), seen - area.half[0] - 1, area.half[0] + 1 - seen)
-      v.look.set(x, Math.max(-7.5, game.height) + (slim ? 1.2 : 2), 0)
-      v.want.set(x, v.look.y + 1.3, far)
+      const under = game.height < -15
+      const x = under ? THREE.MathUtils.clamp(game.x, seen > 11 ? -28.5 : -40.5 + seen, seen > 11 ? -28.5 : -16.5 - seen) : THREE.MathUtils.clamp(duel ? game.x + THREE.MathUtils.clamp((game.side.rival.x - game.x) / 2, -2.4, 2.4) : game.x + game.side.dir * (slim ? 0.6 : 1.4), seen - area.half[0] - 1, area.half[0] + 1 - seen)
+      v.look.set(x, under ? DEN + 2.6 : Math.max(-7.5, game.height * (duel ? 0.4 : 1)) + (duel ? 1.35 : slim ? 1.2 : 2), 0)
+      v.want.set(x, v.look.y + (under ? 0.5 : duel ? 0.6 : 1.3), far)
+      if (Math.abs(cam.position.y - v.want.y) > 14) last.current = null
     } else if (view === 'classic') {
       fov = slim ? 34 : 26
       // follow, but stop at the edges so the place fills the screen
@@ -251,7 +256,8 @@ function Rig({ game, world, landed }: { game: Game; world: RefObject<THREE.Group
     if (jump) cam.userData.look = v.look.clone()
     const l = (cam.userData.look ??= v.look.clone()) as THREE.Vector3
     l.lerp(v.look, k)
-    cam.lookAt(l)
+    const jolt = area.side ? game.side.jolt : 0
+    if (jolt > 0) { const q = performance.now(); v.eye.set(l.x + Math.sin(q * 0.083) * jolt * 0.55, l.y + Math.sin(q * 0.117) * jolt * 0.75, l.z); cam.lookAt(v.eye) } else cam.lookAt(l)
     if (Math.abs(cam.fov - fov) > 0.05) {
       cam.fov += (fov - cam.fov) * (jump ? 1 : 1 - Math.exp(-dt * 8))
       cam.updateProjectionMatrix()
@@ -1451,6 +1457,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     if (!s || game.busy) return
     const a = s.act
     game.reached = performance.now()
+    if (game.area.side && s.id.startsWith('pipe')) { if (game.side.dive(game.x)) sfx.ding('back'); return }
     if ('say' in a || 'draw' in a || 'href' in a || 'play' in a || ('grow' in a && !pet)) game.close = closeOf(game.area, s)
     if ('play' in a) {
       machine.start()
@@ -1861,17 +1868,26 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
 
   // the world seen from the side has a way of looking of its own; yours comes back when you leave
   useEffect(() => { if (area === 'side' || area === 'road') game.view = 'classic'; else if (game.view !== view) game.setView(view) }, [area, view, game])
-  const fist = useCallback(() => {
+  const fist = useCallback((blast = false) => {
     if (game.busy) return
     const news: SideNews[] = []
-    game.side.punch(news, game.x)
+    game.side.punch(news, game.x, { down: game.stick.y < -0.6, run: game.run, blast })
     if (news.length) game.reached = performance.now()
     news.forEach((n) => game.onSide(n))
   }, [game])
   useEffect(() => {
     game.onSide = (n) => {
-      const heard: Partial<Record<SideNews, Sound>> = { jump: 'boing', coin: 'coin', heart: 'plant', bump: 'clang', stomp: 'pop', hurt: 'slap', lost: 'miss', punch: 'swing', crack: 'slap', wreck: 'boom', blow: 'swing', fire: 'beam', ko: 'boom' }
+      const heard: Partial<Record<SideNews, Sound>> = { jump: 'boing', coin: 'coin', heart: 'plant', bump: 'clang', stomp: 'pop', lost: 'miss', wreck: 'boom', fire: 'beam', ko: 'boom', charge: 'hum', blast: 'beam', leap: 'boing', spear: 'whirr', pipe: 'back', full: 'mark' }
       if (heard[n]) sfx.ding(heard[n]!)
+      if (n === 'punch' || n === 'blow') sfx.hit(0)
+      else if (n === 'hit' || n === 'crack') sfx.hit(1)
+      else if (n === 'heavy' || n === 'hurt') sfx.hit(2)
+      else if (n === 'ko' || n === 'wreck') sfx.hit(3)
+      else if (n === 'guard') sfx.hit(1, true)
+      const s = game.side
+      if (n === 'next') tell({ life: game.life, sound: 'shout', say: s.rival.who ? { en: 'Round two. Somebody in yellow drops in', zh: '第二回合！一个穿黄衣服的从天上掉了下来' } : touch ? { en: 'Round one! Hit three times for an uppercut · hold down to block · hit in the air to kick', zh: '第一回合！连按三下升龙 · 摇杆往下推格挡 · 跳起来打是飞踢' } : { en: 'Round one! J ×3: uppercut · S: block · S+J: sweep · J in the air: kick · Shift+J: spin', zh: '第一回合！J 连按三下升龙 · S 格挡 · S+J 扫堂腿 · 空中 J 飞踢 · 跑着 J 回旋踢' } })
+      if (n === 'full') tell({ life: game.life, say: touch ? { en: 'Full of energy! A new button lights up', zh: '气满了！旁边亮了一颗新按钮' } : { en: 'Full of energy! Press K', zh: '气满了！按 K 放大招' } })
+      if (n === 'spear') tell({ life: game.life, say: { en: 'GET OVER HERE!', zh: '「给我过来！」' } })
       if (n === 'lost') tell({ life: game.life, say: { en: 'Back to the last safe place', zh: '回到上一个安全的地方' } })
       if (n === 'wreck') tell({ life: game.life, sound: 'boom', say: { en: 'Bonus stage: perfect. The owner is on his way', zh: '奖励关完成。车主正在赶来' } })
       if (n === 'clear') {
@@ -1882,7 +1898,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       }
     }
     return () => { game.onSide = () => {} }
-  }, [game, sfx, tell])
+  }, [game, sfx, tell, touch])
 
   /** E at the wheel: the phone first, then what you are parked at, then whoever is next to you */
   const drive = useCallback(() => {
@@ -1949,6 +1965,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       if (game.area.side && !game.busy && !(e.target instanceof HTMLElement && e.target.closest('a, button') && e.code === 'Space')) {
         if (e.code === 'Space') { e.preventDefault(); game.leap = true; return }
         if (!e.repeat && (e.code === 'KeyJ' || (e.code === 'KeyE' && !game.near))) return fist()
+        if (!e.repeat && e.code === 'KeyK') return fist(true)
       }
       if (e.code === 'KeyR' && hosed()) return suck(true)
       if (e.repeat) return
@@ -2173,7 +2190,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       )}
       {between && <i className="base-over" aria-hidden />}
       {duel && (
-        <Duel key={duel} game={game} id={duel} pals={pals} grown={grown} fox={fox} touch={touch} ding={(s) => sfx.ding(s)} onFight={setBout} onClose={() => setDuel(null)} onEnd={(won) => {
+        <Duel key={'duel-' + duel} game={game} id={duel} pals={pals} grown={grown} fox={fox} touch={touch} ding={(s) => sfx.ding(s)} onFight={setBout} onClose={() => setDuel(null)} onEnd={(won) => {
           const first = won && !game.life.wins[duel]
           const n = won ? prize(FOES[duel], first) : 0
           tell({ life: won ? { ...game.life, shells: game.life.shells + n, wins: { ...game.life.wins, [duel]: (game.life.wins[duel] ?? 0) + 1 } } : game.life, sound: won ? 'win' : 'miss', say: won ? { en: `+${n} shells${first ? ' · first win' : ''}`, zh: `+${n} 贝壳${first ? ' · 第一次赢' : ''}` } : undefined })
@@ -2253,16 +2270,17 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         </div>
       )}
 
+      {ready && !warp && !about && !map && !playing && !changing && !talk && <Effects game={game} />}
       {ready && !warp && !about && !map && !playing && !changing && (
-        <p key={area} className="base-place" aria-hidden>
+        <p key={'place-' + area} className="base-place" aria-hidden>
           <b>{t(STARS.find((s) => s.go === area)!.name)}</b>
           <small>{t(STARS.find((s) => s.go === area)!.note)}</small>
         </p>
       )}
-      {hint && !near && !map && !talk && !about && !warp && !playing && !changing && <p key={view} className="base-hint">{t(area === 'deep' ? (touch ? { en: 'The wave button swims up', zh: '按住波浪按钮往上游' } : { en: 'Hold space to swim up · V for another view', zh: '按住空格往上游 · V 换视角' }) : area === 'side' ? (touch ? { en: 'Left thumb runs, right thumb jumps', zh: '左手跑，右手跳和出拳' } : { en: 'A D run · Space jumps · J hits · S drops down', zh: 'A D 跑 · 空格跳 · J 出拳 · S 穿下木板' }) : tips[view])}</p>}
+      {hint && !near && !map && !talk && !about && !warp && !playing && !changing && <p key={'hint-' + view} className="base-hint">{t(area === 'deep' ? (touch ? { en: 'The wave button swims up', zh: '按住波浪按钮往上游' } : { en: 'Hold space to swim up · V for another view', zh: '按住空格往上游 · V 换视角' }) : area === 'side' ? (touch ? { en: 'Left thumb runs, right thumb jumps', zh: '左手跑，右手跳和出拳' } : { en: 'A D run · Space jumps · J hits · S drops down', zh: 'A D 跑 · 空格跳 · J 出招 · S 格挡、钻水管' }) : tips[view])}</p>}
       {!touch && hover && hover !== near && !map && !talk && !about && !warp && !playing && !changing && <span ref={tip} key={'o' + hover.id} className="base-use base-tip" aria-hidden><i /><span>{t(nameOf(hover))}</span></span>}
       {!touch && near && !calling && !map && !talk && !about && !warp && !playing && !changing && (
-        <button ref={tag} key={near.id} className="base-use" onClick={() => act(near)}>
+        <button ref={tag} key={'near-' + near.id} className="base-use" onClick={() => act(near)}>
           <kbd>E</kbd>
           <i />
           <span>{t(nameOf(near))}</span>
@@ -2286,10 +2304,10 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       {about === 'gate' && <Anywhere area={area} onClose={() => setAbout(null)} onGo={(id) => { setAbout(null); sfx.ding('rift'); go(id) }} />}
       {about === 'pack' && <Pack ding={(s) => sfx.ding(s)} onClose={() => setAbout(null)} />}
       {about === 'pals' && <PalsPanel pals={pals} pet={pet} grown={grown} fox={fox} riding={mounted} onClose={() => setAbout(null)} onLeave={release} onCall={(id) => { setAbout(null); callPal(id) }} onRide={(id) => { setAbout(null); mount(id) }} />}
-      {(about === 'bag' || about === 'bench') && <BagPanel key={about} open={about === 'bench'} life={life} onMake={(laid) => { const b = build(game.life, laid); if (b) tell({ life: b.life, sound: b.got ? 'gold' : 'coin', say: b.got ? { en: `Made it: ${ITEMS[b.got].name.en}`, zh: `做好了：${ITEMS[b.got].name.zh}` } : { en: 'Swapped for shells', zh: '换成贝壳了' } }) }} onHold={(i) => { const h = hold(game.life, i); tell({ life: h }); sfx.ding(h.hands.includes(i) ? 'pick' : 'back') }} onUse={wield} onClose={() => setAbout(null)} />}
+      {(about === 'bag' || about === 'bench') && <BagPanel key={'bag-' + about} open={about === 'bench'} life={life} onMake={(laid) => { const b = build(game.life, laid); if (b) tell({ life: b.life, sound: b.got ? 'gold' : 'coin', say: b.got ? { en: `Made it: ${ITEMS[b.got].name.en}`, zh: `做好了：${ITEMS[b.got].name.zh}` } : { en: 'Swapped for shells', zh: '换成贝壳了' } }) }} onHold={(i) => { const h = hold(game.life, i); tell({ life: h }); sfx.ding(h.hands.includes(i) ? 'pick' : 'back') }} onUse={wield} onClose={() => setAbout(null)} />}
       {area === 'deep' && !map && !talk && !about && !warp && !changing && <SeaHud game={game} touch={touch} />}
       {area === 'road' && !map && !talk && !about && !warp && !changing && <RaceHud game={game} touch={touch} near={near ? t(nameOf(near)) : null} owned={1 + Object.keys(life.wins).filter((k) => k.startsWith('car-')).length} onUse={drive} onAnswer={(yes) => game.race.answer(yes)} />}
-      {area === 'side' && !map && !talk && !about && !warp && !changing && <SideHud game={game} touch={touch} near={near ? t(nameOf(near)) : null} onHit={() => (near ? act(near) : fist())} />}
+      {area === 'side' && !map && !talk && !about && !warp && !changing && <SideHud game={game} touch={touch} near={near ? t(nameOf(near)) : null} onHit={() => (near ? act(near) : fist())} onBlast={() => fist(true)} />}
       {area === 'planet' && geared && !riding && !map && !talk && !about && !warp && !changing && (
         <button className={`base-suck ${sucking ? 'on' : ''}`} aria-label={t({ en: 'Hold to pull up the ground', zh: '按住吸土' })} onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); suck(true) }} onPointerUp={() => suck(false)} onPointerCancel={() => suck(false)} onContextMenu={(e) => e.preventDefault()}>
           <svg viewBox="0 0 24 24" aria-hidden><path d="M4 4l5 6v4l-5 6M20 12h-8M12 12l3-3M12 12l3 3M17 7.500h2M17 16.500h2" /></svg>
@@ -2297,7 +2315,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         </button>
       )}
       {area === 'planet' && <i ref={gauge} className="base-air" aria-hidden><b>{t({ en: 'Air', zh: '氧气' })}</b></i>}
-      {toast && !talk && !map && !about && <p key={toast.id} className={`base-toast ${toast.big ? 'big' : ''}`} role="status">{t(toast.say)}</p>}
+      {toast && !talk && !map && !about && <p key={'toast-' + toast.id} className={`base-toast ${toast.big ? 'big' : ''}`} role="status">{t(toast.say)}</p>}
 
       {talk && (
         <div className="base-talk" onClick={talk.href ? undefined : next}>

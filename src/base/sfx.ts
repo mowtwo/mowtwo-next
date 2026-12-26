@@ -165,6 +165,33 @@ export class Sfx {
     this.play([[low, low, 0.09, 'sine']])
     this.play([[high, high, 0.09, 'sine']])
   }
+  /** a blow you can feel: a crack of noise on top, a drum that drops underneath. 0: only air */
+  hit(weight: 0 | 1 | 2 | 3, guard = false) {
+    const c = this.live
+    if (!c || !this.hiss) return
+    const at = c.currentTime
+    const [src, band, g] = [c.createBufferSource(), c.createBiquadFilter(), c.createGain()]
+    src.buffer = this.hiss
+    band.type = weight ? 'lowpass' : 'bandpass'
+    band.frequency.setValueAtTime(guard ? 5200 : weight ? 3400 - weight * 500 : 900, at)
+    band.frequency.exponentialRampToValueAtTime(weight ? 220 : 2600, at + 0.12)
+    const loud = weight ? 0.3 + weight * 0.12 : 0.12
+    g.gain.setValueAtTime(weight ? loud : 0.001, at)
+    if (!weight) g.gain.linearRampToValueAtTime(loud, at + 0.05)
+    g.gain.exponentialRampToValueAtTime(0.0005, at + 0.09 + weight * 0.05)
+    src.connect(band).connect(g).connect(c.destination)
+    src.start(at, Math.random() * 0.2, 0.3)
+    if (!weight) return
+    const [o, h] = [c.createOscillator(), c.createGain()]
+    o.type = guard ? 'triangle' : 'sine'
+    o.frequency.setValueAtTime(guard ? 760 : 210 - weight * 25, at)
+    o.frequency.exponentialRampToValueAtTime(guard ? 420 : 42, at + 0.1 + weight * 0.05)
+    h.gain.setValueAtTime(guard ? 0.12 : 0.25 + weight * 0.12, at)
+    h.gain.exponentialRampToValueAtTime(0.0005, at + 0.14 + weight * 0.07)
+    o.connect(h).connect(c.destination)
+    o.start(at)
+    o.stop(at + 0.45)
+  }
   ding(n: Sound) {
     this.play(DINGS[n])
   }

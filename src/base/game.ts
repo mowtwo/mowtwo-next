@@ -433,7 +433,7 @@ export class Game {
       let [go, jump, down] = [Math.abs(this.stick.x) > 0.25 ? Math.sign(this.stick.x) : 0, this.leaping || this.tapped || this.stick.y > 0.6, this.stick.y < -0.6]
       if (go || jump || down) { this.path = []; this.goal = null; this.fresh = false } else if (this.path.length) {
         const tx = this.path[0][0]
-        const ty = this.goal ? (this.goal.y ?? 0) : s.y < -2 ? -6 : 0
+        const ty = this.goal ? (this.goal.y ?? 0) : s.y < -15 ? -24 : s.y < -2 ? -6 : 0
         if (Math.abs(this.x - tx) < 0.2 && s.ground && Math.abs(s.y - ty) < 1.4) { this.path = []; this.arrive() } else ({ go, jump, down } = steer(s, this.x, tx, ty))
       }
       this.tapped = false
@@ -445,7 +445,7 @@ export class Game {
       const was = Math.floor(this.stride / Math.PI)
       this.stride += dt * 11 * this.pace
       if (s.ground && this.pace > 0.2 && Math.floor(this.stride / Math.PI) !== was) this.onFoot()
-      this.yaw += (s.dir * 1.35 - this.yaw) * Math.min(1, dt * 14)
+      this.yaw += (s.dir * (s.fighting || s.move ? 1.57 : 1.35) - this.yaw) * Math.min(1, dt * 14)
     }
     let [near, nd]: [Spot | null, number] = [null, Infinity]
     for (const q of this.area.spots) { const d = Math.abs(this.x - q.x) - q.r; if (d < 0.25 && d < nd && Math.abs(s.y - (q.y ?? 0)) < 1.4 && !this.gone.has(q.id)) [near, nd] = [q, d] }

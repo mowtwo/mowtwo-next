@@ -1,7 +1,8 @@
-import { useMemo } from 'react'
+import { useFrame } from '@react-three/fiber'
+import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { air } from '../air'
-import { EDGE, LAVA, PILLARS, SHROOMS, TREES, VILLAINS } from '../dark'
+import { DUSTED, EDGE, LAVA, PILLARS, SHROOMS, TREES, VILLAINS } from '../dark'
 import type { Game } from '../game'
 import { rock, solid } from '../shape'
 import { Chatter, type Move, One, shake } from './cast'
@@ -98,8 +99,36 @@ const DOING: Record<string, Doing> = {
   zombie: { body: zombie, move: (g, t, p) => { g.rotation.x = 0.06 + Math.max(0, Math.sin(t * 2.6)) * 0.06; g.rotation.z = Math.sin(t * 1.3) * 0.06; g.position.y = Math.abs(Math.sin(p * 8)) * 0.15 * shake(p) } },
 }
 /** half of them, and only until the count of three */
-const GONE = ['joker', 'negative', 'noseless', 'fifty3', 'guide', 'trader', 'tall', 'genius']
+const GONE = DUSTED
 const dusted = (id: string, game: Game) => { const p = game.poked.id === 'snap' ? air.t - game.poked.t : 99; return GONE.includes(id) && p > 0.6 && p < 4.6 ? Math.min(1, Math.max(0, (p - 0.6) * 1.4 - GONE.indexOf(id) * 0.1)) * Math.min(1, (4.6 - p) * 3) : 0 }
+/** what is left of them, blowing away */
+const ASH = 24
+function Ashes({ game }: { game: Game }) {
+  const m = useRef<THREE.InstancedMesh>(null)
+  const o = useMemo(() => new THREE.Object3D(), [])
+  useFrame(() => {
+    const p = game.poked.id === 'snap' ? air.t - game.poked.t : 99
+    if (!m.current) return
+    m.current.visible = p > 0.6 && p < 4.6
+    if (!m.current.visible) return
+    GONE.forEach((id, i) => {
+      const f = VILLAINS.find((q) => q.id === id)!
+      for (let k = 0; k < ASH; k++) {
+        const u = Math.max(0, p - 0.7 - i * 0.07 - (k / ASH) * 0.5)
+        const a = k * 2.4 + i
+        // out on the wind, and towards the end back again
+        const w = Math.min(u, Math.max(0, (4.6 - p) * 2.2)) * (0.5 + (k % 5) * 0.16)
+        o.position.set(f.x + Math.sin(a) * 0.3 + w * 0.9, 0.2 + (k / ASH) * f.h * 0.85 + w * 0.5 + Math.sin(p * 3 + k) * 0.06, f.z + Math.cos(a) * 0.3)
+        o.rotation.set(p * 2 + k, p + k, 0)
+        o.scale.setScalar(u > 0 ? 0.05 + (k % 3) * 0.03 : 0.0001)
+        o.updateMatrix()
+        m.current!.setMatrixAt(i * ASH + k, o.matrix)
+      }
+    })
+    m.current.instanceMatrix.needsUpdate = true
+  })
+  return <instancedMesh ref={m} args={[box, undefined, GONE.length * ASH]} visible={false} frustumCulled={false}><meshStandardMaterial color="#8a7a70" emissive="#5a3a4a" roughness={1} /></instancedMesh>
+}
 
 /* ---------- where they live ---------- */
 const OBS = ['#1c1630', '#241c3c', '#181228']
@@ -190,6 +219,7 @@ export default function Dark({ game }: { game: Game }) {
           </One>
         )
       })}
+      <Ashes game={game} />
       <Chatter game={game} cast={VILLAINS} />
     </>
   )

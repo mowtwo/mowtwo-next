@@ -3,6 +3,7 @@ import type { L } from '../i18n/types.ts'
 import { Arena } from './arena.ts'
 import { Combine } from './gallery.ts'
 import { City } from './city.ts'
+import { Side, type SideNews, steer } from './sideways.ts'
 import type { Clash } from './clash.ts'
 import type { Pulled } from './dig.ts'
 import { Trek } from './planet.ts'
@@ -23,12 +24,12 @@ export type FormId = (typeof CHANGES)[number]
 export const MORPH = 3.4
 export type PetId = 'leaf' | 'ember' | 'drop' | 'fox' | 'dino' | 'volt' | 'lumi' | 'tiger' | 'orbit' | 'wyrm' | 'mage'
 export const PETS: PetId[] = ['leaf', 'ember', 'drop', 'fox', 'dino', 'volt', 'lumi', 'tiger', 'orbit', 'wyrm', 'mage']
-export type AreaId = 'ship' | 'room' | 'isle' | 'quay' | 'cards' | 'pets' | 'arena' | 'planet' | 'city' | 'gold' | 'peak' | 'dorm' | 'dorm4' | 'b117' | 'castle' | 'hat' | 'tent' | 'cafe' | 'lab' | 'couch' | 'den' | 'dark' | 'street'
+export type AreaId = 'ship' | 'room' | 'isle' | 'quay' | 'cards' | 'pets' | 'arena' | 'planet' | 'city' | 'gold' | 'peak' | 'dorm' | 'dorm4' | 'b117' | 'castle' | 'hat' | 'tent' | 'cafe' | 'lab' | 'couch' | 'den' | 'dark' | 'street' | 'side'
 /** the big cards you can turn over */
 export type CardId = 'crescent' | 'plumes' | 'wyrm' | 'mage'
 export type Act = { map: true } | { hero: HeroId } | { say: L[]; then?: AreaId } | { draw: L[]; /** one of the cards you can carry, while there are any left */ pack?: true } | { summon: CardId } | { grow: L[] } | { go: AreaId } | { pet: PetId } | { href: string } | { play: true } | { weather: true } | { bed: number } | { errands: L[] } | { fish: true } | { pot: true } | { shake: L[] } | { shop: L[] } | { moon: string } | { cap: true } | { form: FormId } | { loot: true } | { moo: true } | { poke: string } | { ore: number } | { kit: L[] } | { ride: true } | { launch: true } | { reel: true } | { suit: true } | { bench: true } | { duel: string } | { build: L[] } | { raise: true } | { tour: L[]; sees: Close[] } | { combine: true } | { crew: true } | { gift: L[] } | { meteor: true } | { same: true }
 /** something to use; `h` is how high its marker floats */
-export type Spot = { id: string; x: number; z: number; r: number; h: number; name: L; act: Act; at?: Box; see?: Close; /** no marker: you have to come across it */ quiet?: boolean }
+export type Spot = { id: string; x: number; z: number; r: number; h: number; name: L; act: Act; at?: Box; see?: Close; /** no marker: you have to come across it */ quiet?: boolean; /** how high up it is, where you can only go sideways */ y?: number }
 /** the thing itself, as a box to click on and to look at: middle, half size, height */
 export type Box = { x: number; z: number; w: number; d: number; h: number }
 /** a close look: from where, at what; or, for something flat, how much of it has to fit */
@@ -62,6 +63,8 @@ export type AreaRules = {
   roof?: number
   /** things overhead the camera has to stay out of */
   over?: (x: number, y: number, z: number) => boolean
+  /** seen from the side, with weight: see side.ts */
+  side?: true
   spawn: [number, number, number]
   blocks: Block[]
   spots: Spot[]
@@ -137,6 +140,15 @@ export class Game {
   /** the little planet: air, posts, rover, rocket */
   trek = new Trek()
   onTrek: (news: 'post' | 'last' | 'low' | 'out' | 'ore' | 'down') => void = () => {}
+  /** running and jumping, seen from the side */
+  side = new Side()
+  private leaping = false
+  /** a tap can be over before the next frame: it still counts */
+  private tapped = false
+  /** the jump key is down */
+  get leap() { return this.leaping }
+  set leap(on: boolean) { this.leaping = on; if (on) this.tapped = true }
+  onSide: (news: SideNews) => void = () => {}
   /** the fight in the dish, while there is one */
   duel: Clash | null = null
   onDig: (what: Pulled) => void = () => {}
@@ -207,6 +219,7 @@ export class Game {
   enter(area: AreaRules) {
     this.area = area
     const [x, z, yaw] = area.spawn
+    this.side.begin()
     // from above you arrive facing the viewer
     Object.assign(this, { x, z, yaw: this.view === 'classic' ? yaw + Math.PI : yaw, pace: 0, path: [], goal: null, fresh: true, close: null, hidden: false, hover: null, shroom: false, ride: 0, extra: [], fly: false, alt: 0, glide: null, props: [] })
     this.rod.phase = 'idle'
@@ -223,6 +236,7 @@ export class Game {
     const b = boxOf(this.area, s)
     const yaw = Math.atan2(b.x - x, b.z - z) || Math.PI
     Object.assign(this, { x, z, yaw, fresh: false })
+    this.side.y = s.y ?? 0
     this.look.yaw = yaw
   }
   setView(v: View) {
@@ -279,6 +293,7 @@ export class Game {
     return this.area.blocks.every(clear) && this.extra.every(clear)
   }
   get height() {
+    if (this.area.side) return this.side.y
     if (this.area.sea && this.alt < 0.5) {
       // the beach runs down into the water
       const k = Math.max(0, Math.min(1, (this.offshore() - BEACH) / 1.1))
@@ -294,6 +309,7 @@ export class Game {
   /** breadth-first over a grid, then straightened. Goes as near as it can if the spot itself is blocked. */
   walkTo(tx: number, tz: number, goal: Spot | null = null) {
     this.goal = goal
+    if (this.area.side) return void (this.path = [[Math.max(1 - this.area.half[0], Math.min(this.area.half[0] - 1, tx)), 0]])
     const [hx, hz] = this.area.half
     const w = Math.ceil((hx * 2) / CELL)
     const h = Math.ceil((hz * 2) / CELL)
@@ -348,12 +364,40 @@ export class Game {
     this.onNear(s)
   }
 
+  /** sideways, with weight: your own keys, or a walk to where you clicked */
+  private sideways(dt: number) {
+    const s = this.side
+    this.alt = this.ride = 0
+    if (this.busy) this.pace *= 1 - Math.min(1, dt * 12)
+    else {
+      let [go, jump, down] = [Math.abs(this.stick.x) > 0.25 ? Math.sign(this.stick.x) : 0, this.leaping || this.tapped || this.stick.y > 0.6, this.stick.y < -0.6]
+      if (go || jump || down) { this.path = []; this.goal = null; this.fresh = false } else if (this.path.length) {
+        const tx = this.path[0][0]
+        const ty = this.goal ? (this.goal.y ?? 0) : s.y < -2 ? -6 : 0
+        if (Math.abs(this.x - tx) < 0.2 && s.ground && Math.abs(s.y - ty) < 1.4) { this.path = []; this.arrive() } else ({ go, jump, down } = steer(s, this.x, tx, ty))
+      }
+      this.tapped = false
+      const { x, news } = s.step(dt, this.x, go, jump, down, this.run)
+      this.x = x
+      this.z = 0
+      news.forEach(this.onSide)
+      this.pace += (Math.min(1, Math.abs(s.vx) / 4) * (s.ground ? 1 : 0.25) - this.pace) * Math.min(1, dt * 12)
+      const was = Math.floor(this.stride / Math.PI)
+      this.stride += dt * 11 * this.pace
+      if (s.ground && this.pace > 0.2 && Math.floor(this.stride / Math.PI) !== was) this.onFoot()
+      this.yaw += (s.dir * 1.35 - this.yaw) * Math.min(1, dt * 14)
+    }
+    let [near, nd]: [Spot | null, number] = [null, Infinity]
+    for (const q of this.area.spots) { const d = Math.abs(this.x - q.x) - q.r; if (d < 0.25 && d < nd && Math.abs(s.y - (q.y ?? 0)) < 1.4 && !this.gone.has(q.id)) [near, nd] = [q, d] }
+    this.setNear(s.fighting ? null : near)
+  }
   step(dt: number) {
     let [vx, vz] = [0, 0]
     const { x: sx, y: sy } = this.stick
     this.wall.t += dt
     this.mate.since += dt
     this.shifted += dt
+    if (this.area.side) return this.sideways(dt)
     if (this.ride && (this.shroom || this.trek.riding || this.morph)) this.ride = 0
     for (const p of this.props) p.t += dt
     this.props = this.props.filter((p) => p.kind === 'block' || p.t < (p.kind === 'door' ? 9 : p.kind === 'bubbles' ? 5 : 3))

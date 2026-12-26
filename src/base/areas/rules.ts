@@ -4,6 +4,7 @@ import { FOLK, GOLD, GOLD_BLOCKS, VILLAS } from '../gold.ts'
 import { LEAGUE, LEAGUE_BLOCKS } from '../league.ts'
 import { b117 } from '../b117.ts'
 import { dorm, dorm4 } from '../dorm.ts'
+import { side } from '../side.ts'
 import { street } from '../street.ts'
 import { dark } from '../dark.ts'
 import { FIELD } from '../dig.ts'
@@ -436,7 +437,7 @@ const gold: AreaRules = {
   ],
 }
 const peak: AreaRules = { id: 'peak', name: { en: 'The school in the clouds', zh: '高山上的神秘学府' }, half: PEAK, spawn: [0, 7.6, Math.PI], blocks: PEAK_BLOCKS, spots: PEAK_SPOTS }
-export const AREAS: Record<AreaId, AreaRules> = { ship, room, isle, quay, cards, pets, arena, planet, city, gold, peak, dorm, dorm4, b117, dark, street, ...ROOMS }
+export const AREAS: Record<AreaId, AreaRules> = { ship, room, isle, quay, cards, pets, arena, planet, city, gold, peak, dorm, dorm4, b117, dark, street, side, ...ROOMS }
 
 /** the star map; without `go` the gate is still being built */
 export const STARS: { id: string; go?: AreaId; /** through a door, not through the gate */ door?: true; /** never mentioned: you find it yourself */ secret?: true; x: number; y: number; color: string; name: L; note: L }[] = [
@@ -457,6 +458,7 @@ export const STARS: { id: string; go?: AreaId; /** through a door, not through t
   { id: 'hat', go: 'hat', door: true, x: 0, y: 0, color: '#e8a8b8', name: { en: 'The hat house', zh: '帽子屋' }, note: { en: 'Every hat has been told something', zh: '每顶帽子都有话要说' } },
   { id: 'tent', go: 'tent', door: true, x: 0, y: 0, color: '#ff9a5a', name: { en: 'The command tent', zh: '中军大帐' }, note: { en: 'Waiting for the wind', zh: '正在等东风' } },
   { id: 'cafe', go: 'cafe', door: true, x: 0, y: 0, color: '#8ad0a8', name: { en: 'The coffee shop', zh: '街角的咖啡店' }, note: { en: 'The sofa is free', zh: '沙发是空的' } },
+  { id: 'side', go: 'side', x: 33, y: 16, color: '#6ad05a', name: { en: 'Sideways', zh: '只能横着走的世界' }, note: { en: 'Run, jump, hit things', zh: '横着跑、跳、打一架' } },
   { id: 'street', go: 'street', x: 60, y: 38, color: '#ffb05a', name: { en: 'The corner shop', zh: '放学后的小卖部' }, note: { en: 'Tops, marbles, yo-yos, one dish', zh: '陀螺、爆丸、悠悠球，撞一把' } },
   { id: 'dark', go: 'dark', door: true, secret: true, x: 0, y: 0, color: '#c04aff', name: { en: 'The other side', zh: '反面世界' }, note: { en: 'Everybody who lost in the last episode', zh: '最后一集输掉的人都住在这' } },
   { id: 'lab', go: 'lab', door: true, x: 0, y: 0, color: '#8af05a', name: { en: 'Grandpa’s garage', zh: '外公的车库' }, note: { en: 'Twenty minutes, in and out', zh: '二十分钟就出来' } },

@@ -34,6 +34,10 @@ import { add as gain, build, JUNK, MATS, WISH } from './craft'
 import { type Clash, FOES, prize } from './clash'
 import { Duel } from './Duel'
 import { DISH, PLAYERS } from './street'
+import { SCROLLERS } from './side'
+import { SideHud } from './SideHud'
+import type { Sound } from './life'
+import { BOXES, COINS, type SideNews } from './sideways'
 import { VILLAINS } from './dark'
 import { craft, HOUSE, KITS, lay, mined, ORES } from './planet'
 import { Capped } from './areas/Life'
@@ -85,6 +89,7 @@ const Rooms = lazy(() => import('./areas/Rooms'))
 const Toons = lazy(() => import('./areas/Toons'))
 const Dark = lazy(() => import('./areas/Dark'))
 const Street = lazy(() => import('./areas/Street'))
+const SideWorld = lazy(() => import('./areas/SideWorld'))
 const ArenaGround = lazy(() => import('./areas/Arena'))
 const Partners = lazy(() => import('./areas/Partners'))
 
@@ -160,6 +165,14 @@ function Rig({ game, world, landed }: { game: Game; world: RefObject<THREE.Group
         const [ex, ey, ez] = near.eye!
         v.want.set(ox + ex, oy + ey, oz + ez)
       }
+    } else if (area.side) {
+      // straight from the side, a little ahead of you
+      fov = 38
+      const far = slim ? 19 : 14.5
+      const seen = Math.tan((fov / 2) * (Math.PI / 180)) * (size.width / size.height) * far
+      const x = THREE.MathUtils.clamp(game.x + game.side.dir * (slim ? 0.6 : 1.4), seen - area.half[0] - 1, area.half[0] + 1 - seen)
+      v.look.set(x, Math.max(-7.5, game.height) + (slim ? 1.2 : 2), 0)
+      v.want.set(x, v.look.y + 1.3, far)
     } else if (view === 'classic') {
       fov = slim ? 34 : 26
       // follow, but stop at the edges so the place fills the screen
@@ -201,7 +214,7 @@ function Rig({ game, world, landed }: { game: Game; world: RefObject<THREE.Group
     const jump = last.current !== area
     last.current = area
     // first person must not lag behind the mouse
-    const k = jump || (!near && view === 'first' && cam.position.distanceTo(v.want) < 0.4) ? 1 : 1 - Math.exp(-dt * (near || view === 'classic' || was.current ? 5 : 14))
+    const k = jump || (!near && view === 'first' && cam.position.distanceTo(v.want) < 0.4) ? 1 : 1 - Math.exp(-dt * (near || area.side || view === 'classic' || was.current ? 5 : 14))
     // coming back from a close look is as unhurried as going in
     was.current = !!near || (was.current && cam.position.distanceTo(v.want) > 0.3)
     cam.position.lerp(v.want, k)
@@ -388,7 +401,7 @@ function You({ game, hero, mode, fox, pet, saddle, onMount, grown, capped, form,
             g.rotation.x = 0
             g.rotation.y = Math.atan2(dx, dz)
             const hop = Math.min(1, go * 3)
-            p.y += ((game.up ? game.alt - 0.2 : game.area.islet ? game.trek.dig.at(p.x, p.z) : Math.min(0, game.height * 0.55)) - p.y) * Math.min(1, dt * 4)
+            p.y += ((game.area.side ? game.height : game.up ? game.alt - 0.2 : game.area.islet ? game.trek.dig.at(p.x, p.z) : Math.min(0, game.height * 0.55)) - p.y) * Math.min(1, dt * 4)
             g.position.set(ox + p.x, oy + p.y + Math.abs(Math.sin(t * 9)) * 0.16 * hop + Math.sin(t * 2) * 0.01 + 0.01, oz + p.z)
           }}
         />
@@ -563,6 +576,13 @@ function Hands({ game, onUse, pal, onPal, stick, onTouch, onHover }: HandsProps)
         return game.walkTo(spot.x, spot.z, spot)
       }
       const { ground, spot, friend } = on ?? pick(e.clientX, e.clientY)
+      if (game.area.side && !spot) {
+        // where that is on the plane you walk in
+        const r = el.getBoundingClientRect()
+        ray.setFromCamera(ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), st.current.camera)
+        const { origin: o, direction: d } = ray.ray
+        return game.walkTo(o.x - (d.x * o.z) / d.z, 0)
+      }
       if (friend) return st.current.onPal()
       if (spot && spot === game.near) return st.current.onUse()
       if (spot) return game.walkTo(spot.x, spot.z, spot)
@@ -670,6 +690,10 @@ const GUIDE: Record<AreaId, L[]> = {
   castle: [{ en: 'Supper is on. Do not argue with the hat.', zh: '晚饭摆好了。别跟那顶帽子吵架。' }],
   hat: [{ en: 'The fire runs this place. Say hello to it first.', zh: '这家店其实是壁炉里那团火在管，先跟它打个招呼。' }],
   tent: [{ en: 'They are discussing the plan. They have been for a while.', zh: '他们在商量计划，已经商量很久了。' }],
+  side: [
+    { en: 'You can only go left and right here. Space jumps, down drops through planks, J or E hits.', zh: '这里只能左右走。空格跳，按下穿过木板，J 或 E 出拳。' },
+    { en: 'Pipes, then a mine under a hole, then a street. The one in white is waiting at the end.', zh: '先是水管，然后洞里有矿，最后是街头。穿白衣服的那个人在尽头等你。' },
+  ],
   street: [
     { en: 'Talk to anybody holding something round. Blue corner: tops. Red: marbles. Orange: yo-yos. Green: partners.', zh: '找手里拿着玩具的人比一场。蓝色那边是陀螺，红色是爆丸，橙色是悠悠球，绿色是伙伴。' },
     { en: 'They run at each other by themselves. You press once, when the two rings meet.', zh: '它们会自己冲过去撞。你只要在两个圈重合的时候按一下。' },
@@ -802,6 +826,7 @@ const CASTS: Partial<Record<AreaId, { who: Folk[]; all: L }>> = {
   castle: { who: TENANTS.castle, all: { en: 'Ten points for manners', zh: '人都认全了，加十分' } },
   hat: { who: TENANTS.hat, all: { en: 'Everybody in the shop knows you. One of them is following you', zh: '店里的都认识你了，其中一位想跟你走' } },
   tent: { who: TENANTS.tent, all: { en: 'You know them all. Same here!', zh: '人都认全了。俺也一样！' } },
+  side: { who: SCROLLERS, all: { en: 'You have met them all. None of them has ever seen your face from the front', zh: '横版世界的人都认识你了。他们从没见过你的正脸' } },
   street: { who: PLAYERS, all: { en: 'You know the whole street. Your mother is still looking for you', zh: '整条街都认识你了，你妈还在找你' } },
   dark: { who: VILLAINS, all: { en: 'You have met them all. They say you would fit right in', zh: '反面世界的人你都认识了。他们说你挺适合留下' } },
   lab: { who: TENANTS.lab, all: { en: 'Twenty minutes are up. It has been six years', zh: '二十分钟到了，外面过了六年' } },
@@ -980,7 +1005,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
 
   const look = useCallback((v: View) => {
     if (v !== 'first' && document.pointerLockElement) document.exitPointerLock()
-    game.setView(v)
+    game.setView(game.area.side ? 'classic' : v)
     setView(v)
     setHint(true)
   }, [game])
@@ -1111,7 +1136,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     const { name } = PALS[id]
     tell({ life: game.life, sound: 'back', say: { en: `${name.en} went home. You know where to find it`, zh: `${name.zh}回家了，想它就去老地方找` } })
   }, [game, pet, tell])
-  const saddle = saddleOf(pet, grown)
+  const saddle = area === 'side' ? null : saddleOf(pet, grown)
   const mount = useCallback((id: PetId | null = pet) => {
     const seat = saddleOf(id, grown)
     const no = (say: L) => tell({ life: game.life, sound: 'miss', say })
@@ -1300,7 +1325,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       say({ en: 'Knock, knock, knock. A bow', zh: '咚，咚，咚。鞠躬。' })
     }
   }, [game, about, sfx, tell, go, give, pet, pals, callPal, toggleFly, evolve])
-  const flies = life.hands.includes('copter') || (!!form && !!shapeOf(form, modes).flies) || (mounted && !!saddle?.flies)
+  const flies = area !== 'side' && (life.hands.includes('copter') || (!!form && !!shapeOf(form, modes).flies) || (mounted && !!saddle?.flies))
   // the wings are gone: come down
   useEffect(() => {
     if (flies || !game.fly) return
@@ -1709,6 +1734,31 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   }, [sucking, game, sfx])
   useEffect(() => { if (area !== 'planet') { setGeared(false); setSucking(false) } }, [area])
 
+  // the world seen from the side has a way of looking of its own; yours comes back when you leave
+  useEffect(() => { if (area === 'side') game.view = 'classic'; else if (game.view !== view) game.setView(view) }, [area, view, game])
+  const fist = useCallback(() => {
+    if (game.busy) return
+    const news: SideNews[] = []
+    game.side.punch(news, game.x)
+    if (news.length) game.reached = performance.now()
+    news.forEach((n) => game.onSide(n))
+  }, [game])
+  useEffect(() => {
+    game.onSide = (n) => {
+      const heard: Partial<Record<SideNews, Sound>> = { jump: 'boing', coin: 'coin', heart: 'plant', bump: 'clang', stomp: 'pop', hurt: 'slap', lost: 'miss', punch: 'swing', crack: 'slap', wreck: 'boom', blow: 'swing', fire: 'beam', ko: 'boom' }
+      if (heard[n]) sfx.ding(heard[n]!)
+      if (n === 'lost') tell({ life: game.life, say: { en: 'Back to the last safe place', zh: '回到上一个安全的地方' } })
+      if (n === 'wreck') tell({ life: game.life, sound: 'boom', say: { en: 'Bonus stage: perfect. The owner is on his way', zh: '奖励关完成。车主正在赶来' } })
+      if (n === 'clear') {
+        const first = !game.life.wins.side
+        const all = game.side.coins.size === COINS.length + BOXES.filter((b) => b.in === 'coin').length
+        const got = (first ? 30 : 6) + (all ? 10 : 0)
+        tell({ life: { ...game.life, shells: game.life.shells + got, wins: { ...game.life.wins, side: (game.life.wins.side ?? 0) + 1 } }, sound: 'win', big: true, say: { en: `Stage clear · ${all ? 'every coin · ' : ''}+${got} shells`, zh: `通关！${all ? '金币全收 · ' : ''}+${got} 贝壳` } })
+      }
+    }
+    return () => { game.onSide = () => {} }
+  }, [game, sfx, tell])
+
   // keys
   useEffect(() => {
     const held = new Set<string>()
@@ -1725,6 +1775,10 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         return steer()
       }
       if (e.key === 'Shift') game.run = true
+      if (game.area.side && !game.busy && !(e.target instanceof HTMLElement && e.target.closest('a, button') && e.code === 'Space')) {
+        if (e.code === 'Space') { e.preventDefault(); game.leap = true; return }
+        if (!e.repeat && (e.code === 'KeyJ' || (e.code === 'KeyE' && !game.near))) return fist()
+      }
       if (e.code === 'KeyR' && hosed()) return suck(true)
       if (e.repeat) return
       const onButton = e.target instanceof HTMLElement && !!e.target.closest('a, button')
@@ -1762,11 +1816,12 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     }
     const up = (e: KeyboardEvent) => {
       if (e.key === 'Shift') game.run = false
+      if (e.code === 'Space') game.leap = false
       if (e.code === 'KeyR') suck(false)
       if (held.delete(e.code)) steer()
     }
     const blur = () => {
-      game.run = false
+      game.run = game.leap = false
       suck(false)
       held.clear()
       steer()
@@ -1891,6 +1946,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
             {area === 'b117' && <B117 />}
             {(area === 'castle' || area === 'hat' || area === 'tent' || area === 'cafe') && <Rooms key={area} id={area} game={game} />}
             {area === 'dark' && <Dark game={game} />}
+            {area === 'side' && <SideWorld game={game} />}
             {area === 'street' && <Street game={game} duel={bout} />}
             {(area === 'lab' || area === 'couch' || area === 'den') && <Toons key={area} id={area} game={game} />}
             {area === 'arena' && <ArenaGround game={game} />}
@@ -2026,7 +2082,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
           <small>{t(STARS.find((s) => s.go === area)!.note)}</small>
         </p>
       )}
-      {hint && !near && !map && !talk && !about && !warp && !playing && !changing && <p key={view} className="base-hint">{t(tips[view])}</p>}
+      {hint && !near && !map && !talk && !about && !warp && !playing && !changing && <p key={view} className="base-hint">{t(area === 'side' ? (touch ? { en: 'Left thumb runs, right thumb jumps', zh: '左手跑，右手跳和出拳' } : { en: 'A D run · Space jumps · J hits · S drops down', zh: 'A D 跑 · 空格跳 · J 出拳 · S 穿下木板' }) : tips[view])}</p>}
       {!touch && hover && hover !== near && !map && !talk && !about && !warp && !playing && !changing && <span ref={tip} key={'o' + hover.id} className="base-use base-tip" aria-hidden><i /><span>{t(nameOf(hover))}</span></span>}
       {!touch && near && !calling && !map && !talk && !about && !warp && !playing && !changing && (
         <button ref={tag} key={near.id} className="base-use" onClick={() => act(near)}>
@@ -2038,7 +2094,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       {touch && !map && !talk && !about && !warp && !playing && !changing && (
         <>
           <Stick at={stick} />
-          {near && !calling && (
+          {near && !calling && area !== 'side' && (
             <button className="base-act" onClick={() => act(near)}>
               <Icon d="M9 11.500V5.2a1.6 1.6 0 0 1 3.2 0V10l4.900 1.1a2.2 2.2 0 0 1 1.7 2.5L18 18.5a3 3 0 0 1-3 2.5h-2.6a3 3 0 0 1-2.3-1.1L5.600 14.5a1.5 1.5 0 0 1 2.2-2Z" />
               <span>{t(nameOf(near))}</span>
@@ -2052,6 +2108,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       {about === 'pack' && <Pack ding={(s) => sfx.ding(s)} onClose={() => setAbout(null)} />}
       {about === 'pals' && <PalsPanel pals={pals} pet={pet} grown={grown} fox={fox} riding={mounted} onClose={() => setAbout(null)} onLeave={release} onCall={(id) => { setAbout(null); callPal(id) }} onRide={(id) => { setAbout(null); mount(id) }} />}
       {(about === 'bag' || about === 'bench') && <BagPanel key={about} open={about === 'bench'} life={life} onMake={(laid) => { const b = build(game.life, laid); if (b) tell({ life: b.life, sound: b.got ? 'gold' : 'coin', say: b.got ? { en: `Made it: ${ITEMS[b.got].name.en}`, zh: `做好了：${ITEMS[b.got].name.zh}` } : { en: 'Swapped for shells', zh: '换成贝壳了' } }) }} onHold={(i) => { const h = hold(game.life, i); tell({ life: h }); sfx.ding(h.hands.includes(i) ? 'pick' : 'back') }} onUse={wield} onClose={() => setAbout(null)} />}
+      {area === 'side' && !map && !talk && !about && !warp && !changing && <SideHud game={game} touch={touch} near={near ? t(nameOf(near)) : null} onHit={() => (near ? act(near) : fist())} />}
       {area === 'planet' && geared && !riding && !map && !talk && !about && !warp && !changing && (
         <button className={`base-suck ${sucking ? 'on' : ''}`} aria-label={t({ en: 'Hold to pull up the ground', zh: '按住吸土' })} onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); suck(true) }} onPointerUp={() => suck(false)} onPointerCancel={() => suck(false)} onContextMenu={(e) => e.preventDefault()}>
           <svg viewBox="0 0 24 24" aria-hidden><path d="M4 4l5 6v4l-5 6M20 12h-8M12 12l3-3M12 12l3 3M17 7.500h2M17 16.500h2" /></svg>

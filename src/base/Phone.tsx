@@ -7,6 +7,7 @@ import type { L } from '../i18n/types'
 import type { AreaId, FormId, HeroId, PetId } from './game'
 import type { GuestId } from './guests'
 import { Everybody } from './Roster'
+import { type Trip, TRIPS } from './news'
 import { errands, type Life, MOONS } from './life'
 import { Album } from './Kitchen'
 import { HOUSE, KITS } from './planet'
@@ -35,7 +36,7 @@ const STATIONS: { id: Station; name: L; note: L }[] = [
 ]
 /** what the other end says; `go` is what happens once the phone has snapped shut */
 export type Answer = { say: L; go?: () => void }
-export type App = 'album' | 'jobs' | 'camera' | 'radio' | 'swap' | 'dial'
+export type App = 'play' | 'album' | 'jobs' | 'camera' | 'radio' | 'swap' | 'dial'
 type Props = {
   /** which page it opens at; the same phone, however you got there */
   start: App | null
@@ -58,10 +59,12 @@ type Props = {
   station: Station | null
   onStation: (s: Station | null) => void
   onMap: () => void
-  /** three seats, wherever you are */
-  onCards: () => void
-  /** it raining requests */
-  onTyping: () => void
+  /** straight to something to play; null where you cannot leave */
+  onTrip: ((t: Trip) => void) | null
+  /** things waiting in the fields */
+  count: number
+  /** told by the machine itself, even from behind another tab; null: this browser cannot */
+  bell: { on: boolean; refused: boolean; ask: () => void } | null
   onMenu: () => void
   /** fold it down into the watch */
   onWatch: () => void
@@ -77,10 +80,9 @@ const Glyph = ({ d }: { d: string }) => (
     <path d={d} />
   </svg>
 )
-const APPS: { id: App | 'map' | 'menu' | 'watch' | 'cards' | 'typing'; name: L; d: string }[] = [
+const APPS: { id: App | 'map' | 'menu' | 'watch'; name: L; d: string }[] = [
+  { id: 'play', name: { en: 'Play', zh: '去玩' }, d: 'M7 8h10a4 4 0 0 1 4 4.500c-.3 3-1.500 5-3 5-1.300 0-2-2-3.500-2h-5c-1.500 0-2.200 2-3.500 2-1.500 0-2.700-2-3-5A4 4 0 0 1 7 8ZM8 10.500v3M6.500 12h3M15.500 11h.1M17.500 13h.1' },
   { id: 'map', name: { en: 'Map', zh: '星图' }, d: 'm4 7 5-2 6 2 5-2v12l-5 2-6-2-5 2ZM9 5v12M15 7v12' },
-  { id: 'cards', name: { en: 'Kingdoms', zh: '三国牌' }, d: 'M9 5h9v14H9ZM9 7 5 8.500 8.500 19M13.500 9l2 3-2 3-2-3Z' },
-  { id: 'typing', name: { en: 'Typing', zh: '打字' }, d: 'M3 7h18v11H3ZM6.500 10.500h.1M10 10.500h.1M13.500 10.500h.1M17 10.500h.1M8 14.500h8' },
   { id: 'jobs', name: { en: 'To do', zh: '要做的事' }, d: 'm5 7 1.500 1.500L9 6M5 13l1.500 1.500L9 12M12.500 7.500H19M12.500 13.500H19M6 19h13' },
   { id: 'camera', name: { en: 'Camera', zh: '拍照' }, d: 'M4 8h3.500L9 5.500h6L16.500 8H20v11H4ZM12 16.500a3.200 3.200 0 1 0 0-6.400 3.200 3.200 0 0 0 0 6.400Z' },
   { id: 'radio', name: { en: 'Radio', zh: '电台' }, d: 'M4 10h16v9H4ZM7 10l9-5M15.500 14.500h.010M7 13.500h4M7 16h4' },
@@ -169,8 +171,6 @@ export function Phone(p: Props) {
   const open = (id: (typeof APPS)[number]['id']) => {
     if (id === 'map') p.onMap()
     else if (id === 'menu') p.onMenu()
-    else if (id === 'cards') p.onCards()
-    else if (id === 'typing') p.onTyping()
     else if (id === 'watch') p.onWatch()
     else {
       setApp(id)
@@ -196,6 +196,7 @@ export function Phone(p: Props) {
                 {APPS.map((a, i) => (
                   <button key={a.id} autoFocus={!i} onClick={() => open(a.id)}>
                     <i><Glyph d={a.d} /></i>
+                    {a.id === 'play' && p.count > 0 && <em className="has-news">{p.count}</em>}
                     {t(a.name)}
                   </button>
                 ))}
@@ -204,6 +205,7 @@ export function Phone(p: Props) {
           ) : (
             <div className={`phone-app ${app}`} key={app}>
               <h2>{t(title!)}</h2>
+              {app === 'play' && <Trips life={p.life} onTrip={p.onTrip} bell={p.bell} />}
               {app === 'jobs' && <Jobs life={p.life} grown={p.grown} />}
               {app === 'radio' && (
                 <Rows>
@@ -257,6 +259,18 @@ const Charm = () => (
   </svg>
 )
 const Rows = ({ children }: { children: ReactNode }) => <div className="phone-rows">{children}</div>
+function Trips({ life, onTrip, bell }: { life: Life; onTrip: Props['onTrip']; bell: Props['bell'] }) {
+  const { t } = useLocale()
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => { const id = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(id) }, [])
+  if (!onTrip) return <p className="phone-none">{t({ en: 'Finish this match first.', zh: '先打完这一场再说。' })}</p>
+  return (
+    <div className="phone-trips">
+      {TRIPS.map((x) => { const n = x.mark?.(life, now) ?? 0; return <button key={x.id} style={{ '--own': x.color } as CSSProperties} onClick={() => onTrip(x)}><Glyph d={x.d} /><span>{t(x.name)}</span><small>{t(x.note(life, now))}</small>{n > 0 && <em>{n}</em>}</button> })}
+      {bell && <button className="bell" aria-pressed={bell.on} onClick={bell.ask}><Glyph d="M6 16h12l-1.500-2V10a4.500 4.500 0 0 0-9 0v4ZM10.500 19h3" /><span>{t({ en: 'Tell me on this machine', zh: '系统通知' })}</span><small>{t(bell.refused ? { en: 'Blocked in the browser settings', zh: '被浏览器拦住了，要去设置里打开' } : { en: 'Ripe or thirsty, while this page is behind another', zh: '切到别的页面时，菜熟了也告诉你' })}</small><i aria-hidden /></button>}
+    </div>
+  )
+}
 function Jobs({ life, grown }: { life: Life; grown: PetId[] }) {
   const { t } = useLocale()
   const [now] = useState(() => Date.now())

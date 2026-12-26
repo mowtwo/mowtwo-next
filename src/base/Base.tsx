@@ -54,6 +54,8 @@ import { CARD_TABLES } from './play/where'
 import { CardTable } from './play/CardTable'
 import { GEAR, type GearId, isVehicle, RIDE, type Vehicle } from './gear'
 import { MOTOR } from './motor'
+import { Notice, useNotices } from './Notices'
+import { type Trip, TRIPS } from './news'
 import { GearInUse, roll, tumble } from './Ride'
 import { Faces } from './Faces'
 import { keepSize, MiniMap, SIZES, sizeWas } from './MiniMap'
@@ -2056,6 +2058,18 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   }), [game])
   useEffect(() => { game.gun = arm ? { hold: false, until: 0 } : null }, [arm, game])
   /** off to the paint yard from wherever you are, as whoever you are */
+  const word = useNotices(game, ready)
+  const { hush: heardIt } = word
+  /** the short way: there, and in front of it */
+  const trip = useCallback((x: Trip) => {
+    setAbout(null)
+    heardIt()
+    if (x.open) { if (x.open === 'cards') sfx.ding('standby'); return setAbout(x.open === 'cards' ? 'trio' : 'typing') }
+    if (!x.to) return
+    const [id, spot] = x.to
+    if (id !== game.area.id) return go(id, undefined, spot)
+    if (spot === 'bout') game.bout(); else if (spot) game.standBy(spot)
+  }, [game, go, sfx, heardIt])
   const toWar = useCallback((start: { kit?: KitId; arm?: ArmId }) => {
     if (game.busy || game.area.id === 'front') return
     sfx.ding(start.kit ? 'whirr' : 'clang')
@@ -2960,7 +2974,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
           </button>
           <button aria-label={t({ en: 'Phone', zh: '手机' })} data-name={t({ en: 'Phone', zh: '手机' })} onClick={(e) => { e.currentTarget.blur(); setAbout('phone') }}>
             <Icon d="M8 3.500h8a1.200 1.200 0 0 1 1.200 1.200v14.600a1.200 1.200 0 0 1-1.200 1.200H8a1.200 1.200 0 0 1-1.200-1.200V4.700A1.200 1.200 0 0 1 8 3.500ZM10.800 18h2.400" />
-            {!touch && <kbd>P</kbd>}
+            {!touch && <kbd>P</kbd>}{word.count > 0 && area !== 'farm' && <i className="has-news">{word.count}</i>}
           </button>
           <button aria-label={t({ en: 'Change the view', zh: '切换视角' })} data-name={t(VIEWS.find((v) => v.id === view)!.name)} onClick={(e) => { e.currentTarget.blur(); turnView() }}>
             <Icon d={VIEWS.find((v) => v.id === view)!.d} />
@@ -3075,8 +3089,9 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
           station={station}
           onStation={(s) => { setStation(s); if (s) setMuted(false) }}
           onMap={() => { setAbout(null); setMap(true) }}
-          onCards={() => { sfx.ding('standby'); setAbout('trio') }}
-          onTyping={() => setAbout('typing')}
+          onTrip={over || area === 'front' ? null : trip}
+          count={word.count}
+          bell={word.ask && { on: word.loud, refused: word.refused, ask: () => void word.ask?.() }}
           onMenu={() => setAbout('menu')}
           onDial={area === 'front' ? noLine : dial}
           onKey={(k) => sfx.key(k)}
@@ -3165,6 +3180,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         </button>
       )}
       {area === 'planet' && <i ref={gauge} className="base-air" aria-hidden><b>{t({ en: 'Air', zh: '氧气' })}</b></i>}
+      {word.note && !talk && !map && !about && !warp && !playing && <Notice key={word.note.id} say={word.note.say} onGo={() => trip(TRIPS[0])} onClose={word.hush} />}
       {toast && !talk && !map && !about && <p key={'toast-' + toast.id} className={`base-toast ${toast.big ? 'big' : ''}`} role="status">{t(toast.say)}</p>}
 
       {talk && (

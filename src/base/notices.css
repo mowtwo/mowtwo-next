@@ -1,0 +1,22 @@
+/* word from the fields */
+.base-note { position: absolute; z-index: 22; top: calc(66px + env(safe-area-inset-top)); right: calc(22px + env(safe-area-inset-right)); display: flex; align-items: stretch; max-width: min(340px, calc(100vw - 44px)); background: linear-gradient(90deg, rgba(10, 20, 14, 0.82), rgba(10, 20, 14, 0.62)); border-left: 2px solid #a8e05a; animation: note-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1) both }
+@keyframes note-in { from { transform: translateX(24px); opacity: 0 } }
+.base .base-note button { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 4px 6px 12px; border: 0; background: none; color: #f2f8ec; font: 300 14px/1.45 inherit; font-family: inherit; text-align: left; cursor: pointer }
+.base .base-note .x { padding: 0 10px; opacity: 0.7 }
+.base-note svg { flex: none; width: 20px; height: 20px; fill: none; stroke: #a8e05a; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round } .base-note .x svg { width: 15px; stroke: currentColor }
+.base-note b { flex: none; font-weight: 400; color: #c8f08a }
+.base.by-touch:has(.base-note) .effects { margin-top: 56px }
+/* how many things are waiting */
+.base-bar button { position: relative } .base .has-news { display: inline-grid; place-items: center; position: absolute; top: 2px; right: 2px; min-width: 15px; height: 15px; padding: 0 4px; box-sizing: border-box; font: 600 10px/15px system-ui, sans-serif; font-style: normal; letter-spacing: 0; color: #14240a; background: #a8e05a; border-radius: 8px; text-shadow: none; pointer-events: none }
+/* the short way to everything */
+.phone-trips { display: grid }
+.base .phone-trips > button { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; column-gap: 10px; min-height: 48px; padding: 5px 0; border-bottom: 0.5px solid rgba(255, 255, 255, 0.14); text-align: left; font-size: 14px }
+.phone-trips svg { grid-row: 1 / 3; width: 26px; height: 26px; stroke-width: 1.3; color: var(--own) }
+.phone-trips span { align-self: end } .phone-trips small { grid-column: 2; align-self: start; font-size: 11.5px; opacity: 0.72 }
+.phone-trips em { grid-row: 1 / 3; grid-column: 3; min-width: 20px; padding: 0 5px; box-sizing: border-box; font: 600 11.5px/20px system-ui, sans-serif; text-align: center; color: #14240a; background: #a8e05a; border-radius: 10px }
+.phone-trips p { margin: 12px 0 0; font-size: 11.5px; line-height: 1.55; opacity: 0.75 }
+.base .phone-trips > button.bell { margin-top: 4px; border: 0 } .phone-trips .bell i { grid-row: 1 / 3; grid-column: 3; width: 34px; height: 18px; border: 1px solid currentColor; border-radius: 10px; opacity: 0.6 } .phone-trips .bell i::after { content: ''; display: block; width: 12px; height: 12px; margin: 2px; background: currentColor; border-radius: 50%; transition: transform 0.18s }
+.phone-trips .bell[aria-pressed='true'] i { color: #a8e05a; opacity: 1 } .phone-trips .bell[aria-pressed='true'] i::after { transform: translateX(16px) }
+.phone-apps button { position: relative } .base .phone-apps .has-news { top: -4px; right: 2px; width: auto; clip-path: none; background: #a8e05a }
+/* beside the map, not on it */
+@media (max-width: 600px) { .base-note { right: 8px; max-width: calc(100vw - 142px) } .base .base-note button { gap: 7px; padding-left: 8px; font-size: 13px } .base-note button:first-child svg { display: none } .base .base-note .x { padding: 0 6px } }

@@ -97,6 +97,18 @@ export function Light({ area }: { area: AreaId }) {
         </Environment>
       </>
     )
+  if (area === 'street')
+    return (
+      <>
+        {/* half past four: a low gold sun and long blue shadows */}
+        <hemisphereLight args={['#ffe6cc', '#9a94b0', 1.9]} />
+        <Sun at={[-11, 9, 8]} power={2.7} color="#ffc888" reach={18} />
+        <Environment key="street" resolution={128} frames={1} environmentIntensity={0.45}>
+          <Lightformer form="rect" intensity={2.6} color="#ffc890" position={[-5, 2, 4]} scale={[4, 3, 1]} target={[0, 0, 0]} />
+          <Lightformer form="rect" intensity={1.5} color="#a8c8f0" position={[4, 4, -3]} scale={[8, 4, 1]} target={[0, 0, 0]} />
+        </Environment>
+      </>
+    )
   if (area === 'dark')
     return (
       <>

@@ -1,0 +1,54 @@
+/* two rings, two bars, and nothing else in the way of the dish */
+.duel { position: absolute; inset: 0; z-index: 20; color: var(--hud, #dff6ff); pointer-events: none; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+.duel button, .duel.pick { pointer-events: auto; }
+.duel p { margin: 0; }
+.base .duel svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+.duel.pick { inset: auto 0 0; padding: 60px 20px calc(22px + env(safe-area-inset-bottom)); text-align: center; background: linear-gradient(transparent, rgba(6, 10, 24, 0.86) 34%); }
+.duel.pick > p:first-child { font-size: 18px; margin-bottom: 14px; }
+.duel-row { display: flex; justify-content: center; gap: 10px; }
+.base .duel-row button { display: grid; justify-items: stretch; box-sizing: border-box; flex: 0 1 148px; min-width: 0; gap: 5px; padding: 12px 12px 14px; color: var(--hud, #dff6ff); text-align: left; background: rgba(8, 14, 32, 0.5); border: 0.5px solid color-mix(in srgb, var(--c), transparent 45%); }
+.base .duel-row button:is(:hover, :focus-visible) { border-color: var(--c); box-shadow: inset 0 0 26px color-mix(in srgb, var(--c), transparent 62%); }
+.base .duel-row svg { justify-self: center; width: 40px; height: 40px; color: var(--c); stroke-width: 1.2; }
+.duel-row b { min-height: 1.4em; font-weight: 400; font-size: 15px; line-height: 1.4; text-align: center; }
+.duel-row span { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: center; font-size: 13px; opacity: 0.9; }
+.duel-row span > i { height: 2px; background: rgba(255, 255, 255, 0.16); }
+.duel-row span > i > i { display: block; height: 100%; background: var(--c); }
+.duel-note { margin-top: 12px; font-size: 14px; }
+.base .duel-off { min-height: 44px; margin-top: 10px; padding: 0 22px; color: inherit; font-size: 15px; }
+.duel-bars { position: absolute; top: calc(66px + env(safe-area-inset-top)); left: 50%; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 34px; width: min(560px, calc(100vw - 40px)); transform: translateX(-50%); text-shadow: 0 1px 6px #000; }
+
+.duel-bars[hidden] { display: none; }
+.duel-bars span:nth-child(2) { text-align: right; }
+.duel-bars b { font-weight: 400; font-size: 16px; }
+.duel-bars span > i { display: block; height: 4px; margin-top: 6px; background: rgba(6, 10, 24, 0.55); }
+.duel-bars span > i > i { display: block; height: 100%; background: var(--c); transform-origin: left; box-shadow: 0 0 10px var(--c); }
+.duel-bars span:nth-child(2) > i > i { transform-origin: right; }
+.duel-bars em { position: relative; grid-column: 1 / -1; height: 1px; background: linear-gradient(90deg, #ff6a5a, rgba(255, 255, 255, 0.5) 20% 80%, #7affb0); }
+.duel-bars em i { position: absolute; top: -5px; left: 50%; width: 11px; height: 11px; margin-left: -5.5px; background: #fff; border-radius: 50%; box-shadow: 0 0 12px #fff; }
+.base .duel .duel-ring { position: absolute; left: 50%; bottom: calc(64px + env(safe-area-inset-bottom)); width: 190px; height: 190px; margin-left: -95px; }
+.duel-ring .spot { stroke: #fff; stroke-width: 2; }
+.duel-ring .near { stroke: #ffe066; stroke-width: 3; }
+.duel.hit .spot { fill: rgba(255, 224, 102, 0.6); }
+.duel.bang .spot { stroke-width: 7; }
+.duel-word { position: absolute; left: 50%; bottom: calc(262px + env(safe-area-inset-bottom)); font-size: 26px; font-weight: 300; text-shadow: 0 0 12px rgba(0, 0, 0, 0.8); animation: duel-word 0.75s ease-out both; }
+.duel-word.perfect { color: #ffe066; font-size: 34px; }
+.duel-word.good { color: #9affc8; }
+@keyframes duel-word { from { opacity: 0; transform: translate(-50%, 12px) scale(1.25); } 25% { opacity: 1; transform: translate(-50%, 0); } 75% { opacity: 1; } to { opacity: 0; transform: translate(-50%, -10px); } }
+.duel-hint { position: absolute; right: 0; bottom: calc(30px + env(safe-area-inset-bottom)); left: 0; text-align: center; font-size: 14px; text-shadow: 0 1px 6px #000; }
+.duel-end { position: absolute; right: 0; bottom: 0; left: 0; padding: 70px 20px calc(26px + env(safe-area-inset-bottom)); text-align: center; background: linear-gradient(transparent, rgba(6, 10, 24, 0.86) 40%); }
+.duel-end h2 { margin: 0 0 8px; font-size: 32px; font-weight: 300; }
+.duel-end div { display: flex; justify-content: center; gap: 10px; margin-top: 16px; }
+.base .duel-end button { min-width: 92px; min-height: 46px; padding: 0 18px; color: inherit; font-size: 16px; border: 0.5px solid rgba(255, 255, 255, 0.45); }
+.base .duel-end button:is(:hover, :focus-visible) { background: rgba(255, 255, 255, 0.14); }
+.base:has(.duel) :is(.base-use, .base-act, .base-stick, .base-pocket, .base-status, .base-place, .base-tip, .base-hint) { display: none; }
+@media (max-width: 620px) {
+  .duel-row { justify-content: flex-start; gap: 8px; margin: 0 -20px; padding: 0 20px 4px; overflow-x: auto; }
+  .base .duel-row button { flex: 0 0 122px; }
+}
+@media (max-height: 460px) {
+  .duel.pick { padding-top: 30px; }
+  .duel.pick > p:first-child { margin-bottom: 8px; }
+  .base .duel .duel-ring { bottom: 34px; width: 140px; height: 140px; margin-left: -70px; }
+  .duel-word { bottom: 176px; }
+  .duel-hint { bottom: 12px; }
+}

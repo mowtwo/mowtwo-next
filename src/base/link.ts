@@ -36,6 +36,8 @@ const NAMES: Record<string, Omit<Link, 'view'>> = {
   辛家: { area: 'couch' },
   恶搞之家: { area: 'den' },
   反面: { area: 'dark' },
+  陀螺: { area: 'street' },
+  小卖部: { area: 'street' },
   '505': { area: 'dorm', spot: 'owl' },
 }
 Object.assign(NAMES, { arcade: NAMES.game, 游戏机: NAMES.game, 手机: NAMES.phone, 星图: NAMES.map })

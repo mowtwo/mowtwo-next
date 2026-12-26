@@ -31,6 +31,9 @@ import { Helper } from './Helper'
 import { Hero, OwnArms, skin } from './Hero'
 import { drop, GRADES, MOOS } from './arena'
 import { add as gain, build, JUNK, MATS, WISH } from './craft'
+import { type Clash, FOES, prize } from './clash'
+import { Duel } from './Duel'
+import { DISH, PLAYERS } from './street'
 import { VILLAINS } from './dark'
 import { craft, HOUSE, KITS, lay, mined, ORES } from './planet'
 import { Capped } from './areas/Life'
@@ -81,6 +84,7 @@ const B117 = lazy(() => import('./areas/B117'))
 const Rooms = lazy(() => import('./areas/Rooms'))
 const Toons = lazy(() => import('./areas/Toons'))
 const Dark = lazy(() => import('./areas/Dark'))
+const Street = lazy(() => import('./areas/Street'))
 const ArenaGround = lazy(() => import('./areas/Arena'))
 const Partners = lazy(() => import('./areas/Partners'))
 
@@ -666,6 +670,10 @@ const GUIDE: Record<AreaId, L[]> = {
   castle: [{ en: 'Supper is on. Do not argue with the hat.', zh: '晚饭摆好了。别跟那顶帽子吵架。' }],
   hat: [{ en: 'The fire runs this place. Say hello to it first.', zh: '这家店其实是壁炉里那团火在管，先跟它打个招呼。' }],
   tent: [{ en: 'They are discussing the plan. They have been for a while.', zh: '他们在商量计划，已经商量很久了。' }],
+  street: [
+    { en: 'Talk to anybody holding something round. Blue corner: tops. Red: marbles. Orange: yo-yos. Green: partners.', zh: '找手里拿着玩具的人比一场。蓝色那边是陀螺，红色是爆丸，橙色是悠悠球，绿色是伙伴。' },
+    { en: 'They run at each other by themselves. You press once, when the two rings meet.', zh: '它们会自己冲过去撞。你只要在两个圈重合的时候按一下。' },
+  ],
   dark: [
     { en: 'It is not on the star map. Only holes come here: the hole gun, now and then, or the black door on the little planet.', zh: '星图上没有这里。只有洞能通过来：打洞器偶尔会打到，或者走拓荒星那扇黑石门。' },
     { en: 'Left is hot, right is dim, behind is red. The way home is in the middle, full of stars.', zh: '左边很烫，右边很暗，后面很红。回去的路在正中间，里面全是星星。' },
@@ -794,6 +802,7 @@ const CASTS: Partial<Record<AreaId, { who: Folk[]; all: L }>> = {
   castle: { who: TENANTS.castle, all: { en: 'Ten points for manners', zh: '人都认全了，加十分' } },
   hat: { who: TENANTS.hat, all: { en: 'Everybody in the shop knows you. One of them is following you', zh: '店里的都认识你了，其中一位想跟你走' } },
   tent: { who: TENANTS.tent, all: { en: 'You know them all. Same here!', zh: '人都认全了。俺也一样！' } },
+  street: { who: PLAYERS, all: { en: 'You know the whole street. Your mother is still looking for you', zh: '整条街都认识你了，你妈还在找你' } },
   dark: { who: VILLAINS, all: { en: 'You have met them all. They say you would fit right in', zh: '反面世界的人你都认识了。他们说你挺适合留下' } },
   lab: { who: TENANTS.lab, all: { en: 'Twenty minutes are up. It has been six years', zh: '二十分钟到了，外面过了六年' } },
   couch: { who: TENANTS.couch, all: { en: 'You know all five. There is no room on the sofa', zh: '五个人都认识了，但沙发上没你的位子' } },
@@ -848,6 +857,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const [line, setLine] = useState(game.rod.phase)
   /** what is on the line right now */
   const [reel, setReel] = useState<FishId | null>(null)
+  const [duel, setDuel] = useState<string | null>(null)
+  const [bout, setBout] = useState<Clash | null>(null)
   const [capped, setCapped] = useState(false)
   const [modes, setModes] = useState<Modes>(first.modes)
   const [form, setForm] = useState<FormId | null>(() => (game.form = first.form))
@@ -912,10 +923,10 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const pal = useRef(new THREE.Vector3())
 
   useEffect(() => {
-    game.busy = map || warp || !!about || !!talk || playing || changing || !!reel
-    if (!talk && !playing && !changing && !reel) game.close = null
+    game.busy = map || warp || !!about || !!talk || playing || changing || !!reel || !!duel
+    if (!talk && !playing && !changing && !reel && !duel) game.close = null
     if (game.busy && document.pointerLockElement) document.exitPointerLock()
-  }, [game, map, warp, about, talk, playing, changing, reel])
+  }, [game, map, warp, about, talk, playing, changing, reel, duel])
   useEffect(() => {
     if (!morphing) return
     const id = window.setTimeout(() => {
@@ -1469,6 +1480,11 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       game.trek.dig.on = false
       setGeared(on)
       tell({ life: game.life, sound: on ? 'pick' : 'back', say: on ? { en: 'On your back. Over the bridge, find the soft ground, and hold the switch', zh: '背上了。往北过桥，到松土地里，按住就能吸' } : { en: 'Hung up again', zh: '挂回架子上了' } })
+    } else if ('duel' in a) {
+      game.poked = { id: a.duel, n: game.poked.n + 1, t: air.t }
+      sfx.ding('standby')
+      game.close = { look: [DISH.x, 0.75, DISH.z], eye: [DISH.x, 2.7, DISH.z + 5.4], fit: { w: 6.6, h: 2.4, from: [0, 0.36, 1] } }
+      setDuel(a.duel)
     } else if ('bench' in a) setAbout('bench')
     else if ('summon' in a) setCalled((c) => (c.includes(a.summon) ? c.filter((x) => x !== a.summon) : [...c, a.summon]))
     else if ('href' in a) setTalk({ name: s.name, lines: [{ en: 'This door leads out of the base.', zh: '从这扇门出去，就离开基地了。' }], i: 0, href: a.href })
@@ -1755,7 +1771,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       held.clear()
       steer()
     }
-    if (playing || reel) return // the console, or the line, has the keys
+    if (playing || reel || duel) return // the console, or the line, has the keys
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
     window.addEventListener('blur', blur)
@@ -1765,7 +1781,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       window.removeEventListener('blur', blur)
       game.stick = { x: 0, y: 0 }
     }
-  }, [game, act, chat, next, turnView, about, talk, map, playing, reel, hero, forms, change, flies, toggleFly, wield, life.hands, saddle, mount, shift, hosed, suck])
+  }, [game, act, chat, next, turnView, about, talk, map, playing, reel, duel, hero, forms, change, flies, toggleFly, wield, life.hands, saddle, mount, shift, hosed, suck])
 
   // music: a song per place and one for the console, started by the first click or key
   const song = playing ? 'arcade' : (station ?? area)
@@ -1875,6 +1891,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
             {area === 'b117' && <B117 />}
             {(area === 'castle' || area === 'hat' || area === 'tent' || area === 'cafe') && <Rooms key={area} id={area} game={game} />}
             {area === 'dark' && <Dark game={game} />}
+            {area === 'street' && <Street game={game} duel={bout} />}
             {(area === 'lab' || area === 'couch' || area === 'den') && <Toons key={area} id={area} game={game} />}
             {area === 'arena' && <ArenaGround game={game} />}
             {area === 'pets' && <Partners game={game} pals={pals} form={form} />}
@@ -1924,6 +1941,13 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         </div>
       )}
       {between && <i className="base-over" aria-hidden />}
+      {duel && (
+        <Duel key={duel} game={game} id={duel} pals={pals} grown={grown} fox={fox} touch={touch} ding={(s) => sfx.ding(s)} onFight={setBout} onClose={() => setDuel(null)} onEnd={(won) => {
+          const first = won && !game.life.wins[duel]
+          const n = won ? prize(FOES[duel], first) : 0
+          tell({ life: won ? { ...game.life, shells: game.life.shells + n, wins: { ...game.life.wins, [duel]: (game.life.wins[duel] ?? 0) + 1 } } : game.life, sound: won ? 'win' : 'miss', say: won ? { en: `+${n} shells${first ? ' · first win' : ''}`, zh: `+${n} 贝壳${first ? ' · 第一次赢' : ''}` } : undefined })
+        }} />
+      )}
       {reel && (
         <Reeling
           id={reel}

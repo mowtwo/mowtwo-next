@@ -1,3 +1,4 @@
+import { cleanWins } from './clash.ts'
 import { cleanStuff, type StuffId } from './craft.ts'
 import type { L } from '../i18n/types.ts'
 import { cook, DISH_IDS, DISHES, type DishId, FISH, FISH_IDS, type FishId, type Food, FOOD_IDS, type Larder, POT } from './fishing.ts'
@@ -33,6 +34,8 @@ export type Life = {
   larder: Larder
   /** out of the ground, for the workbench */
   stuff: Partial<Record<StuffId, number>>
+  /** how often you have beaten whom in the dish */
+  wins: Record<string, number>
   dishes: DishId[]
 }
 export const CROPS: { name: L; ms: number; pays: number; food: Food }[] = [
@@ -55,7 +58,7 @@ const CHORES: Record<Chore, { n: number; name: L }> = {
   vane: { n: 1, name: { en: 'turn the weather vane', zh: '转一次风向标' } },
 }
 const REWARD = 8
-export const NEW_LIFE: Life = { beds: [null, null, null], shells: 0, moons: [], decor: 0, day: '', done: {}, fruit: 0, ore: 0, kit: 0, cubes: 0, bag: [], hands: [], fish: {}, larder: {}, stuff: {}, dishes: [] }
+export const NEW_LIFE: Life = { beds: [null, null, null], shells: 0, moons: [], decor: 0, day: '', done: {}, fruit: 0, ore: 0, kit: 0, cubes: 0, bag: [], hands: [], fish: {}, larder: {}, stuff: {}, wins: {}, dishes: [] }
 
 export const dayOf = (ms: number) => {
   const d = new Date(ms)
@@ -203,6 +206,7 @@ export function cleanLife(x: unknown): Life {
     fish: Object.fromEntries(FISH_IDS.flatMap((id) => { const f = fish[id] as { n?: unknown; best?: unknown } | undefined; const n = Math.floor(num(f?.n, 9999)); return n ? [[id, { n, best: Math.floor(num(f?.best, 999)) }]] : [] })),
     larder: Object.fromEntries(FOOD_IDS.flatMap((f) => { const n = Math.floor(num(larder[f], 99)); return n ? [[f, n]] : [] })),
     stuff: cleanStuff(s.stuff),
+    wins: cleanWins(s.wins),
     dishes: DISH_IDS.filter((d) => Array.isArray(s.dishes) && s.dishes.includes(d)),
   }
 }

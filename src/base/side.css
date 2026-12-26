@@ -72,3 +72,5 @@
 /* the move list says enough; the face stays */
 .base:has(.side-list) .base-me span > :not(.shape-of), .base:has(.side-list) .shape-of :is(em, u) { display: none; }
 .base.by-touch:has(.side-list) .base-me .shape-of { width: 44px; min-height: 44px; margin: 0; background: rgba(8, 16, 34, 0.6) } .base.by-touch:has(.side-list) .shape-of::before { content: '⇄'; margin: auto; font-size: 20px; color: var(--c) }
+/* room for the two faces in the corner */
+@media (min-width: 601px) and (max-width: 1100px) { .side-list { left: calc(126px + env(safe-area-inset-left)); right: 12px; transform: none; width: max-content; max-width: calc(100vw - 142px); box-sizing: border-box; padding: 6px 10px; gap: 2px 12px; } }

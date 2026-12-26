@@ -98,4 +98,4 @@ export default function Rifle({ game, arm, sfx }: { game: Game; arm: ArmId; sfx:
   )
 }
 /** both hands free, and somewhere to stand */
-export const armed = (g: Game) => !!g.gun && !g.ride && !g.area.drive && !g.area.side && !g.area.deep && !g.flight && !g.morph && !g.bed && !g.cast && !g.hook && !g.feast && !g.act && !g.busy && !g.up && g.area.id !== 'front'
+export const armed = (g: Game) => !!g.gun && !g.ride && !g.area.drive && !g.area.side && !g.area.deep && !g.flight && !g.morph && !g.bed && !g.cast && !g.hook && !g.feast && !g.act && !g.busy && !g.up && !g.war

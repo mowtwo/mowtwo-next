@@ -3,28 +3,31 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { Game } from '../game'
 import { Hero } from '../Hero'
-import { ball, block, bone, prism, rock, torus } from '../shape'
-import { ARMS_IDS } from '../war/arms'
-import { WORN } from '../war/guns'
+import { ball, block, bone, prism, torus } from '../shape'
 import { type Mode, MODES } from '../war/modes'
 import { Weapon } from '../war/Weapon'
+import { BELL, COVER, HALL, type Range } from '../war/toys'
+import { Racks } from '../war/ToyShow'
 import { GATES } from '../war/yard'
+import { STANDINS } from './rules'
 import { flat, type G, Lit, painted, put, Solid, Spin } from './shared'
 
-/** The hall in front of the paint yards. Nobody shoots here: four gates, and in front of each a hint of what it is about. */
+/** The hall south of the storm: four gates to the matches, racks of nonsense to shoot with, a bell to shoot at things by. */
 const PI = Math.PI
-const floor = () => painted(1120, 800, (x) => {
+const [FW, FD] = [HALL.w, HALL.d]
+const floor = () => painted(1280, 840, (x) => {
   const at = (v: number, h: number) => (v + h) * 40
-  x.fillStyle = '#5a6270'; x.fillRect(0, 0, 1120, 800)
-  for (let i = 0; i < 14; i++) for (let k = 0; k < 10; k++) { x.fillStyle = (i + k) % 2 ? 'rgba(255,255,255,.035)' : 'rgba(0,0,0,.05)'; x.fillRect(i * 80, k * 80, 80, 80) }
-  // a lane from where you come in to each of the gates, in its own colour
-  x.lineWidth = 26; x.lineCap = 'round'; x.lineJoin = 'round'
-  for (const [id, gx, gz] of GATES) { x.strokeStyle = MODES[id].color; x.globalAlpha = 0.55; x.beginPath(); x.moveTo(at(gx * 0.12, 14), at(4.4, 10)); x.lineTo(at(gx * 0.45, 14), at(2.4, 10)); x.lineTo(at(gx, 14), at(-1.4, 10)); x.lineTo(at(gx, 14), at(gz + 0.4, 10)); x.stroke() }
-  x.globalAlpha = 1
-  for (let i = 0; i < 46; i++) { const v = Math.sin(i * 37.7) * 9999; const r = v - Math.floor(v); x.globalAlpha = 0.4; x.fillStyle = ['#3a9aff', '#ff5a3a', '#ffd23a', '#7ae08a'][i % 4]; x.beginPath(); x.arc((i * 97) % 1120, r * 800, 4 + ((i * 7) % 12), 0, 7); x.fill() }
+  const down = (z: number) => at(z - HALL.z, FD)
+  x.fillStyle = '#3e4660'; x.fillRect(0, 0, 1280, 840)
+  for (let i = 0; i < 16; i++) for (let k = 0; k < 11; k++) { x.fillStyle = (i + k) % 2 ? 'rgba(170,190,255,.05)' : 'rgba(0,0,0,.08)'; x.fillRect(i * 80, k * 80, 80, 80) }
+  // a lane from the middle to each of the gates, in its own colour
+  x.lineWidth = 22; x.lineCap = 'round'; x.lineJoin = 'round'
+  for (const [id, gx, gz] of GATES) { x.strokeStyle = MODES[id].color; x.globalAlpha = 0.4; x.beginPath(); x.moveTo(at(gx * 0.14, FW), down(22.4)); x.lineTo(at(gx * 0.5, FW), down(19.4)); x.lineTo(at(gx, FW), down(18.6)); x.lineTo(at(gx, FW), down(gz)); x.stroke() }
+  // the ring round the bell
+  x.globalAlpha = 0.5; x.lineWidth = 6; x.strokeStyle = '#ffd23a'; for (const r of [1.5, 3]) { x.beginPath(); x.arc(at(BELL[0], FW), down(BELL[1]), r * 40, 0, 7); x.stroke() }
+  for (let i = 0; i < 60; i++) { const v = Math.sin(i * 37.7) * 9999; const r = v - Math.floor(v); x.globalAlpha = 0.38; x.fillStyle = ['#3a9aff', '#ff5a3a', '#ffd23a', '#7ae08a'][i % 4]; x.beginPath(); x.arc((i * 97) % 1280, r * 840, 4 + ((i * 7) % 13), 0, 7); x.fill() }
   x.globalAlpha = 1
 })
-const heaven = () => painted(16, 256, (x) => { const g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, '#4f8fd0'); g.addColorStop(0.36, '#a4cbe6'); g.addColorStop(0.5, '#f4dcb4'); g.addColorStop(1, '#d8b88c'); x.fillStyle = g; x.fillRect(0, 0, 16, 256) })
 const emblem = (m: Mode) => painted(256, 256, (x) => { x.fillStyle = '#171b24'; x.fillRect(0, 0, 256, 256); x.translate(32, 32); x.scale(8, 8); x.strokeStyle = m.color; x.lineWidth = 1.4; x.lineCap = 'round'; x.lineJoin = 'round'; x.stroke(new Path2D(m.d)) })
 function Gate({ mode, x, z }: { mode: Mode; x: number; z: number }) {
   const veil = useRef<THREE.Mesh>(null)
@@ -43,38 +46,45 @@ function Gate({ mode, x, z }: { mode: Mode; x: number; z: number }) {
     </group>
   )
 }
+const N = HALL.z - FD
+const S = HALL.z + FD
 const things = (): G[] => [
-  // two walls of racks, a counter, the back of the hall
-  ...[-1, 1].flatMap((s) => [put(block(0.5, 2.6, 6, 0.05), '#3a4250', [s * 13, 1.3, 2.6]), put(block(1, 0.12, 6, 0.03), '#6a5038', [s * 12.5, 0.75, 2.6]), ...[0.2, 5].map((k) => put(block(0.9, 0.75, 0.12, 0.02), '#4a3828', [s * 12.5, 0.37, k]))]),
-  put(block(3, 0.9, 1, 0.05), '#4a5262', [0, 0.45, 0.4]), put(block(3.2, 0.1, 1.2, 0.03), '#a87a48', [0, 0.95, 0.4]),
-  ...Array.from({ length: 15 }, (_, i) => put(block(1.96, 3.4, 0.4, 0.04), i % 2 ? '#8a7a62' : '#7c6c56', [-14 + i * 2, 1.7, -10.2])),
-  ...[-1, 1].flatMap((s) => Array.from({ length: 10 }, (_, i) => put(block(0.4, 2.2 - (i > 7 ? 1 : 0), 1.96, 0.04), i % 2 ? '#8a7a62' : '#7c6c56', [s * 14.2, 1.1, -9.2 + i * 2]))),
-  // sandbags by the second, a stack of notes by the third
-  ...[0, 1, 2].flatMap((y) => Array.from({ length: 4 - y }, (_, i) => put(ball, ['#c4a878', '#b4976a', '#cdb488'][(i + y) % 3], [-5.9 + (i + y / 2) * 0.5, 0.15 + y * 0.25, -5.4], [0.3, 0.16, 0.24]))),
-  ...Array.from({ length: 11 }, (_, i) => put(block(0.44, 0.1, 0.24, 0.012), i % 3 ? '#6aa870' : '#7cbc82', [5.6 + (i % 3) * 0.48, 0.06 + Math.floor(i / 3) * 0.11, -5.2 + ((i * 7) % 3) * 0.02], 1, [0, ((i * 5) % 7) * 0.04 - 0.1, 0])),
-  put(block(0.9, 0.7, 0.9, 0.04), '#c8402e', [12.4, 0.35, -5.6]), put(block(0.94, 0.1, 0.94, 0.02), '#3a6ac8', [12.4, 0.66, -5.6]),
-  put(prism(0.55, 0.66, 0.24, 10), '#3a4254', [-12.4, 0.12, -5.6]),
-  // a hill or two, for the sky to stand on
-  ...Array.from({ length: 18 }, (_, i) => put(rock, ['#c8a884', '#b89478', '#8fa870'][i % 3], [Math.cos((i / 18) * PI * 2) * 34, -1, Math.sin((i / 18) * PI * 2) * 30], [8, 4 + ((i * 7) % 5), 8], [0, i, 0])),
+  // the slab it all floats on, and the way over from the storm
+  put(block(FW * 2 + 0.8, 1.2, FD * 2 + 0.8, 0.2), '#2a3048', [0, -0.64, HALL.z]), put(block(HALL.door * 2 + 0.5, 0.5, 4.6, 0.08), '#39436a', [0, -0.27, 13.7]),
+  ...[-1, 1].flatMap((s) => [put(block(0.18, 0.5, 4, 0.04), '#7f8ecb', [s * (HALL.door + 0.12), 0.2, 13.7])]),
+  // north wall, with the gap you come through; the other sides low, so that you can see in
+  ...Array.from({ length: 16 }, (_, i) => -15 + i * 2).filter((x) => Math.abs(x) > 2).map((x, i) => put(block(1.96, 2.6, 0.4, 0.04), i % 2 ? '#5a6484' : '#515a78', [x, 1.3, N - 0.2])),
+  ...[-1, 1].flatMap((s) => Array.from({ length: 11 }, (_, i) => put(block(0.4, i % 2 ? 1 : 0.8, 1.86, 0.04), i % 2 ? '#5a6484' : '#515a78', [s * (FW + 0.15), 0.4, N + 1 + i * 1.95]))),
+  ...Array.from({ length: 16 }, (_, i) => put(block(1.9, 0.34, 0.36, 0.04), i % 2 ? '#5a6484' : '#515a78', [-15 + i * 2, 0.17, S + 0.15])),
+  // something to duck behind: stacks of boxes nobody has claimed
+  ...COVER.flatMap(([x, z], i) => [put(block(1.05, 0.8, 0.8, 0.05), '#a87a48', [x - 0.56, 0.4, z]), put(block(1.05, 0.8, 0.8, 0.05), '#8f6438', [x + 0.56, 0.4, z]), put(block(0.8, 0.4, 0.64, 0.04), ['#d8644a', '#4a8ad8', '#4ab07a', '#d8a83a'][i], [x + (i % 2 ? 0.3 : -0.3), 1, z], 1, [0, 0.2 - i * 0.15, 0])]),
+  // the bell on its frame
+  ...[-1, 1].map((s) => bone('#8a5a34', [BELL[0] + s * 0.62, 0, BELL[1]], [BELL[0] + s * 0.42, 2.1, BELL[1]], 0.09, 0.07)), put(block(1.3, 0.14, 0.18, 0.03), '#6a4224', [BELL[0], 2.12, BELL[1]]),
+  // by the gates: sandbags, a stack of notes, a drop box
+  ...[0, 1, 2].flatMap((y) => Array.from({ length: 4 - y }, (_, i) => put(ball, ['#c4a878', '#b4976a', '#cdb488'][(i + y) % 3], [-9 + (i + y / 2) * 0.5, 0.15 + y * 0.25, N + 0.5], [0.3, 0.16, 0.24]))),
+  ...Array.from({ length: 11 }, (_, i) => put(block(0.44, 0.1, 0.24, 0.012), i % 3 ? '#6aa870' : '#7cbc82', [7.8 + (i % 3) * 0.48, 0.06 + Math.floor(i / 3) * 0.11, N + 0.4 + ((i * 7) % 3) * 0.02], 1, [0, ((i * 5) % 7) * 0.04 - 0.1, 0])),
+  put(block(0.9, 0.7, 0.9, 0.04), '#c8402e', [14.3, 0.35, N + 0.7]), put(block(0.94, 0.1, 0.94, 0.02), '#3a6ac8', [14.3, 0.66, N + 0.7]), put(prism(0.55, 0.66, 0.24, 10), '#3a4254', [-14.3, 0.12, N + 0.7]),
+  // the row of people you could be instead
+  ...STANDINS.map(({ x, z }) => put(prism(0.55, 0.62, 0.14, 12), '#343c58', [x, 0.07, z])),
 ]
-export default function Hall({ game }: { game: Game }) {
-  const [map, sky] = useMemo(() => [floor(), heaven()], [])
-  const guns = ARMS_IDS.filter((a) => a !== 'fist')
+const bell = (): G[] => [put(prism(0.16, 0.34, 0.44, 10), '#e8b83a', [0, -0.36, 0]), put(torus(0.34, 0.05), '#c8922a', [0, -0.57, 0], 1, flat), put(ball, '#8a5a1a', [0, -0.62, 0], 0.08)]
+export default function Hall({ game, range }: { game: Game; range: Range }) {
+  const map = useMemo(floor, [])
   return (
     <>
-      <mesh><sphereGeometry args={[60, 24, 16]} /><meshBasicMaterial map={sky} side={THREE.BackSide} toneMapped={false} fog={false} /></mesh>
-      <mesh rotation={flat} position={[0, -0.03, 0]}><circleGeometry args={[52, 32]} /><meshLambertMaterial color="#b89a74" /></mesh>
-      <mesh rotation={flat} receiveShadow><planeGeometry args={[28, 20]} /><meshStandardMaterial map={map} roughness={0.85} /></mesh>
+      <mesh rotation={flat} position={[0, 0.002, HALL.z]} receiveShadow><planeGeometry args={[FW * 2, FD * 2]} /><meshStandardMaterial map={map} roughness={0.8} /></mesh>
       <Solid rough={0.75} build={things} />
       {GATES.map(([id, x, z]) => <Gate key={id} mode={MODES[id]} x={x} z={z} />)}
-      {guns.map((a, i) => { const s = i % 2 ? 1 : -1; return <group key={a} position={[s * 12.72, 1.35 + (Math.floor(i / 2) % 2) * 0.55, 0.4 + Math.floor(i / 2) * 1.05]} rotation={[0, 0, 0]} scale={1.35}><Weapon kit={a} bare /></group> })}
-      <group position={[0, 1.08, 0.4]} rotation={[0, PI / 2, PI / 2]} scale={1.5}><Weapon kit="rifle" bare /></group>
-      <group position={[-1, 1.26, 0.4]}><Solid build={() => WORN.helm('#ffb02a')} /></group>
+      <Racks />
+      <Spin f={(g, t) => { g.position.set(BELL[0], 2.05, BELL[1]); g.rotation.x = range.on ? Math.sin(t * 9) * 0.12 : Math.sin(t * 1.2) * 0.02 }}><Solid metal={0.4} rough={0.4} build={bell} /></Spin>
+      {STANDINS.map(({ hero, x, z }) => <Hero key={hero} id={hero} pose={(g, t) => { g.visible = Math.abs(game.z - z) < 24; g.position.set(x, 0.14, z); g.rotation.y = PI + Math.sin(t * 0.5 + x) * 0.12; return { pace: 0 } }} />)}
       {/* somebody small in a capsule by the first gate; a pan, turning, by the last */}
-      <Spin f={(g, t) => { g.position.set(-12.4, 0.5 + Math.sin(t * 2) * 0.05, -5.6); g.rotation.y = t }}><group scale={0.62}><Hero id="nova" pose={(g) => { g.position.set(0, 0, 0); return { pace: 0 } }} /></group><mesh position={[0, 0.42, 0]} scale={[0.5, 0.64, 0.5]} geometry={ball}><meshBasicMaterial color="#ffe0a0" transparent opacity={0.2} depthWrite={false} /></mesh></Spin>
-      <Spin f={(g, t) => { g.position.set(12.4, 1.5 + Math.sin(t * 1.6) * 0.06, -5.6); g.rotation.y = t * 0.9 }}><group scale={2}><Weapon kit="pan" bare /></group></Spin>
-      <Lit color={[1.4, 1.2, 0.8]} build={() => [put(torus(0.62, 0.02), '#fff', [-12.4, 0.26, -5.6], 1, flat), put(torus(0.8, 0.03), '#fff', [-6, 0.05, 7.6], 1, flat)]} />
-      {game.war ? null : <pointLight position={[0, 4, -5]} color="#ffd8a0" intensity={14} distance={12} />}
+      <Spin f={(g, t) => { g.position.set(-14.3, 0.5 + Math.sin(t * 2) * 0.05, N + 0.7); g.rotation.y = t }}><group scale={0.62}><Hero id="nova" pose={(g) => { g.position.set(0, 0, 0); return { pace: 0 } }} /></group></Spin>
+      <Spin f={(g, t) => { g.position.set(14.3, 1.4 + Math.sin(t * 1.6) * 0.06, N + 0.7); g.rotation.y = t * 0.9 }}><group scale={2}><Weapon kit="pan" bare /></group></Spin>
+      <Lit color={[0.9, 1.1, 2.4]} build={() => [...[-1, 1].flatMap((s) => [put(block(0.05, 0.05, FD * 2, 0.01), '#fff', [s * (FW - 0.06), 0.06, HALL.z]), put(block(0.06, 0.04, 4, 0.01), '#fff', [s * (HALL.door + 0.12), 0.47, 13.7])])]} />
+      <pointLight position={[0, 3.4, 25.5]} color="#ffd8a0" intensity={46} distance={15} />
+      <pointLight position={[-12, 3, 25]} color="#7ab0ff" intensity={30} distance={12} />
+      <pointLight position={[12, 3, 25]} color="#ff9ac0" intensity={30} distance={12} />
     </>
   )
 }

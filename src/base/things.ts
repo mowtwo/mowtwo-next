@@ -69,7 +69,7 @@ function photo(gl: THREE.WebGLRenderer, id: string, make: () => G, face?: { y: n
   const { scene, cam, at, to } = set
   const g = make()
   g.computeBoundingSphere()
-  const { center, radius } = g.boundingSphere!
+  const { center } = g.boundingSphere!
   at.geometry = g
   at.rotation.set(0, -0.35, 0)
   if (more) { at.add(more); /* helpers all from the same distance, whatever they wear */ if (!face) { center.set(0, -0.15, 0); at.geometry.boundingSphere!.radius = 2.2 } }

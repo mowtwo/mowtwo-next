@@ -20,13 +20,17 @@
 .mini-tip { position: absolute; z-index: 2; padding: 4px 9px; font-size: 13px; white-space: nowrap; background: rgba(8, 16, 34, 0.86); transform: translate(12px, 10px); pointer-events: none }
 .base .base-me { position: absolute; left: calc(16px + env(safe-area-inset-left)); bottom: calc(14px + env(safe-area-inset-bottom)); display: flex; align-items: flex-end; gap: 12px; padding: 0; text-align: left; text-shadow: 0 1px 5px rgba(0, 0, 0, 0.75) }
 .base-me .face { position: relative; display: block; flex: none; width: 92px; height: 92px; box-shadow: 0 0 0 1.5px var(--c), 0 0 0 4px rgba(8, 16, 34, 0.5), 0 0 20px color-mix(in srgb, var(--c), transparent 60%) }
-.base-me .face.small { width: 46px; height: 46px; margin-left: -4px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.75), 0 0 0 3px rgba(8, 16, 34, 0.5) }
+.base-me .face.small { width: 60px; height: 60px; margin-left: 5px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.75), 0 0 0 3px rgba(8, 16, 34, 0.5) }
 .base .base-me button { position: relative; padding: 0; text-align: left; color: inherit }
 .base-me [data-name]::after { content: attr(data-name); position: absolute; left: 0; bottom: calc(100% + 9px); padding: 3px 8px; font-size: 13px; white-space: nowrap; background: rgba(8, 16, 34, 0.86); opacity: 0; pointer-events: none; transition: opacity 0.15s } .base-me [data-name]:focus-visible::after { opacity: 1 } @media (hover: hover) { .base-me [data-name]:hover::after { opacity: 1 } }
-.base-me .face-of { display: block; flex: none } .base .base-me .shape-of { display: flex; align-items: center; gap: 7px; min-height: 34px; margin-top: 3px; font-size: 14px }
+.base-me .face-of { display: flex; align-items: flex-end; flex: none }
+.base-me .face.ghost { box-shadow: 0 0 0 1px color-mix(in srgb, var(--g, #9fc4ff), transparent 45%), 0 0 12px color-mix(in srgb, var(--g, #9fc4ff), transparent 55%); background: repeating-linear-gradient(transparent 0 2px, rgba(8, 16, 40, 0.14) 2px 4px), color-mix(in srgb, var(--g, #9fc4ff), transparent 90%); animation: ghost 3.2s ease-in-out infinite }
+.base-me .face.ghost.none { background: rgba(8, 16, 34, 0.5) } .base-me .face.ghost.none::after { content: '?'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 20px; font-weight: 300 }
+@keyframes ghost { 50% { background-color: rgba(8, 16, 40, 0.2) } } @media (prefers-reduced-motion: reduce) { .base-me .face.ghost { animation: none } }
+ .base .base-me .shape-of { display: flex; align-items: center; gap: 7px; min-height: 34px; margin-top: 3px; font-size: 14px }
 .shape-of em { font-style: normal; color: color-mix(in srgb, var(--c), white 35%); white-space: nowrap } .shape-of u { display: flex; gap: 4px; text-decoration: none } .shape-of u i { width: 6px; height: 6px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6) } .shape-of u i.on { background: var(--c); box-shadow: 0 0 7px var(--c) }
 .base-me .shape-of kbd { display: grid; place-items: center; min-width: 19px; height: 19px; font: 500 12px/1 inherit; font-family: inherit; color: #fff; background: rgba(8, 16, 34, 0.75) }
-.base-me .face kbd { position: absolute; top: 0; left: 0; display: grid; place-items: center; min-width: 19px; height: 19px; font: 500 12px/1 inherit; font-family: inherit; color: #fff; background: rgba(8, 16, 34, 0.75) }
+.base-me .face kbd { position: absolute; z-index: 1; top: 0; left: 0; display: grid; place-items: center; min-width: 19px; height: 19px; font: 500 12px/1 inherit; font-family: inherit; color: #fff; background: rgba(8, 16, 34, 0.75) }
 .base-me span b { display: block; font-size: 16px; font-weight: 400; letter-spacing: 0.06em } .base-me span small { display: block; margin-top: 3px; font-size: 13px; color: color-mix(in srgb, var(--c), white 35%) }
 /* at work on you: a name, a clock, and the rest when you ask */
 .base .effects { top: auto; bottom: calc(122px + env(safe-area-inset-bottom)); left: calc(16px + env(safe-area-inset-left)); gap: 5px; width: max-content; max-width: 250px; pointer-events: auto }
@@ -55,14 +59,14 @@
   .base:has(.mini:not(.over)) :is(.base-place, .sea-top) { left: calc(var(--mini) + 34px + env(safe-area-inset-left)); max-width: calc(100vw - var(--mini) - 50px) }
   .base.by-touch .base-hint { top: calc(262px + env(safe-area-inset-top)); left: 16px; right: 16px; text-align: center }
   .base.by-touch .base-pocket { bottom: calc(196px + env(safe-area-inset-bottom)); max-width: 210px }
-  .base-me .face { width: 56px; height: 56px } .base-me .face.small { width: 32px; height: 32px } .base .base-me { gap: 9px; bottom: calc(9px + env(safe-area-inset-bottom)) } .base-me span b { font-size: 14px } .base-me span small { font-size: 12px }
+  .base-me .face { width: 56px; height: 56px } .base-me .face.small { width: 40px; height: 40px } .base .base-me { gap: 9px; bottom: calc(9px + env(safe-area-inset-bottom)) } .base-me span b { font-size: 14px } .base-me span small { font-size: 12px }
   .base:has(.mini) .sea-top { top: calc(64px + env(safe-area-inset-top)) } .base.by-touch:has(.sea-top) .effects { top: calc(100px + env(safe-area-inset-top)) }
   .base:has(.side-list) .side-list { left: 50% }
 }
 @media (max-height: 480px) {
   .base { --mini: 88px } .base:has(.mini.big) { --mini: 138px }
   .mini { top: 8px } .base .mini button { min-height: 36px; font-size: 12px; max-width: 120px }
-  .base-me .face { width: 54px; height: 54px } .base-me .face.small { width: 30px; height: 30px } .base .base-me { gap: 9px; bottom: calc(8px + env(safe-area-inset-bottom)) } .base-me span b { font-size: 14px } .base-me span small { font-size: 12px }
+  .base-me .face { width: 54px; height: 54px } .base-me .face.small { width: 40px; height: 40px } .base .base-me { gap: 9px; bottom: calc(8px + env(safe-area-inset-bottom)) } .base-me span b { font-size: 14px } .base-me span small { font-size: 12px }
   .base .effects { bottom: 76px } .base:has(.side-list) .base-pocket { bottom: 76px }
   .base.by-touch .base-me { left: calc(160px + env(safe-area-inset-left)) } .base.by-touch .base-pocket { bottom: 100px; max-width: 330px } .base.by-touch .base-hint { top: 52px; left: 200px; right: 200px }
   .base.by-touch .effects { top: 60px } .base:has(.mini) .sea-top { top: 12px }

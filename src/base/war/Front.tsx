@@ -395,6 +395,8 @@ function Mine({ match, game }: { match: Match; game: Game }) {
   useFrame(({ camera, size, gl }, dt) => {
     const cam = camera as THREE.PerspectiveCamera
     const w = match.war
+    // it all stands still, and somebody else has the camera, while you change
+    if (game.morph) return void (v.fov = cam.fov)
     match.step(min(dt, 0.1))
     const m = w.me
     // the rest of the base thinks you are standing here: the shadows come along

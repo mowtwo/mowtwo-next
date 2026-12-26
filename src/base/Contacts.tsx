@@ -46,8 +46,6 @@ export function Contacts({ text, onText, onCall, say, busy, ready, book, guest, 
   }, [people, pic])
   const line = useRef<HTMLInputElement>(null)
   useEffect(() => { if (now) line.current?.focus() }, [now])
-  /** the number of a change, if you have found it */
-  const dialled = (f: FormId) => book.find((k) => CALLS[k] === f)
   const kind = (k: string) => (k in CALLS ? 'form' : k in ARMS ? 'arm' : 'trick')
   return (
     <div className={`phone-dial ${ready ? 'ready' : ''}`}>
@@ -60,7 +58,7 @@ export function Contacts({ text, onText, onCall, say, busy, ready, book, guest, 
         <ul>
           {guest && <li><button onClick={() => onMet(null)}><i><Mark d="M9 14 4 9l5-5M4 9h9a6 6 0 0 1 0 12h-2" /></i><span>{t({ en: 'Yourself again', zh: '变回自己' })}</span></button></li>}
           {people.map((g) => <li key={g.id} className={guest?.id === g.id ? 'on' : ''}><button disabled={guest?.id === g.id} onClick={() => onMet(g)}><i>{faces[g.id] && <img src={faces[g.id]} alt="" draggable={false} />}</i><span>{t(g.name)}</span></button></li>)}
-          {ways.map((f) => <li key={f} className={form === f ? 'on' : ''}><button onClick={() => onForm(f)}><i style={{ color: FORMS[f].hex }}><Mark d={SIGNS.form} /></i><span>{t(FORMS[f].name)}</span><b>{form === f ? t({ en: 'Change back', zh: '解除' }) : dialled(f)}</b></button></li>)}
+          {ways.map((f) => <li key={f} className={form === f ? 'on' : ''}><button onClick={() => onForm(f)}><i style={{ color: FORMS[f].hex }}><Mark d={SIGNS.form} /></i><span>{t(FORMS[f].name)}</span>{form === f && <b>{t({ en: 'Change back', zh: '解除' })}</b>}</button></li>)}
           {book.filter((k) => !ways.includes(CALLS[k])).map((k) => <li key={k}><button onClick={() => onCall(k)}><i style={{ color: k in CALLS ? FORMS[CALLS[k]].hex : undefined }}><Mark d={SIGNS[kind(k)]} /></i><span>{t(k in CALLS ? FORMS[CALLS[k]].name : k in ARMS ? armName(k) : TRICKS[k].name)}</span><b>{k}</b></button></li>)}
           <li className="rest">{t({ en: `${Object.keys(ALL).length - book.length} numbers still unknown`, zh: `还有 ${Object.keys(ALL).length - book.length} 个号码没找到` })}</li>
         </ul>

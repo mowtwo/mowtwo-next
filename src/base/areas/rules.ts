@@ -22,7 +22,7 @@ import { library } from '../library.ts'
 import { studio } from '../studio.ts'
 import { foot, peak } from '../peak.ts'
 import { stadium } from '../stadium.ts'
-import { front } from '../war/yard.ts'
+import { hallBlocks, hallSpots, inArena } from '../war/yard.ts'
 import { MOOR_BLOCKS } from '../stones.ts'
 import { FORM_NAMES, isForm, PEOPLE } from '../people.ts'
 import type { L } from '../../i18n/types.ts'
@@ -336,13 +336,16 @@ const by = (id: string, deg: number, r: number, h: number, name: L, act: Act, bo
   const [bx, bz] = arenaAt(box[0], box[1])
   return { id, x, z, r: 0.5, h, name, act, at: { x: bx, z: bz, w: box[2], d: box[2], h: box[3] } }
 }
+/** standing about in the hall: walk up to one and be them */
+export const STANDINS = (['goggles', 'jumper', 'sword', 'pioneer', 'scout', 'biker'] as const).map((hero, i) => ({ hero, x: [-12, -8.6, -5.2, 5.2, 8.6, 12][i], z: 35 }))
 const arena: AreaRules = {
   id: 'arena',
-  name: { en: 'The arena', zh: '竞技场' },
-  half: [12.6, 12.6],
-  disc: 12.4,
-  spawn: [0, 8.9, Math.PI],
+  name: { en: 'The great arena', zh: '竞技大厅' },
+  // the storm, and the hall that has been built on to it
+  half: [16.4, 37], north: 12.7, south: 37, within: inArena,
+  spawn: [0, 32.6, Math.PI],
   blocks: [
+    ...hallBlocks, ...STANDINS.map(({ x, z }) => ({ x, z, r: 0.55 })),
     { x: 0, z: 0, r: 1.8 },
     ...[-150, -72, 72, 150].flatMap((a) => [...[5.5, 6.05, 6.6, 7.15, 7.7, 8.25, 8.8, 9.35, 9.9, 10.45, 11].map((r) => ring(a, r, 0.26)), ring(a, 4.9, 0.36), ring(a, 11.6, 0.36)]),
     // red earth
@@ -355,8 +358,9 @@ const arena: AreaRules = {
     ...[-65, 65].flatMap((a) => [ring(a, 5.65, 0.4), ring(a, 8.15, 0.4)]), ring(-33, 9.9, 0.6), ring(32, 10.2, 0.75), ring(27.5, 10.2, 0.4),
   ],
   spots: [
-    { id: 'home', x: 0, z: 10.2, r: 0.9, h: 2.2, name: { en: 'Back to the ship', zh: '回飞船' }, act: { go: 'ship' } },
-    say('core', 0, 2.5, 0.6, 3.1, { en: 'The heart of the storm', zh: '风暴之心' }, { en: 'Heroes from every world end up here and squabble over who carries.', zh: '不同世界的英雄都被卷到这里，然后开始争谁当主力。' }, { en: 'Escort the cart along the road and watch what it does.', zh: '把南边那辆车护送到终点，看看它会怎样。' }),
+    { id: 'home', x: 0, z: 35.2, r: 0.9, h: 2.2, name: { en: 'Back to the ship', zh: '回飞船' }, act: { go: 'ship' } },
+    ...hallSpots, ...STANDINS.map(({ hero, x, z }) => ({ id: `as-${hero}`, x, z: z - 1, r: 0.8, h: 2, quiet: true, ...become(hero), at: { x, z, w: 0.45, d: 0.45, h: 1.7 } })),
+    say('core', 0, 2.5, 0.6, 3.1, { en: 'The heart of the storm', zh: '风暴之心' }, { en: 'Heroes from every world end up here and squabble over who carries.', zh: '不同世界的英雄都被卷到这里，然后开始争谁当主力。' }, { en: 'Escort the cart along the road and watch what it does.', zh: '把路上那辆车护送到终点，看看它会怎样。' }),
     by('portal', -128, 8.3, 3.6, { en: 'The dark gate', zh: '黑暗大门' }, { say: [{ en: 'Forty people used to stand in front of this on a school night. Thirty-nine were ready.', zh: '以前有四十个人站在这门口等开打，三十九个都准备好了。' }, { en: 'The fortieth had gone to fetch a glass of water.', zh: '剩下那个说去倒杯水，马上回来。' }] }, [-128, 9.9, 1.6, 3.4]),
     by('hut', -84, 7.7, 2.7, { en: 'A hut with tusks', zh: '长獠牙的帐篷' }, { draw: [{ en: 'You need more farms.', zh: '人口满了，先去盖农场吧。' }, { en: 'Somebody has painted a red line on the floor: do not stand in the fire.', zh: '地上用红漆写着：别站在火里。' }, { en: 'A mount is parked outside. It costs more than the hut.', zh: '门口停着一头坐骑，比整间帐篷都贵。' }] }, [-84, 10, 1.3, 2.4]),
     by('worker', -97, 6.4, 1.6, { en: 'A worker', zh: '苦工' }, { draw: [{ en: 'Job done? No. It is never done.', zh: '干完了？没有，活儿是干不完的。' }, { en: 'Stop clicking me. I am a professional.', zh: '别一直点我，我是有尊严的打工人。' }, { en: 'I dig, you spend. That is how it has always been.', zh: '我挖矿，你花钱，一直都是这样。' }, { en: 'Something needs doing? Naturally.', zh: '又来活儿了是吧，我就知道。' }] }, [-97, 7.4, 0.4, 1.2]),
@@ -453,7 +457,7 @@ const gold: AreaRules = {
     enter(say('home6', VILLAS[1].x, -0.3, 0.55, 2.8, { en: 'The house next door', zh: '隔壁那家' }, { en: 'Also five people and a sofa. They say it is a coincidence. There is a chicken in the hall.', zh: '也是一家人加一张沙发，他们说纯属巧合。玄关里站着一只公鸡。' }), 'den'),
   ],
 }
-export const AREAS: Record<AreaId, AreaRules> = withTables({ front, farm: farmland, stadium, ship, room, isle, quay, cards, pets, arena, planet, city, gold, peak, foot, dorm, dorm4, lesson, canteen, library, studio, b117, dark, street, side, road, deep, toys, fairy: fairyRules, ...ROOMS })
+export const AREAS: Record<AreaId, AreaRules> = withTables({ farm: farmland, stadium, ship, room, isle, quay, cards, pets, arena, planet, city, gold, peak, foot, dorm, dorm4, lesson, canteen, library, studio, b117, dark, street, side, road, deep, toys, fairy: fairyRules, ...ROOMS })
 
 /** the star map; without `go` the gate is still being built */
 export const STARS: { id: string; go?: AreaId; /** through a door, not through the gate */ door?: true; /** never mentioned: you find it yourself */ secret?: true; x: number; y: number; color: string; name: L; note: L }[] = [
@@ -490,7 +494,6 @@ export const STARS: { id: string; go?: AreaId; /** through a door, not through t
   { id: 'lab', go: 'lab', door: true, x: 0, y: 0, color: '#8af05a', name: { en: 'Grandpa’s garage', zh: '外公的车库' }, note: { en: 'Twenty minutes, in and out', zh: '二十分钟就出来' } },
   { id: 'couch', go: 'couch', door: true, x: 0, y: 0, color: '#ffd84a', name: { en: 'The sofa for five', zh: '有五个人的沙发' }, note: { en: 'Nobody here has aged since 1989', zh: '1989 年起没人长大过' } },
   { id: 'den', go: 'den', door: true, x: 0, y: 0, color: '#9ac8f0', name: { en: 'The living room that cuts away', zh: '随时会切画面的客厅' }, note: { en: 'Mind the chicken', zh: '小心那只鸡' } },
-  { id: 'front', go: 'front', x: 13, y: 51, color: '#ffb04a', name: { en: 'The paint hall', zh: '枪战大厅' }, note: { en: 'Four gates: heroes, a town battle, rounds, last one standing', zh: '四扇门：英雄突击、小镇团战、一局一命、荒野吃鸡' } },
   { id: 'stadium', go: 'stadium', x: 44, y: 68, color: '#6ab8ff', name: { en: 'The stadium', zh: '全民体育场' }, note: { en: 'Four ball games and three boards', zh: '羽毛球、乒乓球、篮球、足球，还有三张棋桌' } },
-  { id: 'arena', go: 'arena', x: 87, y: 62, color: '#7fa8ff', name: { en: 'The arena', zh: '竞技场' }, note: { en: 'A storm, three worlds and a cart', zh: '风暴三界' } },
+  { id: 'arena', go: 'arena', x: 87, y: 62, color: '#ffb04a', name: { en: 'The great arena', zh: '竞技大厅' }, note: { en: 'Four gun gates, silly weapons, and the storm behind', zh: '四扇枪战门、玩梗武器，后面还有风暴三界' } },
 ]

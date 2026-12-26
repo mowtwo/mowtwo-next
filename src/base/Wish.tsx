@@ -106,30 +106,55 @@ void main(){
   if (e > 0.) { vec2 k = p - vec2(0., -.42); float a = atan(k.y, k.x); float ray = pow(noise(vec2(a * 5., t * .8)) * .6 + noise(vec2(a * 13., 4. - t)) * .5, 2.);
     c += (GOLD * .8 + .5) * (e * 3. / (length(k) * 2. + .15) + ray * e * 5.); c = mix(c, vec3(1., .97, .9), ss(.25, .6, e)); }
   c = 1. - exp(-c * 1.35);
-  c *= 1. - .22 * dot(vUv - .5, vUv - .5) * 2.;
-  c += (h1(vUv * uRes + t) - .5) / 160.;
   gl_FragColor = vec4(pow(c, vec3(.88)), 1.);
 }`
+/** the sky is soft, so it is worked out small; what is put on at full size is the grain, which is what the eye goes by */
+const LAY = 'precision highp float; varying vec2 vUv; uniform sampler2D uMap; uniform float uT; float h1(vec2 p){ p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); } void main(){ vec3 c = texture2D(uMap, vUv).rgb; c *= 1. - .44 * dot(vUv - .5, vUv - .5); c += (h1(gl_FragCoord.xy * .37 + uT) - .5) / 70.; gl_FragColor = vec4(c, 1.); }'
+/** how many dots to work out: from here, and down when that is too much */
+const [MOST, LEAST] = [720_000, 260_000]
 /** inside the big picture: draws over all of it for as long as there is a sky to look at */
-export function WishSky({ sky, lens }: { sky: Sky | null; lens: RefObject<THREE.WebGLRenderer | null> }) {
+export function WishSky({ sky, warm, fps, lens }: { sky: Sky | null; fps: number; /** in the place where it happens: get ready while nothing is going on */ warm: boolean; lens: RefObject<THREE.WebGLRenderer | null> }) {
   const { gl } = useThree()
   useEffect(() => { lens.current = gl }, [gl, lens])
-  const { scene, cam, m } = useMemo(() => {
+  const { scene, cam, m, lay, layer, to, pace } = useMemo(() => {
     const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { uT: { value: 0 }, uRes: { value: new THREE.Vector2() } }, depthTest: false, depthWrite: false, toneMapped: false })
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m)
     quad.frustumCulled = false
     const scene = new THREE.Scene()
     scene.add(quad)
-    return { scene, cam: new THREE.Camera(), m }
+    const to = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false })
+    const layer = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: LAY, uniforms: { uMap: { value: to.texture }, uT: { value: 0 } }, depthTest: false, depthWrite: false, toneMapped: false })
+    const top = new THREE.Mesh(quad.geometry, layer)
+    top.frustumCulled = false
+    const lay = new THREE.Scene()
+    lay.add(top)
+    return { scene, cam: new THREE.Camera(), m, lay, layer, to, pace: { dots: MOST, slow: 0, was: 0, of: null as Sky | null } }
   }, [])
+  useEffect(() => () => { to.dispose(); m.dispose(); layer.dispose() }, [to, m, layer])
+  useEffect(() => {
+    if (!warm) return
+    const id = window.setTimeout(() => { void gl.compileAsync(scene, cam).catch(() => {}); void gl.compileAsync(lay, cam).catch(() => {}) }, 1500)
+    return () => window.clearTimeout(id)
+  }, [warm, gl, scene, lay, cam])
   useFrame(() => {
     if (!sky || sky.over) return
     m.uniforms.uT.value = Math.min(SKY, (performance.now() - sky.from) / 1000)
-    gl.getDrawingBufferSize(m.uniforms.uRes.value)
+    // too slow for this machine: fewer dots, at once
+    const now = performance.now()
+    if (pace.of !== sky) Object.assign(pace, { of: sky, slow: 0, was: 0 })
+    if (pace.was && now - pace.was > 1400 / fps && ++pace.slow > 5) { pace.dots = Math.max(LEAST, pace.dots * 0.62); pace.slow = 0 }
+    pace.was = now
+    const res = gl.getDrawingBufferSize(m.uniforms.uRes.value as THREE.Vector2)
+    const k = Math.min(1, Math.sqrt(pace.dots / (res.x * res.y)))
+    res.set(Math.round(res.x * k), Math.round(res.y * k))
+    if (to.width !== res.x || to.height !== res.y) to.setSize(res.x, res.y)
+    layer.uniforms.uT.value = m.uniforms.uT.value
     const [was, auto] = [gl.getRenderTarget(), gl.autoClear]
-    gl.setRenderTarget(null)
     gl.autoClear = false
+    gl.setRenderTarget(to)
     gl.render(scene, cam)
+    gl.setRenderTarget(null)
+    gl.render(lay, cam)
     gl.autoClear = auto
     gl.setRenderTarget(was)
   }, 6)
@@ -139,7 +164,7 @@ const HUE = { 3: '#5fb4ff', 4: '#c98aff', 5: '#ffc648' }
 /** broken off along these lines, never the same way twice running */
 const EDGES = ['polygon(8% 0,62% 4%,54% 26%,78% 40%,60% 58%,88% 84%,46% 100%,0 82%)', 'polygon(30% 0,100% 10%,92% 62%,70% 54%,58% 82%,40% 66%,18% 96%,12% 40%)', 'polygon(0 24%,38% 30%,52% 4%,86% 0,100% 58%,76% 72%,82% 100%,20% 92%)', 'polygon(14% 8%,48% 0,60% 20%,96% 28%,84% 90%,52% 78%,36% 100%,4% 60%)']
 const DRY = l('有用的：0 件', 'Useful things so far: 0')
-export function Wish({ n, all, sky, pic, ding, onMore, onClose }: { n: number; all: Find[]; sky: Sky; pic: (id: Find['id']) => string; ding: (s: Sound) => void; onMore: () => void; onClose: () => void }) {
+export function Wish({ n, all, sky, pic, ding, onSky, onMore, onClose }: { n: number; all: Find[]; sky: Sky; pic: (id: Find['id']) => string; ding: (s: Sound) => void; /** the sky is up, or done with */ onSky: (on: boolean) => void; onMore: () => void; onClose: () => void }) {
   const { t } = useLocale()
   const calm = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, [])
   /** -1 the sky; 0–9 one at a time; 10 all of them */
@@ -157,6 +182,7 @@ export function Wish({ n, all, sky, pic, ding, onMore, onClose }: { n: number; a
     if (at >= 0 && at < 10) ding(all[at].tier === 5 ? 'gold' : all[at].tier === 4 ? 'loot' : 'pop')
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [at])
+  useEffect(() => { onSky(at < 0); return () => onSky(true) }, [at < 0]) // oxlint-disable-line react-hooks/exhaustive-deps
   const open = () => { if (!opened) { setOpened(true); ding('miss') } }
   const step = () => (at < 10 ? down(at + 1) : opened ? onMore() : open())
   useEffect(() => {

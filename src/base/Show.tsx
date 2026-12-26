@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { FORMS } from './forms'
 import type { Frame } from './acts'
@@ -7,6 +7,7 @@ import type { Game } from './game'
 import { Thing } from './Held'
 import { BEAT, riteOf } from './rites'
 import { plate, star } from './shape'
+import { SHAPES } from './shapes'
 
 /**
  * What there is to see round somebody who changes in a way of their own (rites.ts): belts throw
@@ -51,6 +52,47 @@ const circle = () => {
   for (let i = 0; i < 24; i++) line((i / 24) * PI * 2, 1.62, (i / 24) * PI * 2, 1.75)
   return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(seg, 3))
 }
+const KINDS = ['bit', 'puff', 'shard', 'star'] as const
+const MANY = 200
+/** bits in the air, as a rite asks for them */
+function Bits({ game }: { game: Game }) {
+  const m = useMemo(() => {
+    const g = { bit: new THREE.BoxGeometry(0.35, 1.5, 0.35), puff: new THREE.IcosahedronGeometry(1, 1), shard: new THREE.ConeGeometry(0.4, 2, 4), star: plate(star(1, 0.45), 0.25, 0.04) }
+    return { mesh: Object.fromEntries(KINDS.map((k) => { const q = new THREE.InstancedMesh(g[k], new THREE.MeshBasicMaterial({ toneMapped: false }), MANY); q.frustumCulled = false; q.setColorAt(0, new THREE.Color()); q.count = 0; return [k, q] })) as unknown as Record<(typeof KINDS)[number], THREE.InstancedMesh>, d: new THREE.Object3D(), c: new THREE.Color() }
+  }, [])
+  useEffect(() => () => { for (const k of KINDS) { m.mesh[k].geometry.dispose(); m.mesh[k].dispose() } }, [m])
+  useFrame(() => {
+    const r = riteOf(game.morph)
+    const t = game.morph?.t ?? 0
+    const { d, c } = m
+    for (const k of KINDS) m.mesh[k].count = 0
+    if (!r?.fx || !game.away) return
+    for (const q of r.fx) {
+      if (t < q.from || t > q.to) continue
+      const mesh = m.mesh[q.kind]
+      const u = (t - q.from) / (q.to - q.from)
+      const soft = min(1, (t - q.from) * 5) * min(1, (q.to - t) * 4)
+      for (let i = 0; i < q.n && mesh.count < MANY; i++) {
+        const [a, w] = [i * 2.39996, ((i * 7) % 10) / 10]
+        let size = q.size * (0.55 + w * 0.9) * soft
+        d.rotation.set(0, -a, 0)
+        if (q.move === 'rise') { const v = (w * 0.6 + i * 0.137 + (t - q.from) * (0.8 + w)) % 1; d.position.set(cos(a) * q.r * (0.5 + w * 0.6), v * 2.6 - 0.1, sin(a) * q.r * (0.5 + w * 0.6)); size *= sin(v * PI) + 0.05 }
+        else if (q.move === 'fall') { const v = (i * 0.137 + (t - q.from) * (0.16 + w * 0.2)) % 1; d.position.set(cos(a) * q.r * (0.4 + w), 3 - v * 3.2, sin(a) * q.r * (0.4 + w)); d.rotation.set(t * 2 + i, a, t) }
+        else if (q.move === 'orbit') { const row = i % 5; const b = a + (row % 2 ? -1 : 1) * t * (2.4 + row * 0.4); d.position.set(cos(b) * q.r, 0.15 + row * 0.38 + sin(t * 3 + i) * 0.05, sin(b) * q.r); d.rotation.y = -b }
+        else if (q.move === 'gather') { const v = (i * 0.137 + u * 2.2) % 1; const far = q.r * (1 - v * v) + 0.15; const y = 0.3 + w * 1.2; d.position.set(cos(a) * far, y + (1 - v) * (w - 0.4) * 2, sin(a) * far); d.rotation.set(0, -a, PI / 2) }
+        else { const v = 1 - Math.exp(-u * 3.4); d.position.set(cos(a) * q.r * v * (0.5 + w * 0.7), 0.8 + (w - 0.35) * 2.6 * v, sin(a) * q.r * v * (0.5 + w * 0.7)); d.rotation.set(t * 4 + i, a, t * 3); size *= 1 - u * 0.7 }
+        // none in front of the face
+        if (d.position.z > 0.7) size *= max(0.12, 1 - (d.position.z - 0.7) * 1.1)
+        d.scale.setScalar(max(1e-4, size))
+        d.updateMatrix()
+        mesh.setMatrixAt(mesh.count, d.matrix)
+        mesh.setColorAt(mesh.count++, c.set(q.colors[i % q.colors.length]).multiplyScalar(1.35))
+      }
+    }
+    for (const k of KINDS) { m.mesh[k].instanceMatrix.needsUpdate = true; m.mesh[k].instanceColor!.needsUpdate = true }
+  })
+  return <>{KINDS.map((k) => <primitive key={k} object={m.mesh[k]} />)}</>
+}
 export function Show({ game }: { game: Game }) {
   const root = useRef<THREE.Group>(null)
   const [pink, belt, light] = [useRef<THREE.Group>(null), useRef<THREE.Group>(null), useRef<THREE.Group>(null)]
@@ -72,6 +114,7 @@ export function Show({ game }: { game: Game }) {
     belt.current.visible = scene === 'belt'
     light.current.visible = scene === 'light' && game.away
     c.setRGB(...FORMS[now.form].color)
+    if (now.to !== undefined && SHAPES[now.form][now.to]?.hex) c.set(SHAPES[now.form][now.to].hex!)
     g.rotation.y = game.yaw
     const f = r.frame(t)
     // one white moment for every part that changes
@@ -83,10 +126,10 @@ export function Show({ game }: { game: Game }) {
     ;(flash.current.material as THREE.MeshBasicMaterial).opacity = max(0, wide ? 0.7 - since * 2 : 0.4 - since * 2.5)
     // what is in the hand
     const hand = handOf(f, true)
-    compact.current.visible = now.form === 'fairy'
+    compact.current.visible = now.form === 'fairy' && now.to === undefined
     compact.current.position.copy(hand)
     compact.current.rotation.set(0, f.turn ?? 0, 0)
-    phone.current.visible = now.form === 'beetle' && t > 0.35 && t < r.parts[0] + 0.2
+    phone.current.visible = (r.prop === 'device' || (now.form === 'beetle' && now.to === undefined)) && t > 0.35 && t < r.parts[0] + 0.2
     phone.current.position.copy(hand)
     phone.current.rotation.set(t < 1.5 ? -0.5 : 0, 0, 0)
     stick.current.visible = scene === 'light' && now.form !== 'mask' && t > (now.form === 'horn' ? 0.9 : 0.5) && t < r.parts[0]
@@ -171,7 +214,7 @@ export function Show({ game }: { game: Game }) {
       })
     }
     if (rays.current) {
-      rays.current.visible = scene !== 'stars' && game.away
+      rays.current.visible = scene !== 'stars' && scene !== 'own' && game.away
       const horn = now.form === 'horn'
       const dark = now.form === 'mask'
       const fast = scene === 'light' ? (t < r.parts[0] ? 0.5 : 2.4) : t < 2.6 ? 0.35 : 1.5
@@ -202,6 +245,7 @@ export function Show({ game }: { game: Game }) {
   })
   return (
     <group ref={root} visible={false}>
+      <Bits game={game} />
       <group ref={pink}>
         <mesh geometry={m.dome}><meshBasicMaterial vertexColors side={THREE.BackSide} toneMapped={false} /></mesh>
         <group ref={floorRing} position={[0, 0.02, 0]}><lineSegments geometry={m.circle}><lineBasicMaterial color={[2.6, 1.5, 2.4]} toneMapped={false} /></lineSegments></group>

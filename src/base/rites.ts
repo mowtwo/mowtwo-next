@@ -2,6 +2,7 @@ import type { L } from '../i18n/types.ts'
 import type { Frame } from './acts.ts'
 import type { FormId } from './game.ts'
 import type { Sound } from './life.ts'
+import { SHAPES } from './shapes.ts'
 
 /**
  * Ways of changing that belong to one change only: what the body does, where the camera is, what is
@@ -19,12 +20,20 @@ export type Rite = {
   frame: (t: number) => Frame
   shot: (t: number) => Shot
   cues: Cue[]
-  scene: 'belt' | 'light' | 'stars'
+  /** 'own': only what `fx` says */
+  scene: 'belt' | 'light' | 'stars' | 'own'
+  fx?: Fx[]
+  /** something held up until the change comes */
+  prop?: 'device'
+  /** the picture shakes with the effort, from, to */
+  shake?: [number, number]
   /** seconds in which it grows to its full size */
   grows?: [number, number]
 }
+/** bits in the air: what they look like, their colours, when, and which way they go */
+export type Fx = { kind: 'bit' | 'puff' | 'shard' | 'star'; colors: string[]; n: number; from: number; to: number; move: 'rise' | 'orbit' | 'fall' | 'gather' | 'burst'; size: number; r: number }
 const PI = Math.PI
-const { sin, abs, min, max } = Math
+const { sin, abs, min, max, floor } = Math
 const l = (zh: string, en: string): L => ({ zh, en })
 const mix = (a: number, b: number, k: number) => a + (b - a) * k
 const limb = (a: Limb, b: Limb, k: number): Limb => [mix(a[0], b[0], k), mix(a[1], b[1], k)]
@@ -156,13 +165,144 @@ export const RITES: Partial<Record<FormId, Rite>> = {
   },
 }
 
-export type Changing = { form: FormId; t: number; watch?: boolean; quick?: number }
+/* ------------------------------------------- the ones who never needed a belt -- */
+
+const [FIST, WIDE, CROSS]: Frame[] = [f([0.5, 0.5], [0.5, 0.5], { y: -0.1, lean: 0.12, legs: [[-0.3, 0.34], [0.3, 0.34]] }), f([-0.2, 1.4], [-0.2, 1.4], { lean: -0.16, head: [-0.4, 0], legs: [[-0.15, 0.3], [0.15, 0.3]] }), f([-1.3, -0.6], [-1.3, -0.6], { y: -0.04, head: [0.2, 0], legs: [[-0.2, 0.22], [0.25, 0.22]] })]
+const FOURS = f([-1.1, 0.12], [-1.1, 0.12], { y: -0.3, lean: 1.05, head: [-0.7, 0], legs: [[-0.9, 0.3], [-0.6, 0.3]] })
+const SEAL = (k: number) => f([-1.35 - k * 0.1, -0.5 + k * 0.12], [-1.35 + k * 0.1, -0.5 - k * 0.12], { head: [0.12, 0], turn: k * 0.05 })
+const at4 = (t: number): [number, number, number, number] => [t, t, t, t]
+/** round once while it builds, low and close as it breaks, back for the pose */
+const swing = (hit: number, long: number, side = 1): Rite['shot'] => cam([[0, [side * 0.6, 3.2, 1.4, 0.95]], [hit * 0.7, [side * 0.15, 2.5, 1, 1]], [hit, [0, 2.1, 0.7, 1]], [hit + 0.4, [-side * 0.2, 3.6, 0.4, 1]], [long, [-side * 0.4, 3.2, 0.55, 0.95]]])
+const data = (colors: string[], to: number): Fx => ({ kind: 'bit', colors, n: 90, from: 0.7, to, move: 'orbit', size: 0.09, r: 1.1 })
+Object.assign(RITES, {
+  // the machine is held out, and the words come off it and wrap round
+  flame: {
+    long: 4.6, parts: [2.1, 2.4, 2.7, 3], scene: 'own', prop: 'device', shot: swing(2.6, 4.6),
+    frame: track([[0, DOWN], [0.5, f([0.3, 0.3], [-1.6, 0.1], { turn: 0.3 })], [1.2, f([-1.5, -0.4], [-1.6, -0.3])], [1.9, f([0.4, 0.4], [-2.9, 0.15], { head: [-0.3, 0] })], [2.7, FIST], [3.3, WIDE], [3.8, f([0.5, 0.5], [-1.6, 0.15], { turn: 0.35, lean: 0.1, legs: [[-0.4, 0.2], [0.35, 0.2]] })], [4.6, f([0.5, 0.5], [-1.6, 0.15], { turn: 0.35, lean: 0.1, legs: [[-0.4, 0.2], [0.35, 0.2]] })]], 0.7),
+    fx: [data(['#ffb04a', '#ff6a2a', '#ffe08a'], 3), { kind: 'puff', colors: ['#ff5a1a', '#ffb02a', '#ffe06a'], n: 70, from: 1.9, to: 4.6, move: 'rise', size: 0.17, r: 1.1 }, { kind: 'shard', colors: ['#ff7a2a', '#ffd04a'], n: 40, from: 3, to: 4.2, move: 'burst', size: 0.16, r: 3.2 }],
+    cues: [{ at: 0.4, ding: 'standby' }, { at: 1.2, ding: 'mark', line: l('斗士之魂，读取中……', 'Reading the spirit…') }, { at: 2.1, ding: 'whirr' }, { at: 3, ding: 'boom', line: l('斗士进化！', 'Evolve!') }, { at: 3.8, ding: 'clang', line: l('烧起来了！', 'Now we are warm!') }],
+  },
+  // the same machine; only this one goes down on all fours first and howls
+  light: {
+    long: 4.6, parts: [2.5, 2.5, 2.7, 2.9], scene: 'own', prop: 'device', shot: swing(2.5, 4.6, -1),
+    frame: track([[0, DOWN], [0.5, f([0.3, 0.3], [-1.6, 0.1], { turn: -0.3 })], [1.1, f([-1.5, -0.4], [-1.6, -0.3])], [1.7, FOURS], [2.4, FOURS], [3, f([0.4, 0.9], [0.4, 0.9], { lean: -0.25, head: [-0.8, 0], legs: [[-0.2, 0.3], [0.2, 0.3]] })], [3.6, f([0.4, 0.9], [0.4, 0.9], { lean: -0.25, head: [-0.8, 0], legs: [[-0.2, 0.3], [0.2, 0.3]] })], [4.1, CROSS], [4.6, CROSS]], 0.7),
+    fx: [data(['#9fd0ff', '#fff', '#5a9aff'], 2.7), { kind: 'shard', colors: ['#dff0ff', '#8ab8ff'], n: 60, from: 2.5, to: 4.4, move: 'burst', size: 0.14, r: 3.4 }, { kind: 'star', colors: ['#fff', '#bfe0ff'], n: 50, from: 2, to: 4.6, move: 'fall', size: 0.06, r: 2.6 }],
+    cues: [{ at: 0.4, ding: 'standby' }, { at: 1.1, ding: 'mark', line: l('斗士之魂，读取中……', 'Reading the spirit…') }, { at: 2.5, ding: 'boom', line: l('斗士进化！', 'Evolve!') }, { at: 3, ding: 'shout', line: l('嗷呜——！', 'Awoooo!') }],
+  },
+  // five elements, five pieces, and each of them arrives with a bang
+  armor: {
+    long: 5.4, parts: [1.7, 2.4, 3.1, 3.8], scene: 'own', prop: 'device',
+    frame: track([[0, DOWN], [0.5, f([0.4, 0.3], [-1.3, -0.45], { head: [0.25, 0] })], [1.1, f([0.4, 0.3], [-3, 0.1], { head: [-0.3, 0] })], [1.6, WIDE], [2.3, f([0, 1.5], [0, 1.5], { legs: [[0, 0.34], [0, 0.34]] })], [3, f([0, 1.5], [0, 1.5], { legs: [[0, 0.34], [0, 0.34]] })], [3.8, f([-1.5, 0.9], [-1.5, 0.9], { legs: [[0, 0.34], [0, 0.34]] })], [4.3, f([0.4, 0.55], [-1.6, 0.05], { turn: 0.4, lean: 0.08, legs: [[-0.45, 0.25], [0.4, 0.25]] })], [5.4, f([0.4, 0.55], [-1.6, 0.05], { turn: 0.4, lean: 0.08, legs: [[-0.45, 0.25], [0.4, 0.25]] })]], 0.6),
+    shot: cam([[0, [0.6, 3.1, 1.4, 0.95]], [1.2, [0.2, 2.8, 0.8, 1.1]], [1.7, [0.4, 1.7, 0.5, 0.35]], [2.4, [-0.3, 1.8, 0.9, 0.75]], [3.1, [0.4, 1.9, 1.2, 0.95]], [3.8, [0, 1.6, 1.4, 1.25]], [4.4, [-0.2, 3.7, 0.4, 1]], [5.4, [-0.4, 3.4, 0.5, 0.95]]]),
+    fx: [{ kind: 'shard', colors: ['#ff5a2a', '#ffd23a', '#5ab8ff', '#5ad86a', '#c89a5a'], n: 90, from: 1.1, to: 3.9, move: 'gather', size: 0.16, r: 4 }, { kind: 'star', colors: ['#ffe08a', '#fff'], n: 50, from: 3.8, to: 5, move: 'burst', size: 0.12, r: 3 }],
+    cues: [{ at: 0.5, ding: 'standby', line: l('金、木、水、火、土——', 'Metal, wood, water, fire, earth—') }, { at: 1.7, ding: 'clang' }, { at: 2.4, ding: 'clang' }, { at: 3.1, ding: 'clang' }, { at: 3.8, ding: 'boom', line: l('铠甲，合体！', 'Armour, together!') }, { at: 4.4, ding: 'beam' }],
+  },
+  // three faces, so three times round, and a different mood each time
+  asura: {
+    long: 4.8, parts: at4(3.1), scene: 'own', shot: swing(3.1, 4.8),
+    frame: (t) => { const u = min(1, t / 3.1); const p = track([[0, f([-1.4, -0.55], [-1.4, -0.55])], [1, f([-1.4, -0.55], [-1.4, -0.55], { head: [0.2, 0] })], [2, f([-2.6, 0.6], [-2.6, 0.6])], [3.1, f([-0.2, 1.4], [-0.2, 1.4], { y: 0.2 })], [3.7, FIST], [4.8, f([-2.4, 0.7], [-0.6, 0.8], { turn: 0.2, legs: [[-0.4, 0.3], [0.35, 0.3]] })]], 0.8)(t); return { ...p, y: (p.y ?? 0) + sin(u * PI) * 0.2, turn: (p.turn ?? 0) + PI * 6 * u * u } },
+    fx: [{ kind: 'puff', colors: ['#ff6a3a', '#ffb04a'], n: 60, from: 0.3, to: 1.4, move: 'orbit', size: 0.13, r: 1.2 }, { kind: 'bit', colors: ['#5ae0b0', '#c0ffe8'], n: 80, from: 1.2, to: 2.3, move: 'orbit', size: 0.12, r: 1.3 }, { kind: 'shard', colors: ['#b08aff', '#f0e0ff'], n: 60, from: 2.1, to: 3.2, move: 'orbit', size: 0.13, r: 1.4 }, { kind: 'shard', colors: ['#ff6a3a', '#5ae0b0', '#b08aff'], n: 70, from: 3.1, to: 4.4, move: 'burst', size: 0.17, r: 3.4 }],
+    cues: [{ at: 0.3, ding: 'hum', line: l('第一张脸：很凶', 'First face: cross') }, { at: 1.2, ding: 'swing', line: l('第二张脸：很冷', 'Second face: cold') }, { at: 2.2, ding: 'swing', line: l('第三张脸：在笑', 'Third face: smiling') }, { at: 3.1, ding: 'boom', line: l('三相合一！', 'All three at once!') }],
+  },
+  // fingers first; then there is a bang, a great deal of smoke, and somebody else in it
+  tails: {
+    long: 4, parts: at4(2), scene: 'own', shot: swing(2, 4),
+    frame: (t) => (t < 1.75 ? blend(DOWN, SEAL([1, -1, 0.4, -0.6, 1.4, -1.4, 0][floor(t / 0.25) % 7]), min(1, t * 5)) : track([[1.75, SEAL(0)], [2, f([-1.35, -0.62], [-1.35, -0.62], { y: -0.08, lean: 0.1 })], [2.9, f([-1.35, -0.62], [-1.35, -0.62], { y: -0.08, lean: 0.1 })], [3.3, f([0.9, 0.25], [0.9, 0.25], { lean: 0.45, y: -0.06, head: [-0.4, 0], legs: [[-0.7, 0.08], [0.5, 0.08]] })], [4, f([0.9, 0.25], [0.9, 0.25], { lean: 0.45, y: -0.06, head: [-0.4, 0], legs: [[-0.7, 0.08], [0.5, 0.08]] })]], 0.7)(t)),
+    fx: [{ kind: 'puff', colors: ['#f4f0e8', '#ffffff', '#e4dccc'], n: 90, from: 1.95, to: 3.5, move: 'burst', size: 0.42, r: 1.7 }, { kind: 'bit', colors: ['#6a9a4a', '#8ab85a'], n: 30, from: 0, to: 4, move: 'fall', size: 0.09, r: 2.6 }],
+    cues: [{ at: 0.2, ding: 'bite' }, { at: 0.7, ding: 'bite', line: l('子、丑、寅、卯……', 'Rat, ox, tiger, hare…') }, { at: 1.2, ding: 'bite' }, { at: 1.95, ding: 'pop', line: l('变身之术！', 'The art of changing!') }, { at: 3.2, ding: 'swing', line: l('说到做到！', 'I say it, I do it!') }],
+  },
+  // the hat first. The hat is always first
+  gears: {
+    long: 4.4, parts: at4(2.05), scene: 'own', shot: swing(2.2, 4.4, -1),
+    frame: track([[0, DOWN], [0.5, f([0.2, 0.2], [-2.7, -0.35], { head: [0.3, 0] })], [1.1, f([0.2, 0.2], [-2.7, -0.35], { head: [0.3, 0] })], [1.7, f([-1.5, 0.1], [1.1, 0.4], { turn: -0.7, lean: 0.05, legs: [[-0.5, 0.2], [0.4, 0.2]] })], [2.1, f([0.7, 0.3], [-1.6, 0], { turn: 0.6, lean: 0.3, legs: [[-0.7, 0.2], [0.5, 0.2]] })], [2.7, f([0.7, 0.3], [-1.6, 0], { turn: 0.6, lean: 0.3, legs: [[-0.7, 0.2], [0.5, 0.2]] })], [3.2, f([-2.9, 0.5], [-2.9, 0.5], { y: 0.35, head: [-0.4, 0], legs: [[-0.6, 0.4], [-0.6, 0.4]] })], [3.7, f([0.5, 0.85], [0.5, 0.85], { legs: [[0, 0.3], [0, 0.3]], head: [-0.15, 0] })], [4.4, f([0.5, 0.85], [0.5, 0.85], { legs: [[0, 0.3], [0, 0.3]], head: [-0.15, 0] })]], 0.65),
+    fx: [{ kind: 'puff', colors: ['#8ad0ff', '#e8f8ff', '#5ab0f0'], n: 80, from: 1.9, to: 4.2, move: 'rise', size: 0.2, r: 1.9 }, { kind: 'star', colors: ['#ffd23a', '#fff0a0'], n: 40, from: 2.1, to: 3.4, move: 'burst', size: 0.13, r: 3 }],
+    cues: [{ at: 0.9, ding: 'pick', line: l('帽子戴好', 'Hat: on') }, { at: 1.6, ding: 'whirr', line: l('胳膊往后拉——', 'Arm back, a long way back—') }, { at: 2.05, ding: 'boom', line: l('弹出去！', 'And let go!') }, { at: 3.6, ding: 'giggle', line: l('我要当上海边最能吃的人！', 'I will be the best eater on the coast!') }],
+  },
+  // no flashing at all: a belt is tied, a neck is cracked. That is what makes it worrying
+  gold: {
+    long: 4, parts: at4(1.9), scene: 'own', shot: swing(1.9, 4),
+    frame: track([[0, DOWN], [0.5, f([-0.9, -0.5], [-0.9, -0.5], { head: [0.35, 0] })], [1, f([-0.5, 0.5], [-0.5, 0.5], { head: [0, 0.4] })], [1.4, f([-0.5, 0.5], [-0.5, 0.5], { head: [0, -0.4] })], [1.9, FIST], [2.6, f([-1.5, 0.3], [0.7, 0.55], { turn: 0.5, y: -0.1, legs: [[-0.5, 0.3], [0.45, 0.3]] })], [4, f([-1.5, 0.3], [0.7, 0.55], { turn: 0.5, y: -0.1, legs: [[-0.5, 0.3], [0.45, 0.3]] })]], 0.65),
+    fx: [{ kind: 'bit', colors: ['#ffffff', '#d8ecff'], n: 70, from: 1.7, to: 3.6, move: 'rise', size: 0.1, r: 1.2 }, { kind: 'shard', colors: ['#c8a878', '#a88a60'], n: 40, from: 1.9, to: 3.2, move: 'rise', size: 0.13, r: 2.2 }],
+    cues: [{ at: 0.4, ding: 'swing', line: l('系腰带', 'The belt') }, { at: 1.1, ding: 'bite', line: l('活动脖子', 'The neck') }, { at: 1.9, ding: 'boom' }, { at: 2.6, ding: 'swing', line: l('来，认真打一场', 'Right. Properly this time') }],
+  },
+  // off the back, straight up, and the weather changes
+  drake: {
+    long: 4.8, parts: at4(2.4), scene: 'own', shot: swing(2.4, 4.8, -1),
+    frame: track([[0, DOWN], [0.6, f([0.1, 0.2], [-2.8, -0.5], { head: [0.2, 0] })], [1.2, f([0.1, 0.2], [-2.8, -0.5], { head: [0.2, 0] })], [1.7, f([0.3, 0.4], [-3.1, 0.05], { head: [-0.35, 0] })], [2.4, f([0.3, 0.4], [-3.1, 0.05], { y: 0.05, head: [-0.35, 0] })], [2.8, f([0.6, 0.5], [-0.9, 0.3], { lean: 0.25, y: -0.12, legs: [[-0.6, 0.25], [0.5, 0.25]] })], [4, f([0.4, 0.4], [-1.55, 0.05], { turn: 0.3, legs: [[-0.35, 0.2], [0.3, 0.2]] })], [4.8, f([0.4, 0.4], [-1.55, 0.05], { turn: 0.3, legs: [[-0.35, 0.2], [0.3, 0.2]] })]], 0.7),
+    fx: [{ kind: 'star', colors: ['#ffffff', '#cfeaff'], n: 80, from: 0.3, to: 4.8, move: 'fall', size: 0.07, r: 3 }, { kind: 'shard', colors: ['#8fdcff', '#dff6ff', '#5ab8f0'], n: 80, from: 1.7, to: 2.5, move: 'gather', size: 0.2, r: 3.6 }, { kind: 'shard', colors: ['#8fdcff', '#ffffff'], n: 80, from: 2.4, to: 4, move: 'burst', size: 0.24, r: 3.2 }],
+    cues: [{ at: 0.5, ding: 'hum', line: l('（忽然降温了）', '(it is suddenly cold)') }, { at: 1.6, ding: 'swing', line: l('霜天之上，坐好——', 'Up in the frost, be seated—') }, { at: 2.4, ding: 'boom', line: l('冰龙！', 'Ice dragon!') }, { at: 4, ding: 'clang', line: l('叫队长', 'That is Captain') }],
+  },
+  // three laughs, each worse than the last
+  moon: {
+    long: 5, parts: at4(2.9), scene: 'own', shot: swing(2.9, 5),
+    frame: (t) => { const p = track([[0, DOWN], [0.6, f([0.2, 0.2], [-2.3, -0.5], { head: [0.35, 0], lean: 0.1 })], [1.6, f([0.2, 0.2], [-2.3, -0.5], { head: [0.2, 0], lean: 0.05 })], [2.3, f([0.3, 0.5], [-2.3, -0.4], { head: [-0.2, 0] })], [2.9, f([0.2, 1.1], [0.2, 1.1], { lean: -0.3, head: [-0.7, 0], legs: [[-0.2, 0.25], [0.2, 0.25]] })], [4, f([0.2, 1.1], [0.2, 1.1], { lean: -0.3, head: [-0.7, 0], legs: [[-0.2, 0.25], [0.2, 0.25]] })], [4.4, f([0.4, 0.3], [-1.5, 0.3], { turn: -0.5, lean: 0.15, legs: [[-0.4, 0.2], [0.35, 0.2]] })], [5, f([0.4, 0.3], [-1.5, 0.3], { turn: -0.5, lean: 0.15, legs: [[-0.4, 0.2], [0.35, 0.2]] })]], 0.75)(t); return t < 4 ? { ...p, y: (p.y ?? 0) + abs(sin(t * 14)) * (t > 2.9 ? 0.05 : 0.02) } : p },
+    fx: [{ kind: 'puff', colors: ['#7a3ae0', '#b07aff', '#3a1a80'], n: 80, from: 0.6, to: 5, move: 'rise', size: 0.18, r: 1.4 }, { kind: 'shard', colors: ['#c79bff', '#5a2ac0'], n: 60, from: 2.9, to: 4.2, move: 'burst', size: 0.2, r: 3.2 }],
+    cues: [{ at: 0.6, ding: 'hum', line: l('哼、哼、哼……', 'Heh. Heh. Heh…') }, { at: 1.8, line: l('哈、哈、哈、哈……', 'Ha, ha, ha, ha…'), ding: 'giggle' }, { at: 2.9, ding: 'boom', line: l('哇——哈哈哈哈哈！', 'WAAAH-hahahahaha!') }, { at: 4.4, ding: 'swing', line: l('（今晚月色不错）', '(nice moon tonight)') }],
+  },
+} satisfies Partial<Record<FormId, Rite>>)
+
+/* ------------------------------------------- another shape of the same change -- */
+
+/** what the body does to get there, and what flies: by change, then by shape */
+type Turn = { pose: Frame; end?: Frame; fx: Fx['move']; kind: Fx['kind']; colors?: string[]; ding?: Sound; shake?: true }
+const BLADE = f([-1.5, -0.4], [-1.5, -0.4], { legs: [[-0.35, 0.25], [0.3, 0.25]] })
+const FACE = f([0.3, 0.35], [-2.45, -0.5], { head: [0.2, 0], legs: [[-0.25, 0.25], [0.25, 0.25]] })
+const BROW = f([-2.2, -0.75], [-2.2, -0.75], { head: [0.05, 0], y: -0.04 })
+const OPEN = f([0.5, 0.75], [0.5, 0.75], { lean: -0.05, legs: [[0, 0.22], [0, 0.22]] })
+const SIT = f([-0.7, -0.3], [-0.7, -0.3], { y: -0.42, legs: [[-1.5, 0.6], [-1.5, 0.6]], head: [0.15, 0] })
+const DEVICE = f([0.3, 0.3], [-2.9, 0.12], { head: [-0.3, 0] })
+const TWIRL = f([-2.8, 0.25], [-2.8, 0.25], { turn: TAU, y: 0.2, legs: [[0, 0], [1.1, 0.2]] })
+const SPIN = f([-0.2, 1.4], [-0.2, 1.4], { turn: TAU, y: 0.1 })
+const same = (t: Turn): Turn[] => Array.from({ length: 6 }, () => t)
+const belt: Turn = { pose: f([0.4, 0.5], [-0.55, -0.42], { lean: 0.08, legs: [[-0.12, 0.22], [0.12, 0.22]] }), end: f([-2.1, 0.95], [0.6, 0.35], { turn: 0.3, legs: [[-0.3, 0.3], [0.3, 0.3]] }), fx: 'orbit', kind: 'bit', ding: 'mark' }
+const angry: Turn = { pose: FIST, end: WIDE, fx: 'rise', kind: 'puff', ding: 'shout', shake: true }
+const TURNS: Record<FormId, Turn[]> = {
+  // forearms up before the brow, a flash of the new colour, and swept down
+  giant: same({ pose: BROW, end: OPEN, fx: 'burst', kind: 'star', ding: 'beam' }), horn: same({ pose: BROW, end: OPEN, fx: 'burst', kind: 'star', ding: 'beam' }),
+  beetle: same(belt), sun: same(belt),
+  flame: [{ pose: DEVICE, end: FIST, fx: 'orbit', kind: 'bit', ding: 'whirr' }, { pose: FOURS, end: WIDE, fx: 'rise', kind: 'puff', ding: 'whirr' }], light: [{ pose: DEVICE, end: FIST, fx: 'orbit', kind: 'bit', ding: 'whirr' }, { pose: DEVICE, end: FOURS, fx: 'orbit', kind: 'bit', ding: 'shout' }],
+  armor: same({ pose: WIDE, end: f([0.4, 0.55], [-1.6, 0.05], { turn: 0.4, legs: [[-0.45, 0.25], [0.4, 0.25]] }), fx: 'gather', kind: 'shard', ding: 'clang' }), asura: same({ pose: SPIN, end: f([-2.4, 0.7], [-0.6, 0.8]), fx: 'orbit', kind: 'puff', ding: 'swing' }),
+  fairy: same({ pose: TWIRL, end: f([0.4, 0.85], [-2.35, -0.3], { turn: TAU, roll: 0.14 }), fx: 'orbit', kind: 'star', ding: 'moon' }),
+  mask: [{ pose: OPEN, fx: 'burst', kind: 'bit' }, { pose: BLADE, end: f([0.6, 0.4], [-0.9, 0.3], { lean: 0.2, legs: [[-0.5, 0.2], [0.4, 0.2]] }), fx: 'burst', kind: 'shard', colors: ['#14101c', '#d8203a'], ding: 'boom' }, { pose: FACE, end: OPEN, fx: 'gather', kind: 'puff', colors: ['#14101c', '#f4f0e4', '#d8203a'], ding: 'boom' }, { pose: FACE, end: WIDE, fx: 'rise', kind: 'puff', colors: ['#14101c', '#ff8a2c'], ding: 'shout', shake: true }, { pose: f([-1.55, 0.1], [-1.2, 1], { turn: 0.6 }), end: OPEN, fx: 'gather', kind: 'bit', ding: 'beam' }, { pose: WIDE, end: OPEN, fx: 'orbit', kind: 'shard', ding: 'boom' }],
+  drake: [{ pose: OPEN, fx: 'fall', kind: 'star' }, { pose: f([0.3, 0.4], [-3.1, 0.05], { head: [-0.3, 0] }), end: WIDE, fx: 'gather', kind: 'shard', ding: 'boom' }, { pose: CROSS, end: OPEN, fx: 'fall', kind: 'shard', ding: 'moon' }],
+  tails: [{ pose: SEAL(0), end: OPEN, fx: 'burst', kind: 'puff', colors: ['#fff', '#e8e0d0'], ding: 'pop' }, { pose: SIT, end: SEAL(0), fx: 'gather', kind: 'puff', colors: ['#ffa03a', '#8ad05a'], ding: 'hum' }, { pose: FOURS, end: FOURS, fx: 'rise', kind: 'puff', colors: ['#ff4a1a', '#ff8a2a', '#8a1408'], ding: 'shout', shake: true }, { pose: f([0.3, 0.3], [-1.55, 0]), end: OPEN, fx: 'rise', kind: 'star', colors: ['#ffd23a', '#fff0a0', '#ff9a2a'], ding: 'gold' }],
+  gears: [{ pose: OPEN, fx: 'burst', kind: 'puff' }, { pose: f([-0.6, 0.6], [-1.2, 0.2], { y: -0.3, lean: 0.55, legs: [[-0.9, 0.45], [0.3, 0.45]] }), end: f([-1.4, 0.2], [0.5, 0.4], { turn: 0.3, lean: 0.15, y: -0.1, legs: [[-0.4, 0.3], [0.4, 0.3]] }), fx: 'rise', kind: 'puff', colors: ['#ffffff', '#ffd0d0'], ding: 'suck' }, { pose: f([0.3, 0.3], [-2.3, -0.55], { head: [0.1, 0] }), end: f([0.4, 0.5], [-1.6, 0.4], { lean: -0.1 }), fx: 'gather', kind: 'puff', colors: ['#ffffff', '#ffe0c0'], ding: 'suck' }, { pose: f([-1.9, -0.6], [0.4, 0.5], { head: [0.2, 0] }), end: WIDE, fx: 'orbit', kind: 'puff', colors: ['#3a1420', '#c83a4a', '#ffffff'], ding: 'boing' }, { pose: f([-2.6, 0.7], [-0.8, 0.9], { y: 0.2, head: [-0.4, 0.2], legs: [[-1, 0.3], [0.2, 0.2]] }), end: f([-0.8, 0.9], [-2.6, 0.7], { y: 0.3, head: [-0.5, -0.2], legs: [[0.2, 0.2], [-1, 0.3]] }), fx: 'orbit', kind: 'puff', colors: ['#ffffff', '#f0e8ff', '#ffd23a'], ding: 'giggle' }],
+  gold: [{ pose: OPEN, fx: 'fall', kind: 'bit' }, angry, angry, angry, angry, angry], moon: same({ pose: OPEN, fx: 'burst', kind: 'puff' }),
+}
+const turned = new Map<string, Rite>()
+/** when the one shape gives way to the other */
+export const SWAP = 1.05
+function turnRite(form: FormId, to: number): Rite {
+  const key = `${form}${to}`
+  let r = turned.get(key)
+  if (!r) {
+    const q = TURNS[form][to] ?? TURNS[form][0]
+    const hex = SHAPES[form][to]?.hex ?? '#ffffff'
+    const colors = q.colors ?? [hex, hex, '#ffffff']
+    const long = q.shake ? 2.7 : 2.1
+    const swap = q.shake ? 1.6 : SWAP
+    const end = q.end ?? q.pose
+    const go = track([[0, DOWN], [0.4, q.pose], [swap, q.pose], [swap + 0.3, end], [long, end]], 0.75)
+    r = {
+      long, parts: at4(swap), scene: 'own', shake: q.shake ? [0.4, swap] : undefined,
+      frame: q.shake ? (t) => { const p = go(t); const k = t > 0.4 && t < swap ? sin(t * 70) * 0.03 : 0; return { ...p, roll: (p.roll ?? 0) + k } } : go,
+      shot: cam([[0, [0.45, 3, 1.2, 0.95]], [swap, [0.05, 2.2, 0.8, 1]], [swap + 0.35, [-0.15, 3.4, 0.45, 1]], [long, [-0.3, 3.1, 0.55, 0.95]]]),
+      fx: [{ kind: q.kind, colors, n: 90, from: 0.15, to: q.fx === 'burst' ? swap : long, move: q.fx === 'burst' ? 'gather' : q.fx, size: q.kind === 'puff' ? 0.19 : 0.12, r: q.fx === 'orbit' ? 1.2 : 1.8 }, { kind: q.kind === 'puff' ? 'star' : q.kind, colors, n: 70, from: swap, to: long, move: 'burst', size: 0.16, r: 3 }],
+      cues: [{ at: 0.3, ding: q.ding ?? 'swing' }, { at: swap, ding: 'gold' }],
+    }
+    turned.set(key, r)
+  }
+  return r
+}
+
+export type Changing = { /** only another shape of what you already are */ to?: number;  form: FormId; t: number; watch?: boolean; quick?: number }
 /** the watch has a way of its own, except that nobody gets out of the dance */
-export const riteOf = (m: Changing | null) => (m && (!m.watch || m.form === 'fairy') ? RITES[m.form] : undefined)
+export const riteOf = (m: Changing | null) => (m?.to !== undefined ? turnRite(m.form, m.to) : m && (!m.watch || m.form === 'fairy') ? RITES[m.form] : undefined)
 export const longOf = (m: Changing, usual: number) => riteOf(m)?.long ?? usual
 /** how far each of the two is there; 4 is all of somebody */
 export function stageOf(m: Changing, usual: number): { before: number; after: number; shine: number; size: number } {
   const r = riteOf(m)
+  if (r && m.to !== undefined) return { before: 4, after: 4, shine: 0.95 * max(0, 1 - abs(m.t - r.parts[0]) / 0.35), size: 1 }
   const s = (a: number, b: number, v: number) => soft(max(0, min(1, (v - a) / (b - a))))
   if (!r) { const u = m.t / usual; return { before: u < 0.46 ? 0 : 4, after: u < 0.46 ? -1 : (u - 0.46) * 11, shine: 0.9 * s(0.12, 0.4, u) * (1 - s(0.5, 0.9, u)), size: 1 } }
   const [first, last] = [r.parts[0], r.parts[3]]

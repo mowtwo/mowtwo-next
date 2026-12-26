@@ -74,7 +74,8 @@ type Props = {
   onKey: (k: string) => void
   /** the colour of who you have changed into */
   glow?: string
-  onSnap: () => string | null
+  /** the camera takes over from the phone */
+  onShoot: () => void
   onClose: () => void
 }
 const Glyph = ({ d }: { d: string }) => (
@@ -101,18 +102,16 @@ export function Phone(p: Props) {
   const app = trail[trail.length - 1]
   const setApp = useCallback((a: App | null) => setTrail((l) => (a === null ? [null] : l[l.length - 1] === a ? l : [...l, a])), [])
   const [busy, setBusy] = useState(false)
-  const [shot, setShot] = useState<string | null>(null)
   const [n, setN] = useState('')
   const [say, setSay] = useState<L | null>(null)
   const [book, setBook] = useState(known)
   /** standing by, then shut */
   const [shut, setShut] = useState<'ready' | 'shut' | null>(null)
-  const { onSnap, onClose, onDial, onKey, start, touch } = p
+  const { onClose, onDial, onKey, start, touch } = p
   // another shortcut while it is open: the same phone turns to that page
   useEffect(() => setTrail([start]), [start])
   /** one step: out of the page, or into the pocket */
   const back = useCallback(() => { if (trail.length < 2) onClose(); else setTrail((l) => l.slice(0, -1)) }, [trail, onClose])
-  const snap = useCallback(() => setShot(onSnap()), [onSnap])
   const { onGuest } = p
   /** a number does what that number does; anything else is a word, and somebody may answer to it */
   const call = useCallback(async (what = n) => {
@@ -175,9 +174,9 @@ export function Phone(p: Props) {
     if (id === 'map') p.onMap()
     else if (id === 'menu') p.onMenu()
     else if (id === 'watch') p.onWatch()
+    else if (id === 'camera') p.onShoot()
     else {
       setApp(id)
-      if (id === 'camera') snap()
     }
   }
   const title = APPS.find((a) => a.id === app)?.name
@@ -221,15 +220,6 @@ export function Phone(p: Props) {
               {app === 'mate' && <MatePage {...p.mate} />}
               {app === 'album' && <Album life={p.life} />}
               {app === 'dial' && <Contacts text={n} onText={(v) => { setN(v); setSay(null) }} onCall={(k) => void call(k)} say={say} busy={busy} ready={!!shut} book={book} guest={p.guest} now={start === 'dial' || !touch} pic={p.pic} onMet={p.onMet} ways={p.ways} form={p.form} onForm={p.onForm} />}
-              {app === 'camera' && (
-                <div className="phone-photo">
-                  {shot ? <img key={shot.length} src={shot} alt={t({ en: 'What you were looking at', zh: '刚才看到的画面' })} /> : <p>{t({ en: 'The picture did not come out.', zh: '这张没拍出来。' })}</p>}
-                  <div>
-                    <button onClick={snap}>{t({ en: 'Again', zh: '再拍' })}</button>
-                    {shot && <a href={shot} download="secret-base.jpg">{t({ en: 'Keep it', zh: '保存' })}</a>}
-                  </div>
-                </div>
-              )}
             </div>
           )}
         </div></div>

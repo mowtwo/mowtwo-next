@@ -353,29 +353,6 @@
   transition: transform 0.2s ease-in;
   animation: none;
 }
-.phone-photo img {
-  display: block;
-  box-sizing: border-box;
-  width: 100%;
-  max-height: 30dvh;
-  object-fit: cover;
-  animation: phone-flash 0.6s ease both;
-}
-@keyframes phone-flash {
-  from {
-    filter: brightness(3.5);
-  }
-}
-.phone-photo div {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 12px;
-}
-.base .phone-photo :is(button, a) {
-  padding: 8px 14px;
-  border-bottom: 0.5px solid var(--lit);
-  font-size: 14px;
-}
 .phone nav button { position: relative }
 .phone nav kbd { position: absolute; left: calc(50% + 14px); top: 13px; padding: 0 4px; font: 400 10px/14px inherit; font-family: inherit; border: 0.5px solid rgba(255, 255, 255, 0.5); border-radius: 3px; opacity: 0.8 }
 /* a page with everybody on it: the same phone, opened out. The keys fold away, the screen gets the room */

@@ -38,10 +38,10 @@ export const LEFT = 9
 export const MORPH = 3.4
 export type PetId = 'leaf' | 'ember' | 'drop' | 'fox' | 'dino' | 'volt' | 'lumi' | 'tiger' | 'orbit' | 'wyrm' | 'mage'
 export const PETS: PetId[] = ['leaf', 'ember', 'drop', 'fox', 'dino', 'volt', 'lumi', 'tiger', 'orbit', 'wyrm', 'mage']
-export type AreaId = 'front' | 'farm' | 'foot' | 'stadium' | 'ship' | 'room' | 'isle' | 'quay' | 'cards' | 'pets' | 'arena' | 'planet' | 'city' | 'gold' | 'peak' | 'dorm' | 'dorm4' | 'lesson' | 'canteen' | 'library' | 'studio' | 'b117' | 'castle' | 'hat' | 'tent' | 'cafe' | 'lab' | 'couch' | 'den' | 'dark' | 'street' | 'side' | 'road' | 'deep' | 'toys' | 'fairy'
+export type AreaId = 'farm' | 'foot' | 'stadium' | 'ship' | 'room' | 'isle' | 'quay' | 'cards' | 'pets' | 'arena' | 'planet' | 'city' | 'gold' | 'peak' | 'dorm' | 'dorm4' | 'lesson' | 'canteen' | 'library' | 'studio' | 'b117' | 'castle' | 'hat' | 'tent' | 'cafe' | 'lab' | 'couch' | 'den' | 'dark' | 'street' | 'side' | 'road' | 'deep' | 'toys' | 'fairy'
 /** the big cards you can turn over */
 export type CardId = 'crescent' | 'plumes' | 'wyrm' | 'mage'
-export type Act = { map: true } | { /** through this gate, into a match */ war: import('./war/modes.ts').ModeId } | { match: import('./play/sports.ts').Sport } | { /** conduct whoever stands there */ sing: true } | { hero: HeroId } | { say: L[]; then?: AreaId } | { draw: L[]; /** one of the cards you can carry, while there are any left */ pack?: true } | { summon: CardId } | { grow: L[] } | { go: AreaId; /** and right up to this, there */ to?: string } | { fly: AreaId } | { pet: PetId } | { href: string; /** what it is, before you go */ about?: L } | { play: true } | { weather: true } | { plot: number } | { /** the shed: everything about the farm */ barn: 'seeds' | 'bins' | 'mates' } | { errands: L[] } | { fish: true } | { pot: true } | { shake: L[] } | { shop: L[] } | { moon: string } | { cap: true } | { form: FormId } | { loot: true } | { moo: true } | { poke: string } | { ore: number } | { kit: L[] } | { ride: true } | { launch: true } | { reel: true } | { suit: true } | { bench: true } | { duel: string } | { swap: true } | { build: L[] } | { raise: true } | { tour: L[]; sees: Close[] } | { combine: true } | { crew: true } | { gift: L[] } | { charm: L[] } | { clash: true } | { meteor: true } | { same: true } | { /** sit down to a game: see play/Table */ table: 'trio' | 'xiangqi' | 'go' | 'gomoku' | 'typing' }
+export type Act = { map: true } | { /** off the rack in the hall */ toy: import('./war/toys.ts').ToyId | 'box' } | { /** and somebody to use it on */ bell: true } | { /** through this gate, into a match */ war: import('./war/modes.ts').ModeId } | { match: import('./play/sports.ts').Sport } | { /** conduct whoever stands there */ sing: true } | { hero: HeroId } | { say: L[]; then?: AreaId } | { draw: L[]; /** one of the cards you can carry, while there are any left */ pack?: true } | { summon: CardId } | { grow: L[] } | { go: AreaId; /** and right up to this, there */ to?: string } | { fly: AreaId } | { pet: PetId } | { href: string; /** what it is, before you go */ about?: L } | { play: true } | { weather: true } | { plot: number } | { /** the shed: everything about the farm */ barn: 'seeds' | 'bins' | 'mates' } | { errands: L[] } | { fish: true } | { pot: true } | { shake: L[] } | { shop: L[] } | { moon: string } | { cap: true } | { form: FormId } | { loot: true } | { moo: true } | { poke: string } | { ore: number } | { kit: L[] } | { ride: true } | { launch: true } | { reel: true } | { suit: true } | { bench: true } | { duel: string } | { swap: true } | { build: L[] } | { raise: true } | { tour: L[]; sees: Close[] } | { combine: true } | { crew: true } | { gift: L[] } | { charm: L[] } | { clash: true } | { meteor: true } | { same: true } | { /** sit down to a game: see play/Table */ table: 'trio' | 'xiangqi' | 'go' | 'gomoku' | 'typing' }
 /** something to use; `h` is how high its marker floats */
 export type Spot = { id: string; x: number; z: number; r: number; h: number; name: L; act: Act; at?: Box; see?: Close; /** no marker: you have to come across it */ quiet?: boolean; /** worth finding: always on the small map, by this name */ mark?: L; /** how high up it is, where you can only go sideways */ y?: number }
 /** the thing itself, as a box to click on and to look at: middle, half size, height */
@@ -324,6 +324,10 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
   near: Spot | null = null
   busy = false
   /** looking at something from close by; you are out of the picture meanwhile */
+  /** something covers all of it: nobody needs to draw what is underneath */
+  unseen = false
+  /** in front of the camera: no marks over things */
+  posing = false
   close: Close | null = null
   hidden = false
   /** under the mouse */
@@ -383,7 +387,7 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
   /** the place is out of sight while you change */
   away = false
   /** in the middle of changing */
-  morph: { quick?: number; form: FormId; t: number; /** done with the watch, which has a way of its own */ watch?: boolean } | null = null
+  morph: { /** only another shape of the same */ to?: number; quick?: number; form: FormId; t: number; /** done with the watch, which has a way of its own */ watch?: boolean } | null = null
   /** when the big tree was last shaken, on the sky's clock */
   shaken = -99
   /** who in Yellow Town was last poked, how many times that makes, and when */
@@ -636,7 +640,8 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
   private sideways(dt: number) {
     const s = this.side
     this.alt = this.ride = 0
-    if (this.busy) this.pace *= 1 - Math.min(1, dt * 12)
+    // everything waits while somebody changes, whoever you are fighting too
+    if (this.busy || this.morph) this.pace *= 1 - Math.min(1, dt * 12)
     else {
       let [go, jump, down] = [Math.abs(this.stick.x) > 0.25 ? Math.sign(this.stick.x) : 0, this.leaping || this.tapped || this.stick.y > 0.6, this.stick.y < -0.6]
       if (go || jump || down) { this.path = []; this.goal = null; this.fresh = false } else if (this.path.length) {
@@ -733,6 +738,8 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
   }
   /** a gun in both hands: the trigger held down, or let go of a moment from now */
   gun: { hold: boolean; until: number } | null = null
+  /** the left button, while it is a trigger */
+  trigger: ((on: boolean) => void) | null = null
   /** taking aim: for how long, what with, and which way a thumb has pulled it. 'face': wherever you are looking */
   aiming: { t: number; key: string; pull: [number, number] | 'face' | null; /** what is in the way does not matter to it; 'full': nor how far off you point */ through?: 'no' | 'yes' | 'full' } | null = null
   /** where on the ground the mouse is; null without one */

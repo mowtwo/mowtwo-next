@@ -1,3 +1,5 @@
+import type { Range } from '../war/toys'
+import Hall from './Hall'
 import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
@@ -323,7 +325,7 @@ function Heavens() {
     </>
   )
 }
-export default function ArenaGround({ game }: { game: Game }) {
+export default function ArenaGround({ game, range }: { game: Game; range: Range }) {
   const map = useMemo(ground, [])
   const [px, pz] = at(124, 9.7)
   const [wx, wz] = at(-97, 7.4)
@@ -368,7 +370,14 @@ export default function ArenaGround({ game }: { game: Game }) {
       <Spin f={(g, t) => { g.position.set(sx, 1.35, sz); g.rotation.y = inward(-33); g.scale.setScalar(1 + Math.sin(t * 2) * 0.008) }}>
         <mesh><cylinderGeometry args={[2.4, 2.4, 2.3, 10, 1, true, -0.62, 1.24]} /><meshBasicMaterial color={[0.35, 1, 2]} toneMapped={false} transparent opacity={0.26} depthWrite={false} side={THREE.DoubleSide} blending={THREE.AdditiveBlending} /></mesh>
       </Spin>
-      <Gate at={[0, 0, 10.2]} color="#8f9cff" size={0.8} />
+      <Gate at={[0, 0, 35.2]} color="#8f9cff" size={0.8} />
+      {/* these stay where they are; the big light comes along with you */}
+      <pointLight position={[0, 2.6, 0]} color="#7a9cff" intensity={34} distance={9} />
+      <pointLight position={[-6.6, 2, -5.2]} color="#7dff6a" intensity={24} distance={6.5} />
+      <pointLight position={[0.9, 1.6, -6.9]} color="#ff8a3c" intensity={30} distance={7.5} />
+      <pointLight position={[0, 2.4, -9.8]} color="#ff3a24" intensity={24} distance={6} />
+      <pointLight position={[8.4, 2.2, -2.4]} color="#c86aff" intensity={24} distance={7.5} />
+      <Hall game={game} range={range} />
     </>
   )
 }

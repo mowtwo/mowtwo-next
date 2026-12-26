@@ -3,7 +3,7 @@ import type { L } from '../i18n/types.ts'
 /** What the people behind the words bring along: something to ride, or something to do. */
 export const VEHICLES = ['forme', 'sedan', 'ev', 'bike', 'tank', 'share', 'suv', 'scoot', 'navy', 'volt', 'yu', 'zero', 'roll'] as const
 export type Vehicle = (typeof VEHICLES)[number]
-export const GEAR_IDS = [...VEHICLES, 'gate', 'jets', 'hook', 'sack', 'bed', 'deck', 'racket', 'can', 'rifle', 'wingkit', 'goban', 'cash', 'console', 'casing', 'keys', 'agent'] as const
+export const GEAR_IDS = [...VEHICLES, 'gate', 'jets', 'hook', 'sack', 'bed', 'deck', 'racket', 'can', 'rifle', 'wingkit', 'goban', 'cash', 'console', 'casing', 'keys', 'agent', 'print', 'axe'] as const
 export type GearId = (typeof GEAR_IDS)[number]
 export const isVehicle = (x: unknown): x is Vehicle => (VEHICLES as readonly unknown[]).includes(x)
 /** how high you sit, and times walking speed */
@@ -30,6 +30,8 @@ export const GEAR: Record<GearId, { name: L; say: L; d: string; color: string }>
   yu: { name: { en: 'The big rice seven', zh: '大米 鱼 7' }, say: { en: 'Long nose, short tail, and a queue for it. Z: the old one', zh: '车头很长，排队更长。按 Z 换回旧车' }, d: CAR, color: '#3ad08a' },
   zero: { name: { en: 'The zero one, from back then', zh: '零克 01（怀旧）' }, say: { en: 'The first one. It still starts first time', zh: '第一台车，一打就着，全是回忆' }, d: CAR, color: '#6a9ae8' },
   roll: { name: { en: 'The hamster wrecking ball', zh: '变身：仓鼠破坏球' }, say: { en: 'Move to roll, stop to stand up', zh: '走起来就滚，停下来就站起来' }, d: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M3 12h18M8 4a14 14 0 0 0 0 16M16 4a14 14 0 0 1 0 16M10.500 9h.1M13.500 9h.1', color: '#f0a02a' },
+  print: { name: { en: 'Print a tree (five to a place, a minute each)', zh: '3D 打印一棵树（同场景最多 5 棵，活 60 秒）' }, say: { en: 'Good for the planet. For a minute', zh: '为地球出一份力，保质期 60 秒' }, d: 'M4 3v18M20 3v18M3 21h18M4 5h16M12 5v3l-1.500 2h3L12 8M12 21v-4M8 17h8M9 14.500h6', color: '#8af0a0' },
+  axe: { name: { en: 'Straight to a tree of your own, and down with it', zh: '传送到自己种的树旁，砍掉' }, say: { en: 'I planted it. I may', zh: '我种的，我砍，有问题吗' }, d: 'M6 21 15 7M12.500 5.500c2-3 5-3.500 7.500-2-.500 3.500-1.500 6-4.500 7.500Z', color: '#ff4a5a' },
   agent: { name: { en: 'Make the helper clever', zh: '助手变 AI（开聊）' }, say: { en: 'Thinking…', zh: '思考中……' }, d: 'M4 5h16v11H11l-5 4v-4H4ZM8.500 10.500h.1M12 10.500h.1M15.500 10.500h.1', color: '#ffb45a' },
   keys: { name: { en: 'A mechanical keyboard', zh: '机械键盘（练打字）' }, say: { en: 'Click', zh: '咔嗒' }, d: 'M2 7h20v11H2ZM5 10h.1M8 10h.1M11 10h.1M14 10h.1M17 10h2M5 12.500h.1M8 12.500h.1M11 12.500h.1M14 12.500h.1M17 12.500h2M7 15.300h10', color: '#a58aff' },
   console: { name: { en: 'A game, anywhere', zh: '随身游戏机' }, say: { en: 'One more go', zh: '再来一把就睡' }, d: 'M7 8h10a4 4 0 0 1 4 4.500c0 4-2.500 5.500-4.500 3L15 14H9l-1.500 1.500C5.500 18 3 16.500 3 12.500A4 4 0 0 1 7 8ZM8 10v3M6.500 11.500h3M15.500 11h.1M17.500 12.500h.1', color: '#ff9ac8' },

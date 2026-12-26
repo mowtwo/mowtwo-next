@@ -8,8 +8,8 @@ import { faceOf, Hero } from './Hero'
 import { unmasked } from './seethrough'
 
 /**
- * The two portraits in the corner, alive: whoever you look like now, large, and whoever is under
- * it, small. Drawn straight onto the big picture, in the two holes the corner leaves for them.
+ * The two portraits in the corner, alive: whoever you look like now, large, and whoever
+ * the change key brings, small. Drawn straight onto the big picture, in the two holes the corner leaves for them.
  */
 export const holes: { big: HTMLElement | null; small: HTMLElement | null } = { big: null, small: null }
 type Who = HeroId | FormId | GuestId
@@ -87,12 +87,12 @@ function Booth({ game, id, mode, hole }: { game: Game; id: Who; mode: number; ho
   }, 5)
   return createPortal(<Suspense fallback={null}><Hero key={id + mode} id={id} mode={mode} pose={(g, t) => { g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); return { pace: 0, frame: mood(game, t + (hole === 'small' ? 7 : 0)) } }} /></Suspense>, scene)
 }
-export function Faces({ game, self, plain, form, mode }: { game: Game; self: HeroId | GuestId; /** what they wear when not changed */ plain: number; form: FormId | null; mode: number }) {
+export function Faces({ game, self, plain, form, mode, next, nextMode }: { game: Game; self: HeroId | GuestId; /** what they wear when not changed */ plain: number; form: FormId | null; mode: number; /** who is waiting to come out */ next: FormId | null; nextMode: number }) {
   return (
     <>
       {/* somebody new, a new booth: a portal does not move house */}
       <Booth key={`big-${form ?? self}-${form ? mode : plain}`} game={game} id={form ?? self} mode={form ? mode : plain} hole="big" />
-      {form && <Booth key={`small-${self}-${plain}`} game={game} id={self} mode={plain} hole="small" />}
+      {form ? <Booth key={`small-${self}-${plain}`} game={game} id={self} mode={plain} hole="small" /> : next && <Booth key={`next-${next}-${nextMode}`} game={game} id={next} mode={nextMode} hole="small" />}
     </>
   )
 }

@@ -41,7 +41,6 @@ export function floorAt(area: AreaId, x: number, z: number): Floor {
   if (area === 'isle') return Math.hypot(x, z) > 11.9 ? 'water' : Math.hypot(x, z) > 9.9 ? 'sand' : 'grass'
   if (area === 'city') return x > 4.6 && z < 1.2 ? 'sand' : 'stone'
   if (area === 'studio') return 'wood'
-  if (area === 'front') return 'stone'
   if (area === 'library') return Math.hypot(x, z) < 1.9 || (Math.abs(x) < 0.8 && z > 0) ? 'cloth' : 'wood'
   if (area === 'stadium') return Math.abs(x - 13.4) < 4.4 && Math.abs(z + 1.6) < 6.8 ? 'grass' : Math.abs(x + 13.6) < 4.8 && z < 2.2 ? 'wood' : 'cloth'
   if (area === 'peak') return (Math.abs(x + 13) < 2 && z > 3) || (x > 19 && z < 0) ? 'stone' : 'grass'
@@ -49,6 +48,7 @@ export function floorAt(area: AreaId, x: number, z: number): Floor {
   if (area === 'gold') return Math.abs(x) < 1.6 && z > 3 ? 'stone' : 'grass'
   if (area === 'planet') return Math.abs(x + 9.6) < 4 && Math.abs(z - 6.6) < 4 ? 'grass' : 'sand'
   if (area === 'arena') {
+    if (z > 11.5) return z < 15.5 ? 'metal' : 'stone'
     const a = (Math.atan2(x, z) * 180) / Math.PI
     return Math.hypot(x, z) < 3.7 ? 'metal' : Math.abs(a) > 150 ? 'stone' : a > 72 ? 'cloth' : a < -72 ? 'sand' : 'stone'
   }

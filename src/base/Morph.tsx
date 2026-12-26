@@ -2,7 +2,7 @@ import { useFrame } from '@react-three/fiber'
 import { type RefObject, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { FORMS } from './forms'
-import { MORPH, type Game } from './game'
+import { type FormId, MORPH, type Game } from './game'
 import { type Cue, longOf, riteOf } from './rites'
 import { Show } from './Show'
 import { HIT, Slap } from './Slap'
@@ -11,10 +11,11 @@ import { HIT, Slap } from './Slap'
  * The change happens nowhere: the place you were in goes dark and code streams past.
  * Bits of it wind up round you, and a ring goes out when it is done.
  */
+const CALM = window.matchMedia('(prefers-reduced-motion: reduce)')
 const N = 96
 const RAIN = 220
 const LAMPS = { lamps: true }
-export function Morph({ game, world, stage, onCue, onDone }: { game: Game; world: RefObject<THREE.Group | null>; /** everything there is to see of it, for warm.ts */ stage: RefObject<THREE.Group | null>; onCue: (c: Cue) => void; onDone: () => void }) {
+export function Morph({ game, world, stage, onCue, onSwap, onDone }: { game: Game; world: RefObject<THREE.Group | null>; /** everything there is to see of it, for warm.ts */ stage: RefObject<THREE.Group | null>; onCue: (c: Cue) => void; /** the moment one shape gives way to another */ onSwap: (form: FormId, to: number) => void; onDone: () => void }) {
   const sky = useRef<THREE.Mesh>(null)
   const lamps = useRef<THREE.Group>(null)
   const hex = useRef<THREE.Mesh>(null)
@@ -30,7 +31,7 @@ export function Morph({ game, world, stage, onCue, onDone }: { game: Game; world
     game.away = (!!m && m.t > MORPH * 0.07) || (!!f && f.t > 0.12)
     if (sky.current) sky.current.visible = game.away
     if (lamps.current) lamps.current.visible = game.away
-    if (world.current) world.current.visible = !game.away
+    if (world.current) world.current.visible = !game.away && !game.unseen
     if (f && !m && rain.current && dark.current && bits.current && pillar.current && ring.current && hex.current) {
       // the same nowhere, only pink, and what comes past is seeds
       bits.current.visible = pillar.current.visible = ring.current.visible = false
@@ -56,6 +57,7 @@ export function Morph({ game, world, stage, onCue, onDone }: { game: Game; world
     const from = m.t
     m.t += Math.min(dt, rite ? 0.3 : 0.05) * (m.quick ?? 1)
     const long = longOf(m, MORPH)
+    if (m.to !== undefined && rite && from < rite.parts[0] && m.t >= rite.parts[0]) onSwap(m.form, m.to)
     if (rite) for (const cue of rite.cues) if (cue.at >= from && cue.at < m.t) onCue(cue)
     if (m.t > long + 0.35) {
       // out with these lamps in the same picture as the others come back: both at once is a third set of shaders
@@ -70,9 +72,12 @@ export function Morph({ game, world, stage, onCue, onDone }: { game: Game; world
     if (rite && game.close?.eye) {
       const [a, r, high, at] = rite.shot(m.t)
       game.close.eye[0] = game.x + Math.sin(game.yaw + a) * r
-      game.close.eye[1] = high
+      const h = game.height
+      const j = rite.shake && m.t > rite.shake[0] && m.t < rite.shake[1] && !CALM.matches ? 0.035 * (m.t / rite.shake[1]) : 0
+      game.close.eye[0] += Math.sin(m.t * 83) * j
+      game.close.eye[1] = high + h + Math.sin(m.t * 97) * j
       game.close.eye[2] = game.z + Math.cos(game.yaw + a) * r
-      game.close.look = [game.x, at, game.z]
+      game.close.look = [game.x, at + h, game.z]
     } else if (m.watch && game.close?.eye) {
       // on the watch first; when it is slapped down the picture falls back, straight in front, low
       const back = THREE.MathUtils.smoothstep(u, HIT, HIT + 0.09)
@@ -108,7 +113,7 @@ export function Morph({ game, world, stage, onCue, onDone }: { game: Game; world
     bits.current.instanceMatrix.needsUpdate = true
     ;(bits.current.material as THREE.MeshBasicMaterial).color.copy(c)
     const plain = !m.watch && !rite
-    rain.current.visible = game.away && plain
+    rain.current.visible = game.away && (plain || rite?.scene === 'own')
     bits.current.visible = pillar.current.visible = plain
     if (hex.current) hex.current.visible = plain
     dark.current.color.setRGB(cr * 0.012, cg * 0.012, cb * 0.02)

@@ -1,3 +1,4 @@
+import { HITS } from './trees.ts'
 import { TIMES } from './sign.ts'
 import { feastFrame } from './feast.ts'
 import type { L } from '../i18n/types.ts'
@@ -15,7 +16,7 @@ import type { Rival, Side } from './sideways.ts'
 type Limb = [number, number]
 export type Frame = { y?: number; /** forward, with the blow */ z?: number; lean?: number; roll?: number; turn?: number; arms: [Limb, Limb]; legs: [Limb, Limb]; head?: [number, number] }
 export const ACT_IDS = ['wave', 'bow', 'clap', 'cheer', 'dance', 'sit', 'press', 'lie'] as const
-export type ActId = (typeof ACT_IDS)[number] | 'munch' | 'lock'
+export type ActId = (typeof ACT_IDS)[number] | 'munch' | 'lock' | 'plant' | 'chop'
 const PI = Math.PI
 const { sin, cos, abs, min, max } = Math
 const DOWN: Limb = [0, 0.14]
@@ -36,6 +37,17 @@ export const ACTS: Record<ActId, { name: L; d: string; long?: number; f: (t: num
   lie: { name: { en: 'Lie flat', zh: '躺平' }, d: 'M3 17h18M4 14a2 2 0 1 0 4 0 2 2 0 0 0-4 0M9 15l5-2 6 2M15 6h4l-4 4h4', f: (t) => ({ y: 0.24, lean: -PI / 2, arms: [[-2.8, 0.6], [-2.8, 0.6]], legs: [[0, 0.25], [-0.5 + sin(t * 1.6) * 0.15, 0.1]], head: [0.25, 0] }) },
   // the key goes back over the shoulder; the head does not turn
   lock: { name: { en: 'Out, and lock it', zh: '下车锁车' }, d: '', long: 3.2, f: (t) => { const k = hump(t - 0.45, 1.5, 0.22); const cool = hump(t - 1.9, 1.3, 0.3); return { lean: -0.05 * k, arms: [[0.9 * k - 0.7 * cool, 0.14 + 0.95 * k], [-0.25 - 0.9 * cool, 0.14 - 0.5 * cool]], legs: [[0.12 * k, 0.1], [-0.12 * k, 0.1]], head: [-0.08 * k + 0.1 * cool, sin(t * 3) * 0.04] } } },
+  // down on one knee, both hands out, following the nozzle up
+  plant: { name: { en: 'Plant', zh: '种树' }, d: '', long: 2.8, f: (t) => { const k = hump(t, 2.8, 0.35); const u = min(1, t / 2.6); return { y: -0.16 * k * (1 - u), lean: 0.2 * k * (1 - u), arms: [[-k * (0.7 + u * 1.7) + sin(t * 20) * 0.03, 0.06], [-k * (0.5 + u * 1.5), 0.2]], legs: [[-1.1 * k * (1 - u), 0.1], [0.7 * k * (1 - u), 0.1]], head: [0.25 * k - u * 0.6 * k, 0] } } },
+  // wind up, through, and stand there laughing
+  chop: { name: { en: 'Chop', zh: '砍树' }, d: '', long: 3.6, f: (t) => {
+    if (t > HITS[3] + 0.3) { const q = min(1, (t - HITS[3] - 0.3) / 0.25); return { y: abs(sin(t * 13)) * 0.03, lean: -0.22 * q, head: [-0.35 * q, 0], arms: [[-2.7 * q, 0.35], [0.45 * q, 0.95 * q]], legs: [[-0.1, 0.24], [0.1, 0.24]] } }
+    const n = HITS.findIndex((h) => t <= h + 0.12)
+    const u = (HITS[max(0, n)] - t) / 0.6
+    // back slowly, forward at once
+    const w = u > 0.18 ? min(1, (1 - u) / 0.6) : max(-0.35, u / 0.18)
+    return { turn: 0.7 * w - 0.15, lean: 0.16 - 0.2 * w, arms: [[-1.35 - 1.15 * w, 0.1 + 0.3 * w], [-1.3 - 1.1 * w, -0.45]], legs: [[-0.3, 0.2], [0.3, 0.2]], head: [0.1, -0.5 * w] }
+  } },
   munch: { name: { en: 'Eat', zh: '吃' }, d: '', long: 2.2, f: (t) => { const near = max(...MUNCH.map((b) => max(0, 1 - abs(t - b) / 0.22))); return { arms: [[-1.75 - near * 0.5, -0.42], [-1.75 - near * 0.5, -0.42]], legs: STILL, head: [near * 0.18 + abs(sin(t * 13)) * 0.05, 0] } } },
   // lifted high, a long look, the whole head goes in; then hands on hips, enormously pleased
 }

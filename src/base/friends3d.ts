@@ -1,3 +1,4 @@
+import * as THREE from 'three'
 import type { Look } from './Hero'
 import type { GuestId } from './guests'
 import { PALE_ONE } from './people3d'
@@ -235,6 +236,40 @@ export const FRIENDS: Record<GuestId | FighterId, (mode?: number) => Look> = {
     glow: [...pair((s) => [eye(s, 0.11, 0.26, 0.3, 0.09, 0.055, 0.12, 0.1), put(prism(0.065, 0.065, 0.015, 10), '#fff', [s * 0.105, 0.41, 0.285], 1, [PI / 2 - 0.45, 0, 0])]), bone('#fff', [-0.11, 0.66, -0.305], [-0.06, 0.615, -0.305], 0.011, 0.011), bone('#fff', [-0.06, 0.615, -0.305], [-0.11, 0.57, -0.305], 0.011, 0.011), put(block(0.09, 0.02, 0.01, 0.002), '#fff', [0.02, 0.57, -0.305])],
     arm: arm('#d9852e', '#39404f', '#f2c8a0', '#f4c81a', 1.06), leg: leg('#39404f', '#1c1e28', '#f4c81a'),
   }),
+  // a rabbit in two halves. White with a printer in its paw, black with an axe; standing about, it is both
+  g18: (mode = 0) => {
+    const [W, B] = ['#f6f4f0', '#1d1b24']
+    const [a, b] = mode === 1 ? [W, W] : mode === 2 ? [B, B] : [W, B]
+    const ink = (c: string) => (c === W ? '#ffb4c8' : '#c8202e')
+    // one side of a body only: its left is the bad one
+    const side = (s: 1 | -1, p: V3[]) => put(solid(p.flatMap(([x, y, z]): V3[] => [[s * -x, y, z], [0, y, z * 1.04]])), s > 0 ? a : b)
+    const both = (p: V3[]) => [side(1, p), side(-1, p)]
+    const of = (s: 1 | -1) => (s > 0 ? b : a)
+    return {
+      headY: 0.8, armAt: [0.3, 0.74, 0], legX: 0.15, glowColor: mode === 2 ? [3, 0.3, 0.4] : [1.6, 1.4, 1.5], sticker: mode,
+      body: [
+        ...both([[0.2, 0.84, 0.13], [0.2, 0.84, -0.14], [0.31, 0.6, 0.2], [0.31, 0.6, -0.22], [0.32, 0.42, 0.21], [0.32, 0.42, -0.23], [0.2, 0.28, 0.16], [0.2, 0.28, -0.17]]),
+        put(prism(0.17, 0.15, 0.03, 12), mode === 2 ? '#34303e' : '#ffffff', [0, 0.53, 0.215], 1, [PI / 2, 0, 0]), put(new THREE.IcosahedronGeometry(0.11, 0).toNonIndexed(), mode === 2 ? B : W, [0, 0.42, -0.27]),
+        // a scarf: green for go, red for the other thing
+        put(prism(0.23, 0.25, 0.09, 9), mode === 2 ? '#c8202e' : '#3aa85a', [0, 0.84, 0]), put(solid([[0.08, 0.84, 0.2], [0.2, 0.84, 0.18], [0.1, 0.6, 0.27], [0.22, 0.58, 0.25], [0.14, 0.7, 0.22]]), mode === 2 ? '#a01824' : '#2c8a48'),
+      ],
+      head: [
+        ...both([[0.2, 0.47, 0.15], [0.22, 0.48, -0.16], [0.35, 0.32, 0.12], [0.36, 0.3, -0.17], [0.35, 0.14, 0.14], [0.31, 0.1, -0.16], [0.18, 0.02, 0.17], [0.16, 0.02, -0.12], [0.22, 0.4, 0.27], [0.24, 0.1, 0.26]]),
+        // long ears: one up, one that has heard something. With the axe out both lie back
+        ...pair((s) => { const k = mode === 2 ? -0.75 : -0.08; const z = s > 0 && mode !== 1 ? 0.34 : 0.14
+          return [put(hull([[0.075, 0, 0.035], [0.075, 0, -0.045], [0.105, 0.3, 0.035], [0.105, 0.3, -0.045], [0.03, 0.56, 0.02], [0.03, 0.56, -0.03]]), of(s), [s * 0.15, 0.42, -0.02], 1, [k, 0, s * -z]), put(plate([[-0.045, 0.05], [0.045, 0.05], [0.065, 0.3], [0, 0.47], [-0.065, 0.3]], 0.02), ink(of(s)), [s * 0.15, 0.42, 0.02], 1, [k, 0, s * -z])] }),
+      ],
+      // a light on the collar
+      glow: [put(prism(0.035, 0.035, 0.02, 8), '#fff', [0, 0.03, 0.245], 1, [PI / 2, 0, 0])],
+      arm: (s) => [
+        put(block(0.15, 0.27, 0.16), of(s), [s * 0.04, -0.12, 0], 1, [0, 0, s * 0.14]), put(block(0.16, 0.12, 0.16, 0.05), of(s), [s * 0.07, -0.29, 0.01]), put(prism(0.045, 0.045, 0.015, 8), ink(of(s)), [s * 0.07, -0.3, 0.095], 1, [PI / 2, 0, 0]),
+        // what it has in the right paw
+        ...(s > 0 && mode === 1 ? [put(prism(0.05, 0.05, 0.22, 6), '#e8ecf4', [0.07, -0.33, 0.16], 1, [PI / 2, 0, 0]), put(prism(0.004, 0.04, 0.08, 6), '#ff8a3a', [0.07, -0.33, 0.31], 1, [PI / 2, 0, 0]), put(torus(0.09, 0.035), '#5ad06a', [0.07, -0.24, 0.1], 1, [0, PI / 2, 0])] : []),
+        ...(s > 0 && mode === 2 ? [bone('#8a5a34', [0.07, -0.33, -0.16], [0.07, -0.33, 0.78], 0.03, 0.026), put(plate([[0, 0.1], [0.24, 0.17], [0.27, 0], [0.24, -0.17], [0, -0.1]], 0.05), '#c8d0dc', [0.07, -0.36, 0.68], 1, [0, 0, -PI / 2]), put(plate([[0.2, 0.17], [0.27, 0.19], [0.31, 0], [0.27, -0.19], [0.2, -0.17]], 0.055), '#ff2338', [0.07, -0.36, 0.68], 1, [0, 0, -PI / 2])] : []),
+      ],
+      leg: (s) => [put(block(0.18, 0.2, 0.2), of(s), [0, -0.06, 0]), put(hull([[0.11, -0.18, -0.12], [0.13, -0.33, -0.13], [0.14, -0.33, 0.3], [0.1, -0.22, 0.28]]), of(s)), put(block(0.13, 0.02, 0.12, 0.01), ink(of(s)), [0, -0.335, 0.16])],
+    }
+  },
   // a hoodie with a strip of lights round the hem, round glasses, and an Enter key worn as a rucksack
   g16: () => ({
     headY: 0.86, armAt: [0.285, 0.78, 0], legX: 0.13, glowColor: [1.7, 1.3, 3.2],

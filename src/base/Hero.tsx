@@ -15,12 +15,13 @@ import { type WarId, warLook } from './war/looks'
 import type { GuestId } from './guests'
 import { spareRobot, useRobot } from '../robot/Robot'
 import type { ItemId } from './items'
+import { curved, sticker } from './faces2d'
 
 /**
  * Four people to be, about 1.5 tall, facing +Z. Silhouettes and colours follow the web games
  * we grew up with; the build (plates, visor, slits of light) is the site's own robot's.
  */
-export type Look = { body: G[]; head: G[]; glow: G[]; glowColor: V3; arm: (s: 1 | -1) => G[]; leg: (s: 1 | -1) => G[]; headY: number; armAt: V3; legX: number; /** the hind legs of somebody on four feet */ legZ?: number; four?: true }
+export type Look = { body: G[]; head: G[]; glow: G[]; glowColor: V3; arm: (s: 1 | -1) => G[]; leg: (s: 1 | -1) => G[]; headY: number; armAt: V3; legX: number; /** the hind legs of somebody on four feet */ legZ?: number; four?: true; /** the face is a sticker, and this is which */ sticker?: number }
 const BLACK = '#0b0f18'
 const LOOKS: Record<HeroId, () => Look> = {
   ...MORE,
@@ -179,6 +180,12 @@ export function statue(id: HeroId | GuestId | FormId) {
 }
 /** the head that is not in the statue, for whoever takes a picture; null: nothing missing, or not there yet */
 export function maskFor(id: string, headY = parts('g3').look.headY): THREE.Object3D | null {
+  if (id === 'g18') {
+    const face = new THREE.Mesh(curved(), paper())
+    face.material.map = sticker(0, false)
+    face.position.set(0, parts('g18').look.headY + STUCK[1], STUCK[2])
+    return face
+  }
   const m = id === 'g3' ? spareRobot('m2')?.model : null
   if (!m) return null
   m.position.set(0, headY + MASK_AT, 0.02)
@@ -190,9 +197,25 @@ export function faceOf(id: HeroId | FormId | GuestId | FighterId | WarId, mode =
   const { head, look } = parts(id, mode)
   // on these shoulders it is a robot's
   if (id === 'g3') return { y: look.headY + MASK_AT + 0.06, size: 0.86 }
+  // all of the face, and as much of the ears as fits
+  if (look.sticker !== undefined) return { y: look.headY + 0.36, size: 0.86 }
   head.computeBoundingBox()
   const { min, max } = head.boundingBox!
   return { y: look.headY + (min.y + max.y) / 2, size: Math.max(max.y - min.y, (max.x - min.x) * 0.9) }
+}
+const paper = () => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })
+const STUCK: V3 = [0, 0.25, 0.315]
+let bent: THREE.BufferGeometry | null = null
+/** a painted face: worn, and now and then the other one */
+function Sticker({ mode }: { mode: number }) {
+  const m = useMemo(paper, [])
+  useFrame(({ clock }) => {
+    const u = clock.elapsedTime % 4.2
+    // the kind one blinks; the other one cannot stop laughing
+    const map = sticker(mode, mode === 2 ? clock.elapsedTime % 0.5 < 0.25 : u < (mode === 1 ? 1.4 : 0.16))
+    if (m.map !== map) { const first = !m.map; m.map = map; if (first) m.needsUpdate = true }
+  })
+  return <mesh geometry={(bent ??= curved())} material={m} position={STUCK} renderOrder={1} />
 }
 export type Pose = { pace: number; /** what the arms and legs are asked to do instead of walking */ frame?: Frame | null; /** hidden in first person */ show?: boolean; /** 0 … 4: legs, body, arms, head snap on one after the other */ built?: number; /** the same the other way: so many parts have left already */ gone?: number; /** arms out: flying, or swimming */ /** astride something */ sit?: boolean; glide?: number }
 const NONE: ItemId[] = []
@@ -281,6 +304,7 @@ export function Hero({ id, mode = 0, held = NONE, whirl = false, pose }: { id: H
             <meshBasicMaterial color={look.glowColor} toneMapped={false} />
           </mesh>
           {id === 'g3' && <Mask />}
+          {look.sticker !== undefined && <Sticker mode={look.sticker} />}
           {whirl && <group ref={blades} position={[0, top - 0.02, 0]} scale={1.3}><Thing id="copter" /></group>}
         </group>
         {p.arms.map((g, i) => (

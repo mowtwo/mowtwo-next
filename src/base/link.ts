@@ -28,6 +28,10 @@ const NAMES: Record<string, Omit<Link, 'view'>> = {
   学府: { area: 'peak' },
   宿舍: { area: 'dorm' },
   神秘宿舍: { area: 'b117' },
+  城堡: { area: 'castle' },
+  帽子屋: { area: 'hat' },
+  大帐: { area: 'tent' },
+  咖啡店: { area: 'cafe' },
   '505': { area: 'dorm', spot: 'owl' },
 }
 Object.assign(NAMES, { arcade: NAMES.game, 游戏机: NAMES.game, 手机: NAMES.phone, 星图: NAMES.map })

@@ -1,0 +1,31 @@
+/* two leaves that meet in the middle, shut while the place behind them is put together, and then swing away from you */
+.doors { position: absolute; inset: 0; z-index: 30; overflow: hidden; perspective: 1100px; pointer-events: none; }
+.doors:not(.open) { pointer-events: auto; }
+.doors-light { position: absolute; inset: 0; background: radial-gradient(circle at 50% 55%, #fff3d0, #ffc46a 30%, #3a2210 78%); animation: doors-in 0.3s both; }
+.doors-leaf { position: absolute; top: 0; bottom: 0; left: 0; width: 50.2%; box-sizing: border-box; transform-origin: 0 50%; backface-visibility: hidden; animation: doors-shut 0.36s cubic-bezier(0.5, 0, 0.6, 1) both; background: var(--leaf); box-shadow: inset 0 0 90px rgba(0, 0, 0, 0.45), inset -3px 0 0 rgba(0, 0, 0, 0.4); }
+.doors-leaf.right { left: auto; right: 0; transform-origin: 100% 50%; animation-name: doors-shut-right; box-shadow: inset 0 0 90px rgba(0, 0, 0, 0.45), inset 3px 0 0 rgba(0, 0, 0, 0.4); }
+.doors.open .doors-light { animation: doors-out 0.75s 0.12s both; }
+.doors.open .doors-leaf { --to: rotateY(-104deg); animation: doors-open 0.95s cubic-bezier(0.34, 0.02, 0.2, 1) both; }
+.doors.open .doors-leaf.right { --to: rotateY(104deg); }
+/* the handle */
+.doors-leaf b { position: absolute; top: 50%; right: 26px; width: 34px; height: 34px; margin-top: -17px; box-sizing: border-box; border: 6px solid #d8a83a; border-radius: 50%; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5); }
+.doors-leaf.right b { right: auto; left: 26px; }
+.doors.oak { --leaf: linear-gradient(transparent 13%, #2a2622 13% 15.4%, transparent 15.4% 84%, #2a2622 84% 86.4%, transparent 86.4%), repeating-linear-gradient(90deg, #7a4c2a 0 88px, #6a4022 88px 92px, #83542f 92px 178px, #5f391d 178px 182px); }
+.doors.green { --leaf: linear-gradient(transparent 0 8%, rgba(0, 0, 0, 0.2) 8% 8.6%, transparent 8.6% 47%, rgba(0, 0, 0, 0.2) 47% 47.6%, transparent 47.6%), repeating-linear-gradient(90deg, #4a8a6a 0 110px, #3f795c 110px 114px); }
+.doors.plain { --leaf: linear-gradient(#b8ccd4 0 0) 50% 14% / 62% 16% no-repeat, linear-gradient(#7a4e2c 0 0) 50% 66% / 62% 40% no-repeat, #8a5a34; }
+.doors.plain .doors-leaf b { border-color: #c8ccd4; }
+.doors.glass { --leaf: linear-gradient(115deg, transparent 40%, rgba(255, 255, 255, 0.16) 40% 48%, transparent 48% 52%, rgba(255, 255, 255, 0.1) 52% 55%, transparent 55%), linear-gradient(#93b3a6, #6f9484) 50% 42% / 74% 66% no-repeat, #2f5f4a; }
+.doors.cloth { --leaf: linear-gradient(#a8322c 0 5%, #e8b83a 5% 6%, transparent 6%), repeating-linear-gradient(92deg, #c8a870 0 26px, #b08f58 40px, #d8bc86 66px, #b89a62 84px); }
+.doors.cloth .doors-leaf b { display: none; }
+.doors.cloth.open .doors-leaf { --to: skewX(14deg) translateX(-115%); }
+.doors.cloth.open .doors-leaf.right { --to: skewX(-14deg) translateX(115%); }
+.doors.steel { --leaf: repeating-linear-gradient(135deg, #ffb52e 0 22px, #20262e 22px 44px) 0 50% / 100% 34px no-repeat, linear-gradient(#5f7080, #46525f 48%, #55636f); }
+.doors.steel .doors-leaf b { display: none; }
+.doors.steel.open .doors-leaf { --to: translateX(-101%); }
+.doors.steel.open .doors-leaf.right { --to: translateX(101%); }
+@keyframes doors-shut { from { transform: translateX(-101%); } }
+@keyframes doors-shut-right { from { transform: translateX(101%); } }
+@keyframes doors-in { from { opacity: 0; } }
+@keyframes doors-open { from { transform: none; } to { transform: var(--to); } }
+@keyframes doors-out { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .doors-leaf { animation: doors-in 0.3s both !important; } .doors.open .doors-leaf { animation: doors-out 0.4s both !important; } }

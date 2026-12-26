@@ -339,5 +339,5 @@ const gold: Song = {
       g5 . g5 . g5 - - .`),
   },
 }
-export const SONGS: Record<AreaId | 'arcade', Song> = { ship, room: ship, isle, cards, pets, quay, arena, planet, city, gold, peak: quay, dorm: quay, dorm4: quay, b117: quay, arcade }
+export const SONGS: Record<AreaId | 'arcade', Song> = { ship, room: ship, isle, cards, pets, quay, arena, planet, city, gold, peak: quay, dorm: quay, dorm4: quay, b117: quay, castle: isle, hat: pets, tent: cards, cafe: gold, arcade }
 export const tuneFor = (id: AreaId | 'arcade') => new Band(SONGS[id])

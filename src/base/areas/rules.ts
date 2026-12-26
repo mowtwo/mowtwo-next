@@ -4,6 +4,7 @@ import { FOLK, GOLD, GOLD_BLOCKS } from '../gold.ts'
 import { LEAGUE, LEAGUE_BLOCKS } from '../league.ts'
 import { b117 } from '../b117.ts'
 import { dorm, dorm4 } from '../dorm.ts'
+import { ROOMS } from '../rooms.ts'
 import { HANGAR_BLOCKS, HANGAR_SPOTS } from '../hangar.ts'
 import { PIER_BLOCKS, PIER_SPOTS } from '../pier.ts'
 import { PEAK, PEAK_BLOCKS, PEAK_SPOTS } from '../peak.ts'
@@ -17,6 +18,9 @@ import { ORES } from '../planet.ts'
 
 /** Where everything stands. The scenes draw it, the game walks round it. */
 const say = (id: string, x: number, z: number, r: number, h: number, name: L, ...lines: L[]): Spot => ({ id, x, z, r, h, name, act: { say: lines } })
+
+/** says its piece, and then the door opens */
+const enter = (s: Spot, to: AreaId): Spot => ({ ...s, act: { ...(s.act as { say: L[] }), then: to } })
 
 /** the four pods on the ship; who is in them is up to you (see setCrew) */
 export const PODS = [-4.6, -1.9, 0.8, 3.5]
@@ -130,7 +134,7 @@ const isle: AreaRules = {
     { id: 'vane', x: -1.9, z: 6, r: 0.5, h: 2.6, name: { en: 'Turn the weather vane', zh: '转一下风向标' }, act: { weather: true }, at: { x: -1.9, z: 5.3, w: 0.4, d: 0.4, h: 2.3 } },
     // the way up: nobody looks behind the castle
     { id: 'path', x: 2.4, z: -9.75, r: 0.5, h: 1.5, name: { en: 'Steps in the mist', zh: '雾里的石阶' }, quiet: true, see: { look: [4.4, 0.8, -9.7], eye: [0.4, 1.9, -10.3] }, act: { say: [{ en: 'Steps nobody swept, with a carp painted on them. They go up, and keep going up.', zh: '几级没人扫的石阶，上面画着一条锦鲤。它一直往上游，看不到头。' }, { en: 'This is a school of mysteries on a high mountain.', zh: '这是一座在高山上的神秘学府。' }], then: 'peak' } },
-    say('castle', 0, -5.7, 0.6, 2.4, { en: 'Castle gate', zh: '城堡大门' }, { en: 'Magic class starts at eight. Brooms go in the rack, owls stay outside.', zh: '魔法课八点开始。扫帚放架子上，猫头鹰不许进教室。' }),
+    enter(say('castle', 0, -5.7, 0.6, 2.4, { en: 'Castle gate', zh: '城堡大门' }, { en: 'Magic class starts at eight. Brooms go in the rack, owls stay outside.', zh: '魔法课八点开始。扫帚放架子上，猫头鹰不许进教室。' }), 'castle'),
     say('elf', 2.2, -3.6, 0.7, 2.3, { en: 'Pointy ears', zh: '尖耳朵人' }, { en: 'I learned one spell this term. It makes homework longer.', zh: '我这学期只学会一个咒语，效果是让作业变多。' }),
     turned(say('mole', -4.9, 3.3, 0.7, 2.1, { en: 'Mole', zh: '地鼠人' }, { en: 'My house, my field, my rules: everybody waters everybody else’s flowers.', zh: '我的房子我的地，规矩只有一条：路过要帮别人浇花。' }, { en: 'The big tree was here before all of us.', zh: '那棵大树，比我们谁都来得早。' }), (say) => ({ errands: say })),
     turned(say('tree', 6.2, -2.7, 0.6, 2.4, { en: 'The big tree', zh: '大树' }, { en: 'Somebody carved “see you after school tomorrow” into the bark. Nobody has crossed it out.', zh: '树皮上刻着一行字：明天放学还来。一直没有人划掉。' }), (say) => ({ shake: say })),
@@ -235,7 +239,7 @@ const cards: AreaRules = {
       { en: 'Four stars, no effect. The picture is very cool, though.', zh: '抽到一只四星怪兽，没有效果，但是画得特别帅。' },
       { en: 'You are the traitor. Say nothing.', zh: '抽到身份牌：内奸。别出声。' },
     ] } },
-    say('tent', -5.9, -2.75, 0.55, 2.6, { en: 'Command tent', zh: '中军大帐' }, { en: 'The plan for tonight: wait for the east wind. The plan if there is no wind: say it was a test.', zh: '今晚的计划是等东风。要是没等到，就说这是一次演习。' }),
+    enter(say('tent', -5.9, -2.75, 0.55, 2.6, { en: 'Command tent', zh: '中军大帐' }, { en: 'The plan for tonight: wait for the east wind. The plan if there is no wind: say it was a test.', zh: '今晚的计划是等东风。要是没等到，就说这是一次演习。' }), 'tent'),
     say('drum', -7.3, -0.7, 0.5, 2.1, { en: 'War drum', zh: '战鼓' }, { en: 'One beat: your turn. Two beats: hurry up. Three beats: somebody has gone to the toilet again.', zh: '敲一下，到你了。敲两下，快点。敲三下，又有人上厕所去了。' }),
     say('peach', -5.6, 3.7, 0.55, 2.9, { en: 'Peach tree', zh: '桃树' }, { en: 'Three people became brothers under a tree like this. They still argued about who paid for the wine.', zh: '有三个人在这样的树下结拜。酒钱谁出，到现在还没吵完。' }),
     say('steps', 6.2, -3.85, 0.6, 2.2, { en: 'Pyramid', zh: '金字塔' }, { en: 'Inside there is a very old game. The rules changed every week, and the hero always knew the new one.', zh: '里面封着一个很古老的游戏。规则每周都在变，而主角总是刚好知道新的那条。' }),
@@ -296,7 +300,7 @@ const pets: AreaRules = {
     say('phone', 4.4, 8.4, 0.5, 2.5, { en: 'Telephone boxes by the sea', zh: '海边的电话亭' }, { en: 'You pick it up and a voice reads out the weather for a place that does not exist.', zh: '拿起来，里面在播一个不存在的地方的天气预报。' }, { en: 'Seven children once tried every single one.', zh: '以前有七个小孩，把每一台都打了一遍。' }),
     say('egg', 4.2, 5.0, 0.45, 1.5, { en: 'Cradle', zh: '摇篮' }, { en: 'Rock it gently. If you do it right, it hatches and says your name.', zh: '轻轻摇。摇对了，它会孵出来，还会喊你的名字。' }),
     say('pod', -8.4, -2.0, 0.5, 2.8, { en: 'Landing pod', zh: '登陆舱' }, { en: 'Ship’s log: we came for energy ore. We stayed for the locals.', zh: '航行日志：我们是来找能源的，结果被这里的精灵留下来了。' }),
-    say('hat', 7.9, -1.3, 0.55, 2.7, { en: 'The hat house', zh: '帽子屋' }, { en: 'First lesson: how to befriend a creature without a wand. Most people bring snacks.', zh: '第一课：不用魔杖，怎么和宠物做朋友。大部分同学选择带零食。' }),
+    enter(say('hat', 7.9, -1.3, 0.55, 2.7, { en: 'The hat house', zh: '帽子屋' }, { en: 'First lesson: how to befriend a creature without a wand. Most people bring snacks.', zh: '第一课：不用魔杖，怎么和宠物做朋友。大部分同学选择带零食。' }), 'hat'),
     say('pot', 7.6, 1.75, 0.45, 1.6, { en: 'Cauldron', zh: '魔药锅' }, { en: 'It should be blue by now.', zh: '按照课本，它现在应该是蓝色的。' }),
     say('sword', -2.1, -5.3, 0.45, 2.5, { en: 'Sword in the stone', zh: '石中剑' }, { en: 'It does not want the strongest. It wants the one who comes back every day to sign in.', zh: '它等的不是最强的人，是每天都来签到的人。' }),
     say('dome', 3.7, -7.0, 0.5, 2.9, { en: 'Observatory', zh: '观星台' }, { en: 'Point it anywhere and there is a star with somebody’s partner waiting on it.', zh: '随便对准哪里，那颗星星上都有一只伙伴在等人。' }),
@@ -396,7 +400,7 @@ const city: AreaRules = {
     { id: 'belt', x: -7.4, z: -1.6, r: 0.5, h: 2.2, name: { en: 'Put the belt on', zh: '系上腰带' }, act: { form: 'beetle' }, at: { x: -7.4, z: -2.8, w: 0.5, d: 0.5, h: 1.9 } },
     { id: 'light', x: 0, z: 0.35, r: 0.5, h: 1.8, name: { en: 'Hold up the light', zh: '举起那束光' }, act: { raise: true }, at: { x: 0, z: -0.55, w: 0.4, d: 0.4, h: 1.4 } },
     say('bike', -10, -1.6, 0.5, 1.9, { en: 'Motorbike', zh: '摩托车' }, { en: 'It arrives before the hero does. Nobody has ever seen it refuelled.', zh: '每次都是车先到，人再从车上跳下来。从来没人见过它加油。' }, { en: 'On weekends its owner mends bicycles.', zh: '车主平时在隔壁修自行车。' }),
-    say('cafe', -9.6, -5.7, 0.6, 3.4, { en: 'Coffee shop', zh: '街角的咖啡店' }, { en: 'Four people live upstairs, all of them out of work, and not one has asked why the bills are paid.', zh: '楼上住着四个人，全都没有正经工作，也没人问过房租是谁付的。' }, { en: 'The coffee is terrible. They come back anyway.', zh: '咖啡很难喝，但打完架大家还是会回来。' }),
+    enter(say('cafe', -9.6, -5.7, 0.6, 3.4, { en: 'Coffee shop', zh: '街角的咖啡店' }, { en: 'Four people live upstairs, all of them out of work, and not one has asked why the bills are paid.', zh: '楼上住着四个人，全都没有正经工作，也没人问过房租是谁付的。' }, { en: 'The coffee is terrible. They come back anyway.', zh: '咖啡很难喝，但打完架大家还是会回来。' }), 'cafe'),
     { ...say('marks', 9, -4.9, 0.5, 1.4, { en: 'The quarry', zh: '采石场' }, { en: 'Five marks on the ground. Stand on every one of them, quickly, and see what is behind you.', zh: '地上画了五个圈。快点把每个都站一遍，然后看看身后会怎样。' }, { en: 'Every week something explodes here. The rocks have stopped taking it personally.', zh: '每个星期这里都要爆炸一次，石头都习惯了。' }), at: { x: 9, z: -8, w: 1.3, d: 0.8, h: 3.4 } },
     say('drinks', -6.4, 6.3, 0.45, 2.1, { en: 'Drinks machine', zh: '自动售货机' }, { en: 'One can of something warm. It is what heroes hand each other instead of saying thank you.', zh: '掉出来一罐热的。英雄之间不说谢谢，只会丢一罐饮料过去。' }),
     { id: 'wall', x: 7.2, z: 6.4, r: 0.5, h: 2.7, name: { en: 'Posters', zh: '海报墙' }, act: { draw: [{ en: 'Missing: one mask, black, white and red. The finder should not put it on.', zh: '寻物启事：黑白红面具一个。捡到的人请千万不要戴。' }, { en: 'Auditions: wanted, five people with nothing in common.', zh: '招募：需要五个性格完全合不来的人。' }, { en: 'Night school for sidekicks. Lesson one: do not say “it is over”.', zh: '助手夜校招生。第一课：不要在烟雾散开之前说「解决了」。' }, { en: 'Saturday, eight in the morning. Everybody remembers the time.', zh: '周末早上八点。那个时间点，大家到现在都还记得。' }] } },
@@ -418,7 +422,7 @@ const gold: AreaRules = {
   ],
 }
 const peak: AreaRules = { id: 'peak', name: { en: 'The school in the clouds', zh: '高山上的神秘学府' }, half: PEAK, spawn: [0, 7.6, Math.PI], blocks: PEAK_BLOCKS, spots: PEAK_SPOTS }
-export const AREAS: Record<AreaId, AreaRules> = { ship, room, isle, quay, cards, pets, arena, planet, city, gold, peak, dorm, dorm4, b117 }
+export const AREAS: Record<AreaId, AreaRules> = { ship, room, isle, quay, cards, pets, arena, planet, city, gold, peak, dorm, dorm4, b117, ...ROOMS }
 
 /** the star map; without `go` the gate is still being built */
 export const STARS: { id: string; go?: AreaId; /** through a door, not through the gate */ door?: true; /** never mentioned: you find it yourself */ secret?: true; x: number; y: number; color: string; name: L; note: L }[] = [
@@ -435,5 +439,9 @@ export const STARS: { id: string; go?: AreaId; /** through a door, not through t
   { id: 'dorm', go: 'dorm', door: true, secret: true, x: 0, y: 0, color: '#ffb86a', name: { en: 'East dormitory', zh: '东区宿舍' }, note: { en: 'Fifth floor. The door of 505 is open', zh: '五楼，505 的门开着' } },
   { id: 'dorm4', go: 'dorm4', door: true, secret: true, x: 0, y: 0, color: '#7ab8d0', name: { en: 'East dormitory', zh: '东区宿舍' }, note: { en: 'Fourth floor. Mind the water', zh: '四楼，小心地滑' } },
   { id: 'b117', go: 'b117', door: true, secret: true, x: 0, y: 0, color: '#ffc890', name: { en: 'The mystery dormitory', zh: '神秘宿舍' }, note: { en: 'B117. All six have left', zh: 'B117，六个人都已经离开了' } },
+  { id: 'castle', go: 'castle', door: true, x: 0, y: 0, color: '#ffcf8a', name: { en: 'The great hall', zh: '城堡大礼堂' }, note: { en: 'Supper is on the table', zh: '晚饭已经摆好了' } },
+  { id: 'hat', go: 'hat', door: true, x: 0, y: 0, color: '#e8a8b8', name: { en: 'The hat house', zh: '帽子屋' }, note: { en: 'Every hat has been told something', zh: '每顶帽子都有话要说' } },
+  { id: 'tent', go: 'tent', door: true, x: 0, y: 0, color: '#ff9a5a', name: { en: 'The command tent', zh: '中军大帐' }, note: { en: 'Waiting for the wind', zh: '正在等东风' } },
+  { id: 'cafe', go: 'cafe', door: true, x: 0, y: 0, color: '#8ad0a8', name: { en: 'The coffee shop', zh: '街角的咖啡店' }, note: { en: 'The sofa is free', zh: '沙发是空的' } },
   { id: 'arena', go: 'arena', x: 87, y: 62, color: '#7fa8ff', name: { en: 'The arena', zh: '竞技场' }, note: { en: 'A storm, three worlds and a cart', zh: '风暴三界' } },
 ]

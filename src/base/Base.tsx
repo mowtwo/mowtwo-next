@@ -44,6 +44,8 @@ import { Pack } from './Pack'
 import { Watch } from './Watch'
 import { wear, worn } from './wrist'
 import { MATES } from './dorm'
+import { Door, type DoorKind, doorOf } from './Door'
+import { TENANTS } from './rooms'
 import { LEAGUE } from './league'
 import { under } from './areas/sky'
 import { installSeeThrough, lookPast } from './seethrough'
@@ -72,6 +74,7 @@ const Gold = lazy(() => import('./areas/Gold'))
 const Peak = lazy(() => import('./areas/Peak'))
 const Dorm = lazy(() => import('./areas/Dorm'))
 const B117 = lazy(() => import('./areas/B117'))
+const Rooms = lazy(() => import('./areas/Rooms'))
 const ArenaGround = lazy(() => import('./areas/Arena'))
 const Partners = lazy(() => import('./areas/Partners'))
 
@@ -654,6 +657,10 @@ const GUIDE: Record<AreaId, L[]> = {
     { en: 'Eight doors. The one to 505 opens for you.', zh: '一共八扇门，505 的门会自己开。' },
     { en: 'You could go up to six. No, you could not.', zh: '你可以去六楼看看。不，你不可以。' },
   ],
+  castle: [{ en: 'Supper is on. Do not argue with the hat.', zh: '晚饭摆好了。别跟那顶帽子吵架。' }],
+  hat: [{ en: 'The fire runs this place. Say hello to it first.', zh: '这家店其实是壁炉里那团火在管，先跟它打个招呼。' }],
+  tent: [{ en: 'They are discussing the plan. They have been for a while.', zh: '他们在商量计划，已经商量很久了。' }],
+  cafe: [{ en: 'Sit anywhere. The sofa is always free when it should not be.', zh: '随便坐，那张沙发总是刚好空着。' }],
   b117: [{ en: 'Six beds, six desks. Go up to each one.', zh: '六个床位，六张桌子，走近看看每一个。' }],
   dorm4: [{ en: 'Nothing to see here but water. Back up you go.', zh: '四楼除了水什么都没有，回楼上吧。' }],
   peak: [
@@ -770,6 +777,10 @@ installSeeThrough()
 const CASTS: Partial<Record<AreaId, { who: Folk[]; all: L }>> = {
   gold: { who: FOLK, all: { en: 'You know the whole town now. You look a little yellow yourself', zh: '全镇的人你都认识了。你看着也有点黄了' } },
   dorm: { who: MATES, all: { en: 'Hello said. Asleep again', zh: '打过招呼了。他又睡着了' } },
+  castle: { who: TENANTS.castle, all: { en: 'Ten points for manners', zh: '人都认全了，加十分' } },
+  hat: { who: TENANTS.hat, all: { en: 'Everybody in the shop knows you. One of them is following you', zh: '店里的都认识你了，其中一位想跟你走' } },
+  tent: { who: TENANTS.tent, all: { en: 'You know them all. Same here!', zh: '人都认全了。俺也一样！' } },
+  cafe: { who: TENANTS.cafe, all: { en: 'You are a regular now. You still have to pay', zh: '你现在是熟客了，但还是要付钱' } },
   city: { who: LEAGUE, all: { en: 'You have met the whole league. They have already forgotten your name', zh: '整个联盟你都见过了。他们已经忘了你叫什么' } },
 }
 export default function Base({ onLeave }: { onLeave: () => void }) {
@@ -804,6 +815,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const [map, setMap] = useState(false)
   const [talk, setTalk] = useState<Talk | null>(null)
   const [warp, setWarp] = useState(false)
+  const [gate, setGate] = useState<{ kind: DoorKind; open: boolean } | null>(null)
+  const left = useRef<Partial<Record<AreaId, [number, number, number]>>>({})
   /** the name of the place being loaded, while its picture is up */
   const [to, setTo] = useState<L | null>(null)
   const landed = useRef(false)
@@ -949,12 +962,20 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       asked.current = null
       window.history.replaceState(window.history.state, '', window.location.pathname)
     }
+    const door = doorOf(game.area.id, id)
+    // indoors and out again: you come back to the door you went in by
+    const from = game.area.id
+    const inside = STARS.some((s) => s.id === id && s.door)
+    if (inside) left.current[from] = [game.x, game.z, game.yaw]
+    const back = !inside || STARS.some((s) => s.id === from && s.door) ? left.current[id] : undefined
+    if (door) { setGate({ kind: door, open: false }); sfx.ding('door') }
     setWarp(true)
-    setTo(AREAS[id].name)
+    if (!door) setTo(AREAS[id].name)
     const began = Date.now()
     landed.current = false
     window.setTimeout(() => {
       game.enter(AREAS[id])
+      if (back && STARS.some((s) => s.id === from && s.door) && game.free(back[0], back[1])) { [game.x, game.z] = back; game.yaw = back[2] + Math.PI; game.look.yaw = game.yaw }
       setArea(id)
       setCapped(false)
       setRiding(false)
@@ -962,8 +983,9 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       // long enough to read one line, and never before the place is there
       const wait = window.setInterval(() => {
         const t = Date.now() - began
-        if ((t < READ || !landed.current) && t < 15_000) return
+        if ((t < (door ? 900 : READ) || !landed.current) && t < 15_000) return
         window.clearInterval(wait)
+        if (door) { setGate({ kind: door, open: true }); window.setTimeout(() => setGate(null), 1000) }
         setWarp(false)
         window.setTimeout(() => setTo(null), 450)
       }, 80)
@@ -1745,6 +1767,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
             {area === 'dorm' && <Dorm game={game} />}
             {area === 'dorm4' && <Dorm game={game} floor={4} />}
             {area === 'b117' && <B117 />}
+            {(area === 'castle' || area === 'hat' || area === 'tent' || area === 'cafe') && <Rooms key={area} id={area} game={game} />}
             {area === 'arena' && <ArenaGround game={game} />}
             {area === 'pets' && <Partners game={game} pals={pals} form={form} />}
             <Landed key={'at' + area} flag={landed} />
@@ -1766,7 +1789,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
           </EffectComposer>
         </Canvas>
       </Guard>
-      <div className={`base-warp ${warp ? 'on' : ''}`}>{to && <Loading to={to} />}</div>
+      <div className={`base-warp ${warp && !gate ? 'on' : ''}`}>{to && <Loading to={to} />}</div>
+      {gate && <Door kind={gate.kind} open={gate.open} />}
       <i className="base-vig" aria-hidden />
       {view === 'first' && !map && !talk && !about && !playing && <i className="base-dot" aria-hidden />}
 

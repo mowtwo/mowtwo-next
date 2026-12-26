@@ -54,7 +54,7 @@ export function clean(x: unknown): Save | null {
     grown,
     fox: Math.max(0, FOXES.findIndex((_, i) => i === s.fox)),
     view: one(['classic', 'third', 'first'] as const, s.view, FRESH.view),
-    area: one(['ship', 'room', 'isle', 'quay', 'cards', 'pets', 'arena', 'planet', 'city', 'gold', 'peak', 'dorm', 'dorm4', 'b117'] as const, s.area, FRESH.area),
+    area: one(['ship', 'room', 'isle', 'quay', 'cards', 'pets', 'arena', 'planet', 'city', 'gold', 'peak', 'dorm', 'dorm4', 'b117', 'castle', 'hat', 'tent', 'cafe'] as const, s.area, FRESH.area),
     muted: s.muted === true,
     life: cleanLife(s.life),
     at: when(s.at),

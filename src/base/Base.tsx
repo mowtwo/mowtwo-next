@@ -1041,10 +1041,12 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   /** the ten on their way down, and the sky they come out of */
   const [falling, setFalling] = useState<{ n: number; all: Find[]; sky: Sky } | null>(null)
   const lens = useRef<THREE.WebGLRenderer | null>(null)
+  const waking = useRef(false)
   const wish = () => {
     const all = ten(Math.random)
     const begin = () => {
       game.close = null
+      waking.current = false
       setCalling(false)
       if (game.area.id !== 'cards') return
       if (lens.current) for (const f of all) shot(lens.current, f.id)
@@ -1055,6 +1057,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     // the stones wake first, and you look up
     game.fall = { t: air.t }
     game.close = { look: [1.2, 5.2, 17], eye: [0, 1.7, 26.4], you: true }
+    waking.current = true
     setCalling(true)
     sfx.ding('standby')
     window.setTimeout(begin, WAKE * 1000)
@@ -2179,7 +2182,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       tell({ life: game.life, sound: grade === 'legend' || grade === 'set' ? 'gold' : 'loot', say: { en: `${name.en} · ${find.en}`, zh: `${name.zh} · ${find.zh}` } })
     } else if ('same' in a) setAbout('pack')
     else if ('meteor' in a) {
-      if (calling) return
+      if (waking.current) return
       wish()
     } else if ('poke' in a) {
       const cast = CASTS[game.area.id]!

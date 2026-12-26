@@ -339,5 +339,40 @@ const gold: Song = {
       g5 . g5 . g5 - - .`),
   },
 }
-export const SONGS: Record<AreaId | 'arcade', Song> = { ship, room: ship, isle, cards, pets, quay, arena, planet, city, gold, peak: quay, dorm: quay, dorm4: quay, lesson: quay, b117: quay, castle: isle, lab: planet, couch: gold, den: gold, dark: arena, street: city, side: gold, road: arena, deep: quay, hat: pets, tent: cards, cafe: gold, arcade }
+/** a Sunday with nothing to do: a guitar on a crate, and somebody whistling two gardens away */
+const toys: Song = {
+  bpm: 88,
+  swing: 0.3,
+  order: 'A A B A C',
+  parts: {
+    A: part('bossa', 'pluck', 'Fmaj7 Em7 Dm7 Cmaj7 Fmaj7 Em7 Dm7 G7', `
+      a4 . c5 . e5 . c5 .
+      b4 - - . g4 . . .
+      a4 . d5 . f5 . e5 d5
+      e5 - - - . . . .
+      a5 . g5 . e5 . c5 .
+      d5 - - . b4 . g4 .
+      f5 . e5 . d5 . a4 .
+      b4 - - - . . g4 .`, { double: 'bell' }),
+    B: part('bossa', 'flute', 'Am7 Dm7 G7 Cmaj7 Fmaj7 Dm7 G7 G7', `
+      c5 - - e5 g5 - e5 -
+      f5 - - - d5 - . .
+      d5 - - f5 b5 - g5 -
+      e5 - - - . . . .
+      a5 - - g5 e5 - c5 -
+      d5 - - f5 a5 - f5 -
+      g5 - - - f5 - d5 -
+      b4 - - - . . . .`),
+    C: part('bossa', 'bell', 'Cmaj7 Fmaj7 Cmaj7 Fmaj7 Em7 Am7 Dm7 G7', `
+      e5 . g5 . b5 . g5 .
+      a5 - - . e5 . . .
+      e5 . g5 . c6 . b5 .
+      a5 - - - . . . .
+      g5 . e5 . b4 . d5 .
+      c5 . e5 . g5 . e5 .
+      f5 . d5 . a4 . c5 .
+      b4 - d5 - g5 - - .`, { double: 'flute' }),
+  },
+}
+export const SONGS: Record<AreaId | 'arcade', Song> = { ship, room: ship, isle, cards, pets, quay, arena, planet, city, gold, toys, peak: quay, dorm: quay, dorm4: quay, lesson: quay, b117: quay, castle: isle, lab: planet, couch: gold, den: gold, dark: arena, street: city, side: gold, road: arena, deep: quay, hat: pets, tent: cards, cafe: gold, arcade }
 export const tuneFor = (id: AreaId | 'arcade') => new Band(SONGS[id])

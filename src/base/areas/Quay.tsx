@@ -7,12 +7,15 @@ import { Actor } from '../../robot/Actor'
 import { useSkin } from '../../robot/store'
 import { Seaside, StoneHouse } from '../../spring/Village'
 import { ball, box, cone, cyl, Gate, Lit, put, Solid } from './shared'
+import type { Game } from '../game'
+import { DOCKS } from '../flight'
 import Pier from './Pier'
+import Plane from './Plane'
 import { AREAS } from './rules'
 import { air } from '../air'
 
 /** The quay every festival on the site is filmed on, in the last of the sun: the way out to the site, the blog and the toys. */
-export default function Quay({ time }: { time: Time }) {
+export default function Quay({ time, game }: { time: Time; game: Game }) {
   const skin = useSkin()
   const { live, glow } = useMemo(() => ({ live: newLive(), glow: new THREE.MeshBasicMaterial({ color: '#4a4038' }) }), [])
   const l = useRef(live)
@@ -53,6 +56,7 @@ export default function Quay({ time }: { time: Time }) {
           ]}
         />
         <Pier glow={glow} />
+        <Plane game={game} dock={DOCKS.quay!} />
         <Lit color={[0.6, 2.4, 1.6]} build={() => [0, 1, 2].map((i) => put(ball, '#fff', [5.56 + i * 0.05, 1.28 + i * 0.13, 0.6], 0.035 + i * 0.008))} />
         <Actor id={skin} time={time} beat={0.7} move={(g, t) => { g.visible = true; g.position.set(0, 1.35 + Math.sin(t * 1.2) * 0.06, -2.4); g.rotation.y = Math.sin(t * 0.5) * 0.35; g.scale.setScalar(0.62) }} />
         <Actor id={skin === 'cat' ? 'rabbit' : 'cat'} time={time} beat={0.7} move={(g, t) => { g.visible = true; g.position.set(-2.2, 0.62 + Math.abs(Math.sin(t * 2.2)) * 0.07, 0.2); g.rotation.y = 0.2 + Math.sin(t * 0.7) * 0.3; g.scale.setScalar(0.45) }} />

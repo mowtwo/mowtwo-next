@@ -2,7 +2,7 @@ import type { AreaId } from './game'
 import './door.css'
 
 /** Some places you do not beam to. You go in by the door, and it opens. */
-export type DoorKind = 'oak' | 'green' | 'cloth' | 'glass' | 'plain' | 'steel'
+export type DoorKind = 'oak' | 'green' | 'cloth' | 'glass' | 'plain' | 'steel' | 'cloud'
 const DOORS: Partial<Record<AreaId, DoorKind>> = { castle: 'oak', hat: 'green', tent: 'cloth', cafe: 'glass', dorm: 'plain', dorm4: 'plain', lesson: 'glass', room: 'steel', lab: 'steel', couch: 'green', den: 'plain' }
 /** which door stands between two places, if one does */
 export const doorOf = (from: AreaId, to: AreaId): DoorKind | null => (to === 'b117' || from === 'b117' || (from === 'lab' && to === 'couch') ? null : (DOORS[to] ?? DOORS[from] ?? null))

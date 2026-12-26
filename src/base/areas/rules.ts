@@ -1,3 +1,4 @@
+import { toys } from '../toys.ts'
 import { type Act, type AreaId, type AreaRules, type CardId, CREW, type HeroId, type PetId, type Spot } from '../game.ts'
 import { spotsOf } from '../cast.ts'
 import { FOLK, GOLD, GOLD_BLOCKS, VILLAS } from '../gold.ts'
@@ -439,7 +440,7 @@ const gold: AreaRules = {
     enter(say('home6', VILLAS[1].x, -0.3, 0.55, 2.8, { en: 'The house next door', zh: '隔壁那家' }, { en: 'Also five people and a sofa. They say it is a coincidence. There is a chicken in the hall.', zh: '也是一家人加一张沙发，他们说纯属巧合。玄关里站着一只公鸡。' }), 'den'),
   ],
 }
-export const AREAS: Record<AreaId, AreaRules> = { ship, room, isle, quay, cards, pets, arena, planet, city, gold, peak, dorm, dorm4, lesson, b117, dark, street, side, road, deep, ...ROOMS }
+export const AREAS: Record<AreaId, AreaRules> = { ship, room, isle, quay, cards, pets, arena, planet, city, gold, peak, dorm, dorm4, lesson, b117, dark, street, side, road, deep, toys, ...ROOMS }
 
 /** the star map; without `go` the gate is still being built */
 export const STARS: { id: string; go?: AreaId; /** through a door, not through the gate */ door?: true; /** never mentioned: you find it yourself */ secret?: true; x: number; y: number; color: string; name: L; note: L }[] = [
@@ -447,6 +448,7 @@ export const STARS: { id: string; go?: AreaId; /** through a door, not through t
   { id: 'room', go: 'room', door: true, x: 0, y: 0, color: '#ffc98a', name: { en: 'Changing room', zh: '更衣室' }, note: { en: 'Twenty-two people to be', zh: '二十二个人等你换' } },
   { id: 'isle', go: 'isle', x: 24, y: 34, color: '#8be08a', name: { en: 'The island nobody left', zh: '没人长大的小岛' }, note: { en: 'Castle, burrows and a big tree', zh: '城堡、地洞和大树' } },
   { id: 'quay', go: 'quay', x: 74, y: 30, color: '#ff9a4a', name: { en: "M2's quay", zh: 'M2 的码头' }, note: { en: 'Main site, blog, toys', zh: '官网、博客、小玩具' } },
+  { id: 'toys', go: 'toys', x: 80, y: 20, color: '#8fe08a', name: { en: 'The island of toys', zh: '小玩具岛' }, note: { en: 'Giggle Lab, on foot. Or take the plane', zh: 'Giggle Lab 的小岛，也能坐飞机去' } },
   { id: 'pets', go: 'pets', x: 16, y: 70, color: '#ffd23d', name: { en: 'Partner land', zh: '伙伴大陆' }, note: { en: 'Six worlds, six partners', zh: '六块土地，六种伙伴' } },
   { id: 'cards', go: 'cards', x: 40, y: 82, color: '#c79bff', name: { en: 'The card table', zh: '牌桌世界' }, note: { en: 'Generals, monsters, a tavern', zh: '武将、怪兽和酒馆' } },
   { id: 'planet', go: 'planet', x: 49, y: 20, color: '#ffa86a', name: { en: 'The little planet', zh: '小小拓荒星' }, note: { en: 'Air on a line, and a corner of cubes', zh: '氧气线和方块地' } },

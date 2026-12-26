@@ -9,6 +9,7 @@ export const PIER_BLOCKS: Block[] = [
 ]
 const say = (id: string, x: number, z: number, h: number, at: Spot['at'], name: Spot['name'], ...lines: Spot['name'][]): Spot => ({ id, x, z, r: 0.6, h, name, at, act: { say: lines } })
 export const PIER_SPOTS: Spot[] = [
+  { id: 'plane', x: 1.05, z: 7.7, r: 0.6, h: 2.5, name: l('水上飞机：去小玩具岛', 'Seaplane to the island of toys'), at: { x: 4.9, z: 7.7, w: 2, d: 2, h: 1.6, y: -0.4 }, act: { fly: 'toys' } },
   say('board', 2.3, 12.9, 2.6, { x: 2.3, z: 12.1, w: 0.7, d: 0.15, h: 2 }, l('海上节日表', 'What is on, and when'), l('官网的节日都排在这块板上。日子一到，码头那边就开拍。', 'Every festival on the site is on this board. When the day comes, they film it on the quay.'), l('没有「加班节」。它每天都过，排不进去。', 'Overtime Day is not on it. It is every day, so there was no room.')),
   say('light', -3.6, 13.5, 3, { x: -5, z: 13.1, w: 0.7, d: 0.7, h: 4 }, l('灯塔', 'The lighthouse'), l('给晚归的船照路，也给半夜还在改样式的人照一照。', 'It lights the way for boats coming home late, and for people still fixing the CSS at midnight.')),
   say('moon', 3.4, 13.5, 2.6, { x: 4.7, z: 13, w: 0.6, d: 0.6, h: 2 }, l('中秋的月亮', 'The mid-autumn moon'), l('平时收在这里充电，八月十五再挂回天上去。', 'Kept here on charge. It goes back up on the fifteenth of the eighth.')),

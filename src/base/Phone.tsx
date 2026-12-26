@@ -29,6 +29,7 @@ const STATIONS: { id: Station; name: L; note: L }[] = [
   { id: 'city', name: { en: 'Half Past Seven', zh: '晚上七点半' }, note: { en: 'Opening theme', zh: '片头曲' } },
   { id: 'gold', name: { en: 'Yellow FM', zh: '黄澄澄电台' }, note: { en: 'Bouncy', zh: '一蹦一蹦的' } },
   { id: 'quay', name: { en: 'Harbour Nights', zh: '码头夜班车' }, note: { en: 'For the way home', zh: '适合回家路上' } },
+  { id: 'toys', name: { en: 'Sunday Afternoon', zh: '星期天下午' }, note: { en: 'Guitar, no hurry', zh: '吉他，不着急' } },
   { id: 'arcade', name: { en: '8-bit 88.8', zh: '八位机 88.8' }, note: { en: 'Beep', zh: '哔哔哔' } },
 ]
 /** what the other end says; `go` is what happens once the phone has snapped shut */

@@ -29,3 +29,12 @@
 @keyframes doors-open { from { transform: none; } to { transform: var(--to); } }
 @keyframes doors-out { to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .doors-leaf { animation: doors-in 0.3s both !important; } .doors.open .doors-leaf { animation: doors-out 0.4s both !important; } }
+/* not a door at all: two banks of cloud, on the way from one pier to the other */
+.doors.cloud .doors-light { background: linear-gradient(#8fd4f4, #e4f6ff); }
+.doors.cloud .doors-leaf { overflow: visible; background: linear-gradient(90deg, #ffffff 60%, #f2faff); box-shadow: none; }
+.doors.cloud .doors-leaf b { inset: 0 -14vmin 0 auto; width: 28vmin; height: 100%; margin: 0; border: 0; border-radius: 0; box-shadow: none; background: radial-gradient(circle closest-side, #f2faff 97%, transparent) 0 0 / 28vmin 21vmin repeat-y; }
+.doors.cloud .doors-leaf.right { background: linear-gradient(270deg, #ffffff 60%, #f2faff); }
+.doors.cloud .doors-leaf.right b { inset: 0 auto 0 -14vmin; background-position: 0 10vmin; }
+.doors.cloud .doors-leaf { animation-duration: 0.75s; }
+.doors.cloud.open .doors-leaf { --to: translateX(-130%); animation-duration: 1.3s; }
+.doors.cloud.open .doors-leaf.right { --to: translateX(130%); }

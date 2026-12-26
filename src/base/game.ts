@@ -1,3 +1,4 @@
+import { aloft, type Flight, IN, SEAT, watch } from './flight.ts'
 import { type ActId, ACTS, type Hop, hopOf } from './acts.ts'
 import { RIDE, type Vehicle } from './gear.ts'
 import type { FindId } from './fall.ts'
@@ -28,10 +29,10 @@ export type FormId = (typeof CHANGES)[number]
 export const MORPH = 3.4
 export type PetId = 'leaf' | 'ember' | 'drop' | 'fox' | 'dino' | 'volt' | 'lumi' | 'tiger' | 'orbit' | 'wyrm' | 'mage'
 export const PETS: PetId[] = ['leaf', 'ember', 'drop', 'fox', 'dino', 'volt', 'lumi', 'tiger', 'orbit', 'wyrm', 'mage']
-export type AreaId = 'ship' | 'room' | 'isle' | 'quay' | 'cards' | 'pets' | 'arena' | 'planet' | 'city' | 'gold' | 'peak' | 'dorm' | 'dorm4' | 'lesson' | 'b117' | 'castle' | 'hat' | 'tent' | 'cafe' | 'lab' | 'couch' | 'den' | 'dark' | 'street' | 'side' | 'road' | 'deep'
+export type AreaId = 'ship' | 'room' | 'isle' | 'quay' | 'cards' | 'pets' | 'arena' | 'planet' | 'city' | 'gold' | 'peak' | 'dorm' | 'dorm4' | 'lesson' | 'b117' | 'castle' | 'hat' | 'tent' | 'cafe' | 'lab' | 'couch' | 'den' | 'dark' | 'street' | 'side' | 'road' | 'deep' | 'toys'
 /** the big cards you can turn over */
 export type CardId = 'crescent' | 'plumes' | 'wyrm' | 'mage'
-export type Act = { map: true } | { hero: HeroId } | { say: L[]; then?: AreaId } | { draw: L[]; /** one of the cards you can carry, while there are any left */ pack?: true } | { summon: CardId } | { grow: L[] } | { go: AreaId } | { pet: PetId } | { href: string } | { play: true } | { weather: true } | { bed: number } | { errands: L[] } | { fish: true } | { pot: true } | { shake: L[] } | { shop: L[] } | { moon: string } | { cap: true } | { form: FormId } | { loot: true } | { moo: true } | { poke: string } | { ore: number } | { kit: L[] } | { ride: true } | { launch: true } | { reel: true } | { suit: true } | { bench: true } | { duel: string } | { swap: true } | { build: L[] } | { raise: true } | { tour: L[]; sees: Close[] } | { combine: true } | { crew: true } | { gift: L[] } | { meteor: true } | { same: true }
+export type Act = { map: true } | { hero: HeroId } | { say: L[]; then?: AreaId } | { draw: L[]; /** one of the cards you can carry, while there are any left */ pack?: true } | { summon: CardId } | { grow: L[] } | { go: AreaId } | { fly: AreaId } | { pet: PetId } | { href: string; /** what it is, before you go */ about?: L } | { play: true } | { weather: true } | { bed: number } | { errands: L[] } | { fish: true } | { pot: true } | { shake: L[] } | { shop: L[] } | { moon: string } | { cap: true } | { form: FormId } | { loot: true } | { moo: true } | { poke: string } | { ore: number } | { kit: L[] } | { ride: true } | { launch: true } | { reel: true } | { suit: true } | { bench: true } | { duel: string } | { swap: true } | { build: L[] } | { raise: true } | { tour: L[]; sees: Close[] } | { combine: true } | { crew: true } | { gift: L[] } | { meteor: true } | { same: true }
 /** something to use; `h` is how high its marker floats */
 export type Spot = { id: string; x: number; z: number; r: number; h: number; name: L; act: Act; at?: Box; see?: Close; /** no marker: you have to come across it */ quiet?: boolean; /** how high up it is, where you can only go sideways */ y?: number }
 /** the thing itself, as a box to click on and to look at: middle, half size, height */
@@ -49,6 +50,8 @@ export type AreaRules = {
   north?: number
   /** and south, the same */
   south?: number
+  /** land with a coast of its own shape */
+  within?: (x: number, z: number, pad: number) => boolean
   /** a round island: walkable radius */
   disc?: number
   /** a round island you can swim round: how far out */
@@ -127,6 +130,10 @@ export class Game {
   car: Vehicle | null = null
   /** your own car, on the roads */
   own: Vehicle | null = null
+  /** in the seaplane */
+  flight: Flight | null = null
+  private flightY = 0
+  onLand: () => void = () => {}
   /** seconds of flame left */
   jet = 0
   hook: { x: number; z: number; fx: number; fz: number; t: number } | null = null
@@ -176,6 +183,7 @@ export class Game {
   get going() {
     const { drive, side, deep } = this.area
     if (this.pace > 0.05 || this.morph || this.away || this.glide || this.mate.since < 2 || this.act || this.jet > 0 || this.hook || this.still % 7 < 2.4 || this.rod.phase === 'reel' || this.stick.x || this.stick.y || this.leaping) return true
+    if (this.flight) return true
     return drive ? this.race.mode !== 'free' || Math.abs(this.race.speed) > 0.5 : side ? this.side.fighting : !!deep && (this.sea.swims || this.sea.out || this.sea.jumped < 14)
   }
   /** a tap can be over before the next frame: it still counts */
@@ -262,7 +270,7 @@ export class Game {
     if (area.deep) this.sea = new Deep()
     if (area.drive) this.race = Object.assign(new Race(), { car: this.race.car, beaten: this.race.beaten })
     // from above you arrive facing the viewer
-    Object.assign(this, { x, z, yaw: this.view === 'classic' ? yaw + Math.PI : yaw, pace: 0, path: [], goal: null, fresh: true, close: null, hidden: false, hover: null, shroom: false, ride: 0, extra: [], fly: false, alt: 0, act: null, still: 0, car: null, jet: 0, hook: null, bed: null, glide: null, props: [] })
+    Object.assign(this, { flight: null, x, z, yaw: this.view === 'classic' ? yaw + Math.PI : yaw, pace: 0, path: [], goal: null, fresh: true, close: null, hidden: false, hover: null, shroom: false, ride: 0, extra: [], fly: false, alt: 0, act: null, still: 0, car: null, jet: 0, hook: null, bed: null, glide: null, props: [] })
     this.rod.phase = 'idle'
     this.look.yaw = yaw
     this.setNear(null)
@@ -332,6 +340,7 @@ export class Game {
       const i = this.area.islet
       if (!i || (Math.hypot(x - i.x, z - i.z) > i.r - pad && (Math.abs(x - i.bridge.x) > i.bridge.w / 2 - pad || Math.abs(z - i.bridge.z) > i.bridge.d / 2))) return false
     }
+    if (this.area.within && !this.area.within(x, z, pad)) return false
     if (this.area.deep) return this.sea.clear(x, z, pad)
     if (up) return !this.area.nofly?.some((n) => Math.hypot(x - n.x, z - n.z) < n.r) && [...this.tall].every((b) => ('r' in b ? Math.hypot(x - b.x, z - b.z) > b.r + pad : Math.abs(x - b.x) > b.w / 2 + pad || Math.abs(z - b.z) > b.d / 2 + pad))
     if (this.props.some((p) => p.kind === 'block' && Math.abs(x - p.x) < 0.45 + pad && Math.abs(z - p.z) < 0.45 + pad)) return false
@@ -339,6 +348,7 @@ export class Game {
     return this.area.blocks.every(clear) && this.extra.every(clear)
   }
   get height() {
+    if (this.flight) return this.flightY
     if (this.area.side) return this.side.y
     if (this.area.drive) return this.own ? RIDE[this.own].seat / RIDE[this.own].size : CAR[this.race.car].seat - 0.55
     if (this.area.sea && this.alt < 0.5) {
@@ -484,7 +494,27 @@ export class Game {
     if (this.bed) { this.bed.t += dt; if (moved && this.bed.t > 0.5) this.bed = null }
     if (!this.ride) this.car = null
   }
+  /** in the seaplane: it knows the way, you look out */
+  private flies(f: Flight, dt: number) {
+    if (!f.held) f.t += dt
+    if (f.way === 'in' && f.t >= IN) {
+      this.flight = null
+      const [x, z] = f.dock.step
+      const yaw = Math.atan2(x - f.dock.x, z - f.dock.z)
+      Object.assign(this, { x, z, yaw, pace: 0, close: null })
+      this.look.yaw = yaw
+      return this.onLand()
+    }
+    const a = aloft(f)
+    const back = SEAT.z * Math.cos(a.pitch) - SEAT.y * Math.sin(a.pitch)
+    this.x = a.x + Math.sin(a.yaw) * back
+    this.z = a.z + Math.cos(a.yaw) * back
+    this.flightY = a.y + SEAT.y * Math.cos(a.pitch) + SEAT.z * Math.sin(a.pitch)
+    Object.assign(this, { yaw: a.yaw, pace: 0, path: [], still: 0 })
+    this.close = { ...watch(f, a), you: true }
+  }
   step(dt: number) {
+    if (this.flight) return this.flies(this.flight, dt)
     let [vx, vz] = [0, 0]
     this.limbs(dt)
     const { x: sx, y: sy } = this.hook ? { x: 0, y: 0 } : this.stick

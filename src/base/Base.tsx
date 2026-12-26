@@ -63,6 +63,7 @@ import { bedName, buy, chore, DECOR, errands, findMoon, land, type News, rainOn,
 import type { Folk } from './cast'
 import { DONE, draw as drawFall, LAND, OPEN as CRACK, WAKE } from './fall'
 import { FOLK } from './gold'
+import { DOCKS, OUT } from './flight'
 import { Pack } from './Pack'
 import { Watch } from './Watch'
 import { wear, worn } from './wrist'
@@ -96,6 +97,7 @@ const Cards = lazy(() => import('./areas/Cards'))
 const CityStreets = lazy(() => import('./areas/City'))
 const Planet = lazy(() => import('./areas/Planet'))
 const Gold = lazy(() => import('./areas/Gold'))
+const Toys = lazy(() => import('./areas/Toys'))
 const Peak = lazy(() => import('./areas/Peak'))
 const Lesson = lazy(() => import('./areas/Lesson'))
 const Dorm = lazy(() => import('./areas/Dorm'))
@@ -389,12 +391,12 @@ function You({ guest, game, hero, mode, fox, pet, saddle, onMount, grown, capped
         held={inHand}
         pose={(g, t) => {
           const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
-          g.position.set(ox + game.x, THREE.MathUtils.lerp(g.position.y, oy + game.height, 0.35), oz + game.z)
+          g.position.set(ox + game.x, THREE.MathUtils.lerp(g.position.y, oy + game.height, game.flight ? 1 : 0.35), oz + game.z)
           g.rotation.y = game.yaw
           // white all over by the middle; then you are the other one
           const u = game.morph ? game.morph.t / MORPH : 0
           skin.emissiveIntensity = game.morph ? 0.9 * THREE.MathUtils.smoothstep(u, 0.12, 0.4) * (1 - THREE.MathUtils.smoothstep(u, 0.5, 0.9)) : 0
-          return { frame: frameOf(game, t), pace: game.ride ? 0 : game.pace, sit: !!game.ride || !!game.area.drive, glide: game.ride ? 0 : glideOf(game), show: (!!game.morph || game.view !== 'first') && !game.hidden && !game.shroom && (game.morph ? u < 0.46 : !form) }
+          return { frame: frameOf(game, t), pace: game.ride ? 0 : game.pace, sit: !!game.ride || !!game.area.drive || !!game.flight, glide: game.ride ? 0 : glideOf(game), show: (!!game.morph || game.view !== 'first') && !game.hidden && !game.shroom && (game.morph ? u < 0.46 : !form) }
         }}
       />
       <GearInUse game={game} />
@@ -409,7 +411,7 @@ function You({ guest, game, hero, mode, fox, pet, saddle, onMount, grown, capped
             g.position.set(ox + game.x, oy + game.height, oz + game.z)
             g.rotation.y = game.yaw
             const u = game.morph ? game.morph.t / MORPH : 1
-            return { frame: frameOf(game, t), pace: game.ride ? 0 : game.pace, sit: !!game.ride || !!game.area.drive, glide: game.ride ? 0 : glideOf(game), built: game.morph ? Math.max(0, (u - 0.46) * 11) : Math.min(4, game.shifted * 9), show: (!!game.morph || game.view !== 'first') && !game.hidden && !game.shroom && u >= 0.46 }
+            return { frame: frameOf(game, t), pace: game.ride ? 0 : game.pace, sit: !!game.ride || !!game.area.drive || !!game.flight, glide: game.ride ? 0 : glideOf(game), built: game.morph ? Math.max(0, (u - 0.46) * 11) : Math.min(4, game.shifted * 9), show: (!!game.morph || game.view !== 'first') && !game.hidden && !game.shroom && u >= 0.46 }
           }}
         />
       )}
@@ -460,7 +462,7 @@ function You({ guest, game, hero, mode, fox, pet, saddle, onMount, grown, capped
               p.x += dx * k
               p.z += dz * k
             }
-            g.visible = !game.hidden && !game.away && out > 0.02 && !game.area.drive
+            g.visible = !game.hidden && !game.away && out > 0.02 && !game.area.drive && !game.flight
             g.rotation.x = 0
             g.rotation.y = Math.atan2(dx, dz)
             const hop = Math.min(1, go * 3)
@@ -808,9 +810,14 @@ const GUIDE: Record<AreaId, L[]> = {
     { en: 'Turn over one from each side and see how they look at each other.', zh: '左右两边各翻一张，看他们怎么互相瞪眼。' },
     { en: 'You can draw from the pile in the middle as often as you like. That is not in the rules anywhere.', zh: '中间那堆牌可以随便抽，哪本规则书里都没有这一条。' },
   ],
+  toys: [
+    { en: 'Every house here is a toy that really works. Walk up to the door.', zh: '这里每座房子都是一个能玩的小玩具，走到门口就能进。' },
+    { en: 'The landlord is by the lane. Do not sign anything.', zh: '路边那位是狸老板。他递过来的纸，先别签。' },
+    { en: 'The plane at the pier goes back to the quay whenever you like.', zh: '栈桥边的飞机随时可以飞回码头。' },
+  ],
   quay: [
     { en: 'I live here. That big mask on the plinth is me, on my serious days.', zh: '这里是我家。台子上那个大面具也是我，上班时的样子。' },
-    { en: 'The letterbox goes to the blog, the flasks go to the Giggle Lab.', zh: '信箱通向博客，那排瓶子通向 Giggle Lab。' },
+    { en: 'The letterbox goes to the blog, the flasks go to the Giggle Lab. Or fly there: the yellow plane is halfway down the pier.', zh: '信箱通向博客，那排瓶子通向 Giggle Lab。想飞过去的话，栈桥半路停着一架黄飞机。' },
     { en: 'Follow the pier out to sea. The festivals are kept at the end of it.', zh: '沿着栈桥一直往海里走，节日的东西都收在尽头。' },
   ],
 }
@@ -859,7 +866,7 @@ function Shutter({ at }: { at: RefObject<() => string | null> }) {
   }, [at, gl, advance, clock])
   return null
 }
-const OUTSIDE: AreaId[] = ['isle', 'pets', 'quay', 'gold', 'peak']
+const OUTSIDE: AreaId[] = ['isle', 'pets', 'quay', 'gold', 'peak', 'toys']
 /** some shapes need no propeller */
 /** which of the things in the way stand higher than you fly */
 function survey(game: Game, world: THREE.Object3D) {
@@ -977,9 +984,10 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const [morphing, setMorphing] = useState(false)
   /** up in the sky between two people */
   const [between, setBetween] = useState(false)
+  const [flying, setFlying] = useState(false)
   /** watching the five machines */
   const [watching, setWatching] = useState(false)
-  const changing = morphing || between || watching
+  const changing = morphing || between || watching || flying
   const [station, setStation] = useState<Station | null>(null)
   const snap = useRef<() => string | null>(() => null)
   const [toast, setToast] = useState<{ id: number; say: L; big?: boolean } | null>(null)
@@ -1100,7 +1108,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     setHint(true)
   }, [game])
   const turnView = useCallback(() => look(VIEWS[(VIEWS.findIndex((v) => v.id === game.view) + 1) % 3].id), [game, look])
-  const go = useCallback((id: AreaId) => {
+  const go = useCallback((id: AreaId, sky?: 'cloud') => {
     setMap(false)
     if (id === game.area.id) return
     // from here on the address no longer says where you are
@@ -1108,13 +1116,13 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       asked.current = null
       window.history.replaceState(window.history.state, '', window.location.pathname)
     }
-    const door = doorOf(game.area.id, id)
+    const door = sky ?? doorOf(game.area.id, id)
     // indoors and out again: you come back to the door you went in by
     const from = game.area.id
     const inside = STARS.some((s) => s.id === id && s.door)
     if (inside) left.current[from] = [game.x, game.z, game.yaw]
     const back = !inside || STARS.some((s) => s.id === from && s.door) ? left.current[id] : undefined
-    if (door) { setGate({ kind: door, open: false }); sfx.ding('door') }
+    if (door) { setGate({ kind: door, open: false }); if (!sky) sfx.ding('door') }
     setWarp(true)
     if (!door) setTo(AREAS[id].name)
     const began = Date.now()
@@ -1122,6 +1130,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     window.setTimeout(() => {
       game.enter(AREAS[id])
       if (back && STARS.some((s) => s.id === from && s.door) && game.free(back[0], back[1])) { [game.x, game.z] = back; game.yaw = back[2] + Math.PI; game.look.yaw = game.yaw }
+      const dock = sky && DOCKS[id]
+      if (dock) game.flight = { way: 'in', dock, t: 0, held: true }
       setArea(id)
       setCapped(false)
       setRiding(false)
@@ -1132,11 +1142,25 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         if ((t < (door ? 900 : READ) || !landed.current) && t < 15_000) return
         window.clearInterval(wait)
         if (door) { setGate({ kind: door, open: true }); window.setTimeout(() => setGate(null), 1000) }
+        if (game.flight) { game.flight.held = false; window.setTimeout(() => sfx.ding('splash'), 3000) }
         setWarp(false)
         window.setTimeout(() => setTo(null), 450)
       }, 80)
     }, 420)
   }, [game])
+  /** by seaplane: out along the water, up into the clouds, and down at the other pier */
+  const fly = useCallback((to: AreaId) => {
+    const dock = DOCKS[game.area.id]
+    if (!dock || CALM.matches) return go(to)
+    setAbout(null)
+    setMap(false)
+    game.ride = 0
+    setFlying(true)
+    game.flight = { way: 'out', dock, t: 0 }
+    game.onLand = () => setFlying(false)
+    sfx.ding('launch')
+    window.setTimeout(() => go(to, 'cloud'), (OUT - 0.75) * 1000)
+  }, [game, go, sfx])
   /** up in three jumps, across, and down on somebody else */
   const swap = useCallback((to: HeroId) => {
     setAbout(null)
@@ -1669,8 +1693,9 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       setDuel(a.duel)
     } else if ('bench' in a) setAbout('bench')
     else if ('summon' in a) setCalled((c) => (c.includes(a.summon) ? c.filter((x) => x !== a.summon) : [...c, a.summon]))
-    else if ('href' in a) setTalk({ name: s.name, lines: [{ en: 'This door leads out of the base.', zh: '从这扇门出去，就离开基地了。' }], i: 0, href: a.href })
-  }, [game, go, pet, pals, called, adopt, give, evolve, release, machine, sfx, tell, change])
+    else if ('fly' in a) fly(a.fly)
+    else if ('href' in a) setTalk({ name: s.name, lines: [a.about ?? { en: 'This door leads out of the base.', zh: '从这扇门出去，就离开基地了。' }], i: 0, href: a.href })
+  }, [game, go, fly, pet, pals, called, adopt, give, evolve, release, machine, sfx, tell, change])
   /** what happens when somebody picks up */
   const rich = useRef(false)
   const lastCall = useRef({ n: '', at: 0 })
@@ -2165,7 +2190,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
             {area === 'ship' && <Ship game={game} hero={hero} crew={crew} machine={machine} />}
             {area === 'room' && <Room hero={hero} crew={crew} />}
             {area === 'isle' && <Isle game={game} pals={pals} decor={life.decor} />}
-            {area === 'quay' && <Quay time={time} />}
+            {area === 'quay' && <Quay time={time} game={game} />}
+            {area === 'toys' && <Toys game={game} />}
             {area === 'cards' && <Cards game={game} called={called} pals={pals} />}
             {area === 'city' && <CityStreets game={game} form={form} />}
             {area === 'planet' && <Planet game={game} kit={life.kit} cubes={life.cubes} gauge={gauge} />}

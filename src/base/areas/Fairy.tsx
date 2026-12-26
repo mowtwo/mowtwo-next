@@ -321,7 +321,7 @@ function Heaven() {
     <>
       <mesh geometry={dome} renderOrder={-1}><meshBasicMaterial vertexColors side={THREE.BackSide} depthWrite={false} toneMapped={false} /></mesh>
       <instancedMesh ref={stars} args={[undefined, undefined, 130]} frustumCulled={false}><octahedronGeometry args={[1, 0]} /><meshBasicMaterial color={[1.7, 1.6, 1.3]} toneMapped={false} /></instancedMesh>
-      <instancedMesh ref={sea} args={[undefined, undefined, 150]} frustumCulled={false}><icosahedronGeometry args={[1, 2]} /><meshStandardMaterial color="#ffc8e4" roughness={1} /></instancedMesh>
+      <instancedMesh ref={sea} args={[undefined, undefined, 150]} frustumCulled={false}><icosahedronGeometry args={[1, 1]} /><meshStandardMaterial color="#ffc8e4" roughness={1} /></instancedMesh>
       {/* a moon that has put its feet up */}
       <group position={[-30, 34, -62]} rotation={[0, 0.4, 0.5]}><mesh><torusGeometry args={[6, 2.1, 10, 40, PI * 1.05]} /><meshBasicMaterial color={[1.35, 1.2, 0.8]} toneMapped={false} /></mesh></group>
     </>

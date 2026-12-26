@@ -88,6 +88,29 @@ export function Light({ area }: { area: AreaId }) {
         </Environment>
       </>
     )
+  if (area === 'canteen')
+    return (
+      <>
+        {/* noon, and every lamp on as well */}
+        <hemisphereLight args={['#fff6e4', '#a88a6a', 1.75]} />
+        <Sun at={[-5, 12, 8]} power={1.7} color="#ffe8c0" reach={18} />
+        <Environment key="canteen" resolution={128} frames={1} environmentIntensity={0.45}>
+          <Lightformer form="rect" intensity={2.4} color="#fff0d8" position={[0, 4, 0]} scale={[10, 0.6, 1]} target={[0, 0, 0]} />
+        </Environment>
+      </>
+    )
+  if (area === 'library')
+    return (
+      <>
+        {/* late afternoon on old wood */}
+        <hemisphereLight args={['#ffe8c0', '#6a4a34', 1.35]} />
+        <Sun at={[6, 13, 7]} power={1.9} color="#ffd090" reach={14} />
+        <pointLight position={[0, 4.6, 0]} color="#ffc878" intensity={26} distance={13} />
+        <Environment key="library" resolution={128} frames={1} environmentIntensity={0.4}>
+          <Lightformer form="rect" intensity={2.2} color="#ffd8a0" position={[4, 4, 3]} scale={[6, 2, 1]} target={[0, 0, 0]} />
+        </Environment>
+      </>
+    )
   if (area === 'lesson')
     return (
       <>

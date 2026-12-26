@@ -24,9 +24,13 @@ const hall = (): G[] => [
   put(block(3, 4, 3, 0.08), WALL, [0, 8.7, -9.9]), put(block(3.3, 0.3, 3.3, 0.06), BRICK, [0, 10.8, -9.9]), put(new THREE.ConeGeometry(2.25, 1.8, 4), ROOF, [0, 11.85, -9.9], 1, [0, PI / 4, 0]), bone('#e8c25a', [0, 12.7, -9.9], [0, 13.6, -9.9], 0.05, 0.02), put(prism(0.92, 0.92, 0.12, 20), '#fbf7ec', [0, 9.2, -8.38], 1, [PI / 2, 0, 0]), ...Array.from({ length: 12 }, (_, i) => put(box, '#3a3430', [Math.sin(i * PI / 6) * 0.74, 9.2 + Math.cos(i * PI / 6) * 0.74, -8.3], [0.05, i % 3 ? 0.1 : 0.18, 0.04], [0, 0, -i * PI / 6])),
   bone('#2a2624', [0, 9.2, -8.26], [-0.4, 8.98, -8.26], 0.045, 0.03), bone('#2a2624', [0, 9.2, -8.24], [-0.06, 9.84, -8.24], 0.034, 0.02),
 ]
+/** which way the library door looks */
+const DOOR = 0.58
 /** a round library, and the canteen: two floors, one queue */
 const wings = (): G[] => [
-  put(prism(3.1, 3.2, 4, 14), WALL, [-12.6, 2, -7.4]), put(prism(3.35, 3.35, 0.4, 14), BRICK, [-12.6, 4.1, -7.4]), put(new THREE.SphereGeometry(3, 14, 6, 0, PI * 2, 0, PI / 2), '#6f9a94', [-12.6, 4.3, -7.4], [1, 0.8, 1]), put(prism(0.3, 0.4, 0.9, 8), WALL, [-12.6, 7, -7.4]), ...Array.from({ length: 9 }, (_, i) => { const a = -0.5 + i * 0.36; return put(box, GLASS, [-12.6 + Math.sin(a) * 3.12, 2.2, -7.4 + Math.cos(a) * 3.12], [0.62, 2.2, 0.1], [0, a, 0]) }),
+  put(prism(3.1, 3.2, 4, 14), WALL, [-12.6, 2, -7.4]), put(prism(3.35, 3.35, 0.4, 14), BRICK, [-12.6, 4.1, -7.4]), put(new THREE.SphereGeometry(3, 14, 6, 0, PI * 2, 0, PI / 2), '#6f9a94', [-12.6, 4.3, -7.4], [1, 0.8, 1]), put(prism(0.3, 0.4, 0.9, 8), WALL, [-12.6, 7, -7.4]), ...Array.from({ length: 9 }, (_, i) => { const a = -0.5 + i * 0.36; return i === 3 ? [] : [put(box, GLASS, [-12.6 + Math.sin(a) * 3.12, 2.2, -7.4 + Math.cos(a) * 3.12], [0.62, 2.2, 0.1], [0, a, 0])] }).flat(),
+  // the way in: oak, two pillars, a step
+  ...[put(block(1.5, 2.3, 0.16), '#6a4326', [0, 1.2, 3.14]), put(box, '#c89a4a', [0, 1.2, 3.23], [0.04, 2.1, 0.02]), ...pair((s) => [put(prism(0.12, 0.14, 2.5, 8), WALL, [s * 0.92, 1.25, 3.45]), put(prism(0.05, 0.05, 0.05, 8), '#e8c25a', [s * 0.14, 1.15, 3.25], 1, [PI / 2, 0, 0])]), put(block(2.3, 0.62, 0.7, 0.05), BRICK, [0, 2.78, 3.4]), put(block(2.3, 0.12, 0.9, 0.03), TRIM, [0, 0.06, 3.5])].map((g) => g.rotateY(DOOR).translate(-12.6, 0, -7.4)),
   put(block(5.6, 5.4, 7.2, 0.08), WALL, [13, 2.7, -7.2]), put(block(5.8, 0.6, 7.4, 0.06), BRICK, [13, 0.3, -7.2]), put(block(6, 0.32, 7.6, 0.06), ROOF, [13, 5.5, -7.2]), ...windows(10.4, 15.6, 3, 4.1, -3.58), put(box, GLASS, [14.2, 1.65, -3.58], [2, 1.5, 0.06]), put(box, '#4a3428', [11.7, 1.2, -3.57], [1.5, 2.3, 0.08]), put(box, '#ffe0a0', [11.7, 1.5, -3.52], [1.2, 1.2, 0.02]),
   ...Array.from({ length: 10 }, (_, i) => put(box, i % 2 ? '#f4f0e6' : '#e8622a', [10.55 + i * 0.54, 2.72, -3.1], [0.54, 0.06, 1.1], [0.3, 0, 0])), ...[-9.4, -7.2, -5].flatMap((z) => [1.9, 4.1].map((y) => put(box, GLASS, [10.18, y, z], [0.06, 1, 1.3]))),
   // the chimney, and four trays put out to dry
@@ -127,7 +131,7 @@ const ACTS: [string, () => G[], Move][] = [['guard', guard, nod], ['late', late,
 
 export default function Peak({ game }: { game: Game }) {
   const { locale } = useLocale()
-  const m = useMemo(() => ({ floor: ground(), river: river(), carp: carp(), motto: sign(locale === 'zh' ? '来都来了' : 'WELL, YOU ARE HERE', 512, 200, '#8f8a7e', '#c8322c', locale === 'zh' ? 104 : 44), food: sign(locale === 'zh' ? '第一食堂' : 'CANTEEN', 512, 128, '#e8622a', '#fff4e0', 84), club: sign(locale === 'zh' ? '社团招新 · 来者不拒' : 'JOIN A CLUB, ANY CLUB', 640, 128, '#3a6ac8', '#fff4e0', locale === 'zh' ? 60 : 46), east: painted(512, 116, (x) => { x.fillStyle = '#b8322c'; x.fillRect(0, 0, 512, 116); x.fillStyle = '#ffe9b8'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 66px system-ui, sans-serif'; x.fillText(locale === 'zh' ? '东区宿舍' : 'EAST DORM', 256, 60) }) }), [locale])
+  const m = useMemo(() => ({ floor: ground(), river: river(), carp: carp(), motto: sign(locale === 'zh' ? '来都来了' : 'WELL, YOU ARE HERE', 512, 200, '#8f8a7e', '#c8322c', locale === 'zh' ? 104 : 44), food: sign(locale === 'zh' ? '第一食堂' : 'CANTEEN', 512, 128, '#e8622a', '#fff4e0', 84), books: sign(locale === 'zh' ? '图书馆' : 'LIBRARY', 384, 104, '#7a2430', '#f0d08a', locale === 'zh' ? 72 : 60), club: sign(locale === 'zh' ? '社团招新 · 来者不拒' : 'JOIN A CLUB, ANY CLUB', 640, 128, '#3a6ac8', '#fff4e0', locale === 'zh' ? 60 : 46), east: painted(512, 116, (x) => { x.fillStyle = '#b8322c'; x.fillRect(0, 0, 512, 116); x.fillStyle = '#ffe9b8'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 66px system-ui, sans-serif'; x.fillText(locale === 'zh' ? '东区宿舍' : 'EAST DORM', 256, 60) }) }), [locale])
   const slope = Math.atan2(0.24, 0.36)
   return (
     <>
@@ -142,6 +146,7 @@ export default function Peak({ game }: { game: Game }) {
       <mesh position={[0, -0.24 - STEP * 0.12 + 0.3, 12.1 + STEP * 0.18]} rotation={[-PI / 2 + slope, 0, 0]}><planeGeometry args={[6.2, STEP * 0.4327]} /><meshStandardMaterial map={m.carp} transparent roughness={0.9} polygonOffset polygonOffsetFactor={-2} /></mesh>
       <mesh position={[0, 0.76, -2.19]}><planeGeometry args={[1.4, 0.55]} /><meshStandardMaterial map={m.motto} roughness={0.9} /></mesh>
       <mesh position={[13, 3.28, -3.53]}><planeGeometry args={[2.6, 0.62]} /><meshStandardMaterial map={m.food} roughness={0.7} /></mesh>
+      <mesh position={[-12.6 + Math.sin(DOOR) * 3.77, 2.78, -7.4 + Math.cos(DOOR) * 3.77]} rotation={[0, DOOR, 0]}><planeGeometry args={[1.9, 0.51]} /><meshStandardMaterial map={m.books} roughness={0.7} /></mesh>
       <mesh position={[-6.6, 0.45, -4.17]}><planeGeometry args={[2.3, 0.46]} /><meshStandardMaterial map={m.club} roughness={0.8} /></mesh>
       {ACTS.map(([id, build, move]) => <One key={id} who={CAMPUS.find((f) => f.id === id)!} game={game} move={move}><Solid rough={0.8} build={build} />
         {id === 'ladle' && <Spin f={(g, t) => { const u = t % 3.2; g.position.set(-0.3, 1.08 + (u > 1.2 && u < 2.4 ? Math.abs(Math.sin(u * 24)) * 0.06 : 0), 0.38) }}><Solid rough={0.4} build={scoop} /></Spin>}

@@ -69,9 +69,12 @@ import { FOLK } from './gold'
 import { DOCKS, OUT } from './flight'
 import { Pack } from './Pack'
 import { Watch } from './Watch'
+import { warm } from './warm'
 import { wear, worn } from './wrist'
 import { MATES } from './dorm'
+import { DINERS } from './canteen'
 import { PUPILS } from './lesson'
+import { READERS } from './library'
 import { CAMPUS } from './peak'
 import { Door, type DoorKind, doorOf } from './Door'
 import { TENANTS } from './rooms'
@@ -105,6 +108,8 @@ const Fairy = lazy(() => import('./areas/Fairy'))
 const Toys = lazy(() => import('./areas/Toys'))
 const Peak = lazy(() => import('./areas/Peak'))
 const Lesson = lazy(() => import('./areas/Lesson'))
+const Canteen = lazy(() => import('./areas/Canteen'))
+const Library = lazy(() => import('./areas/Library'))
 const Dorm = lazy(() => import('./areas/Dorm'))
 const B117 = lazy(() => import('./areas/B117'))
 const Rooms = lazy(() => import('./areas/Rooms'))
@@ -793,6 +798,8 @@ const GUIDE: Record<AreaId, L[]> = {
   den: [{ en: 'Everything here reminds them of something. Do not mention the coupon.', zh: '什么事都能让他们想起另一件事。别提优惠券。' }],
   cafe: [{ en: 'Sit anywhere. The sofa is always free when it should not be.', zh: '随便坐，那张沙发总是刚好空着。' }],
   b117: [{ en: 'Six beds, six desks. Go up to each one.', zh: '六个床位，六张桌子，走近看看每一个。' }],
+  canteen: [{ en: 'Windows along the back. Ask the small chef to lift the lid.', zh: '打菜窗口在最里面。去找小厨师，让他掀开盖子。' }],
+  library: [{ en: 'Keep your voice down. One of the books is on a chain.', zh: '小声一点。左边角落锁着一本会动的书。' }],
   lesson: [{ en: 'Room 101 on the left, computers on the right. Mind the back window.', zh: '左边是 101 教室，右边是机房。小心后门那块玻璃。' }],
   dorm4: [{ en: 'Nothing to see here but water. Back up you go.', zh: '四楼除了水什么都没有，回楼上吧。' }],
   peak: [
@@ -846,6 +853,8 @@ function Pace({ game, fps, shadow, busy }: { game: Game; fps: number; shadow: nu
     tempo.awake = performance.now()
     for (const s of signs) window.addEventListener(s, touch, { passive: true })
     const map = gl.shadowMap
+    // asking a shader whether it went well makes everything wait for the answer
+    gl.debug.checkShaderErrors = import.meta.env.DEV
     map.autoUpdate = false
     const beat = (now: number) => {
       id = requestAnimationFrame(beat)
@@ -865,6 +874,16 @@ function Pace({ game, fps, shadow, busy }: { game: Game; fps: number; shadow: nu
       for (const s of signs) window.removeEventListener(s, touch)
     }
   }, [game, gl, advance, clock, fps, shadow, busy])
+  return null
+}
+/** makes ready what a change will need, whenever the place or the person is a new one */
+function Warm({ world, self, show, on }: { world: RefObject<THREE.Group | null>; self: RefObject<THREE.Group | null>; show: RefObject<THREE.Group | null>; on: string }) {
+  const { gl, scene, camera } = useThree()
+  useEffect(() => {
+    // after the first picture of it: the surroundings it is lit by are not there before
+    const id = window.setTimeout(() => warm(gl, scene, camera, { world: world.current, self: self.current, show: show.current }), 60)
+    return () => window.clearTimeout(id)
+  }, [gl, scene, camera, world, self, show, on])
   return null
 }
 /** one more frame, kept as a picture */
@@ -919,6 +938,8 @@ installSeeThrough()
 const CASTS: Partial<Record<AreaId, { who: Folk[]; all: L }>> = {
   gold: { who: FOLK, all: { en: 'You know the whole town now. You look a little yellow yourself', zh: '全镇的人你都认识了。你看着也有点黄了' } },
   peak: { who: CAMPUS, all: { en: 'You know everybody in the yard. The guard still wants to know who you are', zh: '校园里的人你都认识了，但保安大爷还是要问你是谁' } },
+  canteen: { who: DINERS, all: { en: 'You know everybody at lunch. The aunt gives you one more piece', zh: '食堂的人你都认识了，阿姨又给你加了一块肉' } },
+  library: { who: READERS, all: { en: 'You have met every reader. Shh', zh: '图书馆的人你都认识了。嘘——' } },
   lesson: { who: PUPILS, all: { en: 'You have met the whole class. The teacher is still not finished', zh: '全班你都认识了，老师还没讲完' } },
   dorm: { who: MATES, all: { en: 'Hello said. Asleep again', zh: '打过招呼了。他又睡着了' } },
   castle: { who: TENANTS.castle, all: { en: 'Ten points for manners', zh: '人都认全了，加十分' } },
@@ -994,6 +1015,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const [form, setForm] = useState<FormId | null>(() => (game.form = first.form))
   const [forms, setForms] = useState(first.forms)
   const world = useRef<THREE.Group>(null)
+  const self = useRef<THREE.Group>(null)
+  const stage = useRef<THREE.Group>(null)
   const gauge = useRef<HTMLElement>(null)
   const [riding, setRiding] = useState(false)
   const [morphing, setMorphing] = useState(false)
@@ -2314,6 +2337,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
             {area === 'dorm' && <Dorm game={game} />}
             {area === 'dorm4' && <Dorm game={game} floor={4} />}
             {area === 'lesson' && <Lesson game={game} />}
+            {area === 'canteen' && <Canteen game={game} />}
+            {area === 'library' && <Library game={game} />}
             {area === 'b117' && <B117 />}
             {(area === 'castle' || area === 'hat' || area === 'tent' || area === 'cafe') && <Rooms key={area} id={area} game={game} />}
             {area === 'dark' && <Dark game={game} />}
@@ -2336,8 +2361,9 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
           </group>
           <Shift game={game} />
           {toss && <Tossed key={toss.n} toss={toss} game={game} />}
-          <You guest={guest?.id ?? null} game={game} hero={hero} mode={mode} fox={fox} pet={pet} saddle={saddle} onMount={setMounted} grown={!!pet && grown.includes(pet)} capped={capped} form={form} hands={life.hands} rite={morphing && !!riteOf(game.morph)} />
-          <Morph game={game} world={world} onCue={onCue} onDone={onChanged} />
+          <group ref={self}><You guest={guest?.id ?? null} game={game} hero={hero} mode={mode} fox={fox} pet={pet} saddle={saddle} onMount={setMounted} grown={!!pet && grown.includes(pet)} capped={capped} form={form} hands={life.hands} rite={morphing && !!riteOf(game.morph)} /></group>
+          <Warm world={world} self={self} show={stage} on={`${ready}${area}${guest?.id ?? hero}${form}${mode}${pet}`} />
+          <Morph game={game} world={world} stage={stage} onCue={onCue} onDone={onChanged} />
           <Hands game={game} onUse={() => act(game.near)} pal={pal} onPal={chat} stick={stick} onTouch={onTouch} onHover={setHover} />
           <EffectComposer key={spec.msaa} multisampling={spec.msaa}>
             <Bloom mipmapBlur luminanceThreshold={1} luminanceSmoothing={0.15} intensity={0.7} radius={0.62} />

@@ -15,7 +15,9 @@ import { FIELD } from '../dig.ts'
 import { ROOMS } from '../rooms.ts'
 import { HANGAR_BLOCKS, HANGAR_SPOTS } from '../hangar.ts'
 import { PIER_BLOCKS, PIER_SPOTS } from '../pier.ts'
+import { canteen } from '../canteen.ts'
 import { lesson } from '../lesson.ts'
+import { library } from '../library.ts'
 import { peak } from '../peak.ts'
 import { MOOR_BLOCKS } from '../stones.ts'
 import { PEOPLE } from '../people.ts'
@@ -442,7 +444,7 @@ const gold: AreaRules = {
     enter(say('home6', VILLAS[1].x, -0.3, 0.55, 2.8, { en: 'The house next door', zh: '隔壁那家' }, { en: 'Also five people and a sofa. They say it is a coincidence. There is a chicken in the hall.', zh: '也是一家人加一张沙发，他们说纯属巧合。玄关里站着一只公鸡。' }), 'den'),
   ],
 }
-export const AREAS: Record<AreaId, AreaRules> = { ship, room, isle, quay, cards, pets, arena, planet, city, gold, peak, dorm, dorm4, lesson, b117, dark, street, side, road, deep, toys, fairy: fairyRules, ...ROOMS }
+export const AREAS: Record<AreaId, AreaRules> = { ship, room, isle, quay, cards, pets, arena, planet, city, gold, peak, dorm, dorm4, lesson, canteen, library, b117, dark, street, side, road, deep, toys, fairy: fairyRules, ...ROOMS }
 
 /** the star map; without `go` the gate is still being built */
 export const STARS: { id: string; go?: AreaId; /** through a door, not through the gate */ door?: true; /** never mentioned: you find it yourself */ secret?: true; x: number; y: number; color: string; name: L; note: L }[] = [
@@ -461,6 +463,8 @@ export const STARS: { id: string; go?: AreaId; /** through a door, not through t
   { id: 'dorm', go: 'dorm', door: true, secret: true, x: 0, y: 0, color: '#ffb86a', name: { en: 'East dormitory', zh: '东区宿舍' }, note: { en: 'Fifth floor. The door of 505 is open', zh: '五楼，505 的门开着' } },
   { id: 'dorm4', go: 'dorm4', door: true, secret: true, x: 0, y: 0, color: '#7ab8d0', name: { en: 'East dormitory', zh: '东区宿舍' }, note: { en: 'Fourth floor. Mind the water', zh: '四楼，小心地滑' } },
   { id: 'lesson', go: 'lesson', door: true, secret: true, x: 0, y: 0, color: '#9ad0a8', name: { en: 'First teaching building', zh: '第一教学楼' }, note: { en: 'Room 101 is still going', zh: '101 还在拖堂' } },
+  { id: 'canteen', go: 'canteen', door: true, secret: true, x: 0, y: 0, color: '#ffa05a', name: { en: 'The canteen', zh: '第一食堂' }, note: { en: 'Six windows. One is always shut', zh: '六个窗口，有一个永远不开' } },
+  { id: 'library', go: 'library', door: true, secret: true, x: 0, y: 0, color: '#d8a84a', name: { en: 'The round library', zh: '圆顶图书馆' }, note: { en: 'Shh', zh: '嘘' } },
   { id: 'b117', go: 'b117', door: true, secret: true, x: 0, y: 0, color: '#ffc890', name: { en: 'The mystery dormitory', zh: '神秘宿舍' }, note: { en: 'B117. All six have left', zh: 'B117，六个人都已经离开了' } },
   { id: 'castle', go: 'castle', door: true, x: 0, y: 0, color: '#ffcf8a', name: { en: 'The great hall', zh: '城堡大礼堂' }, note: { en: 'Supper is on the table', zh: '晚饭已经摆好了' } },
   { id: 'hat', go: 'hat', door: true, x: 0, y: 0, color: '#e8a8b8', name: { en: 'The hat house', zh: '帽子屋' }, note: { en: 'Every hat has been told something', zh: '每顶帽子都有话要说' } },

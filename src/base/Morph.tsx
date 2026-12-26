@@ -13,7 +13,8 @@ import { HIT, Slap } from './Slap'
  */
 const N = 96
 const RAIN = 220
-export function Morph({ game, world, onCue, onDone }: { game: Game; world: RefObject<THREE.Group | null>; onCue: (c: Cue) => void; onDone: () => void }) {
+const LAMPS = { lamps: true }
+export function Morph({ game, world, stage, onCue, onDone }: { game: Game; world: RefObject<THREE.Group | null>; /** everything there is to see of it, for warm.ts */ stage: RefObject<THREE.Group | null>; onCue: (c: Cue) => void; onDone: () => void }) {
   const sky = useRef<THREE.Mesh>(null)
   const lamps = useRef<THREE.Group>(null)
   const hex = useRef<THREE.Mesh>(null)
@@ -35,7 +36,12 @@ export function Morph({ game, world, onCue, onDone }: { game: Game; world: RefOb
     m.t += Math.min(dt, rite ? 0.3 : 0.05) * (m.quick ?? 1)
     const long = longOf(m, MORPH)
     if (rite) for (const cue of rite.cues) if (cue.at >= from && cue.at < m.t) onCue(cue)
-    if (m.t > long + 0.35) return onDone()
+    if (m.t > long + 0.35) {
+      // out with these lamps in the same picture as the others come back: both at once is a third set of shaders
+      g.visible = false
+      if (lamps.current) lamps.current.visible = false
+      return onDone()
+    }
     const u = Math.min(1, m.t / long)
     const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
     g.position.set(ox + game.x, oy + game.height, oz + game.z)
@@ -109,7 +115,7 @@ export function Morph({ game, world, onCue, onDone }: { game: Game; world: RefOb
     rm.opacity = 1 - out
   })
   return (
-    <group ref={root} visible={false}>
+    <group ref={(g) => { root.current = stage.current = g }} visible={false}>
       <mesh ref={sky}>
         <sphereGeometry args={[16, 20, 12]} />
         <meshBasicMaterial ref={dark} side={THREE.BackSide} />
@@ -118,7 +124,7 @@ export function Morph({ game, world, onCue, onDone }: { game: Game; world: RefOb
         <meshBasicMaterial toneMapped={false} />
       </instancedMesh>
       {/* its own lamps, lit only once the place is gone: the two together would burn everything white */}
-      <group ref={lamps} visible={false}>
+      <group ref={lamps} visible={false} userData={LAMPS}>
         <hemisphereLight args={['#dfe8ff', '#4a3a60', 1.6]} />
         <directionalLight position={[3, 5, 4]} intensity={2.4} />
       </group>

@@ -49,7 +49,7 @@ import { FORMS } from './forms'
 import { Morph } from './Morph'
 import { Pet } from './Pet'
 import { Phone, type Answer, type Station } from './Phone'
-import { IDLE_FPS, paceFor, POWERS, readPower, SPEC, strained, tempo, writePower } from './power'
+import { fitDpr, IDLE_FPS, paceFor, POWERS, readPower, SPEC, strained, tempo, writePower } from './power'
 import { useCloud } from './cloud'
 import { bedName, buy, chore, DECOR, errands, findMoon, land, type News, rainOn, shake, stew, tend } from './life'
 import type { Folk } from './cast'
@@ -773,7 +773,7 @@ const GUIDE: Record<AreaId, L[]> = {
   ],
 }
 /** sets the pace: no more frames than asked for, and shadows only every few of them */
-function Pace({ game, fps, shadow }: { game: Game; fps: number; shadow: number }) {
+function Pace({ game, fps, shadow, busy }: { game: Game; fps: number; shadow: number; /** a fight in the dish */ busy?: boolean }) {
   const { gl, advance, clock, scene } = useThree()
   useEffect(() => void (import.meta.env.DEV && Object.assign(window, { m2gl: { gl, advance, clock, scene } })), [gl, advance, clock, scene])
   useEffect(() => {
@@ -787,8 +787,7 @@ function Pace({ game, fps, shadow }: { game: Game; fps: number; shadow: number }
     map.autoUpdate = false
     const beat = (now: number) => {
       id = requestAnimationFrame(beat)
-      const going = game.pace > 0.05 || !!game.morph || game.away || !!game.glide || game.mate.since < 2 || game.rod.phase === 'reel'
-      const step = 1000 / paceFor(fps, now, going, document.hasFocus())
+      const step = 1000 / paceFor(fps, now, game.going || !!busy, document.hasFocus())
       // a little early is on time: screens do not tick exactly
       if (now - last < step - 2) return
       last = now - last > step * 2 ? now : last + step
@@ -803,7 +802,7 @@ function Pace({ game, fps, shadow }: { game: Game; fps: number; shadow: number }
       cancelAnimationFrame(id)
       for (const s of signs) window.removeEventListener(s, touch)
     }
-  }, [game, gl, advance, clock, fps, shadow])
+  }, [game, gl, advance, clock, fps, shadow, busy])
   return null
 }
 /** one more frame, kept as a picture */
@@ -965,6 +964,12 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const [hint, setHint] = useState(true)
   const [touch, setTouch] = useState(coarse)
   const [dpr, setDpr] = useState(() => SPEC[readPower()].dpr)
+  const [room, setRoom] = useState<[number, number]>(() => [window.innerWidth, window.innerHeight])
+  useEffect(() => {
+    const on = () => setRoom([window.innerWidth, window.innerHeight])
+    window.addEventListener('resize', on)
+    return () => window.removeEventListener('resize', on)
+  }, [])
   const [power, setPower] = useState(readPower)
   const spec = SPEC[power]
   const retune = () => {
@@ -2008,8 +2013,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   return (
     <div className={`base at-${area} ${ready ? 'ready' : ''} ${touch ? 'by-touch' : ''}`} role="dialog" aria-label={t({ en: 'Secret base', zh: '秘密基地' })} data-no-drag>
       <Guard onFail={onLeave}>
-        <Canvas frameloop="never" shadows camera={{ position: [0, 15, 20], fov: 26, near: 0.1, far: 120 }} dpr={dpr} gl={{ antialias: false }}>
-          <Pace game={game} fps={map || about ? IDLE_FPS : spec.fps} shadow={spec.shadow} />
+        <Canvas frameloop="never" shadows camera={{ position: [0, 15, 20], fov: 26, near: 0.1, far: 120 }} dpr={fitDpr(power, dpr, ...room)} gl={{ antialias: false }}>
+          <Pace game={game} fps={map || about ? IDLE_FPS : spec.fps} shadow={spec.shadow} busy={!!bout} />
           {ready && !map && !about && <PerformanceMonitor key={area + power} bounds={() => [spec.fps === 30 ? 20 : 40, 1000]} onDecline={() => strained(performance.now()) && setDpr((d) => Math.max(0.75, d - 0.3))} />}
           <Clock time={time} onTick={onTick} />
           <Rig game={game} world={world} landed={landed} />

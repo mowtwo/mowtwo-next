@@ -7,11 +7,14 @@ export const SPEC: Record<Power, { fps: number; dpr: number; msaa: number; shado
   mid: { fps: 60, dpr: 1.25, msaa: 2, shadow: 3 },
   high: { fps: 120, dpr: 1.75, msaa: 4, shadow: 1 },
 }
+/** pixels drawn at most, in millions: a big window on a big screen must not cost three times as much */
+const MOST: Record<Power, number> = { low: 2.1, mid: 3.7, high: 8.3 }
+export const fitDpr = (power: Power, dpr: number, w: number, h: number) => Math.min(dpr, Math.max(0.75, Math.sqrt((MOST[power] * 1e6) / Math.max(1, w * h))))
 /** behind a menu or the star map nothing needs to be smooth */
 export const IDLE_FPS = 12
 /** nobody has touched anything for a while and nothing is under way: the sea may roll more slowly */
 export const CALM_FPS = 24
-const CALM_AFTER = 5000
+const CALM_AFTER = 3000
 /** when somebody last did something, and since when it has been at full speed */
 export const tempo = { touched: 0, awake: 0 }
 export function paceFor(fps: number, now: number, busy: boolean, focused: boolean) {

@@ -149,6 +149,12 @@ export class Game {
   /** running and jumping, seen from the side */
   side = new Side()
   private leaping = false
+  /** something is moving that you are steering, whether or not your hands are */
+  get going() {
+    const { drive, side, deep } = this.area
+    if (this.pace > 0.05 || this.morph || this.away || this.glide || this.mate.since < 2 || this.rod.phase === 'reel' || this.stick.x || this.stick.y || this.leaping) return true
+    return drive ? this.race.mode !== 'free' || Math.abs(this.race.speed) > 0.5 : side ? this.side.fighting : !!deep && (this.sea.y > 0.05 || this.sea.jumped < 14)
+  }
   /** a tap can be over before the next frame: it still counts */
   private tapped = false
   /** the jump key is down */

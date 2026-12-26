@@ -1,3 +1,4 @@
+import { withTables } from '../play/where.ts'
 import { fairyRules } from '../fairy.ts'
 import { toys } from '../toys.ts'
 import { type Act, type AreaId, type AreaRules, type CardId, CREW, type HeroId, type PetId, type Spot } from '../game.ts'
@@ -444,7 +445,7 @@ const gold: AreaRules = {
     enter(say('home6', VILLAS[1].x, -0.3, 0.55, 2.8, { en: 'The house next door', zh: '隔壁那家' }, { en: 'Also five people and a sofa. They say it is a coincidence. There is a chicken in the hall.', zh: '也是一家人加一张沙发，他们说纯属巧合。玄关里站着一只公鸡。' }), 'den'),
   ],
 }
-export const AREAS: Record<AreaId, AreaRules> = { ship, room, isle, quay, cards, pets, arena, planet, city, gold, peak, dorm, dorm4, lesson, canteen, library, b117, dark, street, side, road, deep, toys, fairy: fairyRules, ...ROOMS }
+export const AREAS: Record<AreaId, AreaRules> = withTables({ ship, room, isle, quay, cards, pets, arena, planet, city, gold, peak, dorm, dorm4, lesson, canteen, library, b117, dark, street, side, road, deep, toys, fairy: fairyRules, ...ROOMS })
 
 /** the star map; without `go` the gate is still being built */
 export const STARS: { id: string; go?: AreaId; /** through a door, not through the gate */ door?: true; /** never mentioned: you find it yourself */ secret?: true; x: number; y: number; color: string; name: L; note: L }[] = [

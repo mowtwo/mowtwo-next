@@ -44,6 +44,8 @@ import { SeaHud } from './SeaHud'
 import { carOf, type Guest, type GuestId } from './guests'
 import { type ActId, ACTS, frameOf } from './acts'
 import { type Cue, riteOf, stageOf } from './rites'
+import { CARD_TABLES } from './play/where'
+import { CardTable } from './play/CardTable'
 import { GEAR, type GearId, isVehicle, RIDE } from './gear'
 import { GearInUse } from './Ride'
 import { Effects } from './Effects'
@@ -121,6 +123,7 @@ const DeepSea = lazy(() => import('./areas/DeepSea'))
 const RoadWorld = lazy(() => import('./areas/RoadWorld'))
 const ArenaGround = lazy(() => import('./areas/Arena'))
 const Partners = lazy(() => import('./areas/Partners'))
+const Table = lazy(() => import('./play/Table'))
 
 const VIEWS: { id: View; name: L; d: string }[] = [
   { id: 'classic', name: { en: 'Classic view', zh: '经典视角' }, d: 'M12 4 21 9 12 14 3 9ZM3 14l9 5 9-5' },
@@ -960,7 +963,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const { t, locale } = useLocale()
   const [wrist, setWrist] = useState(worn)
   const [calling, setCalling] = useState(false)
-  const [about, setAbout] = useState<'menu' | 'how' | 'save' | 'phone' | 'crew' | 'state' | 'bag' | 'bench' | 'pot' | 'pals' | 'pack' | 'moves' | 'gate' | null>(null)
+  const [about, setAbout] = useState<'menu' | 'how' | 'save' | 'phone' | 'crew' | 'state' | 'bag' | 'bench' | 'pot' | 'pals' | 'pack' | 'moves' | 'gate' | 'trio' | 'xiangqi' | 'go' | null>(null)
   // an address that asks for a place wins over where you left off
   const [link] = useState(() => readLink(window.location.search))
   const asked = useRef(link)
@@ -1403,6 +1406,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     const no = (say: L) => tell({ life: game.life, sound: 'miss', say })
     if (id === 'sack') return setAbout('bag')
     if (id === 'gate') return setAbout('gate')
+    if (id === 'deck') { sfx.ding('standby'); return setAbout('trio') }
     if (game.shroom || game.morph || game.trek.riding || game.hook || game.jet > 0) return
     if (isVehicle(id)) {
       if (game.car === id) { game.ride = 0; game.car = null; return sfx.ding('back') }
@@ -1808,6 +1812,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       game.close = { look: [DISH.x, 0.75, DISH.z], eye: [DISH.x, 2.7, DISH.z + 5.4], fit: { w: 6.6, h: 2.4, from: [0, 0.36, 1] } }
       setDuel(a.duel)
     } else if ('bench' in a) setAbout('bench')
+    else if ('table' in a) { sfx.ding('standby'); setAbout(a.table) }
     else if ('summon' in a) setCalled((c) => (c.includes(a.summon) ? c.filter((x) => x !== a.summon) : [...c, a.summon]))
     else if ('fly' in a) fly(a.fly)
     else if ('href' in a) setTalk({ name: s.name, lines: [a.about ?? { en: 'This door leads out of the base.', zh: '从这扇门出去，就离开基地了。' }], i: 0, href: a.href })
@@ -2000,6 +2005,9 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     else if (link.open === 'map') setMap(true)
     else setAbout('phone')
   }, [ready, link, act, game])
+  const ding = useCallback((s: Sound) => sfx.ding(s), [sfx])
+  const leaveTable = useCallback(() => setAbout(null), [])
+  const wonTable = useCallback(() => tell({ life: { ...game.life, shells: game.life.shells + 8 }, say: { en: '+8 shells', zh: '+8 贝壳' } }), [game, tell])
   const quit = useCallback(() => {
     machine.stop()
     setPlaying(false)
@@ -2340,6 +2348,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
             {area === 'canteen' && <Canteen game={game} />}
             {area === 'library' && <Library game={game} />}
             {area === 'b117' && <B117 />}
+            {CARD_TABLES[area] && <CardTable key={'cards-' + area} area={area} />}
             {(area === 'castle' || area === 'hat' || area === 'tent' || area === 'cafe') && <Rooms key={area} id={area} game={game} />}
             {area === 'dark' && <Dark game={game} />}
             {area === 'deep' && <DeepSea game={game} />}
@@ -2526,6 +2535,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
 
       {ready && !map && !talk && !about && !warp && !playing && !changing && <Status guest={guest} hero={hero} form={form} modes={modes} touch={touch} onOpen={() => setAbout('state')} />}
       {ready && !map && !talk && !about && !warp && !playing && !changing && <Pocket tools={tools} onMoves={() => setAbout('moves')} life={life} touch={touch} flies={flies} up={aloft} mount={saddle ? mounted : null} shape={form && SHAPES[form].length > 1 ? t(shapeOf(form, nextShape(form, modes)).name) : null} onShape={() => shift()} onPals={() => setAbout('pals')} onRide={() => mount()} onUse={wield} onFly={toggleFly} onOpen={() => setAbout('bag')} />}
+      {(about === 'trio' || about === 'xiangqi' || about === 'go') && <Suspense fallback={null}><Table id={about} ding={ding} onClose={leaveTable} onWin={wonTable} /></Suspense>}
       {about === 'moves' && <Moves touch={touch} onPick={perform} onClose={() => setAbout(null)} />}
       {about === 'gate' && <Anywhere area={area} onClose={() => setAbout(null)} onGo={(id) => { setAbout(null); sfx.ding('rift'); go(id) }} />}
       {about === 'pack' && <Pack ding={(s) => sfx.ding(s)} onClose={() => setAbout(null)} />}

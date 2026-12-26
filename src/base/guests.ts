@@ -5,7 +5,7 @@ import { GEAR_IDS, type GearId, isVehicle, type Vehicle } from './gear.ts'
  * People you can only become by knowing a word. Neither the words nor who answers to them are here:
  * the server reads that list from a private place (see api/base). This side has looks, and numbers for them.
  */
-export const GUEST_IDS = ['g1', 'g2', 'g3', 'g4', 'g5', 'g6', 'g7', 'g8'] as const
+export const GUEST_IDS = ['g1', 'g2', 'g3', 'g4', 'g5', 'g6', 'g7', 'g8', 'g9'] as const
 export type GuestId = (typeof GUEST_IDS)[number]
 export type Guest = { id: GuestId; name: L; say: L; gear: GearId[] }
 export const isGuestId = (x: unknown): x is GuestId => (GUEST_IDS as readonly unknown[]).includes(x)

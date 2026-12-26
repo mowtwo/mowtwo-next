@@ -1,0 +1,158 @@
+/* games played sitting down: cards, and two boards */
+.play { position: absolute; inset: 0; z-index: 40; color: var(--hud, #dff6ff); background: radial-gradient(circle at 50% 34%, rgba(24, 40, 62, 0.94), rgba(5, 9, 22, 0.985) 78%); overflow: hidden; touch-action: manipulation; animation: fadeIn 0.25s ease both; }
+.play h2 { margin: 0; font-size: 24px; font-weight: 300; letter-spacing: 0.08em; }
+.play p { margin: 0; line-height: 1.6; }
+.base .play button { color: inherit; font: inherit; letter-spacing: inherit; background: none; border: 0; cursor: pointer; }
+.base .play .base-x { z-index: 5; top: calc(8px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); }
+.base .play .base-x svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1; }
+.base:has(.play) :is(.base-use, .base-act, .base-stick, .base-pocket, .base-status, .base-place, .base-tip, .base-hint, .base-top) { display: none; }
+.hp { display: inline-flex; gap: 2px; }
+.play .hp svg { width: 13px; height: 13px; fill: rgba(255, 255, 255, 0.14); stroke: none; }
+.play .hp svg.on { fill: #ff5a5a; filter: drop-shadow(0 0 3px rgba(255, 70, 70, 0.7)); }
+.play .chief { display: block; width: 100%; height: 100%; overflow: hidden; }
+
+/* choosing */
+.trio.pick { display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 14px; padding: calc(20px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom)); text-align: center; overflow-y: auto; }
+.trio.pick > p { max-width: 38em; opacity: 0.85; }
+.trio-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.base .trio-row button { display: grid; grid-template-rows: auto auto auto auto 1fr; justify-items: center; gap: 5px; box-sizing: border-box; width: 150px; padding: 0 10px 14px; border: 0.5px solid color-mix(in srgb, var(--c), transparent 55%); background: linear-gradient(color-mix(in srgb, var(--c), transparent 80%), rgba(8, 14, 32, 0.4) 60%); transition: transform 0.18s, box-shadow 0.18s; }
+.base .trio-row button:is(:hover, :focus-visible) { transform: translateY(-4px); box-shadow: inset 0 0 30px color-mix(in srgb, var(--c), transparent 60%); }
+.base .trio-row .chief { width: 132px; height: 150px; }
+.trio-row b { font-size: 19px; font-weight: 400; }
+.trio-row em { font-style: normal; color: var(--c); }
+.trio-row small { font-size: 13px; line-height: 1.55; opacity: 0.85; }
+
+/* the table */
+.trio { --card: clamp(56px, 11.5vh, 92px); }
+.trio-seat { position: absolute; top: calc(18px + env(safe-area-inset-top)); display: flex; gap: 12px; align-items: flex-start; }
+.trio-seat.s1 { left: max(18px, calc(50% - 470px)); }
+.trio-seat.s2 { right: max(66px, calc(50% - 470px)); }
+.trio-seat.s0 { position: relative; top: auto; flex: none; }
+.base .trio-seat > button { position: relative; flex: none; width: clamp(66px, 15vh, 118px); aspect-ratio: 0.84; padding: 0; overflow: hidden; border: 0.5px solid color-mix(in srgb, var(--c), transparent 40%); background: linear-gradient(color-mix(in srgb, var(--c), transparent 72%), rgba(8, 14, 32, 0.5)); cursor: default; opacity: 1; }
+.trio-seat.turn > button { box-shadow: 0 0 0 1.5px var(--c), 0 0 26px var(--c); }
+.base .trio-seat.aim > button { cursor: pointer; animation: aim 0.8s ease-in-out infinite alternate; }
+@keyframes aim { from { box-shadow: 0 0 0 1px #ffe066, 0 0 10px #ffe066; } to { box-shadow: 0 0 0 2.5px #ffe066, 0 0 34px #ffb02a; } }
+.trio-seat.out > button .chief { filter: grayscale(1) brightness(0.5); transform: rotate(-14deg) translateY(8%); }
+.trio-seat .bow { position: absolute; right: 3px; bottom: 3px; display: grid; place-items: center; width: 22px; height: 22px; color: #1a1408; font-style: normal; font-size: 14px; background: #ffd25e; text-shadow: none; }
+.trio-seat > div { display: grid; gap: 5px; justify-items: start; }
+.trio-seat b { font-size: 17px; font-weight: 400; white-space: nowrap; }
+.trio-seat b small { margin-left: 8px; font-size: 13px; opacity: 0.75; }
+.trio-seat span { font-size: 14px; }
+.throw { display: flex; margin: 0 -7px; }
+.base .throw button { width: 40px; height: 44px; padding: 7px; transition: transform 0.1s; }
+.throw button:is(:hover, :focus-visible) { transform: scale(1.18) rotate(-8deg); }
+.throw button:active { transform: scale(0.85); }
+.throw svg { display: block; width: 26px; height: 26px; pointer-events: none; }
+.trio-seat q { position: absolute; z-index: 3; top: calc(100% + 8px); left: 0; width: max-content; max-width: min(230px, 44vw); padding: 7px 12px; color: #1c2030; font-size: 14px; line-height: 1.5; text-shadow: none; background: #fffbe8; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); quotes: none; animation: fadeIn 0.15s both; }
+.trio-seat.s2 q { right: 0; left: auto; }
+.trio-seat.s0 q { top: auto; bottom: calc(100% + 8px); }
+.trio-mid { position: absolute; top: 40%; right: 0; left: 0; display: grid; justify-items: center; gap: 10px; transform: translateY(-50%); pointer-events: none; }
+.trio-heap { display: flex; gap: 8px; min-height: calc(var(--card) * 1.42); }
+.trio-told { min-height: 1.6em; font-size: 16px; color: #ffe9b0; }
+.play .card { position: relative; display: grid; place-content: center; justify-items: center; gap: 2px; box-sizing: border-box; flex: none; width: var(--card); height: calc(var(--card) * 1.42); padding: 0; color: #2a1c14; text-shadow: none; background: linear-gradient(160deg, #fdf3da, #ecd6a8); border: 1px solid #fffaf0; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45); }
+.base .play button.card { color: #2a1c14; background: linear-gradient(160deg, #fdf3da, #ecd6a8); border: 1px solid #fffaf0; }
+.play .card b { font: 400 calc(var(--card) * 0.56)/1.05 'STKaiti', 'Kaiti SC', 'KaiTi', 'Songti SC', serif; color: #a8281c; }
+.play .card.plan b { color: #24508a; }
+.play .card.gear b { color: #8a6410; }
+.play .card small { font-size: 12px; letter-spacing: 0; white-space: nowrap; }
+.trio-heap .card { animation: deal 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+.trio-heap .card:not(:last-child) { opacity: 0.45; transform: scale(0.86); }
+@keyframes deal { from { opacity: 0; transform: translateY(60px) rotate(12deg) scale(1.3); } }
+.trio-heap .card:is(.by1, .by2) { animation-name: deal-down; }
+@keyframes deal-down { from { opacity: 0; transform: translateY(-70px) rotate(-12deg) scale(1.3); } }
+.trio-say { position: absolute; right: 16px; bottom: calc(max(22vh, var(--card) * 1.42 + 34px) + env(safe-area-inset-bottom)); left: 16px; text-align: center; font-size: 16px; }
+.trio-mine { position: absolute; right: 0; bottom: calc(14px + env(safe-area-inset-bottom)); left: 0; display: flex; align-items: flex-end; justify-content: center; gap: 18px; padding: 0 18px; }
+.trio-hand { display: flex; min-width: 0; min-height: calc(var(--card) * 1.42); padding: 0 0 0 calc(var(--card) * 0.3); }
+.trio-hand .card { margin-left: calc(var(--card) * -0.3); transition: transform 0.14s; }
+.trio-hand .card:hover { transform: translateY(-8px); z-index: 1; }
+.trio-hand .card.up { transform: translateY(-20px); box-shadow: 0 0 0 2px #ffe066, 0 8px 22px rgba(0, 0, 0, 0.5); z-index: 2; }
+.trio-hand .card.dim { filter: brightness(0.62); }
+.trio-do { flex: none; width: 104px; }
+.base .trio-do button, .base .play-end button, .base .board-do button, .base .play .big { min-width: 92px; min-height: 46px; padding: 0 16px; font-size: 16px; border: 0.5px solid rgba(255, 255, 255, 0.45); }
+.base .play :is(.trio-do, .play-end, .board-do) button:is(:hover, :focus-visible), .base .play .big:hover { background: rgba(255, 255, 255, 0.14); }
+.base .play button:disabled { opacity: 0.4; cursor: default; }
+.base .play .trio-seat > button:disabled { opacity: 1; }
+.base .play .trio-help { position: absolute; z-index: 4; top: calc(9px + env(safe-area-inset-top)); left: 50%; min-height: 44px; padding: 0 14px; font-size: 14px; opacity: 0.8; transform: translateX(-50%); }
+.trio-book { position: absolute; z-index: 7; inset: 0; display: grid; align-content: safe center; justify-content: center; gap: 9px; padding: 24px; background: rgba(5, 9, 22, 0.94); overflow-y: auto; cursor: pointer; }
+.trio-book b { display: inline-block; min-width: 6.4em; color: #ffe066; font-weight: 400; }
+.play-end { position: absolute; z-index: 6; inset: 0; display: grid; align-content: center; justify-items: center; gap: 12px; padding: 20px; text-align: center; background: radial-gradient(rgba(5, 9, 22, 0.86), rgba(5, 9, 22, 0.6)); animation: fadeIn 0.6s 0.5s both; }
+.play-end h2 { font-size: 34px; }
+.play-end div { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 8px; }
+.play-air { position: absolute; z-index: 8; inset: 0; overflow: hidden; pointer-events: none; }
+.play-air i { position: absolute; top: -22px; left: -22px; width: 44px; height: 44px; }
+.play-air .mess { top: -30px; left: -30px; width: 60px; height: 60px; }
+.play-air svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.4)); }
+
+/* the boards */
+.play.board { display: grid; grid-template-columns: minmax(0, auto) minmax(220px, 280px); align-items: center; justify-content: center; gap: clamp(18px, 4vw, 56px); padding: 18px max(20px, env(safe-area-inset-right)) 18px max(20px, env(safe-area-inset-left)); }
+.board-wrap { filter: drop-shadow(0 18px 40px rgba(0, 0, 0, 0.6)); }
+.board-wrap svg { display: block; width: auto; height: min(88dvh, 760px); max-width: 100%; }
+.board-side { display: grid; gap: 16px; justify-items: start; }
+.board-side small { font-size: 13px; line-height: 1.6; opacity: 0.75; }
+.board-side p { min-height: 1.6em; }
+.board-do { display: flex; flex-wrap: wrap; gap: 10px; }
+.choice { display: flex; align-items: center; gap: 4px; }
+.choice span { min-width: 3.2em; opacity: 0.75; }
+.base .choice button { min-height: 44px; padding: 0 12px; opacity: 0.6; border-bottom: 1px solid transparent; }
+.base .choice button[aria-checked='true'] { opacity: 1; border-bottom-color: currentColor; }
+.xq text { font: 400 0.56px 'STKaiti', 'Kaiti SC', 'KaiTi', 'Songti SC', serif; text-anchor: middle; text-shadow: none; }
+.xq .river { fill: #6a4018; font-size: 0.5px; letter-spacing: 0.4px; }
+.xq g { transition: transform 0.22s; }
+.xq .up circle:first-of-type { stroke: #ffe066; stroke-width: 0.07; }
+.xq .king circle:first-of-type { stroke: #ff3a2a; stroke-width: 0.1; }
+.xq .was { fill: rgba(255, 246, 170, 0.45); }
+.xq .can { fill: #1f7a4a; }
+.xq .take { fill: none; stroke: #1f7a4a; stroke-width: 0.07; }
+.go .at { fill: transparent; }
+.go .aim { opacity: 0.6; }
+@media (hover: hover) {
+  .go.mine .at { cursor: pointer; }
+  .go.mine .at:hover { fill: rgba(20, 22, 30, 0.35); }
+  .go.mine .at.w:hover { fill: rgba(255, 255, 255, 0.5); }
+}
+@media (max-aspect-ratio: 1/1) {
+  .play.board { grid-template-columns: minmax(0, 1fr); align-content: center; justify-items: center; gap: 18px; padding: calc(56px + env(safe-area-inset-top)) 10px calc(16px + env(safe-area-inset-bottom)); }
+  .board-wrap { width: 100%; }
+  .board-wrap svg { width: 100%; height: auto; max-height: 64dvh; }
+  .board-side { justify-items: center; text-align: center; }
+  .choice { justify-content: center; }
+}
+@media (max-width: 640px) and (max-aspect-ratio: 1/1) {
+  .trio-row { gap: 8px; }
+  .base .trio-row button { grid-template: auto auto auto 1fr / 84px 1fr; justify-items: start; width: 100%; padding: 0 12px 0 0; column-gap: 12px; row-gap: 1px; text-align: left; }
+  .base .trio-row .chief { grid-row: 1 / 5; width: 84px; height: 100px; }
+  .trio-row b { align-self: end; }
+  .base .trio-row button em { grid-row: 2; font-size: 14px; }
+  .trio-row small { grid-row: 3 / 5; grid-column: 2; }
+  .trio-row .hp { position: absolute; }
+  .base .trio-row button { position: relative; }
+  .trio-row .hp { top: 14px; right: 12px; }
+  .trio { --card: 58px; }
+  .trio-seat.s1 { left: 12px; }
+  .trio-seat.s2 { right: 12px; }
+  .trio-seat:is(.s1, .s2) { top: calc(58px + env(safe-area-inset-top)); flex-direction: column; gap: 8px; width: calc(50% - 18px); }
+  .base .trio-seat:is(.s1, .s2) > button { width: 88px; }
+  .base .throw button { width: 40px; }
+  .trio-mid { top: 53%; }
+  .trio-say { bottom: calc(206px + env(safe-area-inset-bottom)); font-size: 15px; }
+  .trio-mine { display: grid; grid-template-columns: 1fr auto; gap: 10px 12px; padding: 0 12px; }
+  .trio-hand { grid-row: 1; grid-column: 1 / 3; justify-content: center; }
+  .trio-hand .card { margin-left: calc((100vw - 34px - var(--card)) / max(5, var(--n) - 1) - var(--card)); }
+  .trio-hand { padding-left: calc(var(--card) - (100vw - 34px - var(--card)) / max(5, var(--n) - 1)); }
+  .base .trio-seat.s0 > button { width: 56px; }
+  .trio-do { align-self: center; }
+}
+@media (max-height: 460px) {
+  .trio { --card: 50px; }
+  .trio.pick { gap: 8px; padding-block: 10px; }
+  .trio.pick > p { font-size: 13px; }
+  .base .trio-row { flex-wrap: nowrap; }
+  .base .trio-row button { width: 138px; padding-bottom: 8px; }
+  .base .trio-row .chief { width: 74px; height: 84px; }
+  .trio-mid { top: 42%; gap: 4px; }
+  .trio-say { bottom: 90px; font-size: 14px; }
+  .trio-seat { top: 8px; }
+  .base .throw button { height: 40px; }
+  .board-side { gap: 8px; }
+  .board-wrap svg { height: 94dvh; }
+}

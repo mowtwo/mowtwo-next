@@ -18,6 +18,7 @@
 .match-bar i { position: absolute; inset: 0; background: linear-gradient(90deg, #8fe8ff, #ffd86a); transform: scaleX(var(--k, 0)); transform-origin: left; }
 .match-bar.hoops u { position: absolute; top: -4px; bottom: -4px; left: 65%; width: 14%; border: 1.5px solid #ffe066; box-shadow: 0 0 10px #ffc83a; }
 .match-bar.kick u { display: none; }
+.match-breath { position: absolute; left: 50%; bottom: calc(54px + env(safe-area-inset-bottom)); width: min(150px, 34vw); height: 3px; background: rgba(5, 12, 26, 0.5); transform: translateX(-50%); opacity: 0; transition: opacity 0.25s; pointer-events: none; } .match-breath[data-on='1'] { opacity: 1; } .match-breath i { position: absolute; inset: 0; background: #9af0a8; transform: scaleX(var(--k, 1)); transform-origin: left; }
 .match-stick, .match-act { position: absolute; display: grid; place-items: center; font-style: normal; border: 0.5px solid rgba(255, 255, 255, 0.45); border-radius: 50%; transform: translate(-50%, -50%); }
 .match-stick { left: 84px; top: calc(100% - 104px - env(safe-area-inset-bottom)); width: 104px; height: 104px; opacity: 0.6; }
 .match-stick.on { opacity: 1; }

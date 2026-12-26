@@ -9,8 +9,8 @@ import './score.css'
 export const SPORT: Record<Sport, { name: L; how: L; touch: L; act: L }> = {
   badminton: { name: { zh: '羽毛球', en: 'Badminton' }, how: { zh: 'WASD 跑动 · 鼠标瞄准落点 · 球到身边时点一下，球还很高就是扣杀', en: 'WASD to run · point where it should land · click as it reaches you; while it is high, that is a smash' }, touch: { zh: '左边跑动 · 右边按住瞄准落点并挥拍', en: 'Left: run · right: hold to aim and swing' }, act: { zh: '挥拍', en: 'Swing' } },
   pong: { name: { zh: '乒乓球', en: 'Table tennis' }, how: { zh: '鼠标就是球拍：对准来球就能接，往上一挑就是重球 · 点一下发球', en: 'The mouse is the bat: meet the ball with it, flick upwards to hit hard · click to serve' }, touch: { zh: '拖动球拍接球，往上一挑是重球 · 点一下发球', en: 'Drag the bat to meet the ball, flick up to hit hard · tap to serve' }, act: { zh: '发球', en: 'Serve' } },
-  hoops: { name: { zh: '篮球', en: 'Basketball' }, how: { zh: 'WASD 跑动 · 按住蓄力，在亮格里松手投篮 · 防守时点一下抢断', en: 'WASD to run · hold, and let go in the bright part to shoot · tap to steal when defending' }, touch: { zh: '左边跑动 · 右边按住蓄力，在亮格里松手 · 防守时点一下抢断', en: 'Left: run · right: hold, let go in the bright part · tap to steal' }, act: { zh: '投篮 / 抢断', en: 'Shoot / steal' } },
-  kick: { name: { zh: '足球', en: 'Football' }, how: { zh: 'WASD 带球 · 按住蓄力，松手射门，往哪边推就射哪个角', en: 'WASD to run with it · hold, let go to shoot; lean to pick a corner' }, touch: { zh: '左边带球 · 右边按住蓄力，松手射门', en: 'Left: run · right: hold, let go to shoot' }, act: { zh: '射门', en: 'Shoot' } },
+  hoops: { name: { zh: '篮球', en: 'Basketball' }, how: { zh: 'WASD 跑动，Shift 冲刺 · 按住蓄力，在亮格里松手投篮 · 防守时点一下抢断', en: 'WASD to run, Shift to sprint · hold, and let go in the bright part to shoot · tap to steal when defending' }, touch: { zh: '左边跑动 · 右边按住蓄力，在亮格里松手 · 防守时点一下抢断', en: 'Left: run · right: hold, let go in the bright part · tap to steal' }, act: { zh: '投篮 / 抢断', en: 'Shoot / steal' } },
+  kick: { name: { zh: '足球', en: 'Football' }, how: { zh: 'WASD 跑动，Shift 冲刺 · 有球：按住蓄力、松手射门，往哪边推就射哪个角 · 没球：点一下铲球', en: 'WASD to run, Shift to sprint · with the ball: hold, let go to shoot, lean to pick a corner · without it: click to slide in' }, touch: { zh: '左边跑动，推到底是冲刺 · 右边：有球按住蓄力射门，没球点一下铲球', en: 'Left: run, all the way to sprint · right: hold to shoot, or tap to slide in' }, act: { zh: '射门 / 铲球', en: 'Shoot / slide' } },
 }
 const KEYS: Record<string, [number, number]> = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] }
 export default function Score({ run, touch, onClose, onWin }: { run: Run; touch: boolean; onClose: () => void; onWin: () => void }) {
@@ -32,10 +32,11 @@ export default function Score({ run, touch, onClose, onWin }: { run: Run; touch:
       if (e.ctrlKey || e.metaKey || e.altKey) return
       if (e.code === 'Escape') { e.preventDefault(); return onClose() }
       if (e.code in KEYS) { e.preventDefault(); held.add(e.code); lean() }
-      if (e.code === 'Space' && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); run.pad.hold = true }
+      if (e.key === 'Shift') run.pad.run = true
+      if ((e.code === 'Space' || e.code === 'KeyJ') && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); run.pad.hold = true }
     }
-    const up = (e: KeyboardEvent) => { if (held.delete(e.code)) lean(); if (e.code === 'Space') run.pad.hold = false }
-    const blur = () => { held.clear(); lean(); run.pad.hold = false }
+    const up = (e: KeyboardEvent) => { if (held.delete(e.code)) lean(); if (e.key === 'Shift') run.pad.run = false; if (e.code === 'Space' || e.code === 'KeyJ') run.pad.hold = false }
+    const blur = () => { held.clear(); lean(); run.pad.hold = run.pad.run = false }
     window.addEventListener('keydown', down); window.addEventListener('keyup', up); window.addEventListener('blur', blur)
     return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', blur) }
   }, [run, touch, onClose])
@@ -61,7 +62,7 @@ export default function Score({ run, touch, onClose, onWin }: { run: Run; touch:
       const f = fingers.get(e.pointerId)
       if (!f) return
       const { x, y, w } = spot(e)
-      if (f.side === 'move') { const [dx, dy] = [(x - f.x) / 46, (y - f.y) / 46]; const d = Math.max(1, Math.hypot(dx, dy)); const [a, b] = [dx / d, dy / d]; const dead = Math.hypot(a, b) < 0.18; run.pad.x = dead ? 0 : a; run.pad.z = dead ? 0 : b; (stick.current?.firstElementChild as HTMLElement | null)?.style.setProperty('translate', `${a * 40}px ${b * 40}px`) }
+      if (f.side === 'move') { const [dx, dy] = [(x - f.x) / 46, (y - f.y) / 46]; const d = Math.max(1, Math.hypot(dx, dy)); run.pad.run = Math.hypot(dx, dy) > 1.45; const [a, b] = [dx / d, dy / d]; const dead = Math.hypot(a, b) < 0.18; run.pad.x = dead ? 0 : a; run.pad.z = dead ? 0 : b; (stick.current?.firstElementChild as HTMLElement | null)?.style.setProperty('translate', `${a * 40}px ${b * 40}px`) }
       else if (run.sport === 'pong') { const k = 2.5 / Math.min(w, 520); run.pad.px = Math.max(-1.25, Math.min(1.25, run.pad.px + (x - f.x) * k)); run.pad.py = Math.max(0.8, Math.min(1.6, run.pad.py - (y - f.y) * k)); f.x = x; f.y = y }
       else if (run.sport === 'badminton') mark(e)
     }
@@ -69,7 +70,7 @@ export default function Score({ run, touch, onClose, onWin }: { run: Run; touch:
       if (e.pointerType === 'mouse') { run.pad.hold = false; return }
       const f = fingers.get(e.pointerId)
       fingers.delete(e.pointerId)
-      if (f?.side === 'move') { run.pad.x = run.pad.z = 0; stick.current?.classList.remove('on') } else run.pad.hold = false
+      if (f?.side === 'move') { run.pad.x = run.pad.z = 0; run.pad.run = false; stick.current?.classList.remove('on') } else run.pad.hold = false
     }
     const all = { pointerdown: down, pointermove: move, pointerup: up, pointercancel: up } as const
     for (const [k, f] of Object.entries(all)) el.addEventListener(k, f as EventListener)
@@ -85,6 +86,7 @@ export default function Score({ run, touch, onClose, onWin }: { run: Run; touch:
       {mine && <p className="match-serve">{t(touch ? { zh: '你发球 · 点一下', en: 'Your serve · tap' } : { zh: '你发球 · 点一下或按空格', en: 'Your serve · click, or space' })}</p>}
       {help && !m.score[0] && !m.score[1] && <p className="match-help">{t(touch ? s.touch : s.how)}</p>}
       {(run.sport === 'hoops' || run.sport === 'kick') && <div ref={(e) => { run.bar = e }} className={`match-bar ${run.sport}`}><i /><u /></div>}
+      {(run.sport === 'hoops' || run.sport === 'kick') && <div ref={(e) => { run.breath = e }} className="match-breath"><i /></div>}
       {touch && run.sport !== 'pong' && <><em ref={stick} className="match-stick"><i /></em><em className="match-act">{t(s.act)}</em></>}
       {m.phase === 'over' && (
         <div className="match-end">

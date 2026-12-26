@@ -30,6 +30,8 @@ export function frameFor(sport: Sport, m: Man, t: number, has: boolean): Frame |
     if (m.swing < 0.5) return { y: sin((m.swing / 0.5) * PI) * 0.4, arms: [[-2.9, 0], [-2.7, 0]], legs: [[0.25, 0.08], [0.1, 0.08]] }
     return { y: abs(sin(t * 13)) * 0.05 * run, lean: 0.16, arms: has ? [[-0.4 - step * 0.4, 0.35], [-0.75 + sin(t * 15) * 0.3, 0.1]] : [[-1, 0.85], [-1, 0.85]], legs }
   }
+  // feet first, one leg out, one hand on the grass; then up again
+  if (m.slide > 0 || m.down > 0) { const k = m.slide > 0 ? min(1, (0.5 - m.slide) / 0.08) : m.down / 0.5; return { y: -0.34 * k, lean: -1.05 * k, arms: [[0.9 * k, 0.7], [-0.5 * k, 1.1]], legs: [[-1.45 * k, 0.1], [-0.55 * k, 0.32]] } }
   if (m.swing < 0.3) { const k = sin((m.swing / 0.3) * PI); return { lean: -0.25 * k, z: 0.12 * k, arms: [[0.7 * k, 0.5], [-0.8 * k, 0.5]], legs: [[0.6 * k, 0.08], [-1.5 * k, 0.08]] } }
   return m.load ? { lean: 0.1, arms: [[-0.6, 0.5], [0.6, 0.5]], legs: [[-0.3, 0.1], [0.9 * m.load, 0.1]] } : null
 }

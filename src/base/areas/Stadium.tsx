@@ -121,7 +121,7 @@ function Big({ run }: { run: Run | null }) {
 }
 /** who you play against, waiting on their side until you turn up */
 const WAIT: Record<Sport, [number, number]> = { badminton: [0, -2.6], pong: [0, -2.05], hoops: [0, -1.4], kick: [0, -1.4] }
-const STILL = { x: 0, z: 0, vx: 0, vz: 0, yaw: 0, swing: 9, load: 0 }
+const STILL = { x: 0, z: 0, vx: 0, vz: 0, yaw: 0, swing: 9, load: 0, slide: 0, down: 0 }
 export default function Stadium({ game, run }: { game: Game; run: Run | null }) {
   const m = useMemo(() => ({ floor: ground(), sky: night() }), [])
   return (

@@ -5,14 +5,14 @@
 export const SPORTS = ['badminton', 'pong', 'hoops', 'kick'] as const
 export type Sport = (typeof SPORTS)[number]
 /** what the hands do: a direction, something held down, and a place pointed at in the game's own metres */
-export type Pad = { x: number; z: number; hold: boolean; px: number; py: number }
+export type Pad = { x: number; z: number; hold: boolean; /** flat out, for as long as the breath lasts */ run?: boolean; px: number; py: number }
 export type P3 = { x: number; y: number; z: number }
-export type Man = { x: number; z: number; vx: number; vz: number; yaw: number; /** seconds since the last swing, kick or shot */ swing: number; /** how far a shot is wound up, 0 … 1 */ load: number }
-export type Beat = 'hit' | 'smash' | 'bounce' | 'net' | 'point' | 'lost' | 'won' | 'over' | 'steal' | 'swish' | 'rim' | 'kick' | 'goal' | 'save' | 'whiff' | 'block'
+export type Man = { x: number; z: number; vx: number; vz: number; yaw: number; /** seconds since the last swing, kick or shot */ swing: number; /** how far a shot is wound up, 0 … 1 */ load: number; /** seconds left of going in feet first, and of getting up again */ slide: number; down: number }
+export type Beat = 'hit' | 'smash' | 'bounce' | 'net' | 'point' | 'lost' | 'won' | 'over' | 'steal' | 'swish' | 'rim' | 'kick' | 'goal' | 'save' | 'whiff' | 'block' | 'slide'
 const G = 9.8
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 const mix = (a: number, b: number, k: number) => a + (b - a) * k
-const man = (x: number, z: number, yaw: number): Man => ({ x, z, vx: 0, vz: 0, yaw, swing: 9, load: 0 })
+const man = (x: number, z: number, yaw: number): Man => ({ x, z, vx: 0, vz: 0, yaw, swing: 9, load: 0, slide: 0, down: 0 })
 
 export abstract class Match {
   abstract readonly kind: Sport
@@ -31,6 +31,9 @@ export abstract class Match {
   private words = 0
   protected was = false
   dice: () => number
+  /** what is left of your breath, 0 … 1 */
+  puff = 1
+  private spent = false
   constructor(dice: () => number = Math.random) { this.dice = dice }
   get winner(): 0 | 1 | null { return this.phase === 'over' ? (this.score[0] > this.score[1] ? 0 : 1) : null }
   protected tell(zh: string, en: string) { this.word = { zh, en, n: ++this.words } }
@@ -53,6 +56,13 @@ export abstract class Match {
     if (this.phase !== 'over') this.play(dt, pad, press, let_)
   }
   protected abstract play(dt: number, pad: Pad, press: boolean, release: boolean): void
+  /** how much faster you are for holding the key: out of breath, and it is nothing until some of it is back */
+  protected sprint(pad: Pad, dt: number) {
+    if (this.puff <= 0) this.spent = true; else if (this.puff > 0.35) this.spent = false
+    const on = !!pad.run && !this.spent && Math.hypot(pad.x, pad.z) > 0.3
+    this.puff = clamp(this.puff + (on ? -dt / 2.6 : dt / 3.4), 0, 1)
+    return on ? 1.42 : 1
+  }
   protected walk(m: Man, x: number, z: number, speed: number, dt: number, grip = 11) {
     const d = Math.hypot(x, z)
     const k = d > 1 ? 1 / d : 1
@@ -356,7 +366,8 @@ export class Hoops extends Match {
     for (const i of [0, 1] as const) { this.busy[i] = Math.max(0, this.busy[i] - dt); this.grab[i] = Math.max(0, this.grab[i] - dt) }
     // --- you
     const mine = this.has === 0
-    this.walk(me, pad.x, pad.z, (mine ? 3.7 : 4.1) * (me.load ? 0.35 : 1) * (this.busy[0] && !mine ? 0.6 : 1), dt)
+    const fast = this.sprint(pad, dt)
+    this.walk(me, pad.x, pad.z, (mine ? 3.7 : 4.1) * (me.load ? 0.35 : mine ? 1 + (fast - 1) * 0.6 : fast) * (this.busy[0] && !mine ? 0.6 : 1), dt)
     if (mine) {
       if (press) { if (this.clear) this.tell('先把球带出三分线', 'Take it out past the line first'); else me.load = 0.001 }
       if (me.load && pad.hold) me.load = Math.min(1, me.load + dt / 0.85)
@@ -453,6 +464,9 @@ export class Hoops extends Match {
 
 /* ------------------------------------------------------------------ football, with boards round it -- */
 export const PITCH = { w: 4.2, l: 6.6, goal: 1.35, high: 1.15, keep: 0.42 }
+/** the ball, and how much of the goal is left for the middle of it once the posts are taken off */
+const BALL = 0.16
+const GAP = { x: PITCH.goal - BALL, y: PITCH.high + 0.03 - BALL }
 export class Kick extends Match {
   readonly kind = 'kick'
   readonly to = 3
@@ -469,8 +483,34 @@ export class Kick extends Match {
   private pause = 0
   constructor(dice?: () => number) { super(dice); this.phase = 'rally'; this.off() }
   protected done() { return Math.max(...this.score) >= this.to }
+  /** seconds before either may go in again */
+  private rest: [number, number] = [0, 0]
+  private missed: [boolean, boolean] = [false, false]
+  private tackle(i: 0 | 1, yaw: number) {
+    const m = this.men[i]
+    if (this.rest[i] > 0) return
+    this.rest[i] = i ? 4.5 : 1.5; this.missed[i] = true
+    m.slide = 0.5; m.yaw = yaw; m.load = 0
+    m.vx = Math.sin(yaw) * 9.2; m.vz = Math.cos(yaw) * 9.2
+    this.on('slide')
+  }
+  /** along the grass, then up again: true while there is nothing else to be done */
+  private skid(i: 0 | 1, dt: number) {
+    const m = this.men[i]
+    this.rest[i] = Math.max(0, this.rest[i] - dt)
+    if (m.slide > 0) {
+      m.slide = Math.max(0, m.slide - dt)
+      const k = Math.exp(-2.1 * dt)
+      m.vx *= k; m.vz *= k; m.x += m.vx * dt; m.z += m.vz * dt
+      if (!m.slide && this.missed[i]) m.down = 0.5
+      return true
+    }
+    if (m.down > 0) { m.down = Math.max(0, m.down - dt); this.walk(m, 0, 0, 0, dt); return true }
+    return false
+  }
   private off() {
-    this.has = null
+    for (const m of this.men) m.slide = m.down = 0
+    this.has = null; this.within = false
     this.ball = { x: 0, y: 0.16, z: this.turn ? -0.5 : 0.5 }
     this.v = { x: 0, y: 0, z: 0 }
     this.pause = 0.7
@@ -494,8 +534,13 @@ export class Kick extends Match {
     if (this.phase === 'point') { this.roll(dt); if (!this.wait) { this.phase = 'rally'; this.off() } return }
     this.free = Math.max(0, this.free - dt)
     this.lock = [Math.max(0, this.lock[0] - dt), Math.max(0, this.lock[1] - dt)]
-    this.walk(me, pad.x, pad.z, (this.has === 0 ? 3.9 : 4.4) * (me.load ? 0.7 : 1), dt)
-    if (Math.hypot(pad.x, pad.z) > 0.2) me.yaw = Math.atan2(pad.x, pad.z)
+    const fast = this.sprint(pad, dt)
+    if (!this.skid(0, dt)) {
+      this.walk(me, pad.x, pad.z, (this.has === 0 ? 3.9 : 4.4) * (me.load ? 0.7 : fast), dt)
+      if (Math.hypot(pad.x, pad.z) > 0.2) me.yaw = Math.atan2(pad.x, pad.z)
+      // no ball to kick: go in and get it. Straight at it, if that is roughly the way you were going
+      if (press && this.has !== 0 && !this.free) { const to = Math.atan2(b.x - me.x, b.z - me.z); const off = Math.atan2(Math.sin(to - me.yaw), Math.cos(to - me.yaw)); this.tackle(0, Math.abs(off) < 1.2 || Math.hypot(b.x - me.x, b.z - me.z) < 2.6 ? to : me.yaw) }
+    }
     // --- you: hold for power; near enough to the goal, it goes to the corner you lean to
     if (press && this.has === 0) me.load = 0.001
     if (me.load && this.has !== 0) me.load = 0
@@ -510,7 +555,10 @@ export class Kick extends Match {
     // --- the other one
     this.turnIn -= dt
     this.pause = Math.max(0, this.pause - dt)
-    if (this.pause) this.walk(foe, 0, 0, 0, dt)
+    if (this.skid(1, dt)) this.nerve = Math.max(this.nerve, 0.6)
+    else if (this.pause) this.walk(foe, 0, 0, 0, dt)
+    // now and then, from behind, when nothing else would catch you
+    else if (this.has === 0 && this.rest[1] <= 0 && Math.hypot(b.x - foe.x, b.z - foe.z) < 1.7 && this.dice() < dt * 0.55) this.tackle(1, Math.atan2(b.x - foe.x, b.z - foe.z))
     else if (this.has === 1) {
       if (this.turnIn <= 0) { this.turnIn = 0.4 + this.dice() * 0.6; this.side = Math.abs(foe.x) > 2.8 ? -Math.sign(foe.x) : this.dice() < 0.5 ? 1 : -1 }
       const close = Math.hypot(me.x - foe.x, me.z - foe.z) < 1.7 && me.z > foe.z - 0.2
@@ -533,8 +581,20 @@ export class Kick extends Match {
     // --- keepers know nothing but sideways
     for (const i of [0, 1] as const) { const near = i ? b.z < 1 : b.z > -1; this.keepers[i] += clamp((near ? clamp(b.x, -0.95, 0.95) : 0) - this.keepers[i], -(i ? 1.2 : 1.7) * dt, (i ? 1.2 : 1.7) * dt) }
     // --- whose ball
+    for (const i of [0, 1] as const) {
+      const m = this.men[i]
+      if (m.slide <= 0 || this.has === i || b.y > 0.5) continue
+      // the foot is out in front
+      const [fx, fz] = [m.x + Math.sin(m.yaw) * 0.45, m.z + Math.cos(m.yaw) * 0.45]
+      if (Math.hypot(fx - b.x, fz - b.z) > 0.55) continue
+      const other = i ? 0 : 1
+      // clean: it runs on ahead, the slider is first up, and whoever had it has to turn round
+      if (this.has !== null) { this.lock[other] = 0.95; this.men[other].vx *= 0.2; this.men[other].vz *= 0.2; this.on('steal', 1); this.tell(i ? '被铲掉了' : '铲到了！', i ? 'Tackled' : 'Clean tackle!') }
+      this.men[other].load = 0
+      this.has = i; this.lock[i] = 0; m.slide = Math.min(m.slide, 0.14); this.missed[i] = false
+    }
     if (!this.free && b.y < 0.7) {
-      const at = ([0, 1] as const).map((i) => (this.lock[i] ? 9 : Math.hypot(this.men[i].x - b.x, this.men[i].z - b.z)))
+      const at = ([0, 1] as const).map((i) => (this.lock[i] || this.men[i].down ? 9 : Math.hypot(this.men[i].x - b.x, this.men[i].z - b.z)))
       const who = at[0] < at[1] ? 0 : 1
       if (this.has === null) { if (at[who] < 0.55) { this.has = who; this.lock[who ? 0 : 1] = 0.25 } } else {
         const other = this.has ? 0 : 1
@@ -542,6 +602,7 @@ export class Kick extends Match {
       }
     }
     if (this.has !== null) {
+      this.within = false
       const m = this.men[this.has]
       const [s, c] = [Math.sin(m.yaw), Math.cos(m.yaw)]
       const k = 1 - Math.exp(-14 * dt)
@@ -559,26 +620,45 @@ export class Kick extends Match {
     v.y -= G * dt
     const drag = b.y < 0.2 ? 1.05 : 0.15
     v.x *= Math.exp(-drag * dt); v.z *= Math.exp(-drag * dt)
-    const z = b.z
+    const [x, z] = [b.x, b.z]
     b.x += v.x * dt; b.y += v.y * dt; b.z += v.z * dt
     if (b.y < 0.16) { b.y = 0.16; v.y = v.y < -1 ? v.y * -0.5 : 0 }
-    if (this.phase === 'point') { if (Math.abs(b.z) > PITCH.l + 0.6) { b.z = Math.sign(b.z) * (PITCH.l + 0.6); v.z = 0; v.x = 0 } return }
+    if (this.within) { this.net(); return }
+    if (this.phase === 'point') return
     if (Math.abs(b.x) > PITCH.w - 0.16) { b.x = Math.sign(b.x) * (PITCH.w - 0.16); v.x *= -0.7; this.on('bounce') }
     for (const i of [0, 1] as const) {
       const s = i ? -1 : 1
       const line = (PITCH.l - 0.3) * s
       if ((z - line) * (b.z - line) <= 0 && v.z * s > 0 && Math.abs(b.x - this.keepers[i]) < PITCH.keep + 0.12 && b.y < 1.15) { b.z = line - s * 0.05; v.z *= -0.55; v.x += (this.dice() - 0.5) * 4; this.on('save'); this.tell('纸板门将扑出！', 'Saved by cardboard!'); return }
     }
-    if (Math.abs(b.z) > PITCH.l - 0.16) {
+    if (Math.abs(b.z) > PITCH.l - BALL) {
       const s = Math.sign(b.z)
-      if (Math.abs(b.x) < PITCH.goal && b.y < PITCH.high) {
-        const who = s > 0 ? 1 : 0
-        this.turn = who ? 0 : 1
-        this.on('goal'); this.tell(who ? '对方进球' : '球进了！', who ? 'They score' : 'Goal!')
-        this.give(who)
-        v.z *= 0.35; v.x *= 0.35
-      } else { b.z = s * (PITCH.l - 0.16); v.z *= -0.7; this.on('bounce') }
+      // where it was when it got there, not where it is a frame later
+      const k = clamp((s * (PITCH.l - BALL) - z) / (b.z - z || 1), 0, 1)
+      const at = mix(x, b.x, k)
+      const [wide, high] = [Math.abs(at) - GAP.x, b.y - GAP.y]
+      if (wide <= 0 && high <= 0) { this.within = true; this.net(); return }
+      // the frame itself, or the boards either side of it
+      const frame = wide < BALL * 2 + 0.1 && high < BALL * 2 + 0.1
+      b.x = at; b.z = s * (PITCH.l - BALL); v.z *= -0.7
+      if (frame) { if (wide > 0) v.x += Math.sign(at) * 1.2; else v.y = Math.abs(v.y) + 0.8; this.on('rim'); this.tell(wide > 0 ? '中柱！' : '中横梁！', wide > 0 ? 'Off the post!' : 'Off the bar!') } else this.on('bounce')
     }
+  }
+  /** between the posts: it stays between them, and it only counts once all of it is over the line */
+  private within = false
+  private net() {
+    const [b, v] = [this.ball, this.v]
+    const s = Math.sign(b.z)
+    if (Math.abs(b.x) > GAP.x) { b.x = Math.sign(b.x) * GAP.x; v.x *= -0.2 }
+    if (b.y > GAP.y) { b.y = GAP.y; v.y = Math.min(0, v.y) }
+    if (Math.abs(b.z) > PITCH.l + 0.5) { b.z = s * (PITCH.l + 0.5); v.z = 0; v.x = 0 }
+    if (Math.abs(b.z) < PITCH.l - BALL) { this.within = false; return }
+    if (this.phase === 'point' || Math.abs(b.z) < PITCH.l + BALL) return
+    const who = s > 0 ? 1 : 0
+    this.turn = who ? 0 : 1
+    this.on('goal'); this.tell(who ? '对方进球' : '球进了！', who ? 'They score' : 'Goal!')
+    this.give(who)
+    v.z *= 0.35; v.x *= 0.35
   }
 }
 export const newMatch = (s: Sport, dice?: () => number): Match => (s === 'badminton' ? new Badminton(dice) : s === 'pong' ? new Pong(dice) : s === 'hoops' ? new Hoops(dice) : new Kick(dice))

@@ -7,6 +7,9 @@ export const READ: [number, number][] = [[-5.2, 2.5], [5.2, 2.5], [-5.2, -2.3], 
 export const CHAINED = { x: -5.4, z: -7.3 }
 export const SEALED = { x: 5.3, z: -7.5 }
 
+/** the rack of papers by the door */
+export const PAPERS = { x: -3.6, z: 7.9 }
+
 export const READERS: Folk[] = [
   { id: 'shelver', x: 0, z: 0, yaw: 0, r: 0.45, h: 2.2, from: [0, 2.35], name: l('只会说“嘘”的管理员', 'The librarian, who only says shh'), sound: 'hum', lines: [l('嘘——', 'Shhh'), l('嘘！（比刚才严厉）', 'SHH! (sterner than before)'), l('（指了指墙上的字，墙上的字也是“嘘”）', '(points at the sign on the wall. The sign says shh)')] },
   { id: 'exam', x: -5.2, z: 1.62, yaw: 0, r: 0.42, h: 1.8, from: [-5.2, 0.1], name: l('住在这里的考研人', 'The one studying for the big exam. Lives here'), sound: 'pick', lines: [l('这个座位，我从春天坐到了冬天', 'I sat down in this seat in spring'), l('单词书我背了四遍，每遍都到 abandon', 'I have done the word list four times. I always get as far as “abandon”'), l('外面现在是什么季节？', 'What season is it out there?')] },
@@ -19,11 +22,12 @@ export const library: AreaRules = {
   id: 'library', name: l('圆顶图书馆', 'The round library'), half: [LR, LR], disc: LR, roof: 7.6, spawn: [0, 7.2, Math.PI],
   blocks: [
     { x: 0, z: 0, r: 1.55 }, ...READ.map(([x, z]): Block => ({ x, z, w: 4.2, d: 2.2 })),
-    { x: CHAINED.x, z: CHAINED.z, r: 0.75 }, { x: SEALED.x, z: SEALED.z, r: 0.5 }, { x: 3.5, z: -7.5, r: 0.34 }, { x: 8.7, z: -0.1, r: 0.34 }, { x: -1.6, z: -9.6, w: 0.8, d: 1 },
+    { x: CHAINED.x, z: CHAINED.z, r: 0.75 }, { x: SEALED.x, z: SEALED.z, r: 0.5 }, { x: 3.5, z: -7.5, r: 0.34 }, { x: 8.7, z: -0.1, r: 0.34 }, { x: -1.6, z: -9.6, w: 0.8, d: 1 }, { ...PAPERS, w: 1.5, d: 0.6 },
   ],
   spots: [
     { id: 'home', x: 0, z: 8.7, r: 0.7, h: 2.5, name: l('出图书馆', 'Back outside'), act: { go: 'peak' } },
     ...spotsOf(READERS),
+    { id: 'blog', x: PAPERS.x, z: PAPERS.z - 0.95, r: 0.6, h: 2.3, name: l('新到的报刊：博客', 'New on the rack: the blog'), at: { ...PAPERS, w: 0.75, d: 0.3, h: 1.8 }, act: { href: '/blog', about: l('整个图书馆里，只有这一架是会更新的。', 'The only shelf in the building that gets anything new.') } },
     { ...say('chained', -4.6, -5.9, 2.2, l('锁着的禁书', 'The book on a chain'), l('它在挣扎。封面上写着：高等数学。', 'It is struggling. On the cover: ADVANCED MATHEMATICS.'), l('锁它不是怕它跑，是怕它追。', 'The chain is not to stop it leaving. It is to stop it following you.')), at: { ...CHAINED, w: 0.7, d: 0.6, h: 1.7 }, see: { look: [CHAINED.x, 1.25, CHAINED.z], eye: [-4.3, 2.1, -5] } },
     { id: 'anybook', x: 0.6, z: -8.7, r: 0.6, h: 2.6, name: l('随手抽一本', 'Take down any book'), at: { x: 0.6, z: -10.4, w: 0.9, d: 0.2, h: 2.4 }, act: { draw: [
       l('《编程语言：从入门到放弃》。上册很厚，没有下册。', '“Programming: from Hello to Giving Up”. Volume one is thick. There is no volume two.'), l('《颈椎病康复指南》。借书记录全是计算机系。', '“Your Neck and You”. Borrowed only by computer science.'), l('《三天背完一学期》。第一页写着：第一天，先买这本书。', '“A Term in Three Days”. Page one: on day one, buy this book.'), l('《论如何早睡》。最后一次借出时间：凌晨三点。', '“How to Sleep Early”. Last borrowed at three in the morning.'), l('《葵花宝典》。第一页撕掉了，旁边写着：想清楚再问。', '“The Sunflower Scroll”. Page one is missing. A note says: think before you ask.'), l('《母猪的产后护理》。全馆借阅第一名，没人承认。', '“Care of the Sow after Farrowing”. The most borrowed book here. Nobody will admit it.'), l('《活着》。期末周借阅量翻了十倍。', '“To Live”. Ten times as popular in exam week.'),

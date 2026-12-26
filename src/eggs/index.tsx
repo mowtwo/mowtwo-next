@@ -3,7 +3,7 @@ import type { L } from '../i18n/types'
 import { NEW_YEAR } from '../zodiac/years'
 import type { Show } from './EggPlayer'
 
-export type PlayerProps = { onLeave: () => void; onGone: () => void }
+export type PlayerProps = { /** `ended`: it played to the last second, nobody closed it */ onLeave: (ended?: boolean) => void; onGone: () => void }
 
 /** [first day, last day], both included, optionally shifted by so many days */
 type Days = [string, string, number?, number?][]
@@ -17,6 +17,13 @@ const day = (s: string, plus = 0) => {
   return new Date(y, m - 1, d + plus).getTime()
 }
 const inDays = (days: Egg['days'], now = Date.now()) => days.some(([a, b, from = 0, to = 0]) => now >= day(a, from) && now < day(b, to + 1))
+
+/** on right now, or the first day it is on again; null once the dates run out */
+export function nextOf(e: Egg, now = Date.now()): { on: boolean; at: number | null } {
+  if (inDays(e.days, now)) return { on: true, at: now }
+  const ahead = e.days.map(([a, , from = 0]) => day(a, from)).filter((t) => t > now)
+  return { on: false, at: ahead.length ? Math.min(...ahead) : null }
+}
 
 function egg(def: Omit<Egg, 'preload' | 'Player'>, load: () => Promise<{ default: Show }>): Egg {
   let ready: Promise<{ default: ComponentType<PlayerProps> }> | undefined

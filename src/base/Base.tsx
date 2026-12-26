@@ -117,7 +117,7 @@ import { Door, type DoorKind, doorOf } from './Door'
 import { TENANTS } from './rooms'
 import { LEAGUE } from './league'
 import { under } from './areas/sky'
-import { installSeeThrough, lookPast } from './seethrough'
+import { installSeeThrough, lookAtAll, lookPast } from './seethrough'
 import { Range, type ToyId, TOYS } from './war/toys'
 import { RangeHud, ToyShow } from './war/ToyShow'
 import './war/toys.css'
@@ -143,6 +143,7 @@ import './hud.css'
  */
 const Room = lazy(() => import('./areas/Room'))
 const Isle = lazy(() => import('./areas/Isle'))
+const Rehearsal = lazy(() => import('./Rehearsal'))
 const Quay = lazy(() => import('./areas/Quay'))
 const Cards = lazy(() => import('./areas/Cards'))
 const CityStreets = lazy(() => import('./areas/City'))
@@ -937,10 +938,10 @@ const GUIDE: Record<AreaId, L[]> = {
     { en: 'The plane at the pier goes back to the quay whenever you like.', zh: '栈桥边的飞机随时可以飞回码头。' },
   ],
   quay: [
-    { en: 'I live here. That big mask on the plinth is me, on my serious days.', zh: '这里是我家。台子上那个大面具也是我，上班时的样子。' },
-    { en: 'The letterbox goes to the blog, the flasks go to the Giggle Lab. Or fly there: the yellow plane is halfway down the pier.', zh: '信箱通向博客，那排瓶子通向 Giggle Lab。想飞过去的话，栈桥半路停着一架黄飞机。' },
+    { en: 'The desk in front of the big screen plays any festival, any day. Or all of them, one after another.', zh: '大屏幕前面那张台子，哪个节日都能当场放，也能一口气全放一遍。' },
+    { en: 'The yellow plane halfway down the pier flies to the island of toys.', zh: '栈桥半路那架黄飞机，是飞去小玩具岛的。' },
     { en: 'The painted planks on the pier are out of tune only if you dawdle. Walk to and fro.', zh: '栈桥上刷了颜色的木板会响，来回走几趟，能走出一首曲子。' },
-    { en: 'Follow the pier out to sea. The festivals are kept at the end of it.', zh: '沿着栈桥一直往海里走，节日的东西都收在尽头。' },
+    { en: 'Follow the pier out to sea. The moon, the tree and the dragon boat out there each start their own festival.', zh: '沿着栈桥往海里走：月亮、圣诞树、龙舟，碰一下就放它们自己的节日。' },
   ],
 }
 /** sets the pace: no more frames than asked for, and shadows only every few of them */
@@ -1136,7 +1137,11 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   }
   /** the sky of a ten-pull is up: it needs every picture it can get, and what is under it none */
   const [streaking, setStreaking] = useState(true)
-  const [about, setAbout] = useState<'photo' | 'menu' | 'how' | 'save' | 'phone' | 'crew' | 'bag' | 'bench' | 'pot' | 'pals' | 'pack' | 'wish' | 'war' | 'people' | 'say' | 'moves' | 'gate' | 'trio' | 'xiangqi' | 'go' | 'gomoku' | 'typing' | 'agent' | 'sins' | 'trees' | 'code' | 'match' | 'farm' | null>(null)
+  const [about, setAbout] = useState<'photo' | 'menu' | 'how' | 'save' | 'phone' | 'crew' | 'bag' | 'bench' | 'pot' | 'pals' | 'pack' | 'wish' | 'war' | 'people' | 'say' | 'moves' | 'gate' | 'trio' | 'xiangqi' | 'go' | 'gomoku' | 'typing' | 'agent' | 'sins' | 'trees' | 'code' | 'match' | 'farm' | 'show' | null>(null)
+  /** a festival being rehearsed: which one it opened with, and whether one is on */
+  const [feast, setFeast] = useState<string | null>(null)
+  const [rolling, setRolling] = useState(false)
+  const onAir = useRef(false)
   const [field, setField] = useState<{ tab: FarmTab; plot: number | null }>({ tab: 'seeds', plot: null })
   const [seed, setSeed] = useState<SeedId | null>(null)
   const [crawl, setCrawl] = useState(false)
@@ -1283,6 +1288,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     else if (sec) hushing.current = window.setTimeout(back, sec * 1000)
   }, [])
 
+  const roll = useCallback((on: boolean) => { setRolling(on); onAir.current = on; lookAtAll(on); hush(on ? null : 0) }, [hush])
   // the first thing you do at the foot of a mountain is look up
   useEffect(() => {
     if (area !== 'foot' || !ready || game.climb) return
@@ -2605,6 +2611,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       game.close = { look: [DISH.x, 0.75, DISH.z], eye: [DISH.x, 2.7, DISH.z + 5.4], fit: { w: 6.6, h: 2.4, from: [0, 0.36, 1] } }
       setDuel(a.duel)
     } else if ('bench' in a) setAbout('bench')
+    else if ('show' in a) { sfx.ding('standby'); setFeast(a.show); setAbout('show') }
     else if ('table' in a) { sfx.ding('standby'); setAbout(a.table) }
     else if ('toy' in a) { const id = range.take(a.toy); setToy(id); setArm(null); tell({ life: game.life, sound: 'loot', say: { zh: `${TOYS[id].name.zh}：${TOYS[id].say.zh}`, en: `${TOYS[id].name.en}. ${TOYS[id].say.en}` } }) }
     else if ('bell' in a) { const on = range.ring(); tell({ life: game.life, sound: 'clang', say: !on ? { zh: '收工，小怪都回去了', en: 'That will do. Off they go' } : range.toy ? { zh: '小怪来了！', en: 'Here they come!' } : { zh: '小怪来了！两边的武器随便拿', en: 'Here they come! Grab something off the racks' } }) }
@@ -3042,6 +3049,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       else if (e.code === 'KeyH') chat()
       else if (e.code === 'Escape') {
         if (game.aiming) game.aiming = null
+        else if (about === 'show') { if (!onAir.current) setAbout(null) }
         else if (about) setAbout(null)
         else if (talk) setTalk(null)
         else if (map) setMap(false)
@@ -3165,7 +3173,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     <div className={`base at-${area} ${ready ? 'ready' : ''} ${touch ? 'by-touch' : ''}`} role="dialog" aria-label={t({ en: 'Secret base', zh: '秘密基地' })} data-no-drag>
       <Guard onFail={onLeave}>
         <Canvas frameloop="never" shadows camera={{ position: [0, 15, 20], fov: 26, near: 0.1, far: 120 }} dpr={fitDpr(power, dpr, ...room)} gl={{ antialias: false }}>
-          <Pace game={game} fps={map || (about && about !== 'match' && about !== 'war' && about !== 'photo' && about !== 'trees' && !(about === 'wish' && streaking)) ? IDLE_FPS : spec.fps} shadow={spec.shadow} busy={!!bout || about === 'match' || about === 'war' || about === 'photo' || (about === 'wish' && streaking)} />
+          <Pace game={game} fps={rolling ? 0 : map || (about && about !== 'match' && about !== 'war' && about !== 'photo' && about !== 'trees' && !(about === 'wish' && streaking)) ? IDLE_FPS : spec.fps} shadow={spec.shadow} busy={!!bout || about === 'match' || about === 'war' || about === 'photo' || (about === 'wish' && streaking)} />
           {ready && !map && !about && <PerformanceMonitor key={area + power} bounds={() => [spec.fps === 30 ? 20 : 40, 1000]} onDecline={() => strained(performance.now()) && setDpr((d) => Math.max(0.75, d - 0.3))} />}
           <Clock time={time} onTick={onTick} />
           <Rig game={game} world={world} landed={landed} />
@@ -3444,6 +3452,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         setAbout(null)
         tell({ life: game.life, sound: on ? 'win' : 'back', big: true, say: on ? { en: 'Cheat on!', zh: '作弊成功！' } : { en: 'Playing fair again', zh: '作弊码已关，凭实力打' } })
       }} /></Suspense>}
+      {about === 'show' && <Suspense fallback={null}><Rehearsal first={feast} onRoll={roll} ding={(s) => sfx.ding(s)} onClose={() => setAbout(null)} /></Suspense>}
       {about === 'agent' && <Suspense fallback={null}><Agent ding={ding} onClose={() => setAbout(null)} /></Suspense>}
       {(about === 'trio' || about === 'xiangqi' || about === 'go' || about === 'gomoku' || about === 'typing') && <Suspense fallback={null}><Table id={about} owner={!!guest?.gear.includes('keys')} touch={touch} clack={clack} flair={guest?.gear.includes('goban')} ding={ding} onClose={leaveTable} onWin={wonTable} /></Suspense>}
       {feasting && <FeastHud red={feasting.red} fresh={feasting.fresh} ask={feasting.ask} left={life.farm.bins.dragon ?? 0} onMore={nextFeast} onStop={endFeast} />}

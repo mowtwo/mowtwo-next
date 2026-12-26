@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { useLocale } from '../../i18n/context'
 import { air } from '../air'
 import type { Game } from '../game'
-import { CHAINED, LR, READ, READERS, SEALED } from '../library'
+import { CHAINED, LR, PAPERS, READ, READERS, SEALED } from '../library'
 import { block, bone, hull, pair, prism } from '../shape'
 import { Chatter, type Move, One, shake } from './cast'
 import { exam, noter, sealer, shade, shelver, typer } from './diners'
@@ -44,6 +44,8 @@ const upstairs = (): G[] => [
 ]
 const lamp = (x: number, z: number): G[] => [put(prism(0.09, 0.12, 0.04, 10), GILT, [x, 0.82, z]), bone(GILT, [x, 0.83, z], [x, 1.16, z], 0.016, 0.016), put(new THREE.CylinderGeometry(0.1, 0.1, 0.44, 10, 1, false, 0, PI), '#2f8a5a', [x, 1.16, z], 1, [0, 0, PI / 2])]
 const furniture = (): G[] => [
+  // the paper rack: today's on top, one open on the ledge
+  ...pair((s) => [put(box, DARK, [PAPERS.x + s * 0.7, 0.85, PAPERS.z], [0.08, 1.7, 0.5])]), put(box, OAK, [PAPERS.x, 1.74, PAPERS.z], [1.56, 0.1, 0.56]), ...[0, 1, 2].flatMap((r) => [put(box, OAK, [PAPERS.x, 0.3 + r * 0.46, PAPERS.z], [1.4, 0.05, 0.46]), ...[0, 1, 2].flatMap((i) => [put(block(0.36, 0.4, 0.03, 0.006), ['#f4efe2', '#d8483a', '#2f7f9a', '#e8b04a'][(i + r) % 4], [PAPERS.x - 0.44 + i * 0.44, 0.52 + r * 0.46, PAPERS.z - 0.12], 1, [0.28, 0, 0]), put(box, (i + r) % 4 ? '#fff4e0' : '#23272f', [PAPERS.x - 0.44 + i * 0.44, 0.6 + r * 0.46, PAPERS.z - 0.125], [0.27, 0.06, 0.03], [0.28, 0, 0])])]),
   // the librarian’s ring, with a gap nobody has found
   ...Array.from({ length: 16 }, (_, i) => { const a = (i / 16) * PI * 2; return [put(block(0.62, 1, 0.42, 0.03), i % 2 ? OAK : '#94623a', [Math.sin(a) * 1.3, 0.5, Math.cos(a) * 1.3], 1, [0, a, 0]), put(box, DARK, [Math.sin(a) * 1.3, 1.03, Math.cos(a) * 1.3], [0.64, 0.06, 0.52], [0, a, 0])] }).flat(),
   ...[0, 1, 2, 3].map((i) => put(box, BOOKS[i], [-1, 1.09 + i * 0.07, 0.86], [0.36, 0.065, 0.26], [0, i * 0.3, 0])), put(prism(0.09, 0.12, 0.08, 10), GILT, [0.75, 1.11, 1.05]), put(block(0.5, 0.34, 0.03, 0.01), '#23272f', [1.16, 1.3, 0.5], 1, [0, 0.9, 0]),

@@ -62,10 +62,14 @@ export function unmasked(draw: () => void) {
   draw()
   U.uSeeAt.value.w = a; U.uSeeRes.value.w = b
 }
+/** a whole other show on top: nothing of it may be thinned out */
+let off = false
+export function lookAtAll(all: boolean) { off = all; if (all) { U.uSeeAt.value.w = U.uSeeRes.value.w = 0; k = 0 } }
 const p = new THREE.Vector3()
 let k = 0
 /** each frame: where the hero is, whether to look past things, how near is too near */
 export function lookPast(cam: THREE.PerspectiveCamera, gl: THREE.WebGLRenderer, hero: THREE.Vector3, floor: number, past: boolean, near: number, dt: number) {
+  if (off) return
   k += ((past ? 1 : 0) - k) * Math.min(1, dt * 8)
   cam.updateMatrixWorld()
   p.copy(hero).applyMatrix4(cam.matrixWorldInverse)

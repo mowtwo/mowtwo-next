@@ -27,7 +27,7 @@ export type Show = {
 type Props = {
   show: Show
   /** starts fading out: the page underneath may wake up */
-  onLeave: () => void
+  onLeave: (ended?: boolean) => void
   /** fully gone */
   onGone: () => void
 }
@@ -63,13 +63,13 @@ export default function EggPlayer({ show, onLeave, onGone }: Props) {
   const left = useRef(false)
   const [dpr, setDpr] = useState(maxDpr)
 
-  const leave = useCallback(() => {
+  const leave = useCallback((ended = false) => {
     if (left.current) return
     left.current = true
     setLeaving(true)
     score.current?.stop()
     score.current = null
-    onLeave()
+    onLeave(ended)
     window.setTimeout(onGone, FADE_MS)
   }, [onLeave, onGone])
 
@@ -107,7 +107,7 @@ export default function EggPlayer({ show, onLeave, onGone }: Props) {
       setReady(true)
       if (now > show.titleAt) setTitle(true)
       setCaption(show.captions?.findLast(([from]) => now >= from)?.[1] ?? null)
-      if (now > show.duration) leave()
+      if (now > show.duration) leave(true)
     },
     [leave, show],
   )
@@ -119,7 +119,7 @@ export default function EggPlayer({ show, onLeave, onGone }: Props) {
 
   return (
     <div className={`egg-show ${ready ? 'ready' : ''} ${leaving ? 'leaving' : ''}`} style={{ '--sky': show.sky, '--glow': show.glow } as CSSProperties} role="dialog" aria-label={t(show.title)}>
-      <Guard onFail={leave}>
+      <Guard onFail={() => leave()}>
         <Canvas camera={show.camera} dpr={[Math.min(1, dpr), dpr]} gl={{ antialias: false }}>
           {/* not during warm-up, whose slow frames say nothing about the device */}
           {ready && <PerformanceMonitor onDecline={() => setDpr((d) => Math.max(0.75, d - 0.35))} />}
@@ -146,7 +146,7 @@ export default function EggPlayer({ show, onLeave, onGone }: Props) {
         ) : (
           <span className="egg-show-tap">♪ {t({ en: 'Tap anywhere for music', zh: '点一下屏幕，打开音乐' })}</span>
         )}
-        <button className="egg-show-close" onClick={leave}>
+        <button className="egg-show-close" onClick={() => leave()}>
           {t({ en: 'Close', zh: '关闭' })} <span aria-hidden>✕</span>
         </button>
       </div>

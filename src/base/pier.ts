@@ -10,9 +10,11 @@ export const PIER_BLOCKS: Block[] = [
 const say = (id: string, x: number, z: number, h: number, at: Spot['at'], name: Spot['name'], ...lines: Spot['name'][]): Spot => ({ id, x, z, r: 0.6, h, name, at, act: { say: lines } })
 export const PIER_SPOTS: Spot[] = [
   { id: 'plane', x: 1.05, z: 7.7, r: 0.6, h: 2.5, name: l('水上飞机：去小玩具岛', 'Seaplane to the island of toys'), at: { x: 4.9, z: 7.7, w: 2, d: 2, h: 1.6, y: -0.4 }, act: { fly: 'toys' } },
-  say('board', 2.3, 12.9, 2.6, { x: 2.3, z: 12.1, w: 0.7, d: 0.15, h: 2 }, l('海上节日表', 'What is on, and when'), l('官网的节日都排在这块板上。日子一到，码头那边就开拍。', 'Every festival on the site is on this board. When the day comes, they film it on the quay.'), l('没有「加班节」。它每天都过，排不进去。', 'Overtime Day is not on it. It is every day, so there was no room.')),
+  { id: 'board', x: 2.3, z: 12.9, r: 0.6, h: 2.6, name: l('海上节日表：挑一个彩排', 'What is on, and when: rehearse one'), at: { x: 2.3, z: 12.1, w: 0.7, d: 0.15, h: 2 }, act: { show: null } },
+  { id: 'fu', x: -1.1, z: 12.5, r: 0.5, h: 3.2, name: l('倒着的福：彩排春节', 'The upside-down 福: rehearse New Year'), at: { x: 0, z: 11.8, w: 1.7, d: 0.15, h: 3 }, act: { show: 'spring' } },
+  { id: 'dragon', x: -1.05, z: 9, r: 0.5, h: 2, name: l('龙舟：彩排端午', 'The dragon boat: rehearse the races'), at: { x: -4.1, z: 8, w: 0.6, d: 2.2, h: 1.4, y: -0.4 }, act: { show: 'dragonboat' } },
   say('light', -3.6, 13.5, 3, { x: -5, z: 13.1, w: 0.7, d: 0.7, h: 4 }, l('灯塔', 'The lighthouse'), l('给晚归的船照路，也给半夜还在改样式的人照一照。', 'It lights the way for boats coming home late, and for people still fixing the CSS at midnight.')),
-  say('moon', 3.4, 13.5, 2.6, { x: 4.7, z: 13, w: 0.6, d: 0.6, h: 2 }, l('中秋的月亮', 'The mid-autumn moon'), l('平时收在这里充电，八月十五再挂回天上去。', 'Kept here on charge. It goes back up on the fifteenth of the eighth.')),
-  say('tree', -3.2, 15.6, 2.6, { x: -4.4, z: 16, w: 0.5, d: 0.5, h: 2 }, l('用浮球挂的圣诞树', 'A Christmas tree hung with floats'), l('岛上没有松树，就用渔网和浮球搭了一棵，顶上是海星。', 'No firs on the island, so it is fishing net and floats, with a starfish on top.')),
+  { id: 'moon', x: 3.4, z: 13.5, r: 0.6, h: 2.6, name: l('正在充电的月亮：彩排中秋', 'The moon, on charge: rehearse mid-autumn'), at: { x: 4.7, z: 13, w: 0.6, d: 0.6, h: 2 }, act: { show: 'midautumn' } },
+  { id: 'tree', x: -3.2, z: 15.6, r: 0.6, h: 2.6, name: l('浮球圣诞树：彩排圣诞', 'A tree of floats: rehearse Christmas'), at: { x: -4.4, z: 16, w: 0.5, d: 0.5, h: 2 }, act: { show: 'xmas' } },
   say('bench', 0.2, 15.7, 1.5, { x: 0.2, z: 16.5, w: 0.8, d: 0.2, h: 0.8 }, l('坐下看海', 'Sit and look at the sea'), l('风很大，手机信号很小。正好。', 'Plenty of wind and hardly any signal. Just right.')),
 ]

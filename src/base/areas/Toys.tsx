@@ -4,12 +4,12 @@ import * as THREE from 'three'
 import { air } from '../air'
 import { DOCKS } from '../flight'
 import type { Game } from '../game'
-import { seeThrough } from '../seethrough'
 import { block, bone, pair } from '../shape'
 import { BRIDGES, COAST, FOLK, LAMPS, LOTS, PIER, RIVER, SIZE, TREES } from '../toys'
+import { coat, Model } from './baked'
 import { Chatter, dot, hop, INK, limb, type Move, o, One, shake, Soft, wobble } from './cast'
 import { MODELS } from './homes'
-import { type Baked, bake, Kit, mat, paint, seeded } from './kit'
+import { Kit, mat, paint, seeded } from './kit'
 import Plane, { dodo } from './Plane'
 import { box, type G, Gate, painted, put } from './shared'
 import { dim, Fireflies, Sky } from './sky'
@@ -169,30 +169,6 @@ function growth() {
 
 /** paint for everything baked: what shines, shines after dark */
 const dusk = { value: 0 }
-const coat = () => {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0, side: THREE.DoubleSide })
-  m.onBeforeCompile = (s) => {
-    seeThrough(s)
-    s.uniforms.uDusk = dusk
-    s.vertexShader = 'attribute vec3 aGlow; varying vec3 vGlow;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vGlow = aGlow;')
-    s.fragmentShader = 'uniform float uDusk; varying vec3 vGlow;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vGlow * uDusk;')
-  }
-  m.customProgramCacheKey = () => 'toys'
-  return m
-}
-function Model({ make, paintwork, at = [0, 0, 0], casts = true }: { make: () => THREE.Object3D; paintwork: THREE.Material; at?: [number, number, number]; casts?: boolean }) {
-  // oxlint-disable-next-line react/exhaustive-deps
-  const { solid, pictures } = useMemo((): Baked => bake(make()), [])
-  const looks = useMemo(() => pictures.map(({ map, glow }) => new THREE.MeshStandardMaterial({ map, roughness: 0.85, emissive: glow, emissiveMap: map, emissiveIntensity: 0 })), [pictures])
-  // oxlint-disable-next-line react/immutability
-  useFrame(() => looks.forEach((m) => void (m.emissiveIntensity = dusk.value)))
-  return (
-    <group position={at}>
-      <mesh geometry={solid} material={paintwork} castShadow={casts} receiveShadow />
-      {pictures.map((p, i) => <mesh key={i} geometry={p.geometry} material={looks[i]} receiveShadow />)}
-    </group>
-  )
-}
 function Water() {
   const sea = useRef<THREE.MeshBasicMaterial>(null)
   const shore = useRef<THREE.Group>(null)
@@ -275,16 +251,16 @@ const play: Move = (g, t, p) => { g.rotation.z = Math.sin(t * 1.9) * 0.05; g.rot
 const who = (id: string) => FOLK.find((f) => f.id === id)!
 
 export default function Toys({ game }: { game: Game }) {
-  const paintwork = useMemo(coat, [])
+  const paintwork = useMemo(() => coat(dusk), [])
   useFrame(() => void (dusk.value = Math.min(1, air.night + air.dusk * 0.35)))
   return (
     <>
       <Sky r={92} />
       <Water />
       <group scale={SIZE}>
-        <Model make={ground} paintwork={paintwork} casts={false} />
-        <Model make={growth} paintwork={paintwork} />
-        {LOTS.map(({ id, x, z }) => <Model key={id} make={() => { const k = new Kit(); MODELS[id](k); return k }} paintwork={paintwork} at={[x, 0.02, z]} />)}
+        <Model make={ground} paintwork={paintwork} lit={dusk} casts={false} />
+        <Model make={growth} paintwork={paintwork} lit={dusk} />
+        {LOTS.map(({ id, x, z }) => <Model key={id} make={() => { const k = new Kit(); MODELS[id](k); return k }} paintwork={paintwork} lit={dusk} at={[x, 0.02, z]} />)}
       </group>
       <Plane game={game} dock={DOCKS.toys!} />
       <Gate at={[-20, 0, 8.6]} color="#4ad2ff" size={0.8} />

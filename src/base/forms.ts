@@ -2,6 +2,7 @@ import type { L } from '../i18n/types'
 import type { Look } from './Hero'
 import type { FormId } from './game'
 import { ARMOUR, ASURA } from './armour3d'
+import { FAIRY } from './fairy3d'
 import { GOLD, SUN } from './people3d'
 import { block, bone, eye, type G, hull, pair, plate, prism, put, repaint, solid, star, type V3 } from './shape'
 
@@ -14,6 +15,7 @@ const SUIT = '#1c2030'
 const blade = (c: string, pts: V3[]): G => put(solid(pts), c)
 const mir = (s: number, pts: V3[]): V3[] => pts.map(([x, y, z]) => [x * s, y, z])
 export const FORMS: Record<FormId, { name: L; color: V3; hex: string; look: () => Look }> = {
+  fairy: { name: { en: 'Slacker Fairy', zh: '摸仙' }, color: [2.8, 0.9, 1.8], hex: '#ff8ac8', look: FAIRY[0] },
   flame: {
     name: { en: 'Warrior of Flame', zh: '火之斗士' },
     color: [2.9, 1.1, 0.3],

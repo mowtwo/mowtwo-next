@@ -1,3 +1,4 @@
+import { fairyRules } from '../fairy.ts'
 import { toys } from '../toys.ts'
 import { type Act, type AreaId, type AreaRules, type CardId, CREW, type HeroId, type PetId, type Spot } from '../game.ts'
 import { spotsOf } from '../cast.ts'
@@ -129,7 +130,7 @@ const isle: AreaRules = {
     { x: 8.3, z: -1.1, r: 1.05 },
     { x: 2.2, z: -4.3, r: 0.35 },
     { x: -4.9, z: 2.6, r: 0.35 },
-    { x: -1.9, z: 5.3, r: 0.22 },
+    { x: -1.9, z: 5.3, r: 0.22 }, { x: -2.9, z: -4.75, r: 0.35 },
     { x: 3.5, z: 8, r: 0.3 },
     { x: 4.7, z: -1, r: 0.5 },
     // over the bridge
@@ -144,6 +145,7 @@ const isle: AreaRules = {
     { id: 'path', x: 2.4, z: -9.75, r: 0.5, h: 1.5, name: { en: 'Steps in the mist', zh: '雾里的石阶' }, quiet: true, see: { look: [4.4, 0.8, -9.7], eye: [0.4, 1.9, -10.3] }, act: { say: [{ en: 'Steps nobody swept, with a carp painted on them. They go up, and keep going up.', zh: '几级没人扫的石阶，上面画着一条锦鲤。它一直往上游，看不到头。' }, { en: 'This is a school of mysteries on a high mountain.', zh: '这是一座在高山上的神秘学府。' }], then: 'peak' } },
     enter(say('castle', 0, -5.7, 0.6, 2.4, { en: 'Castle gate', zh: '城堡大门' }, { en: 'Magic class starts at eight. Brooms go in the rack, owls stay outside.', zh: '魔法课八点开始。扫帚放架子上，猫头鹰不许进教室。' }), 'castle'),
     say('elf', 2.2, -3.6, 0.7, 2.3, { en: 'Pointy ears', zh: '尖耳朵人' }, { en: 'I learned one spell this term. It makes homework longer.', zh: '我这学期只学会一个咒语，效果是让作业变多。' }),
+    enter(say('envoy', -2.7, -3.8, 0.55, 2.2, { en: 'Somebody in a pink hood', zh: '披粉斗篷的人' }, { en: 'Shh. I come from the mysterious Castle Slack.', zh: '嘘——我来自神秘的摸仙堡。' }, { en: 'No alarm clocks there and no morning meetings. We are looking for somebody who will dance in public.', zh: '那里没有闹钟，也没有晨会。女王在找一个敢当众跳舞的人。' }, { en: 'You looked round. That makes it you.', zh: '你刚才回头了，那就是你了。跟我走。' }), 'fairy'),
     turned(say('mole', -4.9, 3.3, 0.7, 2.1, { en: 'Mole', zh: '地鼠人' }, { en: 'My house, my field, my rules: everybody waters everybody else’s flowers.', zh: '我的房子我的地，规矩只有一条：路过要帮别人浇花。' }, { en: 'The big tree was here before all of us.', zh: '那棵大树，比我们谁都来得早。' }), (say) => ({ errands: say })),
     turned(say('tree', 6.2, -2.7, 0.6, 2.4, { en: 'The big tree', zh: '大树' }, { en: 'Somebody carved “see you after school tomorrow” into the bark. Nobody has crossed it out.', zh: '树皮上刻着一行字：明天放学还来。一直没有人划掉。' }), (say) => ({ shake: say })),
     ...[0, 1, 2].map((i): Spot => ({ id: `bed${i}`, x: -5.6 + i, z: 6.85, r: 0.35, h: 1.25, name: CROPS[i].name, act: { bed: i }, at: { x: -5.6 + i, z: 5.4, w: 0.48, d: 0.9, h: 0.6 } })),
@@ -440,7 +442,7 @@ const gold: AreaRules = {
     enter(say('home6', VILLAS[1].x, -0.3, 0.55, 2.8, { en: 'The house next door', zh: '隔壁那家' }, { en: 'Also five people and a sofa. They say it is a coincidence. There is a chicken in the hall.', zh: '也是一家人加一张沙发，他们说纯属巧合。玄关里站着一只公鸡。' }), 'den'),
   ],
 }
-export const AREAS: Record<AreaId, AreaRules> = { ship, room, isle, quay, cards, pets, arena, planet, city, gold, peak, dorm, dorm4, lesson, b117, dark, street, side, road, deep, toys, ...ROOMS }
+export const AREAS: Record<AreaId, AreaRules> = { ship, room, isle, quay, cards, pets, arena, planet, city, gold, peak, dorm, dorm4, lesson, b117, dark, street, side, road, deep, toys, fairy: fairyRules, ...ROOMS }
 
 /** the star map; without `go` the gate is still being built */
 export const STARS: { id: string; go?: AreaId; /** through a door, not through the gate */ door?: true; /** never mentioned: you find it yourself */ secret?: true; x: number; y: number; color: string; name: L; note: L }[] = [
@@ -449,6 +451,7 @@ export const STARS: { id: string; go?: AreaId; /** through a door, not through t
   { id: 'isle', go: 'isle', x: 24, y: 34, color: '#8be08a', name: { en: 'The island nobody left', zh: '没人长大的小岛' }, note: { en: 'Castle, burrows and a big tree', zh: '城堡、地洞和大树' } },
   { id: 'quay', go: 'quay', x: 74, y: 30, color: '#ff9a4a', name: { en: "M2's quay", zh: 'M2 的码头' }, note: { en: 'Main site, blog, toys', zh: '官网、博客、小玩具' } },
   { id: 'toys', go: 'toys', x: 80, y: 20, color: '#8fe08a', name: { en: 'The island of toys', zh: '小玩具岛' }, note: { en: 'Giggle Lab, on foot. Or take the plane', zh: 'Giggle Lab 的小岛，也能坐飞机去' } },
+  { id: 'fairy', go: 'fairy', x: 62, y: 12, color: '#ff8ac8', name: { en: 'Castle Slack', zh: '摸仙堡' }, note: { en: 'Balala, and mind the overtime', zh: '巴啦啦，今天不加班' } },
   { id: 'pets', go: 'pets', x: 16, y: 70, color: '#ffd23d', name: { en: 'Partner land', zh: '伙伴大陆' }, note: { en: 'Six worlds, six partners', zh: '六块土地，六种伙伴' } },
   { id: 'cards', go: 'cards', x: 40, y: 82, color: '#c79bff', name: { en: 'The card table', zh: '牌桌世界' }, note: { en: 'Generals, monsters, a tavern', zh: '武将、怪兽和酒馆' } },
   { id: 'planet', go: 'planet', x: 49, y: 20, color: '#ffa86a', name: { en: 'The little planet', zh: '小小拓荒星' }, note: { en: 'Air on a line, and a corner of cubes', zh: '氧气线和方块地' } },

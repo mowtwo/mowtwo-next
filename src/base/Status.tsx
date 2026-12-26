@@ -16,6 +16,7 @@ const WHERE: Partial<Record<FormId, L>> = {
   giant: { en: 'City of heroes, the light', zh: '英雄之城的那道光' },
   sun: { en: 'Be the one in the white jacket', zh: '换成白夹克青年' },
   horn: { en: 'Be the patrol cadet', zh: '换成巡逻队员' },
+  fairy: { en: 'Castle Slack, the queen', zh: '摸仙堡的女王' },
   gold: { en: 'Be the martial artist', zh: '换成武道家' },
 }
 

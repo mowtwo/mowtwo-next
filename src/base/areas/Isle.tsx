@@ -1,4 +1,5 @@
 import { useFrame } from '@react-three/fiber'
+import { b as bodyPart, person } from './person'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { Hero } from '../Hero'
@@ -199,6 +200,10 @@ function Fruit({ game }: { game: Game }) {
   )
 }
 
+/** says as little as possible about where they come from, and then tells you everything */
+const envoy = () => person({ top: '#ff8ac8', legs: '#fff2f8', boots: '#e0458f', gloves: '#fff2f8', belt: '#ffd23d', arms: ['down', [[0.4, 1.16, 0.2], [0.08, 1.5, 0.3]]], cape: '#e0458f', mouth: 'smile', extra: [
+  bodyPart('#e0458f', [0, 1.72, -0.07], [0.29, 0.31, 0.27]), bodyPart('#ff8ac8', [0, 1.98, -0.16], [0.13, 0.14, 0.15]), ...[-1, 1].map((s) => bodyPart('#ffd23d', [s * 0.09, 1.67, 0.19], [0.085, 0.055, 0.03])), bodyPart('#ffd23d', [0, 1.4, 0.16], 0.05),
+] })
 export default function Isle({ game, pals, decor }: { game: Game; pals: PetId[]; decor: number }) {
   const floor = useMemo(() => outdoors(new THREE.MeshStandardMaterial({ map: ground(), roughness: 1, transparent: true }), false, 0.86) as THREE.MeshStandardMaterial, [])
   // rain makes it shine
@@ -237,6 +242,7 @@ export default function Isle({ game, pals, decor }: { game: Game; pals: PetId[];
       </Spin>
       <Open rough={0.9} build={shore} />
       <Beach game={game} />
+      <Spin f={(g) => { g.position.set(-2.9, 0.02 + Math.sin(air.t * 1.3) * 0.02, -4.75); g.rotation.y = 0.15 + Math.sin(air.t * 0.5) * 0.35 }}><Solid rough={0.8} build={envoy} /></Spin>
       <group position={[4.7, 0.02, -1]} rotation={[0, -0.2, 0]} scale={0.95}><Solid rough={0.35} build={pedlar} /></group>
       <Open rough={0.7} build={trim} />
       <Lamp day={[1.25, 1.05, 0.7]} night={[3.4, 2.3, 0.9]} build={() => LAMPS.map(([x, z]) => put(box, '#fff', [x, 1.68, z], [0.2, 0.28, 0.2]))} />

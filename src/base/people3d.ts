@@ -32,6 +32,9 @@ const base = { headY: 0.82, armAt: [0.27, 0.78, 0] as V3, legX: 0.12 }
 const AMBER: V3 = [2.7, 1.9, 0.5]
 const ICE: V3 = [0.6, 1.9, 2.9]
 
+/** the common cut, for others to be made from */
+export const CUT = { face, visor, ears, hair, chest }
+
 export const MORE: Record<Exclude<HeroId, 'tin' | 'mole' | 'elf' | 'nova'>, () => Look> = {
   // goggles over a mane that goes every way; something small clipped to the belt
   goggles: () => ({

@@ -26,6 +26,19 @@ export function Light({ area }: { area: AreaId }) {
         </Environment>
       </>
     )
+  if (area === 'fairy')
+    return (
+      <>
+        {/* the sun has been going down here for years */}
+        <hemisphereLight args={['#ffd8f0', '#a878c8', 1.5]} />
+        <Sun at={[-9, 12, 9]} power={2.1} color="#ffd8c0" reach={21} />
+        <pointLight position={[0, 3.4, -4.4]} color="#ff9ad0" intensity={22} distance={9} />
+        <Environment key="fairy" resolution={128} frames={1} environmentIntensity={0.45}>
+          <Lightformer form="rect" intensity={2.6} color="#ffc8e8" position={[0, 4, 3]} scale={[9, 2, 1]} target={[0, 0, 0]} />
+          <Lightformer form="rect" intensity={1.8} color="#a88aff" position={[5, 1, -2]} scale={[1, 4, 1]} target={[0, 0, 0]} />
+        </Environment>
+      </>
+    )
   if (area === 'room')
     return (
       <>

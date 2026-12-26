@@ -1,6 +1,8 @@
 import type { L } from '../i18n/types.ts'
 import type { Game } from './game.ts'
 import type { PoseId } from './kits.ts'
+import { CLASH } from './fairy.ts'
+import { riteOf } from './rites.ts'
 import type { Rival, Side } from './sideways.ts'
 
 /**
@@ -120,6 +122,13 @@ export function rivalFrame(r: Rival, t: number): Frame | null {
 }
 /** what the place, or you, want the body to do just now; null: only walk */
 export function frameOf(g: Game, t: number): Frame | null {
+  const rite = riteOf(g.morph)
+  if (rite && g.morph) {
+    // whole turns are taken off, or whoever has been spinning would unwind at the end
+    const f = rite.frame(g.morph.t)
+    return { ...f, turn: (f.turn ?? 0) - PI * 2 * Math.round((f.turn ?? 0) / (PI * 2)) }
+  }
+  if (g.area.id === 'fairy' && g.clash.t < CLASH.long) return g.clash.t < 1.9 ? { lean: -0.12, arms: [[-1.7, -0.5], [-1.7, -0.5]], legs: [[-0.25, 0.12], [0.35, 0.12]] } : g.clash.t < CLASH.hit + 0.5 ? { lean: 0.14, arms: [[0.4, 0.5], [-1.55, 0.05]], legs: [[-0.3, 0.15], [0.35, 0.15]] } : { arms: [[0.4, 0.85], [-2.35, -0.3]], legs: [[0, 0.04], [-0.5, 0.3]], roll: 0.12, head: [0, 0.25] }
   if (g.bed) return { y: 0.52, lean: -PI / 2, arms: [[0, 0.1], [-0.6, -0.2]], legs: STILL, head: [0.1, 0.2] }
   if (g.ride || g.area.drive) return null
   if (g.hook) return { lean: 0.3, arms: [[-1.6, 0], [0.5, 0.3]], legs: [[0.6, 0.1], [0.3, 0.1]], head: [-0.3, 0] }

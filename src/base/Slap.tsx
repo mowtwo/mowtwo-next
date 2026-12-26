@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { put, Solid, ball } from './areas/shared'
 import { FORMS } from './forms'
 import { MORPH, type Game } from './game'
+import { riteOf } from './rites'
 import { block, plate, prism } from './shape'
 import { CYAN, MARK } from './wrist'
 
@@ -22,8 +23,8 @@ export function Slap({ game }: { game: Game }) {
     const m = game.morph
     const g = root.current
     if (!g) return
-    g.visible = !!m?.watch
-    if (!m?.watch || !watch.current || !dial.current || !big.current || !edge.current || !small.current || !flash.current || !scan.current || !floor.current) return
+    g.visible = !!m?.watch && !riteOf(m)
+    if (!m?.watch || riteOf(m) || !watch.current || !dial.current || !big.current || !edge.current || !small.current || !flash.current || !scan.current || !floor.current) return
     const u = Math.min(1, m.t / MORPH)
     const before = u < HIT
     g.rotation.y = game.yaw

@@ -1,4 +1,5 @@
 import { Band, type Section, type Song } from './band.ts'
+import { DANCE_BPM } from './rites.ts'
 import type { AreaId } from './game.ts'
 
 /**
@@ -374,5 +375,60 @@ const toys: Song = {
       b4 - d5 - g5 - - .`, { double: 'flute' }),
   },
 }
-export const SONGS: Record<AreaId | 'arcade', Song> = { ship, room: ship, isle, cards, pets, quay, arena, planet, city, gold, toys, peak: quay, dorm: quay, dorm4: quay, lesson: quay, b117: quay, castle: isle, lab: planet, couch: gold, den: gold, dark: arena, street: city, side: gold, road: arena, deep: quay, hat: pets, tent: cards, cafe: gold, arcade }
+/** what plays in the lift of a castle where nobody is going anywhere */
+const fairy: Song = {
+  bpm: 104,
+  swing: 0.18,
+  order: 'A B A C',
+  parts: {
+    A: part('bossa', 'bell', 'Gmaj7 Em7 Cmaj7 D7 Gmaj7 Em7 Am7 D7', `
+      d5 . g5 . b5 . a5 g5
+      b5 - - . g5 . e5 .
+      e5 . g5 . c6 . b5 g5
+      a5 - - - . . f#5 .
+      d5 . g5 . b5 . d6 .
+      b5 - g5 - e5 . . .
+      c6 . b5 . a5 . g5 .
+      f#5 - - - a5 - . .`, { double: 'flute' }),
+    B: part('bossa', 'flute', 'Cmaj7 D7 Bm7 Em7 Am7 D7 G G', `
+      e5 - g5 - c6 - b5 a5
+      a5 - f#5 - d5 - . .
+      d5 - f#5 - b5 - a5 f#5
+      g5 - - - e5 - . .
+      c5 . e5 . a5 . g5 e5
+      f#5 . a5 . d6 . c6 a5
+      b5 - - - - - . .
+      . . d5 . g5 . b5 .`),
+    C: part('chip', 'bell', 'C D Bm Em C D G G', `
+      g5 . e5 . g5 . c6 .
+      a5 . f#5 . a5 . d6 .
+      b5 . f#5 . d5 . f#5 .
+      g5 - - . e5 . . .
+      e5 g5 c6 . e5 g5 c6 .
+      f#5 a5 d6 . f#5 a5 d6 .
+      g5 - b5 - d6 - b5 -
+      g5 - - - . . . .`, { double: 'pluck' }),
+  },
+}
+/** thirty-two beats to change to, and one bar to stand still in; see rites.ts */
+export const DANCE: Song = {
+  bpm: DANCE_BPM,
+  order: 'A B',
+  loud: 1.15,
+  parts: {
+    A: part('chip', 'bell', 'C Am F G C Am Dm G', `
+      g5 . g5 a5 g5 . e5 .
+      e5 . e5 g5 e5 . c5 .
+      f5 . f5 g5 a5 . c6 .
+      b5 - a5 - g5 - . .
+      c6 . g5 . e5 g5 c6 .
+      a5 . a5 b5 c6 - - -
+      d6 - c6 - a5 - f5 -
+      g5 a5 b5 c6 d6 - - -`, { double: 'flute' }),
+    B: part('march', 'brass', 'C', `
+      c6 . c6 . c6 - - -`, { double: 'bell' }),
+  },
+}
+export const SONGS: Record<AreaId | 'arcade', Song> = { ship, room: ship, isle, cards, pets, quay, arena, planet, city, gold, toys, fairy, peak: quay, dorm: quay, dorm4: quay, lesson: quay, b117: quay, castle: isle, lab: planet, couch: gold, den: gold, dark: arena, street: city, side: gold, road: arena, deep: quay, hat: pets, tent: cards, cafe: gold, arcade }
+export const danceTune = () => new Band(DANCE)
 export const tuneFor = (id: AreaId | 'arcade') => new Band(SONGS[id])

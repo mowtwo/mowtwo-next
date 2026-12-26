@@ -10,7 +10,7 @@ import type { Life } from './life.ts'
 export const ARM_IDS = ['saber', 'halberd', 'crescent', 'relic', 'hammer', 'shield', 'staff', 'butcher', 'pan'] as const
 export type ArmId = (typeof ARM_IDS)[number]
 export const isArm = (id: string): id is ArmId => (ARM_IDS as readonly string[]).includes(id)
-export const ITEM_IDS = ['copter', 'door', 'gun', 'pick', 'block', 'ball', 'disc', 'fan', 'cane', 'lantern', 'horn', 'mallet', 'bolt', 'peach', 'void', 'stone', 'blue', ...ARM_IDS] as const
+export const ITEM_IDS = ['copter', 'door', 'gun', 'pick', 'block', 'ball', 'disc', 'fan', 'cane', 'lantern', 'horn', 'mallet', 'bolt', 'peach', 'void', 'stone', 'blue', 'compact', ...ARM_IDS] as const
 export type ItemId = (typeof ITEM_IDS)[number]
 export const BAG = 20
 /** how much goes in; there is somebody whose bag has no bottom */
@@ -33,6 +33,7 @@ export const ITEMS: Record<ItemId, { name: L; say: L; use: L; color: string; d: 
   void: { name: { en: 'Black hole', zh: '黑洞' }, say: { en: 'Clears the whole field, yours included. Read it twice before playing it.', zh: '清空整个场地，包括你自己的。发动前请看清楚。' }, use: { en: 'Clear the field', zh: '清场' }, color: '#a06aff', d: 'M6 3h12v18H6zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6M8 15c3 3 7 1 8-2M16 9c-3-3-7-1-8 2' },
   stone: { name: { en: 'Swirling stone', zh: '旋涡石' }, say: { en: 'Stand still and it takes you home. One step and it starts over.', zh: '站着别动，它就带你回家。动一步就得重来。' }, use: { en: 'Go home', zh: '回飞船' }, color: '#5ab4ff', d: 'M12 3l7 4v9l-7 5-7-5V7zM12 12a1.500 1.500 0 1 1 2 1.500c-2 1.500-5 0-5-2.500s3-4 5.500-3' },
   blue: { name: { en: 'Blue card', zh: '蓝色卡片' }, say: { en: 'Swipe it anywhere and your partner grows up on the spot. Again, and it is small.', zh: '在哪儿都能刷。刷一下，伙伴当场进化；再刷一下，变回小时候。' }, use: { en: 'Swipe it', zh: '刷卡' }, color: '#4a8aff', d: 'M6 3h12v18H6zM9 7h6M12 17v-7M9 13l3-3 3 3' },
+  compact: { name: { en: 'Slacking compact', zh: '摸仙变身器' }, say: { en: 'Open it, say the words, dance for a quarter of a minute. Nobody has ever got it done faster.', zh: '打开它，喊口号，然后跳上十几秒的舞。敌人都会在旁边等你跳完。' }, use: { en: 'Change', zh: '全身变' }, color: '#ff8ac8', d: 'M12 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M12 14.500C8 11.500 8.500 8.500 10.500 8.500 11.500 8.500 12 9.500 12 9.500S12.500 8.500 13.500 8.500C15.500 8.500 16 11.500 12 14.500ZM10 18v3h4v-3' },
   saber: { name: { en: 'Humming sword', zh: '嗡嗡光剑' }, say: { en: 'A more civilised weapon. It hums, and so will you.', zh: '更文明时代的优雅武器。挥的时候，嘴里要自己配「嗡——」。' }, use: { en: 'Swing it', zh: '挥一剑' }, color: '#6ac8ff', d: 'M5 19l3-3M7 14l3 3M9 15 20 4' },
   halberd: { name: { en: 'Sky piercer', zh: '方天画戟' }, say: { en: 'Lü Bu’s. Horse not included, and nor are the stepfathers.', zh: '吕布同款。不含赤兔马，也不含义父。' }, use: { en: 'Sweep all round', zh: '横扫一圈' }, color: '#ff7a6a', d: 'M5 20 16 9M14 4l6-1-1 6-3 0M13 7c-2 3 1 6 4 4' },
   crescent: { name: { en: 'Green Dragon blade', zh: '青龙偃月刀' }, say: { en: 'Guan Yu’s. Eighty-two catties. The wine is still warm.', zh: '关羽同款，八十二斤。酒还是温的，去去就回。' }, use: { en: 'One cut', zh: '拖刀斩' }, color: '#5ad8a0', d: 'M4 21 13 11M12 9c0-4 4-7 8-6 1 5-2 9-6 9zM15 8l3-2' },

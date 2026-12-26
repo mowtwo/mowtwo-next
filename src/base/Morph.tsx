@@ -3,6 +3,8 @@ import { type RefObject, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { FORMS } from './forms'
 import { MORPH, type Game } from './game'
+import { type Cue, longOf, riteOf } from './rites'
+import { Show } from './Show'
 import { HIT, Slap } from './Slap'
 
 /**
@@ -11,7 +13,7 @@ import { HIT, Slap } from './Slap'
  */
 const N = 96
 const RAIN = 220
-export function Morph({ game, world }: { game: Game; world: RefObject<THREE.Group | null> }) {
+export function Morph({ game, world, onCue, onDone }: { game: Game; world: RefObject<THREE.Group | null>; onCue: (c: Cue) => void; onDone: () => void }) {
   const sky = useRef<THREE.Mesh>(null)
   const lamps = useRef<THREE.Group>(null)
   const hex = useRef<THREE.Mesh>(null)
@@ -22,17 +24,29 @@ export function Morph({ game, world }: { game: Game; world: RefObject<THREE.Grou
     const m = game.morph
     if (!g) return
     g.visible = !!m
-    game.away = !!m && m.t / MORPH > 0.07
+    const rite = riteOf(m)
+    game.away = !!m && m.t > MORPH * 0.07
     if (sky.current) sky.current.visible = game.away
     if (lamps.current) lamps.current.visible = game.away
     if (world.current) world.current.visible = !game.away
     if (!m || !bits.current || !pillar.current || !ring.current || !rain.current || !dark.current) return
-    m.t += Math.min(dt, 0.05)
-    const u = Math.min(1, m.t / MORPH)
+    // steps keep to the music, so a slow frame is made up for
+    const from = m.t
+    m.t += Math.min(dt, rite ? 0.3 : 0.05) * (m.quick ?? 1)
+    const long = longOf(m, MORPH)
+    if (rite) for (const cue of rite.cues) if (cue.at >= from && cue.at < m.t) onCue(cue)
+    if (m.t > long + 0.35) return onDone()
+    const u = Math.min(1, m.t / long)
     const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
     g.position.set(ox + game.x, oy + game.height, oz + game.z)
     // the picture swings round to the front and ends a little low, looking up
-    if (m.watch && game.close?.eye) {
+    if (rite && game.close?.eye) {
+      const [a, r, high, at] = rite.shot(m.t)
+      game.close.eye[0] = game.x + Math.sin(game.yaw + a) * r
+      game.close.eye[1] = high
+      game.close.eye[2] = game.z + Math.cos(game.yaw + a) * r
+      game.close.look = [game.x, at, game.z]
+    } else if (m.watch && game.close?.eye) {
       // on the watch first; when it is slapped down the picture falls back, straight in front, low
       const back = THREE.MathUtils.smoothstep(u, HIT, HIT + 0.09)
       const [r, side] = [2.35 + back * 2.15 - u * 0.5 * back, Math.sin(u * 5) * 0.1 * back]
@@ -66,9 +80,10 @@ export function Morph({ game, world }: { game: Game; world: RefObject<THREE.Grou
     }
     bits.current.instanceMatrix.needsUpdate = true
     ;(bits.current.material as THREE.MeshBasicMaterial).color.copy(c)
-    rain.current.visible = game.away && !m.watch
-    bits.current.visible = pillar.current.visible = !m.watch
-    if (hex.current) hex.current.visible = !m.watch
+    const plain = !m.watch && !rite
+    rain.current.visible = game.away && plain
+    bits.current.visible = pillar.current.visible = plain
+    if (hex.current) hex.current.visible = plain
     dark.current.color.setRGB(cr * 0.012, cg * 0.012, cb * 0.02)
     for (let i = 0; i < RAIN; i++) {
       const a = i * 2.39996
@@ -123,6 +138,7 @@ export function Morph({ game, world }: { game: Game; world: RefObject<THREE.Grou
         <meshBasicMaterial toneMapped={false} transparent depthWrite={false} side={THREE.DoubleSide} />
       </mesh>
       <Slap game={game} />
+      <Show game={game} />
     </group>
   )
 }

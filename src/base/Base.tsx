@@ -41,6 +41,7 @@ import { RaceHud } from './RaceHud'
 import { SeaHud } from './SeaHud'
 import { carOf, type Guest, type GuestId } from './guests'
 import { type ActId, ACTS, frameOf } from './acts'
+import { type Cue, riteOf, stageOf } from './rites'
 import { GEAR, type GearId, isVehicle, RIDE } from './gear'
 import { GearInUse } from './Ride'
 import { Effects } from './Effects'
@@ -83,7 +84,8 @@ import { BagPanel, Pocket } from './Bag'
 import { Props, VOID } from './Held'
 import { DRAWS, roomOf, drop as lose, isArm, GIFT, hold, type ItemId, ITEMS, take, PEACH, STILL, unpack } from './items'
 import './bag.css'
-import { tuneFor } from './tunes'
+import { danceTune, tuneFor } from './tunes'
+import { BOSS, CLASH, SLACKERS } from './fairy'
 import './base.css'
 
 /**
@@ -97,6 +99,7 @@ const Cards = lazy(() => import('./areas/Cards'))
 const CityStreets = lazy(() => import('./areas/City'))
 const Planet = lazy(() => import('./areas/Planet'))
 const Gold = lazy(() => import('./areas/Gold'))
+const Fairy = lazy(() => import('./areas/Fairy'))
 const Toys = lazy(() => import('./areas/Toys'))
 const Peak = lazy(() => import('./areas/Peak'))
 const Lesson = lazy(() => import('./areas/Lesson'))
@@ -354,7 +357,7 @@ function Target({ game }: { game: Game }) {
 }
 
 const glideOf = (game: Game) => (game.up ? Math.min(1, game.alt / 1.5) : game.swim ? 0.7 : 0)
-function You({ guest, game, hero, mode, fox, pet, saddle, onMount, grown, capped, form, hands }: { guest: GuestId | null; mode: number; fox: number; saddle: Saddle | null; onMount: (on: boolean) => void; hands: ItemId[]; game: Game; hero: HeroId; pet: PetId | null; grown: boolean; capped: boolean; form: FormId | null }) {
+function You({ guest, game, hero, mode, fox, pet, saddle, onMount, grown, capped, form, hands, rite }: { rite: boolean; guest: GuestId | null; mode: number; fox: number; saddle: Saddle | null; onMount: (on: boolean) => void; hands: ItemId[]; game: Game; hero: HeroId; pet: PetId | null; grown: boolean; capped: boolean; form: FormId | null }) {
   const cap = useRef<THREE.Group>(null)
   const worn = form
   useFrame(({ clock }) => {
@@ -381,7 +384,7 @@ function You({ guest, game, hero, mode, fox, pet, saddle, onMount, grown, capped
   const four = !!worn && !!SHAPES[worn][mode]?.four
   // one of the wardrobe has a set of clothes for down there
   const suit = !worn && !guest && hero === 'tin' && game.area.deep ? DIVING : 0
-  const inHand = four ? [] : hands.filter((i) => !(i === 'door' && down) && !(i === 'copter' && (up || !!form)))
+  const inHand = four || rite ? [] : hands.filter((i) => !(i === 'door' && down) && !(i === 'copter' && (up || !!form)))
   return (
     <>
       <Hero
@@ -394,9 +397,9 @@ function You({ guest, game, hero, mode, fox, pet, saddle, onMount, grown, capped
           g.position.set(ox + game.x, THREE.MathUtils.lerp(g.position.y, oy + game.height, game.flight ? 1 : 0.35), oz + game.z)
           g.rotation.y = game.yaw
           // white all over by the middle; then you are the other one
-          const u = game.morph ? game.morph.t / MORPH : 0
-          skin.emissiveIntensity = game.morph ? 0.9 * THREE.MathUtils.smoothstep(u, 0.12, 0.4) * (1 - THREE.MathUtils.smoothstep(u, 0.5, 0.9)) : 0
-          return { frame: frameOf(game, t), pace: game.ride ? 0 : game.pace, sit: !!game.ride || !!game.area.drive || !!game.flight, glide: game.ride ? 0 : glideOf(game), show: (!!game.morph || game.view !== 'first') && !game.hidden && !game.shroom && (game.morph ? u < 0.46 : !form) }
+          const k = game.morph ? stageOf(game.morph, MORPH) : null
+          skin.emissiveIntensity = k?.shine ?? 0
+          return { frame: frameOf(game, t), pace: game.ride ? 0 : game.pace, sit: !!game.ride || !!game.area.drive || !!game.flight, glide: game.ride ? 0 : glideOf(game), show: (!!game.morph || game.view !== 'first') && !game.hidden && !game.shroom && (k ? k.before < 4 : !form), gone: k?.before ?? 0 }
         }}
       />
       <GearInUse game={game} />
@@ -410,8 +413,9 @@ function You({ guest, game, hero, mode, fox, pet, saddle, onMount, grown, capped
             const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
             g.position.set(ox + game.x, oy + game.height, oz + game.z)
             g.rotation.y = game.yaw
-            const u = game.morph ? game.morph.t / MORPH : 1
-            return { frame: frameOf(game, t), pace: game.ride ? 0 : game.pace, sit: !!game.ride || !!game.area.drive || !!game.flight, glide: game.ride ? 0 : glideOf(game), built: game.morph ? Math.max(0, (u - 0.46) * 11) : Math.min(4, game.shifted * 9), show: (!!game.morph || game.view !== 'first') && !game.hidden && !game.shroom && u >= 0.46 }
+            const k = game.morph ? stageOf(game.morph, MORPH) : null
+            g.scale.setScalar(k?.size ?? 1)
+            return { frame: frameOf(game, t), pace: game.ride ? 0 : game.pace, sit: !!game.ride || !!game.area.drive || !!game.flight, glide: game.ride ? 0 : glideOf(game), built: k ? Math.max(0, k.after) : Math.min(4, game.shifted * 9), show: (!!game.morph || game.view !== 'first') && !game.hidden && !game.shroom && (!k || k.after >= 0) }
           }}
         />
       )}
@@ -810,6 +814,10 @@ const GUIDE: Record<AreaId, L[]> = {
     { en: 'Turn over one from each side and see how they look at each other.', zh: '左右两边各翻一张，看他们怎么互相瞪眼。' },
     { en: 'You can draw from the pile in the middle as often as you like. That is not in the rules anywhere.', zh: '中间那堆牌可以随便抽，哪本规则书里都没有这一条。' },
   ],
+  fairy: [
+    { en: 'Go up to the castle first: the queen has something for whoever will dance in public.', zh: '先去城堡门口找女王，她有件东西，专门送给敢当众跳舞的人。' },
+    { en: 'Over the rainbow it is always nine in the evening. Change before you go and talk to her.', zh: '彩虹桥那头永远是晚上九点。想跟黑摸仙讲道理，得先变身。' },
+  ],
   toys: [
     { en: 'Every house here is a toy that really works. Walk up to the door.', zh: '这里每座房子都是一个能玩的小玩具，走到门口就能进。' },
     { en: 'The landlord is by the lane. Do not sign anything.', zh: '路边那位是狸老板。他递过来的纸，先别签。' },
@@ -919,6 +927,7 @@ const CASTS: Partial<Record<AreaId, { who: Folk[]; all: L }>> = {
   couch: { who: TENANTS.couch, all: { en: 'You know all five. There is no room on the sofa', zh: '五个人都认识了，但沙发上没你的位子' } },
   den: { who: TENANTS.den, all: { en: 'This is like that time you met them all', zh: '这让你想起那次你把他们全认识了一遍' } },
   cafe: { who: TENANTS.cafe, all: { en: 'You are a regular now. You still have to pay', zh: '你现在是熟客了，但还是要付钱' } },
+  fairy: { who: SLACKERS, all: { en: 'You know the whole castle. Nobody has done any work since you came', zh: '整个摸仙堡都认识你了。从你来到现在，没有一个人干过活' } },
   city: { who: LEAGUE, all: { en: 'You have met the whole league. They have already forgotten your name', zh: '整个联盟你都见过了。他们已经忘了你叫什么' } },
 }
 export default function Base({ onLeave }: { onLeave: () => void }) {
@@ -1051,14 +1060,22 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   }, [game, map, warp, about, talk, playing, changing, reel, duel])
   useEffect(() => {
     if (!morphing) return
-    const id = window.setTimeout(() => {
-      game.morph = null
-      game.away = false
-      if (world.current) world.current.visible = true
-      setMorphing(false)
-    }, MORPH * 1000 + 350)
-    return () => window.clearTimeout(id)
+    // whoever has seen it once may ask for it to go faster; it cannot be left out
+    const hurry = (e: Event) => {
+      const m = game.morph
+      if (!m || !riteOf(m) || m.quick || m.t < 0.8) return
+      if (e instanceof KeyboardEvent && !['Space', 'Enter', 'Escape', 'KeyE'].includes(e.code)) return
+      m.quick = m.form === 'fairy' ? 3.4 : 2.6
+      jig.current?.stop()
+      jig.current = null
+      if (m.form === 'fairy') setToast((was) => ({ id: (was?.id ?? 0) + 1, say: { en: 'It cannot be skipped. It can be danced faster', zh: '这段不能跳过，但可以跳快一点' } }))
+    }
+    window.addEventListener('pointerdown', hurry)
+    window.addEventListener('keydown', hurry)
+    return () => { window.removeEventListener('pointerdown', hurry); window.removeEventListener('keydown', hurry) }
   }, [morphing, game])
+  const jig = useRef<ReturnType<typeof danceTune> | null>(null)
+  useEffect(() => () => jig.current?.stop(), [])
 
   // the save follows whatever changes; loading one puts it back into the game
   const kept = useRef(first)
@@ -1180,6 +1197,22 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     ;[17, 8].forEach((y, i) => window.setTimeout(() => jump(y), 2150 + i * 520))
     window.setTimeout(() => setBetween(false), 3200)
   }, [game, sfx])
+  const onCue = useCallback((c: Cue) => {
+    // in a hurry there is no time for the words
+    if (c.ding) sfx.ding(c.ding)
+    if (c.line && !game.morph?.quick) setToast((was) => ({ id: (was?.id ?? 0) + 1, say: c.line! }))
+  }, [game, sfx])
+  const onChanged = useCallback(() => {
+    const to = game.morph?.form
+    game.morph = null
+    game.away = false
+    if (world.current) world.current.visible = true
+    setMorphing(false)
+    jig.current?.stop()
+    jig.current = null
+    void music.current?.resume()
+    if (to) setToast((was) => ({ id: (was?.id ?? 0) + 1, say: FORMS[to].name, big: true }))
+  }, [game])
   /** into a change, or out of it: a state of its own, kept until you say so */
   const change = useCallback((to: FormId | null, watch = false) => {
     setAbout(null)
@@ -1199,8 +1232,15 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     setForm(to)
     setForms((f) => (f.includes(to) ? f : [...f, to]))
     setMorphing(true)
-    tell({ life: game.life, sound: watch ? 'slap' : 'morph' })
-    window.setTimeout(() => setToast((was) => ({ id: (was?.id ?? 0) + 1, say: FORMS[to].name, big: true })), MORPH * 880)
+    const rite = riteOf(game.morph)
+    if (to === 'fairy') {
+      // its own music, on the beat; the place's own waits
+      music.current?.rest()
+      jig.current?.stop()
+      jig.current = danceTune()
+      jig.current.setMuted(quiet.current)
+      void jig.current.resume()
+    } else tell({ life: game.life, sound: watch ? 'slap' : rite ? 'pick' : 'morph' })
   }, [game, tell])
   /** somebody only a word can call; clothes and changes wait until they have gone */
   const invite = useCallback((g: Guest | null) => {
@@ -1476,6 +1516,9 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         if (still) go('ship')
         else if (game.area.id === from[2]) say({ en: 'Interrupted. It is always the last second', zh: '被打断了。总是差最后一秒' }, 'miss')
       }, 100)
+    } else if (id === 'compact') {
+      if (game.area.side || game.area.drive) return say({ en: 'No room to dance here', zh: '这儿没地方跳舞' }, 'miss')
+      change(game.form === 'fairy' ? null : 'fairy')
     } else if (id === 'blue') {
       if (!pet) return say({ en: 'Nobody here to swipe it for', zh: '身边没有伙伴，刷给谁呢' }, 'miss')
       evolve('card')
@@ -1575,6 +1618,36 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       game.close = closeOf(game.area, s)
       setTalk({ name: s.name, lines: next ? [{ en: 'Wait, not this pocket. Not this one either. Ah, here!', zh: '等等，不是这个口袋……也不是这个……啊，找到了！' }, { en: `${ITEMS[next].name.en}. ${ITEMS[next].say.en}`, zh: `${ITEMS[next].name.zh}！${ITEMS[next].say.zh}` }] : a.gift, i: 0 })
       if (next) give(next)
+    }
+    else if ('charm' in a) {
+      const mine = game.life.bag.includes('compact')
+      if (!mine && game.life.bag.length >= roomOf(game.life)) return setTalk({ name: s.name, lines: [{ en: 'I have a present for you, and your backpack is full. Come back lighter.', zh: '本来要送你一件东西，可你的背包满了。先丢一件再来。' }], i: 0 })
+      setTalk({ name: s.name, i: 0, lines: mine ? a.charm : [
+        { en: 'At last. You are the one the pool foretold: somebody with nothing on this afternoon.', zh: '你终于来了。许愿池早就预言过：会来一个今天下午没什么事的人。' },
+        { en: 'This is the compact of Castle Slack. It was mine when I still went to work.', zh: '这是摸仙堡祖传的变身器。我还在上班的时候，用的就是它。' },
+        { en: 'Take it out of your backpack, shout the words and dance the whole thing. Then go over the rainbow and tell her what time it is.', zh: '从背包里拿出来，喊口号，把舞跳完。然后过彩虹桥去告诉她：几点了。' },
+      ] })
+      if (!mine) give('compact', 400)
+    } else if ('clash' in a) {
+      const since = game.clash.t
+      if (since < CLASH.long) return
+      if (since < CLASH.hit + CLASH.off) return setTalk({ name: s.name, i: 0, lines: [{ en: 'Do not look at me. I am having a sit-down.', zh: '别看我，我坐一会儿就起来。……五分钟。' }] })
+      if (game.form !== 'fairy') return setTalk({ name: s.name, i: 0, lines: [{ en: 'You there, with nothing to do. This plan wants a ninth version by tonight.', zh: '你，看着挺闲的。这个方案今晚改出第九版。' }, { en: 'You want them let off? In those clothes? Go and change first.', zh: '想让他们下班？就你这身打扮？先去变个身再来跟我说话。' }] })
+      const far = Math.hypot(game.x - BOSS.x, game.z - BOSS.z)
+      game.yaw = Math.atan2(BOSS.x - game.x, BOSS.z - game.z)
+      game.clash.t = 0
+      game.close = { look: [(game.x + BOSS.x) / 2, 1.05, (game.z + BOSS.z) / 2], fit: { w: far + 2.2, h: 2.9, from: [-0.92, 0.16, 0.36] }, you: true }
+      setWatching(true)
+      const at = (sec: number, sound: Sound, line: L, big = false) => window.setTimeout(() => game.area.id === 'fairy' && tell({ life: game.life, sound, say: line, big }), sec * 1000)
+      at(0.3, 'horn', { en: 'Gunala, powers of darkness: nobody goes home!', zh: '古娜拉，黑暗之神——今晚全员加班！' })
+      at(1.9, 'beam', { en: 'Balala energy: home on time!', zh: '巴啦啦能量——准点，下班！' })
+      at(CLASH.hit, 'boom', { en: 'It is six o’clock', zh: '叮！六点整，下班' }, true)
+      window.setTimeout(() => {
+        setWatching(false)
+        const first = !game.life.wins.overtime
+        const n = first ? 40 : 6
+        tell({ life: { ...game.life, shells: game.life.shells + n, wins: { ...game.life.wins, overtime: (game.life.wins.overtime ?? 0) + 1 } }, sound: 'gold', say: first ? { en: `Overtime pay, eight years of it: ${n} shells`, zh: `补发八年加班费：${n} 个贝壳` } : { en: `Overtime pay: ${n} shells`, zh: `加班费：${n} 个贝壳` } })
+      }, CLASH.long * 1000)
     }
     else if ('form' in a) {
       change(game.form === a.form ? null : a.form)
@@ -2099,9 +2172,11 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   useEffect(() => {
     quiet.current = muted
     music.current?.setMuted(muted)
+    jig.current?.setMuted(muted)
   }, [muted])
   useEffect(() => {
     const wake = () => {
+      if (jig.current) return
       music.current ??= tuneFor(song)
       music.current.setMuted(quiet.current)
       void music.current.resume()
@@ -2192,6 +2267,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
             {area === 'isle' && <Isle game={game} pals={pals} decor={life.decor} />}
             {area === 'quay' && <Quay time={time} game={game} />}
             {area === 'toys' && <Toys game={game} />}
+            {area === 'fairy' && <Fairy game={game} />}
             {area === 'cards' && <Cards game={game} called={called} pals={pals} />}
             {area === 'city' && <CityStreets game={game} form={form} />}
             {area === 'planet' && <Planet game={game} kit={life.kit} cubes={life.cubes} gauge={gauge} />}
@@ -2222,8 +2298,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
           </group>
           <Shift game={game} />
           {toss && <Tossed key={toss.n} toss={toss} game={game} />}
-          <You guest={guest?.id ?? null} game={game} hero={hero} mode={mode} fox={fox} pet={pet} saddle={saddle} onMount={setMounted} grown={!!pet && grown.includes(pet)} capped={capped} form={form} hands={life.hands} />
-          <Morph game={game} world={world} />
+          <You guest={guest?.id ?? null} game={game} hero={hero} mode={mode} fox={fox} pet={pet} saddle={saddle} onMount={setMounted} grown={!!pet && grown.includes(pet)} capped={capped} form={form} hands={life.hands} rite={morphing && !!riteOf(game.morph)} />
+          <Morph game={game} world={world} onCue={onCue} onDone={onChanged} />
           <Hands game={game} onUse={() => act(game.near)} pal={pal} onPal={chat} stick={stick} onTouch={onTouch} onHover={setHover} />
           <EffectComposer key={spec.msaa} multisampling={spec.msaa}>
             <Bloom mipmapBlur luminanceThreshold={1} luminanceSmoothing={0.15} intensity={0.7} radius={0.62} />

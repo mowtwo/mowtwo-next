@@ -176,7 +176,7 @@ export function statue(id: HeroId) {
   }
   return s
 }
-export type Pose = { pace: number; /** what the arms and legs are asked to do instead of walking */ frame?: Frame | null; /** hidden in first person */ show?: boolean; /** 0 … 4: legs, body, arms, head snap on one after the other */ built?: number; /** arms out: flying, or swimming */ /** astride something */ sit?: boolean; glide?: number }
+export type Pose = { pace: number; /** what the arms and legs are asked to do instead of walking */ frame?: Frame | null; /** hidden in first person */ show?: boolean; /** 0 … 4: legs, body, arms, head snap on one after the other */ built?: number; /** the same the other way: so many parts have left already */ gone?: number; /** arms out: flying, or swimming */ /** astride something */ sit?: boolean; glide?: number }
 const NONE: ItemId[] = []
 /** the robot's own head, on shoulders for once */
 function Mask() {
@@ -198,9 +198,9 @@ export function Hero({ id, mode = 0, held = NONE, whirl = false, pose }: { id: H
   useFrame(({ clock }, dt) => {
     if (!root.current || !torso.current || !head.current) return
     const t = clock.elapsedTime
-    const { pace, show = true, built = 4, glide = 0, sit = false, frame = null } = pose(root.current, t)
+    const { pace, show = true, built = 4, gone = 0, glide = 0, sit = false, frame = null } = pose(root.current, t)
     const lift = held.length > 0 && isBig(held[0])
-    const on = (i: number) => { const u = Math.max(0, Math.min(1, built - i)); return u < 1 ? Math.max(0.001, u * (1 + Math.sin(u * Math.PI) * 0.5)) : 1 }
+    const on = (i: number) => { if (gone > i) return 0.001; const u = Math.max(0, Math.min(1, built - i)); return u < 1 ? Math.max(0.001, u * (1 + Math.sin(u * Math.PI) * 0.5)) : 1 }
     chest.current?.scale.setScalar(on(1))
     head.current.scale.setScalar(on(3))
     limbs.current.forEach((g, i) => g?.scale.setScalar(on(i < 2 ? 2 : 0)))

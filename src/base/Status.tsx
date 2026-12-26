@@ -1,6 +1,7 @@
 import type { Guest } from './guests'
 import { useLocale } from '../i18n/context'
 import type { L } from '../i18n/types'
+import { holes } from './Faces'
 import { FORMS } from './forms'
 import { CHANGES, type FormId, type HeroId } from './game'
 import { PEOPLE } from './people'
@@ -24,12 +25,13 @@ export function Status({ hero, guest, form, modes, touch, onOpen }: { hero: Hero
   const { t } = useLocale()
   const p = guest ? { ...PEOPLE[hero], name: guest.name } : PEOPLE[hero]
   return (
-    <button className={`base-status ${form ? 'changed' : ''}`} style={{ '--c': form ? FORMS[form].hex : p.color } as React.CSSProperties} onClick={(e) => { e.currentTarget.blur(); onOpen() }}>
+    <button className="base-me" aria-label={t({ en: 'Who you are, and what you can turn into', zh: '角色和变身' })} style={{ '--c': form ? FORMS[form].hex : p.color } as React.CSSProperties} onClick={(e) => { e.currentTarget.blur(); onOpen() }}>
+      <i className="face" ref={(e) => { holes.big = e }} aria-hidden>{!touch && <kbd>F</kbd>}</i>
+      {form && <i className="face small" ref={(e) => { holes.small = e }} aria-hidden />}
       <span>
         <b>{t(form ? FORMS[form].name : p.name)}</b>
-        <small>{form ? t({ en: `${SHAPES[form].length > 1 ? shapeOf(form, modes).name.en : 'Changed'} · ${p.name.en}`, zh: `${SHAPES[form].length > 1 ? shapeOf(form, modes).name.zh : '变身中'} · ${p.name.zh}` }) : t({ en: 'Not changed', zh: '未变身' })}{!touch && ' · F'}</small>
+        <small>{form ? `${SHAPES[form].length > 1 ? `${t(shapeOf(form, modes).name)} · ` : ''}${t(p.name)}` : ''}</small>
       </span>
-      <i aria-hidden />
     </button>
   )
 }

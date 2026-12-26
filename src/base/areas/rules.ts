@@ -50,6 +50,8 @@ export const STANDS: { hero: HeroId; x: number; z: number; turn: number }[] = [
 const become = (hero: HeroId): Pick<Spot, 'name' | 'act'> => ({ name: { en: `Dress as: ${PEOPLE[hero].name.en}`, zh: `换成${PEOPLE[hero].name.zh}` }, act: { hero } })
 /** the round table of toys, slowly turning */
 export const TOYS = { x: -4.3, z: 4.5 }
+/** a model on the deck that is also the way in */
+export const RINGSIDE = { x: -4.5, z: 0.5 }
 const ship: AreaRules = {
   id: 'ship',
   name: { en: 'Teleport deck', zh: '传送舱' },
@@ -62,6 +64,7 @@ const ship: AreaRules = {
     { x: 0, z: -4.9, w: 3.2, d: 0.9 },
     ...PODS.map((z) => ({ x: -8.4, z, r: 0.85 })),
     { x: 6.1, z: 2.4, r: 1.25 },
+    { ...RINGSIDE, r: 1 },
     { x: 8.7, z: -2.2, w: 1.4, d: 4.6 },
     { x: 5.2, z: -5.9, w: 2.6, d: 1.2 },
     { x: 9.3, z: 2.7, w: 0.9, d: 4.5 },
@@ -78,7 +81,8 @@ const ship: AreaRules = {
     { id: 'odd', x: 2.6, z: -5.25, r: 0.5, h: 1.8, name: { en: 'Lost in space', zh: '宇宙走失名单' }, act: { tour: ODD.map((v) => v.say), sees: oddSees }, at: { x: 2.6, z: -6.1, w: 0.4, d: 0.5, h: 1.6 } },
     ...PODS.map((z, i): Spot => ({ id: `pod${i + 1}`, x: -7.1, z, r: 0.6, h: 2.7, ...become(CREW[i]) })),
     { id: 'door', x: -8.5, z: 5.65, r: 0.7, h: 2.5, name: { en: 'Changing room', zh: '更衣室' }, act: { go: 'room' }, at: { x: -9.7, z: 5.65, w: 0.2, d: 0.8, h: 2.3 } },
-    { id: 'cards', x: 6.1, z: 3.95, r: 0.6, h: 1.7, name: { en: 'Card table', zh: '牌桌' }, act: { say: [{ en: 'Two decks on one table. One side guesses who the traitor is; the other side draws the monster it needs, every time.', zh: '一张桌子，两副牌。一边在猜谁是内奸，一边每回合都能抽到想要的怪兽。' }, { en: 'Lean in a little closer. Closer. There.', zh: '凑近一点看。再近一点。好，进来了。' }], then: 'cards' } },
+{ id: 'trio', x: 6.1, z: 3.95, r: 0.7, h: 1.7, name: { en: 'A game of Three Kingdoms cards', zh: '开一局三国牌' }, at: { x: 6.1, z: 2.4, w: 1.2, d: 1.2, h: 1 }, act: { table: 'trio' } },
+    { id: 'ring', x: RINGSIDE.x, z: RINGSIDE.z + 1.45, r: 0.6, h: 1.9, name: { en: 'Straight into the ring', zh: '直达格斗擂台' }, at: { x: RINGSIDE.x, z: RINGSIDE.z, w: 1, d: 1, h: 1.4 }, act: { go: 'side', to: 'bout' } },
     // the big screen fills the view; the consoles stay in sight below it
     { id: 'play', x: 7.5, z: -2.2, r: 0.7, h: 2.6, name: { en: 'Play a game', zh: '玩一局' }, act: { play: true }, see: { look: [9.55, 2.5, -2.2], fit: { w: 3.35, h: 2.5, from: [-1, 0, 0] } } },
     { id: 'giants', x: 8.2, z: 1.7, r: 0.5, h: 1.7, name: { en: 'Very tall visitors', zh: '光之巨人' }, act: { tour: GIANTS, sees: giantSees }, at: { x: 9.2, z: 1.7, w: 0.4, d: 1, h: 1.6 } },
@@ -230,7 +234,7 @@ const cards: AreaRules = {
     { id: 'home', x: 0, z: 4.9, r: 0.9, h: 2.2, name: { en: 'Back to the ship', zh: '回飞船' }, act: { go: 'ship' } },
     ...CARDS.map((c): Spot => ({ id: c.id, x: c.x, z: c.z + 1.65, r: 0.65, h: 0.75, name: c.name, act: { summon: c.id }, at: { x: c.x, z: c.z, w: 1, d: 1.35, h: 0.7 } })),
     { id: 'swipe', x: 3.5, z: 4.75, r: 0.55, h: 2.9, name: { en: 'Swipe a card', zh: '刷一张卡' }, act: { grow: [{ en: 'The blue card needs somebody to land on. Bring a partner first.', zh: '蓝色卡片要刷在伙伴身上才有用，先带一只来。' }] } },
-    { id: 'meteor', x: 0, z: 18.7, r: 0.6, h: 1.5, name: { en: 'Call the sky', zh: '呼叫宇宙' }, act: { meteor: true }, at: { x: 0, z: 21, w: 1.4, d: 1.4, h: 0.5 } },
+    { id: 'meteor', x: 0, z: 18.7, r: 0.6, h: 1.5, mark: { en: 'Standing stones', zh: '巨石阵' }, name: { en: 'Ten meteors at once', zh: '巨石阵 · 十连抽' }, act: { meteor: true }, at: { x: 0, z: 21, w: 1.4, d: 1.4, h: 0.5 } },
     say('ring', -4.1, 14.4, 0.5, 2.9, { en: 'Standing stones', zh: '石头圈' }, { en: 'A calendar, a temple, a graveyard. Nobody dared to write “telephone” in the paper.', zh: '有人说是历法，有人说是神庙，有人说是墓地。论文里没人敢写：这是电话。' }, { en: 'Nobody knows how they moved the stones. The stones say they walked.', zh: '没人知道石头是怎么搬来的。石头说是自己走来的。' }),
     say('hearth', -12.8, -4.55, 0.6, 2.4, { en: 'Tavern fireplace', zh: '酒馆壁炉' }, { en: 'Pull up a chair by the fire. The innkeeper has been saying that for years and still means it.', zh: '来炉火边坐坐吧。老板这句话说了很多年，每次都是真心的。' }, { en: 'Ten crystals by the door. Seven lit: exactly one short of the card in your hand.', zh: '门口摆着十颗水晶，亮了七颗，刚好比你手上那张牌少一费。' }),
     say('stone', -12.8, -1.0, 0.5, 2.4, { en: 'The swirling stone', zh: '旋涡石' }, { en: 'Hold it for ten seconds and it takes you home. Nobody has ever sat still that long.', zh: '握住它读条十秒，就能回家。可惜每次都有人在第九秒打断你。' }),
@@ -458,7 +462,7 @@ export const STARS: { id: string; go?: AreaId; /** through a door, not through t
   { id: 'toys', go: 'toys', x: 80, y: 20, color: '#8fe08a', name: { en: 'The island of toys', zh: '小玩具岛' }, note: { en: 'Giggle Lab, on foot. Or take the plane', zh: 'Giggle Lab 的小岛，也能坐飞机去' } },
   { id: 'fairy', go: 'fairy', x: 62, y: 12, color: '#ff8ac8', name: { en: 'Castle Slack', zh: '摸仙堡' }, note: { en: 'Balala, and mind the overtime', zh: '巴啦啦，今天不加班' } },
   { id: 'pets', go: 'pets', x: 16, y: 70, color: '#ffd23d', name: { en: 'Partner land', zh: '伙伴大陆' }, note: { en: 'Six worlds, six partners', zh: '六块土地，六种伙伴' } },
-  { id: 'cards', go: 'cards', x: 40, y: 82, color: '#c79bff', name: { en: 'The card table', zh: '牌桌世界' }, note: { en: 'Generals, monsters, a tavern', zh: '武将、怪兽和酒馆' } },
+  { id: 'cards', go: 'cards', x: 40, y: 82, color: '#c79bff', name: { en: 'The card table', zh: '牌桌世界' }, note: { en: 'Generals, a tavern, standing stones', zh: '武将、酒馆，还有能抽陨石的巨石阵' } },
   { id: 'planet', go: 'planet', x: 49, y: 20, color: '#ffa86a', name: { en: 'The little planet', zh: '小小拓荒星' }, note: { en: 'Air on a line, and a corner of cubes', zh: '氧气线和方块地' } },
   { id: 'heroes', go: 'city', x: 66, y: 78, color: '#ff5a6a', name: { en: 'City of heroes', zh: '英雄之城' }, note: { en: 'A belt, a light, five marks', zh: '腰带、光和五个圈' } },
   { id: 'gold', go: 'gold', x: 30, y: 56, color: '#ffd84a', name: { en: 'Yellow Town', zh: '黄澄澄小镇' }, note: { en: 'Everybody here is yellow', zh: '全镇都是黄的' } },

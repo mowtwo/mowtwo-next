@@ -7,7 +7,6 @@ import { type Cast, goes, liftAt, partAt, styleOf, TIMES } from './sign.ts'
 import { type ActId, ACTS, type Hop, hopOf } from './acts.ts'
 import { type Choir, Planks, Rope, type RopeNews } from './beat.ts'
 import { RIDE, type Vehicle } from './gear.ts'
-import type { FindId } from './fall.ts'
 import type { L } from '../i18n/types.ts'
 import { Arena } from './arena.ts'
 import { Combine } from './gallery.ts'
@@ -40,9 +39,9 @@ export const PETS: PetId[] = ['leaf', 'ember', 'drop', 'fox', 'dino', 'volt', 'l
 export type AreaId = 'farm' | 'foot' | 'stadium' | 'ship' | 'room' | 'isle' | 'quay' | 'cards' | 'pets' | 'arena' | 'planet' | 'city' | 'gold' | 'peak' | 'dorm' | 'dorm4' | 'lesson' | 'canteen' | 'library' | 'studio' | 'b117' | 'castle' | 'hat' | 'tent' | 'cafe' | 'lab' | 'couch' | 'den' | 'dark' | 'street' | 'side' | 'road' | 'deep' | 'toys' | 'fairy'
 /** the big cards you can turn over */
 export type CardId = 'crescent' | 'plumes' | 'wyrm' | 'mage'
-export type Act = { map: true } | { match: import('./play/sports.ts').Sport } | { /** conduct whoever stands there */ sing: true } | { hero: HeroId } | { say: L[]; then?: AreaId } | { draw: L[]; /** one of the cards you can carry, while there are any left */ pack?: true } | { summon: CardId } | { grow: L[] } | { go: AreaId } | { fly: AreaId } | { pet: PetId } | { href: string; /** what it is, before you go */ about?: L } | { play: true } | { weather: true } | { plot: number } | { /** the shed: everything about the farm */ barn: 'seeds' | 'bins' | 'mates' } | { errands: L[] } | { fish: true } | { pot: true } | { shake: L[] } | { shop: L[] } | { moon: string } | { cap: true } | { form: FormId } | { loot: true } | { moo: true } | { poke: string } | { ore: number } | { kit: L[] } | { ride: true } | { launch: true } | { reel: true } | { suit: true } | { bench: true } | { duel: string } | { swap: true } | { build: L[] } | { raise: true } | { tour: L[]; sees: Close[] } | { combine: true } | { crew: true } | { gift: L[] } | { charm: L[] } | { clash: true } | { meteor: true } | { same: true } | { /** sit down to a game: see play/Table */ table: 'trio' | 'xiangqi' | 'go' | 'gomoku' | 'typing' }
+export type Act = { map: true } | { match: import('./play/sports.ts').Sport } | { /** conduct whoever stands there */ sing: true } | { hero: HeroId } | { say: L[]; then?: AreaId } | { draw: L[]; /** one of the cards you can carry, while there are any left */ pack?: true } | { summon: CardId } | { grow: L[] } | { go: AreaId; /** and right up to this, there */ to?: string } | { fly: AreaId } | { pet: PetId } | { href: string; /** what it is, before you go */ about?: L } | { play: true } | { weather: true } | { plot: number } | { /** the shed: everything about the farm */ barn: 'seeds' | 'bins' | 'mates' } | { errands: L[] } | { fish: true } | { pot: true } | { shake: L[] } | { shop: L[] } | { moon: string } | { cap: true } | { form: FormId } | { loot: true } | { moo: true } | { poke: string } | { ore: number } | { kit: L[] } | { ride: true } | { launch: true } | { reel: true } | { suit: true } | { bench: true } | { duel: string } | { swap: true } | { build: L[] } | { raise: true } | { tour: L[]; sees: Close[] } | { combine: true } | { crew: true } | { gift: L[] } | { charm: L[] } | { clash: true } | { meteor: true } | { same: true } | { /** sit down to a game: see play/Table */ table: 'trio' | 'xiangqi' | 'go' | 'gomoku' | 'typing' }
 /** something to use; `h` is how high its marker floats */
-export type Spot = { id: string; x: number; z: number; r: number; h: number; name: L; act: Act; at?: Box; see?: Close; /** no marker: you have to come across it */ quiet?: boolean; /** how high up it is, where you can only go sideways */ y?: number }
+export type Spot = { id: string; x: number; z: number; r: number; h: number; name: L; act: Act; at?: Box; see?: Close; /** no marker: you have to come across it */ quiet?: boolean; /** worth finding: always on the small map, by this name */ mark?: L; /** how high up it is, where you can only go sideways */ y?: number }
 /** the thing itself, as a box to click on and to look at: middle, half size, height */
 export type Box = { x: number; z: number; w: number; d: number; h: number; /** where it starts, if not on the ground */ y?: number }
 /** a close look: from where, at what; or, for something flat, how much of it has to fit */
@@ -385,7 +384,7 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
   /** who in Yellow Town was last poked, how many times that makes, and when */
   poked = { id: '', n: 0, t: -99 }
   /** the last stone that came down in the ring: what was in it, and when */
-  fall: { id: FindId; t: number } | null = null
+  fall: { t: number } | null = null
   /** words with the black slacker: seconds since they began */
   clash = { t: 999 }
   rope = new Rope()
@@ -394,7 +393,6 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
   choir: Choir | null = null
   onRope: (n: RopeNews) => void = () => {}
   onPlank: (n: { hz: number; low: number; done: boolean }) => void = () => {}
-  calls = { n: 0, dry: 0 }
   met = new Set<string>()
   /** when a hand last went out to something */
   reached = -9999

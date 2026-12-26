@@ -3,7 +3,7 @@ import type { AreaId, AreaRules } from '../game.ts'
 /** where somebody has left a card table standing: x, z, and which way it is turned */
 export const CARD_TABLES: Partial<Record<AreaId, [number, number, number]>> = {
   street: [4.6, 4.6, 0.3], cards: [11.3, 4.1, -0.3], canteen: [6.4, 4.2, 0.1], dorm: [4.3, -0.2, 0.2], planet: [-6.3, -2.5, 0.5],
-  ship: [2.2, 2, 0.2], isle: [-2.2, 1.2, 0.3], quay: [-4.6, 0.4, 0.2], stadium: [-4.2, 9, 0.2], pets: [-3, 2.2, 0.4], arena: [-2.6, 8.7, 0.3], city: [-2.6, 7.3, 0.2], gold: [-2.6, 15.4, 0.3],
+  isle: [-2.2, 1.2, 0.3], quay: [-4.6, 0.4, 0.2], stadium: [-4.2, 9, 0.2], pets: [-3, 2.2, 0.4], arena: [-2.6, 8.7, 0.3], city: [-2.6, 7.3, 0.2], gold: [-2.6, 15.4, 0.3],
   farm: [2.6, 6.4, 0.2], peak: [-13.2, 10.6, 0.2], lesson: [2.6, 0.4, 0.1], b117: [-0.2, -1.9, 0.1], toys: [-18.3, 6.4, 0.3],
 }
 export const TABLE_R = 0.62

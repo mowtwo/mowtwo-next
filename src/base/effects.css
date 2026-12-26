@@ -7,8 +7,5 @@
 .effects small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.45; }
 .effects i { position: absolute; right: 0; bottom: 0; left: 0; height: 2px; background: currentColor; transform-origin: left; transition: transform 0.2s linear; }
 @keyframes effect-in { from { opacity: 0; transform: translateX(-14px); } }
-.base:has(.side-top, .sea-top) .effects { top: calc(186px + env(safe-area-inset-top)); }
 .base:has(.duel, .side-vs) .effects { display: none; }
-@media (max-width: 640px) { .effects { top: calc(212px + env(safe-area-inset-top)); } .base:has(.side-top, .sea-top) .effects { top: calc(222px + env(safe-area-inset-top)); } }
-@media (max-height: 460px) { .effects { top: 92px; } .base:has(.side-top, .sea-top) .effects { top: 172px; } }
 @media (prefers-reduced-motion: reduce) { .effects li { animation: none; } }

@@ -52,6 +52,8 @@ import { CARD_TABLES } from './play/where'
 import { CardTable } from './play/CardTable'
 import { GEAR, type GearId, isVehicle, RIDE } from './gear'
 import { GearInUse, roll, tumble } from './Ride'
+import { Faces } from './Faces'
+import { MiniMap } from './MiniMap'
 import { Effects } from './Effects'
 import { StarMap } from './StarMap'
 import { Anywhere, Moves } from './Tools'
@@ -77,7 +79,9 @@ import { HURRY, LONG, SAID } from './climb'
 import { Money } from './Money'
 import { PJ } from './friends3d'
 import type { Folk } from './cast'
-import { DONE, draw as drawFall, LAND, OPEN as CRACK, WAKE } from './fall'
+import { type Find, ten, WAKE } from './fall'
+import { shot } from './things'
+import { type Sky, Wish, WishSky } from './Wish'
 import { FOLK } from './gold'
 import { DOCKS, OUT } from './flight'
 import { Pack } from './Pack'
@@ -109,6 +113,7 @@ import './bag.css'
 import { danceTune, tuneFor } from './tunes'
 import { BOSS, CLASH, SLACKERS } from './fairy'
 import './base.css'
+import './hud.css'
 
 /**
  * The secret base: a teleport deck and the places it reaches. One set of models, three ways to
@@ -1033,7 +1038,28 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const { t, locale } = useLocale()
   const [wrist, setWrist] = useState(worn)
   const [calling, setCalling] = useState(false)
-  const [about, setAbout] = useState<'menu' | 'how' | 'save' | 'phone' | 'crew' | 'state' | 'bag' | 'bench' | 'pot' | 'pals' | 'pack' | 'moves' | 'gate' | 'trio' | 'xiangqi' | 'go' | 'gomoku' | 'typing' | 'agent' | 'code' | 'match' | 'farm' | null>(null)
+  /** the ten on their way down, and the sky they come out of */
+  const [falling, setFalling] = useState<{ n: number; all: Find[]; sky: Sky } | null>(null)
+  const lens = useRef<THREE.WebGLRenderer | null>(null)
+  const wish = () => {
+    const all = ten(Math.random)
+    const begin = () => {
+      game.close = null
+      setCalling(false)
+      if (game.area.id !== 'cards') return
+      if (lens.current) for (const f of all) shot(lens.current, f.id)
+      setAbout('wish')
+      setFalling((w) => ({ n: (w?.n ?? 0) + 1, all, sky: { from: performance.now(), over: false } }))
+    }
+    if (about === 'wish') return begin()
+    // the stones wake first, and you look up
+    game.fall = { t: air.t }
+    game.close = { look: [1.2, 5.2, 17], eye: [0, 1.7, 26.4], you: true }
+    setCalling(true)
+    sfx.ding('standby')
+    window.setTimeout(begin, WAKE * 1000)
+  }
+  const [about, setAbout] = useState<'menu' | 'how' | 'save' | 'phone' | 'crew' | 'state' | 'bag' | 'bench' | 'pot' | 'pals' | 'pack' | 'wish' | 'moves' | 'gate' | 'trio' | 'xiangqi' | 'go' | 'gomoku' | 'typing' | 'agent' | 'code' | 'match' | 'farm' | null>(null)
   const [field, setField] = useState<{ tab: FarmTab; plot: number | null }>({ tab: 'seeds', plot: null })
   const [seed, setSeed] = useState<SeedId | null>(null)
   const [crawl, setCrawl] = useState(false)
@@ -1260,7 +1286,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     setHint(true)
   }, [game])
   const turnView = useCallback(() => look(VIEWS[(VIEWS.findIndex((v) => v.id === game.view) + 1) % 3].id), [game, look])
-  const go = useCallback((id: AreaId, sky?: 'cloud') => {
+  const go = useCallback((id: AreaId, sky?: 'cloud', to?: string) => {
     setMap(false)
     if (id === game.area.id) return
     // from here on the address no longer says where you are
@@ -1282,6 +1308,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     window.setTimeout(() => {
       game.enter(AREAS[id])
       if (back && STARS.some((s) => s.id === from && s.door) && game.free(back[0], back[1])) { [game.x, game.z] = back; game.yaw = back[2] + Math.PI; game.look.yaw = game.yaw }
+      // not just there, but right in front of it
+      if (to === 'bout') game.bout(); else if (to) game.standBy(to)
       const dock = sky && DOCKS[id]
       if (dock) game.flight = { way: 'in', dock, t: 0, held: true }
       if (id === 'foot' && from === 'peak' && !CALM.matches) { game.climb = { way: 'down', t: 0, quick: 1, held: true }; setClimbing(true) }
@@ -2054,7 +2082,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     else if ('go' in a && s.id === 'climb' && !CALM.matches) {
       Object.assign(game, { climb: { way: 'up', t: 0, quick: 1 }, car: null, ride: 0, fly: false, alt: 0, act: null, path: [], hop: { y: 0, v: 0, twice: false, spin: 1 } })
       setClimbing(true)
-    } else if ('go' in a) go(a.go)
+    } else if ('go' in a) go(a.go, undefined, a.to)
     else if ('hero' in a) {
       anew()
       setGuest(null)
@@ -2151,25 +2179,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       tell({ life: game.life, sound: grade === 'legend' || grade === 'set' ? 'gold' : 'loot', say: { en: `${name.en} · ${find.en}`, zh: `${name.zh} · ${find.zh}` } })
     } else if ('same' in a) setAbout('pack')
     else if ('meteor' in a) {
-      if (game.fall && air.t - game.fall.t < DONE) return
-      const { n, dry } = game.calls
-      const f = drawFall(n, dry, Math.random(), Math.random())
-      game.calls = { n: n + 1, dry: f.tier === 5 ? 0 : dry + 1 }
-      const fall = { id: f.id, t: air.t }
-      game.fall = fall
-      // up at the sky first, then down with it
-      const [up, down]: Close[] = [{ look: [1.2, 5.2, 17], eye: [0, 1.7, 26.4], you: true }, { look: [0, 1.55, 21], eye: [0, 2, 25.4], you: true }]
-      setCalling(true)
-      const still = () => game.fall === fall && game.area.id === 'cards'
-      game.close = up
-      sfx.ding('standby')
-      const later = (s: number, f: () => void) => window.setTimeout(() => still() && f(), s * 1000)
-      later(WAKE, () => sfx.ding('launch'))
-      later(LAND - 0.35, () => { if (game.close === up) game.close = down })
-      later(LAND, () => sfx.ding('boom'))
-      later(CRACK, () => tell({ life: game.life, sound: f.tier === 5 ? 'gold' : f.tier === 4 ? 'loot' : 'pop', say: { en: `${'★'.repeat(f.tier)} ${f.name.en} · ${f.say.en}`, zh: `${'★'.repeat(f.tier)} ${f.name.zh} · ${f.say.zh}` }, big: true }))
-      window.setTimeout(() => setCalling(false), DONE * 1000)
-      later(DONE, () => { if (game.close === up || game.close === down) game.close = null })
+      if (calling) return
+      wish()
     } else if ('poke' in a) {
       const cast = CASTS[game.area.id]!
       const f = cast.who.find((q) => q.id === a.poke)!
@@ -2768,6 +2779,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
           <Shutter at={snap} />
           <Light area={area} />
           <Label game={game} tag={tag} />
+          <WishSky sky={about === 'wish' ? falling?.sky ?? null : null} lens={lens} />
+          {ready && !duel && <Faces game={game} self={guest?.id ?? hero} plain={guest ? plain : hero === 'tin' && area === 'deep' ? DIVING : 0} form={form} mode={mode} />}
           <Label game={game} tag={tip} over />
           <group ref={world}>
           <Suspense fallback={null}>
@@ -2986,7 +2999,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       )}
 
       {ready && !warp && !about && !map && !playing && !changing && !talk && <Effects game={game} />}
-      {ready && !warp && !about && !map && !playing && !changing && (
+      {ready && !warp && !about && !map && !playing && !changing && !talk && !['side', 'road'].includes(area) && <MiniMap game={game} area={AREAS[area]} name={STARS.find((s) => s.go === area)!.name} onMap={() => setMap(true)} />}
+      {ready && !warp && !about && !map && !playing && !changing && ['side', 'road'].includes(area) && (
         <p key={'place-' + area} className="base-place" aria-hidden>
           <b>{t(STARS.find((s) => s.go === area)!.name)}</b>
           <small>{t(STARS.find((s) => s.go === area)!.note)}</small>
@@ -3026,6 +3040,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       {about === 'match' && run && <Suspense fallback={null}><Score run={run} touch={touch} onClose={leaveTable} onWin={wonTable} /></Suspense>}
       {about === 'moves' && <Moves touch={touch} onPick={perform} onClose={() => setAbout(null)} />}
       {about === 'gate' && <Anywhere area={area} onClose={() => setAbout(null)} onGo={(id) => { setAbout(null); sfx.ding('rift'); go(id) }} />}
+      {about === 'wish' && falling && lens.current && <Wish key={falling.n} n={falling.n} all={falling.all} sky={falling.sky} pic={(id) => shot(lens.current!, id)} ding={(s) => sfx.ding(s)} onMore={wish} onClose={() => setAbout(null)} />}
       {about === 'pack' && <Pack ding={(s) => sfx.ding(s)} onClose={() => setAbout(null)} />}
       {about === 'pals' && <PalsPanel pals={pals} pet={pet} grown={grown} fox={fox} riding={mounted} onClose={() => setAbout(null)} onLeave={release} onCall={(id) => { setAbout(null); callPal(id) }} onRide={(id) => { setAbout(null); mount(id) }} />}
       {(about === 'bag' || about === 'bench') && <BagPanel cash={cash} onBasket={() => { setField({ tab: 'bins', plot: null }); setAbout('farm') }} key={'bag-' + about} open={about === 'bench'} life={life} onMake={(laid) => { const b = build(game.life, laid); if (b) tell({ life: b.life, sound: b.got ? 'gold' : 'coin', say: b.got ? { en: `Made it: ${ITEMS[b.got].name.en}`, zh: `做好了：${ITEMS[b.got].name.zh}` } : { en: 'Swapped for shells', zh: '换成贝壳了' } }) }} onHold={(i) => { const h = hold(game.life, i); tell({ life: h }); sfx.ding(h.hands.includes(i) ? 'pick' : 'back') }} onUse={wield} onClose={() => setAbout(null)} />}

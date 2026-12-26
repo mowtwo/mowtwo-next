@@ -55,6 +55,13 @@ export function installSeeThrough() {
     if (!(this as THREE.SpriteMaterial).isSpriteMaterial) seeThrough(s as never)
   }
 }
+/** for something drawn by itself, that nobody has to look past */
+export function unmasked(draw: () => void) {
+  const [a, b] = [U.uSeeAt.value.w, U.uSeeRes.value.w]
+  U.uSeeAt.value.w = U.uSeeRes.value.w = 0
+  draw()
+  U.uSeeAt.value.w = a; U.uSeeRes.value.w = b
+}
 const p = new THREE.Vector3()
 let k = 0
 /** each frame: where the hero is, whether to look past things, how near is too near */

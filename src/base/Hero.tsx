@@ -176,6 +176,13 @@ export function statue(id: HeroId) {
   }
   return s
 }
+/** how high up a face is, and how much of it there is */
+export function faceOf(id: HeroId | FormId | GuestId | FighterId, mode = 0) {
+  const { head, look } = parts(id, mode)
+  head.computeBoundingBox()
+  const { min, max } = head.boundingBox!
+  return { y: look.headY + (min.y + max.y) / 2, size: Math.max(max.y - min.y, (max.x - min.x) * 0.9) }
+}
 export type Pose = { pace: number; /** what the arms and legs are asked to do instead of walking */ frame?: Frame | null; /** hidden in first person */ show?: boolean; /** 0 … 4: legs, body, arms, head snap on one after the other */ built?: number; /** the same the other way: so many parts have left already */ gone?: number; /** arms out: flying, or swimming */ /** astride something */ sit?: boolean; glide?: number }
 const NONE: ItemId[] = []
 /** the robot's own head, on shoulders for once */

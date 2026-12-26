@@ -1,30 +1,33 @@
 import type { L } from '../i18n/types.ts'
 import { l } from './cast.ts'
 
-/** What comes out of the meteors. None of it goes in the backpack: it is only there to be looked at. */
-export type Find = { id: FindId; tier: 3 | 4 | 5; name: L; say: L }
-export type FindId = 'sock' | 'pebble' | 'remote' | 'duck' | 'letter' | 'clock' | 'nugget' | 'reply' | 'again'
-export const FINDS: Find[] = [
-  { id: 'sock', tier: 3, name: l('一只袜子', 'One sock'), say: l('另一只在平行宇宙，也有人在找', 'The other is in a parallel universe. Somebody there is looking too') },
-  { id: 'pebble', tier: 3, name: l('石头里的石头', 'A stone, from inside a stone'), say: l('飞了四十亿年，就为了砸在这里', 'Four billion years on the road, to land here') },
-  { id: 'remote', tier: 3, name: l('没电的遥控器', 'A remote with flat batteries'), say: l('也许它能关掉太阳。先别换电池', 'It might turn off the sun. Leave the batteries out') },
-  { id: 'duck', tier: 4, name: l('宇航小黄鸭', 'Space duck'), say: l('嘎。（翻译：任务完成）', 'Quack. (Mission accomplished)') },
-  { id: 'letter', tier: 4, name: l('银河系推销信', 'Galactic junk mail'), say: l('「我们一直在联系您，关于您飞船的保修」', '“We have been trying to reach you about your ship’s warranty”') },
-  { id: 'clock', tier: 4, name: l('五分钟前响过的闹钟', 'An alarm that went off five minutes ago'), say: l('光速有限，请谅解', 'Blame the speed of light') },
-  { id: 'nugget', tier: 5, name: l('金色的石头', 'A golden stone'), say: l('出金了！……歪了', 'Gold! …Not the one you wanted') },
-  { id: 'reply', tier: 5, name: l('宇宙的回信', 'An answer from space'), say: l('等了五千年，对方：已读', 'After five thousand years: “Seen”') },
-  { id: 'again', tier: 5, name: l('一张眼熟的卡', 'A card you have seen before'), say: l('酒馆里那张。它跟过来了', 'The one from the tavern. It followed you') },
+/** Ten at a time, and every one of them a piece of something. None of it goes in the backpack. */
+export type ThingId = 'sock' | 'pebble' | 'remote' | 'duck' | 'letter' | 'clock' | 'nugget' | 'reply' | 'noodle' | 'slipper' | 'plug' | 'spoon' | 'bulb' | 'umbrella'
+export type PrizeId = 'sword' | 'crown' | 'chest' | 'egg'
+export type Bit = { id: ThingId; tier: 3 | 4; name: L }
+export type Prize = { id: PrizeId; tier: 5; name: L; /** what you do to it, what there is then, and what that is worth */ open: L; after: L; say: L }
+export type Find = Bit | Prize
+const bit = (id: ThingId, tier: 3 | 4, zh: string, en: string): Bit => ({ id, tier, name: l(`${zh}的碎片`, `A piece of ${en}`) })
+export const BITS: Bit[] = [
+  bit('sock', 3, '袜子', 'a sock'), bit('pebble', 3, '石头', 'a stone'), bit('remote', 3, '没电遥控器', 'a dead remote'), bit('noodle', 3, '泡面桶', 'a noodle cup'),
+  bit('slipper', 3, '左脚拖鞋', 'a left slipper'), bit('plug', 3, '充电头', 'a charger'), bit('spoon', 3, '勺子', 'a spoon'), bit('bulb', 3, '灯泡', 'a light bulb'), bit('umbrella', 3, '雨伞', 'an umbrella'),
+  bit('duck', 4, '宇航小黄鸭', 'a space duck'), bit('letter', 4, '银河推销信', 'galactic junk mail'), bit('clock', 4, '闹钟', 'an alarm clock'), bit('nugget', 4, '金色石头', 'a golden stone'), bit('reply', 4, '宇宙已读回执', 'a “seen” from space'),
 ]
-/** gold for certain by this many; purple or better every tenth */
-export const SURE = 30
-/** how long the whole thing takes: the stones wake, the sky falls, it lands, it opens */
-export const WAKE = 1.1
-export const LAND = 2.7
-export const OPEN = 3.7
-export const DONE = 7.2
-/** n: how many times before; dry: how many since the last gold */
-export function draw(n: number, dry: number, a: number, b: number): Find {
-  const tier = dry + 1 >= SURE || a < 0.06 ? 5 : a < 0.26 || (n + 1) % 10 === 0 ? 4 : 3
-  const of = FINDS.filter((f) => f.tier === tier)
-  return of[Math.min(of.length - 1, Math.floor(b * of.length))]
+export const PRIZES: Prize[] = [
+  { id: 'sword', tier: 5, name: l('天外圣剑', 'The Sword from the Stars'), open: l('拔出来', 'Draw it'), after: l('圣剑的碎片', 'A piece of the Sword'), say: l('只有剑柄。剑身要另外抽', 'Only the hilt. The blade is sold separately') },
+  { id: 'crown', tier: 5, name: l('群星王冠', 'The Crown of Stars'), open: l('戴上', 'Put it on'), after: l('王冠的碎片', 'A piece of the Crown'), say: l('纸做的，生日餐厅送的那种', 'Paper. The kind they give you with a birthday meal') },
+  { id: 'chest', tier: 5, name: l('远古宝箱', 'The Ancient Chest'), open: l('打开', 'Open it'), after: l('宝箱的碎片', 'A piece of the Chest'), say: l('里面装着这个宝箱的碎片', 'Inside it: a piece of this chest') },
+  { id: 'egg', tier: 5, name: l('巨龙之蛋', 'The Dragon Egg'), open: l('敲开', 'Crack it'), after: l('蛋壳的碎片', 'A piece of eggshell'), say: l('是咸鸭蛋，已经有人吃过了', 'A salted duck egg. Somebody has eaten it') },
+]
+/** the stones wake for this long; then the sky takes over, for this long */
+export const WAKE = 1.2
+export const SKY = 6
+export const DONE = 9
+/** nine pieces, two or three of them purple, and one that looks like something. It is never the first */
+export function ten(rnd: () => number): Find[] {
+  const some = <T,>(from: T[], n: number) => { const a = [...from]; return Array.from({ length: n }, () => a.splice(Math.min(a.length - 1, Math.floor(rnd() * a.length)), 1)[0]) }
+  const purple = rnd() < 0.5 ? 2 : 3
+  const out: Find[] = some([...some(BITS.filter((b) => b.tier === 3), 9 - purple), ...some(BITS.filter((b) => b.tier === 4), purple)], 9)
+  out.splice(3 + Math.min(6, Math.floor(rnd() * 7)), 0, some(PRIZES, 1)[0])
+  return out
 }

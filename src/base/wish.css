@@ -1,0 +1,39 @@
+.wish { position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; overflow: hidden; color: #fff; cursor: pointer; user-select: none; -webkit-user-select: none }
+.wish.one, .wish.all { background: radial-gradient(circle at 50% 46%, #26345f 0, #10183a 46%, #070b1e 100%); animation: wish-dawn 0.5s ease-out }
+.wish.all { align-content: center; gap: 18px; padding: 16px; cursor: default }
+.base .wish button { min-height: 44px; padding: 4px 16px; font-size: 15px; letter-spacing: 0.06em }
+.base .wish .wish-skip { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: calc(14px + env(safe-area-inset-right)); z-index: 3; text-shadow: 0 1px 6px #000 }
+.wish-one { position: relative; display: grid; justify-items: center; gap: 8px }
+.wish-pic { position: relative; display: block; width: min(46vh, 74vw, 380px); aspect-ratio: 1; filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 20px var(--h)) }
+.wish-pic img { display: block; width: 100%; height: 100%; animation: wish-land 0.75s cubic-bezier(0.2, 1.2, 0.4, 1) both }
+.wish-rays, .wish-ring { position: absolute; left: 50%; top: 42%; border-radius: 50%; pointer-events: none }
+.wish-rays { width: 150vmax; height: 150vmax; margin: -75vmax; background: repeating-conic-gradient(color-mix(in srgb, var(--h), transparent 62%) 0 5deg, transparent 11deg 21deg); mask: radial-gradient(circle, #000 0, transparent 46%); -webkit-mask: radial-gradient(circle, #000 0, transparent 46%); animation: wish-turn 60s linear infinite, wish-in 0.5s ease-out }
+.t3 .wish-rays { opacity: 0.45 }
+.wish-ring { width: 30vmin; height: 30vmin; margin: -15vmin; border: 2px solid var(--h); animation: wish-ring 0.9s ease-out both }
+.wish-name { position: relative; display: grid; justify-items: center; gap: 8px; animation: wish-name 0.45s 0.3s ease-out both }
+.wish-name b { font-size: 26px; font-weight: 300; letter-spacing: 0.08em; text-align: center; text-shadow: 0 0 18px var(--h) }
+.wish-one > small { position: relative; font-size: 13px; opacity: 0.75 }
+.wish-stars { display: flex; gap: 3px } .wish-stars svg { width: 20px; height: 20px; fill: #ffd24a; animation: wish-star 0.35s ease-out both }
+.wish-row { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none }
+.wish-row li { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 8px; box-sizing: border-box; width: min(9vw, 112px); height: min(56vh, 330px); padding: 18px 5px 14px; background: linear-gradient(#0c1230cc, color-mix(in srgb, var(--h), #0c1230 62%)); border-bottom: 2px solid var(--h); clip-path: polygon(50% 0, 100% 5%, 100% 95%, 50% 100%, 0 95%, 0 5%); animation: wish-card 0.45s ease-out both }
+.wish-row img { width: 124%; max-width: none; margin: 6% -12% 0; aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 0 7px var(--h)) }
+.wish-row b { flex: 1; display: grid; place-items: center; font-size: 14px; font-weight: 400; line-height: 1.35; text-align: center; text-wrap: balance }
+.wish-row .wish-stars { gap: 1px } .wish-row .wish-stars svg { width: 13px; height: 13px }
+.wish-row .t5 { background: linear-gradient(#5a3a0c, #c98a1e) } .base .wish-row li button { min-width: 0; padding: 4px 8px; color: #3a2400; background: #ffe08a; animation: wish-beat 1s ease-in-out infinite }
+.wish-row .broke { filter: saturate(0.35) brightness(0.85); animation: wish-shake 0.45s }
+.wish-say { min-height: 1.5em; margin: 0; font-size: 17px; font-weight: 300; letter-spacing: 0.04em; text-align: center }
+.wish-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 14px } .wish-foot small { font-size: 13px; opacity: 0.75 }
+.base .wish-foot button { border-bottom: 1px solid rgba(255, 224, 138, 0.6) }
+@keyframes wish-dawn { from { filter: brightness(4) } }
+@keyframes wish-in { from { opacity: 0 } }
+@keyframes wish-turn { to { transform: rotate(360deg) } }
+@keyframes wish-land { 0% { transform: translateY(-70vh) scale(0.6) rotate(-40deg); filter: brightness(0) } 45% { transform: translateY(0) scale(1.12); filter: brightness(0) } 65% { filter: brightness(0) } 100% { transform: none; filter: none } }
+@keyframes wish-ring { 0%, 30% { transform: scale(0.2); opacity: 0 } 40% { opacity: 1 } 100% { transform: scale(4); opacity: 0 } }
+@keyframes wish-name { from { opacity: 0; transform: translateX(-26px) } }
+@keyframes wish-star { from { opacity: 0; transform: scale(2.4) } }
+@keyframes wish-card { from { opacity: 0; transform: translateX(60px) } }
+@keyframes wish-beat { 50% { box-shadow: 0 0 18px #ffe08a } }
+@keyframes wish-shake { 20% { transform: translateX(-5px) rotate(-2deg) } 40% { transform: translateX(5px) rotate(2deg) } 60% { transform: translateX(-3px) } 80% { transform: translateX(3px) } }
+@media (max-width: 640px) { .wish-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px } .wish-row li { width: auto; min-width: 64px; height: 178px; padding: 12px 3px 10px } .wish-row b { font-size: 12px } .wish-row .wish-stars svg { width: 11px; height: 11px } }
+@media (max-height: 480px) { .wish.all { gap: 6px; padding: 6px 60px } .wish-row li { height: 210px; padding: 10px 3px } .wish-row b { font-size: 12px } .wish-name b { font-size: 20px } .wish-one { gap: 3px } }
+@media (prefers-reduced-motion: reduce) { .wish, .wish * { animation: none !important } }

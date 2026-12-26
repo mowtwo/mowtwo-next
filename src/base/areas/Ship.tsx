@@ -11,7 +11,8 @@ import Hangar from './Hangar'
 import Mural from './Mural'
 import { ball, box, cone, cyl, flat, type G, Gate, Lit, painted, put, Solid, Spin, torus, type V3 } from './shared'
 import { DOOR } from '../hangar'
-import { PODS } from './rules'
+import { block, bone } from '../shape'
+import { PODS, RINGSIDE } from './rules'
 
 /** The teleport deck. Walls and ceiling only show their inside, so the classic view looks straight in. */
 const [HX, HZ, H] = [9.8, 7, 5.4]
@@ -221,8 +222,8 @@ function Table() {
   const deck = useMemo(() => {
     const back = (a: string, b: string, f: (x: CanvasRenderingContext2D) => void) => painted(128, 180, (x) => { x.fillStyle = a; x.fillRect(0, 0, 128, 180); x.strokeStyle = b; x.lineWidth = 8; x.strokeRect(8, 8, 112, 164); f(x) })
     return [
-      back('#7a1f1c', '#e8b85a', (x) => { x.fillStyle = '#e8b85a'; x.font = '700 78px "Kaiti SC", STKaiti, KaiTi, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('國', 64, 92) }),
-      back('#5a3a1c', '#20130a', (x) => { for (let i = 0; i < 9; i++) { x.strokeStyle = i % 2 ? '#c98a3a' : '#2a190c'; x.lineWidth = 7; x.beginPath(); x.ellipse(64, 90, 6 + i * 5, 9 + i * 8, 0.5, 0, 7); x.stroke() } }),
+      back('#7a1f1c', '#e8b85a', (x) => { x.fillStyle = '#e8b85a'; x.font = '700 78px "Kaiti SC", STKaiti, KaiTi, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('蜀', 64, 92) }),
+back('#1f3a6a', '#c8d8f0', (x) => { x.fillStyle = '#c8d8f0'; x.font = '700 78px "Kaiti SC", STKaiti, KaiTi, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('魏', 64, 92) }),
     ]
   }, [])
   const cards = useMemo(() => Array.from({ length: 14 }, (_, i) => { const side = i % 2; const k = Math.floor(i / 2); return { side, p: [6.1 + (k - 3) * 0.24, 0.905 + k * 0.001, 2.4 + (side ? -0.62 : 0.62) + Math.abs(k - 3) * (side ? 0.03 : -0.03)] as V3, r: (k - 3) * (side ? 0.09 : -0.09) } }), [])
@@ -248,6 +249,19 @@ function Table() {
   )
 }
 
+/** four posts, three ropes and two who cannot wait */
+function Ringside() {
+  const { x, z } = RINGSIDE
+  const man = (s: 1 | -1, c: string, d: string) => [put(block(0.2, 0.26, 0.14, 0.04), c, [s * 0.27, 0.86, 0]), put(block(0.17, 0.16, 0.16, 0.05), '#e8b48a', [s * 0.27, 1.09, 0]), put(block(0.19, 0.05, 0.18, 0.02), d, [s * 0.27, 1.14, 0]), ...[-0.06, 0.06].map((q) => put(block(0.08, 0.2, 0.1, 0.02), d, [s * 0.27 + q, 0.66, 0])), put(block(0.1, 0.1, 0.1, 0.03), '#c8302c', [s * 0.1, 0.94, 0.05]), put(block(0.1, 0.1, 0.1, 0.03), '#c8302c', [s * 0.15, 0.86, -0.08])]
+  return (
+    <group position={[x, 0, z]} rotation={[0, 0.25, 0]}>
+      <Solid rough={0.5} build={() => [put(block(1.5, 0.46, 1.5, 0.06), '#26304a', [0, 0.23, 0]), put(block(1.4, 0.06, 1.4, 0.02), '#e8e2d2', [0, 0.5, 0]), ...[-1, 1].flatMap((a) => [-1, 1].map((b) => put(block(0.09, 0.62, 0.09, 0.02), a === b ? '#c8302c' : '#2f6ac8', [a * 0.65, 0.82, b * 0.65])))]} />
+      <Lit color={[2.4, 0.9, 0.3]} build={() => [0.72, 0.88, 1.04].flatMap((y) => [-0.65, 0.65].flatMap((s) => [bone('#fff', [-0.65, y, s], [0.65, y, s], 0.011, 0.011), bone('#fff', [s, y, -0.65], [s, y, 0.65], 0.011, 0.011)]))} />
+      <Spin f={(g, t) => { g.position.set(Math.sin(t * 5) * 0.03, Math.abs(Math.sin(t * 6)) * 0.03, 0) }}><Solid rough={0.6} build={() => man(1, '#f0c83a', '#2a2a34')} /></Spin>
+      <Spin f={(g, t) => { g.position.set(Math.sin(t * 5 + 2) * 0.03, Math.abs(Math.sin(t * 6 + 1)) * 0.03, 0) }}><Solid rough={0.6} build={() => man(-1, '#f4f2ee', '#8a2a24')} /></Spin>
+    </group>
+  )
+}
 /** a folding handheld, one that comes apart, and a tall white one, by a big screen */
 function GameCorner({ machine }: { machine: Machine }) {
   const tex = useMemo(() => {
@@ -355,6 +369,7 @@ export default function Ship({ game, hero, crew, machine }: { game: Game; hero: 
       <Pods wearing={hero} crew={crew} />
       <Doorway />
       <Table />
+      <Ringside />
       <GameCorner machine={machine} />
       <Cabinet />
       <Gallery game={game} />

@@ -36,6 +36,8 @@ import { Duel } from './Duel'
 import { DISH, PLAYERS } from './street'
 import { SCROLLERS } from './side'
 import { SideHud } from './SideHud'
+import { RaceHud } from './RaceHud'
+import { type CarId, CAR, CARS, type RaceNews } from './race'
 import type { Sound } from './life'
 import { BOXES, COINS, type SideNews } from './sideways'
 import { VILLAINS } from './dark'
@@ -90,6 +92,7 @@ const Toons = lazy(() => import('./areas/Toons'))
 const Dark = lazy(() => import('./areas/Dark'))
 const Street = lazy(() => import('./areas/Street'))
 const SideWorld = lazy(() => import('./areas/SideWorld'))
+const RoadWorld = lazy(() => import('./areas/RoadWorld'))
 const ArenaGround = lazy(() => import('./areas/Arena'))
 const Partners = lazy(() => import('./areas/Partners'))
 
@@ -165,6 +168,24 @@ function Rig({ game, world, landed }: { game: Game; world: RefObject<THREE.Group
         const [ex, ey, ez] = near.eye!
         v.want.set(ox + ex, oy + ey, oz + ez)
       }
+    } else if (area.drive) {
+      const r = game.race
+      const foe = r.mode === 'meet' ? r.rival : null
+      if (foe) {
+        // both of them, from the side of the road
+        const [mx, mz] = [(r.x + foe.x) / 2, (r.z + foe.z) / 2]
+        const [dx, dz] = [foe.x - r.x, foe.z - r.z]
+        const d = Math.max(1, Math.hypot(dx, dz))
+        const far = Math.max(5.5, (d / 2 + 2.6) / Math.min(1.1, Math.tan(0.52) * (size.width / size.height)))
+        v.look.set(mx, 0.7, mz)
+        v.want.set(mx + (dz / d) * far, 2.6, mz - (dx / d) * far)
+      } else {
+        fov = (slim ? 72 : 62) + (r.fast ? 12 : 0)
+        const far = slim ? 8.6 : 7.4
+        // behind the car, looking a little into the bend
+        v.want.set(r.x - Math.sin(r.yaw) * far, slim ? 4.4 : 3.7, r.z - Math.cos(r.yaw) * far)
+        v.look.set(r.x + Math.sin(r.yaw) * 5, 1.3, r.z + Math.cos(r.yaw) * 5)
+      }
     } else if (area.side) {
       // straight from the side, a little ahead of you
       fov = 38
@@ -214,7 +235,7 @@ function Rig({ game, world, landed }: { game: Game; world: RefObject<THREE.Group
     const jump = last.current !== area
     last.current = area
     // first person must not lag behind the mouse
-    const k = jump || (!near && view === 'first' && cam.position.distanceTo(v.want) < 0.4) ? 1 : 1 - Math.exp(-dt * (near || area.side || view === 'classic' || was.current ? 5 : 14))
+    const k = jump || (!near && view === 'first' && cam.position.distanceTo(v.want) < 0.4) ? 1 : 1 - Math.exp(-dt * (near || area.side || (view === 'classic' && !area.drive) || (area.drive && game.race.mode === 'meet') || was.current ? 5 : area.drive ? 9 : 14))
     // coming back from a close look is as unhurried as going in
     was.current = !!near || (was.current && cam.position.distanceTo(v.want) > 0.3)
     cam.position.lerp(v.want, k)
@@ -343,7 +364,7 @@ function You({ game, hero, mode, fox, pet, saddle, onMount, grown, capped, form,
           // white all over by the middle; then you are the other one
           const u = game.morph ? game.morph.t / MORPH : 0
           skin.emissiveIntensity = game.morph ? 0.9 * THREE.MathUtils.smoothstep(u, 0.12, 0.4) * (1 - THREE.MathUtils.smoothstep(u, 0.5, 0.9)) : 0
-          return { pace: game.ride ? 0 : game.pace, sit: !!game.ride, glide: game.ride ? 0 : glideOf(game), show: (!!game.morph || game.view !== 'first') && !game.hidden && !game.shroom && (game.morph ? u < 0.46 : !form) }
+          return { pace: game.ride ? 0 : game.pace, sit: !!game.ride || !!game.area.drive, glide: game.ride ? 0 : glideOf(game), show: (!!game.morph || game.view !== 'first') && !game.hidden && !game.shroom && (game.morph ? u < 0.46 : !form) }
         }}
       />
       <OwnArms id={worn ?? hero} mode={mode} held={inHand} game={game} />
@@ -357,7 +378,7 @@ function You({ game, hero, mode, fox, pet, saddle, onMount, grown, capped, form,
             g.position.set(ox + game.x, oy + game.height, oz + game.z)
             g.rotation.y = game.yaw
             const u = game.morph ? game.morph.t / MORPH : 1
-            return { pace: game.ride ? 0 : game.pace, sit: !!game.ride, glide: game.ride ? 0 : glideOf(game), built: game.morph ? Math.max(0, (u - 0.46) * 11) : Math.min(4, game.shifted * 9), show: (!!game.morph || game.view !== 'first') && !game.hidden && !game.shroom && u >= 0.46 }
+            return { pace: game.ride ? 0 : game.pace, sit: !!game.ride || !!game.area.drive, glide: game.ride ? 0 : glideOf(game), built: game.morph ? Math.max(0, (u - 0.46) * 11) : Math.min(4, game.shifted * 9), show: (!!game.morph || game.view !== 'first') && !game.hidden && !game.shroom && u >= 0.46 }
           }}
         />
       )}
@@ -397,7 +418,7 @@ function You({ game, hero, mode, fox, pet, saddle, onMount, grown, capped, form,
               p.x += dx * k
               p.z += dz * k
             }
-            g.visible = !game.hidden && !game.away && out > 0.02
+            g.visible = !game.hidden && !game.away && out > 0.02 && !game.area.drive
             g.rotation.x = 0
             g.rotation.y = Math.atan2(dx, dz)
             const hop = Math.min(1, go * 3)
@@ -575,6 +596,7 @@ function Hands({ game, onUse, pal, onPal, stick, onTouch, onHover }: HandsProps)
         if (!spot || spot === game.near) return st.current.onUse()
         return game.walkTo(spot.x, spot.z, spot)
       }
+      if (game.area.drive) return
       const { ground, spot, friend } = on ?? pick(e.clientX, e.clientY)
       if (game.area.side && !spot) {
         // where that is on the plane you walk in
@@ -690,6 +712,11 @@ const GUIDE: Record<AreaId, L[]> = {
   castle: [{ en: 'Supper is on. Do not argue with the hat.', zh: '晚饭摆好了。别跟那顶帽子吵架。' }],
   hat: [{ en: 'The fire runs this place. Say hello to it first.', zh: '这家店其实是壁炉里那团火在管，先跟它打个招呼。' }],
   tent: [{ en: 'They are discussing the plan. They have been for a while.', zh: '他们在商量计划，已经商量很久了。' }],
+  road: [
+    { en: 'W A S D drives, space slides, and sliding fills the blue bar. Shift spends it. R puts you back on the road.', zh: 'WASD 开车，空格漂移，漂移会攒蓝条，Shift 用掉它。R 回到路上。' },
+    { en: 'Meet somebody\u2019s eye in the other lane and you have a race. Win, and their car is yours to drive.', zh: '和对面车道的人对上眼就会开赛。赢了，他的车就能开。' },
+    { en: 'If the phone rings you may hang up. Most people do.', zh: '电话响了可以挂掉，大多数人都会挂。' },
+  ],
   side: [
     { en: 'You can only go left and right here. Space jumps, down drops through planks, J or E hits.', zh: '这里只能左右走。空格跳，按下穿过木板，J 或 E 出拳。' },
     { en: 'Pipes, then a mine under a hole, then a street. The one in white is waiting at the end.', zh: '先是水管，然后洞里有矿，最后是街头。穿白衣服的那个人在尽头等你。' },
@@ -1005,7 +1032,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
 
   const look = useCallback((v: View) => {
     if (v !== 'first' && document.pointerLockElement) document.exitPointerLock()
-    game.setView(game.area.side ? 'classic' : v)
+    game.setView(game.area.side || game.area.drive ? 'classic' : v)
     setView(v)
     setHint(true)
   }, [game])
@@ -1136,7 +1163,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     const { name } = PALS[id]
     tell({ life: game.life, sound: 'back', say: { en: `${name.en} went home. You know where to find it`, zh: `${name.zh}回家了，想它就去老地方找` } })
   }, [game, pet, tell])
-  const saddle = area === 'side' ? null : saddleOf(pet, grown)
+  const saddle = area === 'side' || area === 'road' ? null : saddleOf(pet, grown)
   const mount = useCallback((id: PetId | null = pet) => {
     const seat = saddleOf(id, grown)
     const no = (say: L) => tell({ life: game.life, sound: 'miss', say })
@@ -1325,7 +1352,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       say({ en: 'Knock, knock, knock. A bow', zh: '咚，咚，咚。鞠躬。' })
     }
   }, [game, about, sfx, tell, go, give, pet, pals, callPal, toggleFly, evolve])
-  const flies = area !== 'side' && (life.hands.includes('copter') || (!!form && !!shapeOf(form, modes).flies) || (mounted && !!saddle?.flies))
+  const flies = area !== 'side' && area !== 'road' && (life.hands.includes('copter') || (!!form && !!shapeOf(form, modes).flies) || (mounted && !!saddle?.flies))
   // the wings are gone: come down
   useEffect(() => {
     if (flies || !game.fly) return
@@ -1505,6 +1532,11 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       game.trek.dig.on = false
       setGeared(on)
       tell({ life: game.life, sound: on ? 'pick' : 'back', say: on ? { en: 'On your back. Over the bridge, find the soft ground, and hold the switch', zh: '背上了。往北过桥，到松土地里，按住就能吸' } : { en: 'Hung up again', zh: '挂回架子上了' } })
+    } else if ('swap' in a) {
+      const mine = CARS.filter((c) => c === 'granny' || game.life.wins[`car-${c}`])
+      const car: CarId = mine[(mine.indexOf(game.race.car) + 1) % mine.length]
+      game.race.car = car
+      tell({ life: game.life, sound: mine.length > 1 ? 'morph' : 'miss', say: mine.length > 1 ? CAR[car].name : { en: 'Only the one you came in. Win a race and there will be two', zh: '只有你开来的这辆。赢一场比赛就有第二辆' } })
     } else if ('duel' in a) {
       game.poked = { id: a.duel, n: game.poked.n + 1, t: air.t }
       sfx.ding('standby')
@@ -1735,7 +1767,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   useEffect(() => { if (area !== 'planet') { setGeared(false); setSucking(false) } }, [area])
 
   // the world seen from the side has a way of looking of its own; yours comes back when you leave
-  useEffect(() => { if (area === 'side') game.view = 'classic'; else if (game.view !== view) game.setView(view) }, [area, view, game])
+  useEffect(() => { if (area === 'side' || area === 'road') game.view = 'classic'; else if (game.view !== view) game.setView(view) }, [area, view, game])
   const fist = useCallback(() => {
     if (game.busy) return
     const news: SideNews[] = []
@@ -1759,6 +1791,29 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     return () => { game.onSide = () => {} }
   }, [game, sfx, tell])
 
+  /** E at the wheel: the phone first, then what you are parked at, then whoever is next to you */
+  const drive = useCallback(() => {
+    const r = game.race
+    if (game.busy || r.mode !== 'free') return
+    if (r.call) return r.answer(true)
+    if (game.near) return act(game.near)
+    const by = r.racers.find((q) => Math.hypot(q.x - r.x, q.z - r.z) < 8 && !q.cool)
+    if (by) { r.challenge(by); game.onRace('meet') } else sfx.ding('horn')
+  }, [game, act, sfx])
+  useEffect(() => { if (area === 'road') game.race.beaten = new Set(Object.keys(game.life.wins).flatMap((k) => (k.startsWith('car-') ? [k.slice(4)] : []))) }, [area, game, life.wins])
+  useEffect(() => {
+    game.onRace = (n) => {
+      const r = game.race
+      const heard: Partial<Record<RaceNews, Sound>> = { meet: 'shout', tick: 'pick', go: 'horn', bump: 'clang', lap: 'mark', won: 'win', lost: 'miss', ring: 'standby', late: 'miss', boost: 'launch' }
+      if (heard[n]) sfx.ding(heard[n]!)
+      const wins = (k: string) => ({ ...game.life.wins, [k]: (game.life.wins[k] ?? 0) + 1 })
+      if (n === 'won') { const k = `car-${r.rival!.id}`; const got = game.life.wins[k] ? 8 : 25; tell({ life: { ...game.life, shells: game.life.shells + got, wins: wins(k) }, say: { en: `+${got} shells`, zh: `+${got} 贝壳` } }) }
+      if (n === 'arrived') { const { done } = r.job!.call; r.job = null; tell({ life: { ...game.life, shells: game.life.shells + 10, wins: wins('calls') }, sound: 'coin', big: true, say: { en: `${done.en} +10`, zh: `${done.zh} +10 贝壳` } }) }
+      if (n === 'late') tell({ life: game.life, say: { en: 'Too late. They have forgotten why they rang', zh: '太迟了，对方已经忘了为什么打电话' } })
+    }
+    return () => { game.onRace = () => {} }
+  }, [game, sfx, tell])
+
   // keys
   useEffect(() => {
     const held = new Set<string>()
@@ -1775,6 +1830,14 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         return steer()
       }
       if (e.key === 'Shift') game.run = true
+      if (game.area.drive && !game.busy) {
+        if (e.code === 'Space') { e.preventDefault(); game.leap = true; return }
+        if (e.repeat) return
+        if (e.code === 'KeyR') return game.race.rescue()
+        if (e.code === 'KeyE') return drive()
+        if (e.code === 'KeyX' && game.race.call) return game.race.answer(false)
+        if (e.code === 'KeyJ') return sfx.ding('horn')
+      }
       if (game.area.side && !game.busy && !(e.target instanceof HTMLElement && e.target.closest('a, button') && e.code === 'Space')) {
         if (e.code === 'Space') { e.preventDefault(); game.leap = true; return }
         if (!e.repeat && (e.code === 'KeyJ' || (e.code === 'KeyE' && !game.near))) return fist()
@@ -1836,7 +1899,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       window.removeEventListener('blur', blur)
       game.stick = { x: 0, y: 0 }
     }
-  }, [game, act, chat, next, turnView, about, talk, map, playing, reel, duel, hero, forms, change, flies, toggleFly, wield, life.hands, saddle, mount, shift, hosed, suck])
+  }, [game, act, chat, next, turnView, about, talk, map, playing, reel, duel, hero, forms, change, flies, toggleFly, wield, life.hands, saddle, mount, shift, hosed, suck, fist, sfx, drive])
 
   // music: a song per place and one for the console, started by the first click or key
   const song = playing ? 'arcade' : (station ?? area)
@@ -1946,6 +2009,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
             {area === 'b117' && <B117 />}
             {(area === 'castle' || area === 'hat' || area === 'tent' || area === 'cafe') && <Rooms key={area} id={area} game={game} />}
             {area === 'dark' && <Dark game={game} />}
+            {area === 'road' && <RoadWorld game={game} />}
             {area === 'side' && <SideWorld game={game} />}
             {area === 'street' && <Street game={game} duel={bout} />}
             {(area === 'lab' || area === 'couch' || area === 'den') && <Toons key={area} id={area} game={game} />}
@@ -2094,7 +2158,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       {touch && !map && !talk && !about && !warp && !playing && !changing && (
         <>
           <Stick at={stick} />
-          {near && !calling && area !== 'side' && (
+          {near && !calling && area !== 'side' && area !== 'road' && (
             <button className="base-act" onClick={() => act(near)}>
               <Icon d="M9 11.500V5.2a1.6 1.6 0 0 1 3.2 0V10l4.900 1.1a2.2 2.2 0 0 1 1.7 2.5L18 18.5a3 3 0 0 1-3 2.5h-2.6a3 3 0 0 1-2.3-1.1L5.600 14.5a1.5 1.5 0 0 1 2.2-2Z" />
               <span>{t(nameOf(near))}</span>
@@ -2108,6 +2172,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       {about === 'pack' && <Pack ding={(s) => sfx.ding(s)} onClose={() => setAbout(null)} />}
       {about === 'pals' && <PalsPanel pals={pals} pet={pet} grown={grown} fox={fox} riding={mounted} onClose={() => setAbout(null)} onLeave={release} onCall={(id) => { setAbout(null); callPal(id) }} onRide={(id) => { setAbout(null); mount(id) }} />}
       {(about === 'bag' || about === 'bench') && <BagPanel key={about} open={about === 'bench'} life={life} onMake={(laid) => { const b = build(game.life, laid); if (b) tell({ life: b.life, sound: b.got ? 'gold' : 'coin', say: b.got ? { en: `Made it: ${ITEMS[b.got].name.en}`, zh: `做好了：${ITEMS[b.got].name.zh}` } : { en: 'Swapped for shells', zh: '换成贝壳了' } }) }} onHold={(i) => { const h = hold(game.life, i); tell({ life: h }); sfx.ding(h.hands.includes(i) ? 'pick' : 'back') }} onUse={wield} onClose={() => setAbout(null)} />}
+      {area === 'road' && !map && !talk && !about && !warp && !changing && <RaceHud game={game} touch={touch} near={near ? t(nameOf(near)) : null} owned={1 + Object.keys(life.wins).filter((k) => k.startsWith('car-')).length} onUse={drive} onAnswer={(yes) => game.race.answer(yes)} />}
       {area === 'side' && !map && !talk && !about && !warp && !changing && <SideHud game={game} touch={touch} near={near ? t(nameOf(near)) : null} onHit={() => (near ? act(near) : fist())} />}
       {area === 'planet' && geared && !riding && !map && !talk && !about && !warp && !changing && (
         <button className={`base-suck ${sucking ? 'on' : ''}`} aria-label={t({ en: 'Hold to pull up the ground', zh: '按住吸土' })} onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); suck(true) }} onPointerUp={() => suck(false)} onPointerCancel={() => suck(false)} onContextMenu={(e) => e.preventDefault()}>

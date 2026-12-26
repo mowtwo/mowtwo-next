@@ -125,4 +125,4 @@ export class Clash {
   get at() { return this.phase === 'back' || this.phase === 'over' ? this.from + (this.x - this.from) * Math.min(1, this.t / (this.phase === 'over' ? 0.5 : 0.35)) : this.x }
 }
 export const prize = (foe: Foe, first: boolean) => Math.round(4 + foe.skill * 8) + (first ? 15 : 0)
-export const cleanWins = (x: unknown): Record<string, number> => { const o = (typeof x === 'object' && x ? x : {}) as Record<string, unknown>; return Object.fromEntries([...FOE_IDS, 'side'].flatMap((f) => { const v = o[f]; return typeof v === 'number' && v >= 1 && v < 1e9 ? [[f, Math.min(9999, Math.floor(v))]] : [] })) }
+export const cleanWins = (x: unknown): Record<string, number> => { const o = (typeof x === 'object' && x ? x : {}) as Record<string, unknown>; return Object.fromEntries([...FOE_IDS, 'side', 'car-panda', 'car-van', 'car-stone', 'car-kart', 'car-when', 'calls'].flatMap((f) => { const v = o[f]; return typeof v === 'number' && v >= 1 && v < 1e9 ? [[f, Math.min(9999, Math.floor(v))]] : [] })) }

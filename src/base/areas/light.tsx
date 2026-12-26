@@ -97,6 +97,17 @@ export function Light({ area }: { area: AreaId }) {
         </Environment>
       </>
     )
+  if (area === 'road')
+    return (
+      <>
+        {/* a clear morning, with shadows that travel with the car */}
+        <hemisphereLight args={['#eaf4ff', '#8a9a70', 1.7]} />
+        <Sun at={[12, 20, 9]} power={2.9} color="#fff0d0" reach={26} />
+        <Environment key="road" resolution={128} frames={1} environmentIntensity={0.5}>
+          <Lightformer form="rect" intensity={2.4} color="#ffffff" position={[4, 5, 3]} scale={[6, 4, 1]} target={[0, 0, 0]} />
+        </Environment>
+      </>
+    )
   if (area === 'side')
     return (
       <>

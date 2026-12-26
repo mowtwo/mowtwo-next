@@ -52,3 +52,5 @@
   .duel-word { bottom: 176px; }
   .duel-hint { bottom: 12px; }
 }
+.base .duel-quit { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right)); min-height: 44px; padding: 0 16px; color: inherit; font-size: 15px; text-shadow: 0 1px 6px #000; border: 0.5px solid rgba(255, 255, 255, 0.45); }
+.base .duel-quit:is(:hover, :focus-visible) { background: rgba(255, 255, 255, 0.14); }

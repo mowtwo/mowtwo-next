@@ -923,6 +923,9 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const [reel, setReel] = useState<FishId | null>(null)
   const [duel, setDuel] = useState<string | null>(null)
   const [bout, setBout] = useState<Clash | null>(null)
+  // nobody takes a fight along to another place
+  const [duelAt, setDuelAt] = useState(area)
+  if (duelAt !== area) { setDuelAt(area); setDuel(null) }
   const [capped, setCapped] = useState(false)
   const [modes, setModes] = useState<Modes>(first.modes)
   const [form, setForm] = useState<FormId | null>(() => (game.form = first.form))
@@ -2086,7 +2089,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       {view === 'first' && !map && !talk && !about && !playing && <i className="base-dot" aria-hidden />}
 
       {playing && <Arcade machine={machine} touch={touch} onQuit={quit} />}
-      {!map && !talk && !about && !warp && !playing && !changing && (
+      {!map && !talk && !about && !warp && !playing && !changing && !duel && (
         <div className="base-bar">
           {OUTSIDE.includes(area) && (
             <button className="base-clock" aria-label={t({ en: `Island time ${sky.time}. Three hours on`, zh: `现在 ${sky.time}，拨快三小时` })} data-name={t({ en: 'Three hours on', zh: '拨快三小时' })} onClick={(e) => { e.currentTarget.blur(); mine.skip = (mine.skip + 3) % 24 }}>

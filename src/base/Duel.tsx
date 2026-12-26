@@ -89,6 +89,7 @@ export function Duel({ game, id, pals, grown, fox, touch, ding, onFight, onEnd, 
     )
   return (
     <div className="duel" ref={box}>
+      {!end && <button className="duel-quit" onClick={onClose}>{t(touch ? { en: 'Leave', zh: '不玩了' } : { en: 'Leave · Esc', zh: '不玩了 · Esc' })}</button>}
       <div className="duel-bars" hidden={!!end}>
         <span style={paint(mine.color)}><b>{t(mine.name)}</b><i><i ref={meBar} /></i></span>
         <span style={paint(game.duel?.foe.piece.color ?? '#fff')}><b>{t(foe.kind === 'pal' ? palName(foe.piece as PetId, [], 0) : PIECES.find((p) => p.id === foe.piece)!.name)}</b><i><i ref={foeBar} /></i></span>
@@ -102,8 +103,8 @@ export function Duel({ game, id, pals, grown, fox, touch, ding, onFight, onEnd, 
           <h2>{t(end === 'won' ? { en: 'Yours!', zh: '撞赢了！' } : { en: 'Not this time', zh: '被撞飞了' })}</h2>
           <p>{t(end === 'won' ? foe.lost : foe.won)}</p>
           <div>
-            {/* oxlint-disable-next-line jsx-a11y/no-autofocus */}
-            <button autoFocus={!touch} onClick={() => again(mine)}>{t({ en: 'Again', zh: '再来' })}</button>
+            {/* not focused by itself: whoever is still hammering the space bar would start over and over */}
+            <button onClick={() => again(mine)}>{t({ en: 'Again', zh: '再来' })}</button>
             <button onClick={() => again(null)}>{t({ en: 'Another one', zh: '换一个' })}</button>
             <button onClick={onClose}>{t({ en: 'Done', zh: '不玩了' })}</button>
           </div>

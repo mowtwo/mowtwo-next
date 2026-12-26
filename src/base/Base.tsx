@@ -37,6 +37,8 @@ import { DISH, PLAYERS } from './street'
 import { SCROLLERS } from './side'
 import { SideHud } from './SideHud'
 import { RaceHud } from './RaceHud'
+import { SeaHud } from './SeaHud'
+import { type DeepNews, FISHES } from './deep'
 import { type CarId, CAR, CARS, type RaceNews } from './race'
 import type { Sound } from './life'
 import { BOXES, COINS, type SideNews } from './sideways'
@@ -92,6 +94,7 @@ const Toons = lazy(() => import('./areas/Toons'))
 const Dark = lazy(() => import('./areas/Dark'))
 const Street = lazy(() => import('./areas/Street'))
 const SideWorld = lazy(() => import('./areas/SideWorld'))
+const DeepSea = lazy(() => import('./areas/DeepSea'))
 const RoadWorld = lazy(() => import('./areas/RoadWorld'))
 const ArenaGround = lazy(() => import('./areas/Arena'))
 const Partners = lazy(() => import('./areas/Partners'))
@@ -712,6 +715,11 @@ const GUIDE: Record<AreaId, L[]> = {
   castle: [{ en: 'Supper is on. Do not argue with the hat.', zh: '晚饭摆好了。别跟那顶帽子吵架。' }],
   hat: [{ en: 'The fire runs this place. Say hello to it first.', zh: '这家店其实是壁炉里那团火在管，先跟它打个招呼。' }],
   tent: [{ en: 'They are discussing the plan. They have been for a while.', zh: '他们在商量计划，已经商量很久了。' }],
+  deep: [
+    { en: 'Hold space to swim up; let go and you sink. By touch, the button with the wave.', zh: '按住空格往上游，松开就慢慢沉。手机上按带波浪的那个按钮。' },
+    { en: 'Five scales light five lamps. Then swim through the Dragon Gate.', zh: '五片龙鳞点亮五盏灯，然后从龙门里游过去。' },
+    { en: 'Pink jellyfish go in the jar. Yellow ones are having a moment.', zh: '粉色的水母可以抓，发黄光的先别碰。' },
+  ],
   road: [
     { en: 'W A S D drives, space slides, and sliding fills the blue bar. Shift spends it. R puts you back on the road.', zh: 'WASD 开车，空格漂移，漂移会攒蓝条，Shift 用掉它。R 回到路上。' },
     { en: 'Meet somebody\u2019s eye in the other lane and you have a race. Win, and their car is yours to drive.', zh: '和对面车道的人对上眼就会开赛。赢了，他的车就能开。' },
@@ -854,6 +862,7 @@ const CASTS: Partial<Record<AreaId, { who: Folk[]; all: L }>> = {
   hat: { who: TENANTS.hat, all: { en: 'Everybody in the shop knows you. One of them is following you', zh: '店里的都认识你了，其中一位想跟你走' } },
   tent: { who: TENANTS.tent, all: { en: 'You know them all. Same here!', zh: '人都认全了。俺也一样！' } },
   side: { who: SCROLLERS, all: { en: 'You have met them all. None of them has ever seen your face from the front', zh: '横版世界的人都认识你了。他们从没见过你的正脸' } },
+  deep: { who: FISHES, all: { en: 'You know everybody on both streets. The snail knew already', zh: '两条街你都认识了。那只蜗牛早就知道' } },
   street: { who: PLAYERS, all: { en: 'You know the whole street. Your mother is still looking for you', zh: '整条街都认识你了，你妈还在找你' } },
   dark: { who: VILLAINS, all: { en: 'You have met them all. They say you would fit right in', zh: '反面世界的人你都认识了。他们说你挺适合留下' } },
   lab: { who: TENANTS.lab, all: { en: 'Twenty minutes are up. It has been six years', zh: '二十分钟到了，外面过了六年' } },
@@ -1163,7 +1172,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     const { name } = PALS[id]
     tell({ life: game.life, sound: 'back', say: { en: `${name.en} went home. You know where to find it`, zh: `${name.zh}回家了，想它就去老地方找` } })
   }, [game, pet, tell])
-  const saddle = area === 'side' || area === 'road' ? null : saddleOf(pet, grown)
+  const saddle = area === 'side' || area === 'road' || area === 'deep' ? null : saddleOf(pet, grown)
   const mount = useCallback((id: PetId | null = pet) => {
     const seat = saddleOf(id, grown)
     const no = (say: L) => tell({ life: game.life, sound: 'miss', say })
@@ -1352,7 +1361,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       say({ en: 'Knock, knock, knock. A bow', zh: '咚，咚，咚。鞠躬。' })
     }
   }, [game, about, sfx, tell, go, give, pet, pals, callPal, toggleFly, evolve])
-  const flies = area !== 'side' && area !== 'road' && (life.hands.includes('copter') || (!!form && !!shapeOf(form, modes).flies) || (mounted && !!saddle?.flies))
+  const flies = area !== 'side' && area !== 'road' && area !== 'deep' && (life.hands.includes('copter') || (!!form && !!shapeOf(form, modes).flies) || (mounted && !!saddle?.flies))
   // the wings are gone: come down
   useEffect(() => {
     if (flies || !game.fly) return
@@ -1800,6 +1809,20 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     const by = r.racers.find((q) => Math.hypot(q.x - r.x, q.z - r.z) < 8 && !q.cool)
     if (by) { r.challenge(by); game.onRace('meet') } else sfx.ding('horn')
   }, [game, act, sfx])
+  useEffect(() => {
+    game.onDeep = (n) => {
+      const heard: Partial<Record<DeepNews, Sound>> = { stroke: 'splash', scale: 'gold', all: 'win', gate: 'boom', shut: 'miss', jelly: 'pick', jar: 'win', sting: 'clang' }
+      if (heard[n]) sfx.ding(heard[n]!)
+      const win = (k: string, first: number, again: number) => { const got = game.life.wins[k] ? again : first; return [got, { ...game.life, shells: game.life.shells + got, wins: { ...game.life.wins, [k]: (game.life.wins[k] ?? 0) + 1 } }] as const }
+      if (n === 'scale') tell({ life: game.life, say: { en: `Dragon scale ${game.sea.have.size} of 5`, zh: `龙鳞 ${game.sea.have.size}/5` } })
+      if (n === 'all') tell({ life: game.life, big: true, say: { en: 'All five! The gate is awake', zh: '五片齐了！龙门醒了' } })
+      if (n === 'shut') tell({ life: game.life, say: { en: 'You came out the other side. Still a fish, so to speak', zh: '你从门里过去了，什么也没发生。龙鳞还没集齐' } })
+      if (n === 'sting') tell({ life: game.life, say: { en: 'Zap! Not while they are yellow', zh: '滋——！发黄光的时候别碰' } })
+      if (n === 'gate') { const [got, life] = win('gate', 40, 8); tell({ life, big: true, say: { en: `You jumped the Dragon Gate! +${got}`, zh: `你跃过了龙门！+${got} 贝壳` } }) }
+      if (n === 'jar') { const [got, life] = win('jelly', 20, 5); tell({ life, big: true, say: { en: `A full jar. You let them all go again. +${got}`, zh: `抓满一罐，然后全放了。+${got} 贝壳` } }) }
+    }
+    return () => { game.onDeep = () => {} }
+  }, [game, sfx, tell])
   useEffect(() => { if (area === 'road') game.race.beaten = new Set(Object.keys(game.life.wins).flatMap((k) => (k.startsWith('car-') ? [k.slice(4)] : []))) }, [area, game, life.wins])
   useEffect(() => {
     game.onRace = (n) => {
@@ -1838,6 +1861,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         if (e.code === 'KeyX' && game.race.call) return game.race.answer(false)
         if (e.code === 'KeyJ') return sfx.ding('horn')
       }
+      if (game.area.deep && !game.busy && e.code === 'Space') { e.preventDefault(); game.leap = true; return }
       if (game.area.side && !game.busy && !(e.target instanceof HTMLElement && e.target.closest('a, button') && e.code === 'Space')) {
         if (e.code === 'Space') { e.preventDefault(); game.leap = true; return }
         if (!e.repeat && (e.code === 'KeyJ' || (e.code === 'KeyE' && !game.near))) return fist()
@@ -2009,6 +2033,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
             {area === 'b117' && <B117 />}
             {(area === 'castle' || area === 'hat' || area === 'tent' || area === 'cafe') && <Rooms key={area} id={area} game={game} />}
             {area === 'dark' && <Dark game={game} />}
+            {area === 'deep' && <DeepSea game={game} />}
             {area === 'road' && <RoadWorld game={game} />}
             {area === 'side' && <SideWorld game={game} />}
             {area === 'street' && <Street game={game} duel={bout} />}
@@ -2146,7 +2171,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
           <small>{t(STARS.find((s) => s.go === area)!.note)}</small>
         </p>
       )}
-      {hint && !near && !map && !talk && !about && !warp && !playing && !changing && <p key={view} className="base-hint">{t(area === 'side' ? (touch ? { en: 'Left thumb runs, right thumb jumps', zh: '左手跑，右手跳和出拳' } : { en: 'A D run · Space jumps · J hits · S drops down', zh: 'A D 跑 · 空格跳 · J 出拳 · S 穿下木板' }) : tips[view])}</p>}
+      {hint && !near && !map && !talk && !about && !warp && !playing && !changing && <p key={view} className="base-hint">{t(area === 'deep' ? (touch ? { en: 'The wave button swims up', zh: '按住波浪按钮往上游' } : { en: 'Hold space to swim up · V for another view', zh: '按住空格往上游 · V 换视角' }) : area === 'side' ? (touch ? { en: 'Left thumb runs, right thumb jumps', zh: '左手跑，右手跳和出拳' } : { en: 'A D run · Space jumps · J hits · S drops down', zh: 'A D 跑 · 空格跳 · J 出拳 · S 穿下木板' }) : tips[view])}</p>}
       {!touch && hover && hover !== near && !map && !talk && !about && !warp && !playing && !changing && <span ref={tip} key={'o' + hover.id} className="base-use base-tip" aria-hidden><i /><span>{t(nameOf(hover))}</span></span>}
       {!touch && near && !calling && !map && !talk && !about && !warp && !playing && !changing && (
         <button ref={tag} key={near.id} className="base-use" onClick={() => act(near)}>
@@ -2172,6 +2197,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       {about === 'pack' && <Pack ding={(s) => sfx.ding(s)} onClose={() => setAbout(null)} />}
       {about === 'pals' && <PalsPanel pals={pals} pet={pet} grown={grown} fox={fox} riding={mounted} onClose={() => setAbout(null)} onLeave={release} onCall={(id) => { setAbout(null); callPal(id) }} onRide={(id) => { setAbout(null); mount(id) }} />}
       {(about === 'bag' || about === 'bench') && <BagPanel key={about} open={about === 'bench'} life={life} onMake={(laid) => { const b = build(game.life, laid); if (b) tell({ life: b.life, sound: b.got ? 'gold' : 'coin', say: b.got ? { en: `Made it: ${ITEMS[b.got].name.en}`, zh: `做好了：${ITEMS[b.got].name.zh}` } : { en: 'Swapped for shells', zh: '换成贝壳了' } }) }} onHold={(i) => { const h = hold(game.life, i); tell({ life: h }); sfx.ding(h.hands.includes(i) ? 'pick' : 'back') }} onUse={wield} onClose={() => setAbout(null)} />}
+      {area === 'deep' && !map && !talk && !about && !warp && !changing && <SeaHud game={game} touch={touch} />}
       {area === 'road' && !map && !talk && !about && !warp && !changing && <RaceHud game={game} touch={touch} near={near ? t(nameOf(near)) : null} owned={1 + Object.keys(life.wins).filter((k) => k.startsWith('car-')).length} onUse={drive} onAnswer={(yes) => game.race.answer(yes)} />}
       {area === 'side' && !map && !talk && !about && !warp && !changing && <SideHud game={game} touch={touch} near={near ? t(nameOf(near)) : null} onHit={() => (near ? act(near) : fist())} />}
       {area === 'planet' && geared && !riding && !map && !talk && !about && !warp && !changing && (

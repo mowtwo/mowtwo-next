@@ -3,6 +3,7 @@ import type { L } from '../i18n/types.ts'
 import { Arena } from './arena.ts'
 import { Combine } from './gallery.ts'
 import { City } from './city.ts'
+import { Deep, type DeepNews } from './deep.ts'
 import { CAR, Race, type RaceNews } from './race.ts'
 import { Side, type SideNews, steer } from './sideways.ts'
 import type { Clash } from './clash.ts'
@@ -25,7 +26,7 @@ export type FormId = (typeof CHANGES)[number]
 export const MORPH = 3.4
 export type PetId = 'leaf' | 'ember' | 'drop' | 'fox' | 'dino' | 'volt' | 'lumi' | 'tiger' | 'orbit' | 'wyrm' | 'mage'
 export const PETS: PetId[] = ['leaf', 'ember', 'drop', 'fox', 'dino', 'volt', 'lumi', 'tiger', 'orbit', 'wyrm', 'mage']
-export type AreaId = 'ship' | 'room' | 'isle' | 'quay' | 'cards' | 'pets' | 'arena' | 'planet' | 'city' | 'gold' | 'peak' | 'dorm' | 'dorm4' | 'b117' | 'castle' | 'hat' | 'tent' | 'cafe' | 'lab' | 'couch' | 'den' | 'dark' | 'street' | 'side' | 'road'
+export type AreaId = 'ship' | 'room' | 'isle' | 'quay' | 'cards' | 'pets' | 'arena' | 'planet' | 'city' | 'gold' | 'peak' | 'dorm' | 'dorm4' | 'b117' | 'castle' | 'hat' | 'tent' | 'cafe' | 'lab' | 'couch' | 'den' | 'dark' | 'street' | 'side' | 'road' | 'deep'
 /** the big cards you can turn over */
 export type CardId = 'crescent' | 'plumes' | 'wyrm' | 'mage'
 export type Act = { map: true } | { hero: HeroId } | { say: L[]; then?: AreaId } | { draw: L[]; /** one of the cards you can carry, while there are any left */ pack?: true } | { summon: CardId } | { grow: L[] } | { go: AreaId } | { pet: PetId } | { href: string } | { play: true } | { weather: true } | { bed: number } | { errands: L[] } | { fish: true } | { pot: true } | { shake: L[] } | { shop: L[] } | { moon: string } | { cap: true } | { form: FormId } | { loot: true } | { moo: true } | { poke: string } | { ore: number } | { kit: L[] } | { ride: true } | { launch: true } | { reel: true } | { suit: true } | { bench: true } | { duel: string } | { swap: true } | { build: L[] } | { raise: true } | { tour: L[]; sees: Close[] } | { combine: true } | { crew: true } | { gift: L[] } | { meteor: true } | { same: true }
@@ -68,6 +69,8 @@ export type AreaRules = {
   side?: true
   /** you are in a car, and stay there: see race.ts */
   drive?: true
+  /** under water: you float, and swim up; see deep.ts */
+  deep?: true
   spawn: [number, number, number]
   blocks: Block[]
   spots: Spot[]
@@ -154,6 +157,8 @@ export class Game {
   onSide: (news: SideNews) => void = () => {}
   race = new Race()
   onRace: (news: RaceNews) => void = () => {}
+  sea = new Deep()
+  onDeep: (news: DeepNews) => void = () => {}
   /** the fight in the dish, while there is one */
   duel: Clash | null = null
   onDig: (what: Pulled) => void = () => {}
@@ -225,6 +230,7 @@ export class Game {
     this.area = area
     const [x, z, yaw] = area.spawn
     this.side.begin()
+    if (area.deep) this.sea = new Deep()
     if (area.drive) this.race = Object.assign(new Race(), { car: this.race.car, beaten: this.race.beaten })
     // from above you arrive facing the viewer
     Object.assign(this, { x, z, yaw: this.view === 'classic' ? yaw + Math.PI : yaw, pace: 0, path: [], goal: null, fresh: true, close: null, hidden: false, hover: null, shroom: false, ride: 0, extra: [], fly: false, alt: 0, glide: null, props: [] })
@@ -427,8 +433,13 @@ export class Game {
     if (this.ride && (this.shroom || this.trek.riding || this.morph)) this.ride = 0
     for (const p of this.props) p.t += dt
     this.props = this.props.filter((p) => p.kind === 'block' || p.t < (p.kind === 'door' ? 9 : p.kind === 'bubbles' ? 5 : 3))
-    this.alt += ((this.fly || this.glide ? ALOFT + Math.sin(performance.now() / 700) * 0.09 : 0) - this.alt) * Math.min(1, dt * 3.2)
-    if (!this.fly && !this.glide && this.alt < 0.02) this.alt = 0
+    if (this.area.deep) {
+      const news = this.sea.step(dt, this.x, this.z, (this.leaping || this.tapped) && !this.busy)
+      this.tapped = false
+      this.alt = this.sea.y
+      news.forEach(this.onDeep)
+    } else this.alt += ((this.fly || this.glide ? ALOFT + Math.sin(performance.now() / 700) * 0.09 : 0) - this.alt) * Math.min(1, dt * 3.2)
+    if (!this.fly && !this.glide && !this.area.deep && this.alt < 0.02) this.alt = 0
     if (this.glide) {
       const [gx, gz] = this.glide
       const d = Math.hypot(gx - this.x, gz - this.z)
@@ -438,7 +449,7 @@ export class Game {
       if (d < 0.05) this.glide = null
     }
     // coming down, you cannot steer
-    const falling = !this.fly && this.alt > 0.08
+    const falling = !this.fly && !this.area.deep && this.alt > 0.08
     if (falling) this.path = []
     if (!this.busy && !falling && (sx || sy)) {
       // walking with a thumb, the view comes round by itself: one hand is enough

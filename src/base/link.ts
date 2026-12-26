@@ -39,6 +39,8 @@ const NAMES: Record<string, Omit<Link, 'view'>> = {
   陀螺: { area: 'street' },
   小卖部: { area: 'street' },
   横版: { area: 'side' },
+  海底: { area: 'deep' },
+  龙门: { area: 'deep' },
   赛车: { area: 'road' },
   公路: { area: 'road' },
   '505': { area: 'dorm', spot: 'owl' },

@@ -97,6 +97,17 @@ export function Light({ area }: { area: AreaId }) {
         </Environment>
       </>
     )
+  if (area === 'deep')
+    return (
+      <>
+        {/* daylight that has come a long way down */}
+        <hemisphereLight args={['#d0fff4', '#4a8a94', 1.25]} />
+        <Sun at={[4, 16, 8]} power={1.75} color="#e8fff0" reach={22} />
+        <Environment key="deep" resolution={128} frames={1} environmentIntensity={0.55}>
+          <Lightformer form="rect" intensity={2.6} color="#c8fff4" position={[1, 6, 2]} scale={[7, 5, 1]} target={[0, 0, 0]} />
+        </Environment>
+      </>
+    )
   if (area === 'road')
     return (
       <>

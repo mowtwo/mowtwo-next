@@ -304,5 +304,40 @@ const city: Song = {
       f#5 - - - d#5 - - -`, { double: 'bell' }),
   },
 }
-export const SONGS: Record<AreaId | 'arcade', Song> = { ship, room: ship, isle, cards, pets, quay, arena, planet, city, arcade }
+/** a silly walk: a plucked bass line with hiccups, and a middle part that nearly takes itself seriously */
+const gold: Song = {
+  bpm: 126,
+  swing: 0.3,
+  order: 'A A B A C',
+  parts: {
+    A: part('bossa', 'pluck', 'C Am F G C Am Dm G', `
+      c5 . c5 e5 . g5 . e5
+      a5 . . a5 e5 . e5 .
+      f5 . f5 a5 . f5 . d5
+      g5 . . . b4 . d5 .
+      c5 . c5 e5 . g5 . e5
+      a5 . c6 . a5 . e5 .
+      f5 . d5 . a4 . d5 .
+      g5 . g5 . g5 - - .`, { double: 'bell' }),
+    B: part('bossa', 'flute', 'F G Em Am F G C C', `
+      a5 - - f5 c6 - a5 -
+      b5 - - g5 d5 - - .
+      g5 - e5 . b4 . e5 .
+      a5 - - - . . e5 .
+      f5 . a5 . c6 . a5 .
+      b5 . d6 . b5 . g5 .
+      c6 - g5 - e5 - g5 -
+      c6 - - - . . . .`),
+    C: part('march', 'brass', 'C G Am Em F C D G', `
+      e5 - - c5 g5 - - -
+      d5 - - b4 g5 - - -
+      c5 - e5 - a5 - - -
+      g5 - - - e5 - - -
+      f5 - a5 - c6 - a5 -
+      g5 - - - e5 - c5 -
+      f#5 - a5 - d6 - a5 -
+      g5 . g5 . g5 - - .`),
+  },
+}
+export const SONGS: Record<AreaId | 'arcade', Song> = { ship, room: ship, isle, cards, pets, quay, arena, planet, city, gold, arcade }
 export const tuneFor = (id: AreaId | 'arcade') => new Band(SONGS[id])

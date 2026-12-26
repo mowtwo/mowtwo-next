@@ -22,6 +22,8 @@ const NAMES: Record<string, Omit<Link, 'view'>> = {
   wardrobe: { area: 'room' },
   更衣室: { area: 'room' },
   英雄: { area: 'city' },
+  yellow: { area: 'gold' },
+  小镇: { area: 'gold' },
 }
 Object.assign(NAMES, { arcade: NAMES.game, 游戏机: NAMES.game, 手机: NAMES.phone, 星图: NAMES.map })
 

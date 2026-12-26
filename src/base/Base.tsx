@@ -37,6 +37,8 @@ import { Phone, type Answer, type Station } from './Phone'
 import { IDLE_FPS, paceFor, POWERS, readPower, SPEC, strained, tempo, writePower } from './power'
 import { useCloud } from './cloud'
 import { bedName, buy, chore, DECOR, errands, findMoon, land, type News, rainOn, shake, stew, tend } from './life'
+import { FOLK } from './gold'
+import { under } from './areas/sky'
 import { readSave, sameGame, type Save, writeSave } from './save'
 import SavePanel from './SavePanel'
 import { floorAt, Sfx } from './sfx'
@@ -58,6 +60,7 @@ const Quay = lazy(() => import('./areas/Quay'))
 const Cards = lazy(() => import('./areas/Cards'))
 const CityStreets = lazy(() => import('./areas/City'))
 const Planet = lazy(() => import('./areas/Planet'))
+const Gold = lazy(() => import('./areas/Gold'))
 const ArenaGround = lazy(() => import('./areas/Arena'))
 const Partners = lazy(() => import('./areas/Partners'))
 
@@ -74,7 +77,33 @@ const Icon = ({ d }: { d: string }) => (
 /* ----------------------------------------------------------- in 3D -- */
 
 const HEAD = 1.25
-function Rig({ game }: { game: Game }) {
+/** how high the things you cannot walk through stand. One is measured per frame, so nobody notices. */
+const TOPS = new Map<Block, number>()
+const probe = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0), 0, 13)
+function gauge1(game: Game, world: THREE.Object3D | null) {
+  if (!world) return
+  const b = game.area.blocks.find((q) => !TOPS.has(q))
+  if (!b) return
+  const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
+  let top = 0
+  for (const [dx, dz] of 'r' in b ? [[0, 0], [b.r * 0.6, 0]] : [[0, 0], [b.w * 0.35, 0], [-b.w * 0.35, 0]]) {
+    probe.ray.origin.set(ox + b.x + dx, oy + 13, oz + b.z + dz)
+    const parts: THREE.Object3D[] = []
+    world.traverseVisible((o) => { if ((o as THREE.Mesh).isMesh && !(o as THREE.InstancedMesh).isInstancedMesh && (o as THREE.Mesh).castShadow) parts.push(o) })
+    top = Math.max(top, 13 - (probe.intersectObjects(parts, false)[0]?.distance ?? 13))
+  }
+  TOPS.set(b, top)
+}
+/** the camera would be inside something there */
+function within(game: Game, x: number, y: number, z: number) {
+  if (game.area.over?.(x, y, z)) return true
+  for (const b of game.area.blocks) {
+    if ((TOPS.get(b) ?? 0) + 0.15 < y) continue
+    if ('r' in b ? Math.hypot(x - b.x, z - b.z) < b.r + 0.3 : Math.abs(x - b.x) < b.w / 2 + 0.3 && Math.abs(z - b.z) < b.d / 2 + 0.3) return true
+  }
+  return false
+}
+function Rig({ game, world, landed }: { game: Game; world: RefObject<THREE.Group | null>; landed: RefObject<boolean> }) {
   const v = useMemo(() => ({ at: new THREE.Vector3(), eye: new THREE.Vector3(), want: new THREE.Vector3(), look: new THREE.Vector3(), aim: new THREE.Vector3() }), [])
   const last = useRef<unknown>(null)
   const was = useRef(false)
@@ -84,6 +113,10 @@ function Rig({ game }: { game: Game }) {
     const { area, view, look } = game
     const [ox, oy, oz] = area.origin ?? [0, 0, 0]
     v.at.set(ox + game.x, oy + game.height, oz + game.z)
+    // on a big map the shadows come along with you, a metre at a time so that they do not crawl
+    const wide = area.half[0] > 16 && !area.sea
+    under.x = wide ? Math.round(game.x) : 0
+    under.z = wide ? Math.round(game.z) : 0
     const slim = size.width / size.height < 0.8
     let fov = 60
     const near = game.close
@@ -132,6 +165,8 @@ function Rig({ game }: { game: Game }) {
           const inside = (k: number) => Math.abs(game.x - v.aim.x * k) < area.half[0] + 0.1 && Math.abs(game.z - v.aim.z * k) < area.half[1] + 0.1 && HEAD - v.aim.y * k < area.roof!
           while (far > 0.8 && !inside(far)) far -= 0.1
         }
+        if (landed.current) gauge1(game, world.current)
+        for (let k = 0.7; k < far; k += 0.15) if (within(game, game.x - v.aim.x * k, game.height + HEAD - v.aim.y * k + 0.25, game.z - v.aim.z * k)) { far = Math.max(0.9, k - 0.25); break }
         v.want.copy(v.eye).addScaledVector(v.aim, -far)
         v.want.y = Math.max(oy + 0.3, v.want.y + 0.25)
         v.look.copy(v.eye).addScaledVector(v.aim, 3)
@@ -579,6 +614,11 @@ const GUIDE: Record<AreaId, L[]> = {
     { en: 'Hold up the light in the middle. Twice, if you mean it.', zh: '中间那束光可以举起来。认真的话，就举两次。' },
     { en: 'Five circles in the quarry. Quick feet.', zh: '右边采石场有五个圈，脚步要快。' },
   ],
+  gold: [
+    { en: 'Everybody here is yellow. You get used to it.', zh: '这个镇上所有人都是黄的，看久了就习惯了。' },
+    { en: 'Poke anybody. They all have something to say, and each says more than one thing.', zh: '谁都可以戳一下，每个人都不止一句台词。' },
+    { en: 'Do not take the big belly personally.', zh: '中间那座山是个肚子，别问是谁的。' },
+  ],
   planet: [
     { en: 'Just walk. The line comes with you, and the posts go in by themselves.', zh: '放心往外走，氧气线会跟着你，桩子会自己插好。' },
     { en: 'Bring ore back to the printer by the camp. There is a rover in it for you.', zh: '挖到的矿拿回营地的打印台，能造出一辆越野车。' },
@@ -647,7 +687,7 @@ function Shutter({ at }: { at: RefObject<() => string | null> }) {
   }, [at, gl, advance, clock])
   return null
 }
-const OUTSIDE: AreaId[] = ['isle', 'pets', 'quay']
+const OUTSIDE: AreaId[] = ['isle', 'pets', 'quay', 'gold']
 /** some shapes need no propeller */
 /** which of the things in the way stand higher than you fly */
 function survey(game: Game, world: THREE.Object3D) {
@@ -1253,6 +1293,14 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       game.arena.loot = { grade, t: 0 }
       const { name } = GRADES[grade]
       tell({ life: game.life, sound: grade === 'legend' || grade === 'set' ? 'gold' : 'loot', say: { en: `${name.en} · ${find.en}`, zh: `${name.zh} · ${find.zh}` } })
+    } else if ('poke' in a) {
+      const f = FOLK.find((q) => q.id === a.poke)!
+      game.poked = { id: a.poke, n: game.poked.n + 1, t: air.t }
+      const fresh = !game.met.has(a.poke)
+      game.met.add(a.poke)
+      const n = game.met.size
+      if (n === FOLK.length && fresh) tell({ life: game.life, sound: 'win', say: { en: 'You know the whole town now. You look a little yellow yourself', zh: '全镇的人你都认识了。你看着也有点黄了' }, big: true })
+      else tell({ life: game.life, sound: f.sound ?? 'pop', ...(fresh ? { say: { en: `${f.name.en} · ${n} of ${FOLK.length} met`, zh: `认识了${f.name.zh} · ${n}/${FOLK.length}` } } : {}) })
     } else if ('moo' in a) {
       const n = game.arena.poke()
       tell({ life: game.life, sound: 'moo', say: n === 'moo' ? MOOS[game.arena.moos - 1] : n === 'herd' ? { en: 'You did not see this', zh: '你什么都没看见' } : { en: 'She is busy', zh: '她现在很忙' }, big: n === 'herd' })
@@ -1600,7 +1648,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
           <Pace game={game} fps={map || about ? IDLE_FPS : spec.fps} shadow={spec.shadow} />
           {ready && !map && !about && <PerformanceMonitor key={area + power} bounds={() => [spec.fps === 30 ? 20 : 40, 1000]} onDecline={() => strained(performance.now()) && setDpr((d) => Math.max(0.75, d - 0.3))} />}
           <Clock time={time} onTick={onTick} />
-          <Rig game={game} />
+          <Rig game={game} world={world} landed={landed} />
           <Shutter at={snap} />
           <Light area={area} />
           <Label game={game} tag={tag} />
@@ -1614,6 +1662,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
             {area === 'cards' && <Cards called={called} pals={pals} />}
             {area === 'city' && <CityStreets game={game} form={form} />}
             {area === 'planet' && <Planet game={game} kit={life.kit} cubes={life.cubes} gauge={gauge} />}
+            {area === 'gold' && <Gold game={game} />}
             {area === 'arena' && <ArenaGround game={game} />}
             {area === 'pets' && <Partners game={game} pals={pals} form={form} />}
             <Landed key={'at' + area} flag={landed} />

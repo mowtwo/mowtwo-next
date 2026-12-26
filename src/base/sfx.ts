@@ -35,6 +35,7 @@ export function floorAt(area: AreaId, x: number, z: number): Floor {
   if (area === 'isle' && x > 11 && Math.abs(z - 2) < 5.5) return x < 14.2 ? 'wood' : 'sand'
   if (area === 'isle') return Math.hypot(x, z) > 11.9 ? 'water' : Math.hypot(x, z) > 9.9 ? 'sand' : 'grass'
   if (area === 'city') return x > 4.6 && z < 1.2 ? 'sand' : 'stone'
+  if (area === 'gold') return Math.abs(x) < 1.6 && z > 3 ? 'stone' : 'grass'
   if (area === 'planet') return Math.abs(x + 9.6) < 4 && Math.abs(z - 6.6) < 4 ? 'grass' : 'sand'
   if (area === 'arena') {
     const a = (Math.atan2(x, z) * 180) / Math.PI
@@ -81,6 +82,11 @@ const DINGS: Record<Sound, [number, number, number, OscillatorType][]> = {
   horn: [[196, 196, 0.22, 'sawtooth'], [294, 294, 0.4, 'sawtooth']],
   win: [[392, 392, 0.13, 'triangle'], [523, 523, 0.13, 'triangle'], [659, 659, 0.13, 'triangle'], [784, 784, 0.26, 'triangle'], [659, 659, 0.13, 'triangle'], [1047, 1047, 0.6, 'triangle']],
   standby: [0, 1, 2, 3].flatMap((): [number, number, number, OscillatorType][] => [[1175, 1175, 0.08, 'triangle'], [880, 880, 0.12, 'triangle']]),
+  giggle: [[620, 560, 0.07, 'triangle'], [700, 620, 0.07, 'triangle'], [620, 540, 0.07, 'triangle'], [760, 660, 0.07, 'triangle'], [560, 460, 0.14, 'triangle']],
+  shout: [[420, 760, 0.1, 'sawtooth'], [820, 980, 0.3, 'triangle']],
+  boing: [[130, 300, 0.12, 'sine'], [300, 150, 0.12, 'sine'], [150, 240, 0.12, 'sine'], [240, 160, 0.2, 'sine']],
+  quack: [[420, 300, 0.09, 'sawtooth'], [380, 260, 0.14, 'sawtooth']],
+  bark: [[300, 180, 0.08, 'sawtooth'], [520, 300, 0.12, 'triangle']],
   back: [[784, 392, 0.2, 'triangle'], [392, 196, 0.3, 'triangle']],
   pop: [[180, 900, 0.12, 'triangle'], [600, 1200, 0.1, 'triangle']],
 }

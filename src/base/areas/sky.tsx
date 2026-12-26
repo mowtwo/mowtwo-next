@@ -86,6 +86,8 @@ export function Lamp({ build, day, night }: { build: () => G[]; day: V3; night: 
   )
 }
 
+/** where the shadows are wanted, on a map too big to have them everywhere */
+export const under = { x: 0, z: 0 }
 /** the sun by day, the moon by night, and what the sky sends down from everywhere */
 export function Daylight({ at = [0, 0, 0], gain = 1, env = 0.45 }: { at?: V3; gain?: number; env?: number }) {
   const sun = useRef<THREE.DirectionalLight>(null)
@@ -94,7 +96,9 @@ export function Daylight({ at = [0, 0, 0], gain = 1, env = 0.45 }: { at?: V3; ga
   useFrame(() => {
     const [s, h] = [sun.current, hemi.current]
     if (!s || !h) return
-    s.position.set(at[0] + air.sun[0], at[1] + air.sun[1], at[2] + air.sun[2])
+    s.target.position.set(at[0] + under.x, at[1], at[2] + under.z)
+    s.target.updateMatrixWorld()
+    s.position.set(at[0] + under.x + air.sun[0], at[1] + air.sun[1], at[2] + under.z + air.sun[2])
     s.color.setRGB(...air.light)
     s.intensity = air.power * gain
     h.color.setRGB(...air.fill)

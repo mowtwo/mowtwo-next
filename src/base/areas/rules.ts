@@ -1,4 +1,5 @@
 import { type Act, type AreaId, type AreaRules, type CardId, CREW, type HeroId, type PetId, type Spot } from '../game.ts'
+import { FRONTS, GOLD, GOLD_BLOCKS } from '../gold.ts'
 import { PEOPLE } from '../people.ts'
 import type { L } from '../../i18n/types.ts'
 import { GIANTS, giantSees, MASKS, maskSees } from '../gallery.ts'
@@ -387,7 +388,21 @@ const city: AreaRules = {
     say('bench', -10.8, 6.4, 0.5, 1.5, { en: 'Bench', zh: '长椅' }, { en: 'Somebody sits here after every episode and looks at the sky. You may too.', zh: '每次打完，都会有人坐在这里看一会儿天。你也可以。' }),
   ],
 }
-export const AREAS: Record<AreaId, AreaRules> = { ship, room, isle, quay, cards, pets, arena, planet, city }
+const gold: AreaRules = {
+  id: 'gold',
+  name: { en: 'Yellow Town', zh: '黄澄澄小镇' },
+  half: [GOLD + 0.2, GOLD + 0.2],
+  disc: GOLD,
+  spawn: [0, 15.6, Math.PI],
+  // the long dog over the road
+  over: (x, y, z) => Math.abs(z - 13.4) < 0.65 && Math.abs(Math.hypot(x / 3.1, (y - 0.35) / 2.75) - 1) * 2.9 < 0.6,
+  blocks: GOLD_BLOCKS,
+  spots: [
+    { id: 'home', x: 0, z: 17.6, r: 0.9, h: 2.2, name: { en: 'Back to the ship', zh: '回飞船' }, act: { go: 'ship' } },
+    ...FRONTS.map(({ f, at }): Spot => ({ id: f.id, x: at[0], z: at[1], r: 0.6, h: f.h, name: f.name, act: { poke: f.id }, at: { x: f.x, z: f.z, w: Math.max(0.6, f.r), d: Math.max(0.6, f.r), h: f.h - 0.3 } })),
+  ],
+}
+export const AREAS: Record<AreaId, AreaRules> = { ship, room, isle, quay, cards, pets, arena, planet, city, gold }
 
 /** the star map; without `go` the gate is still being built */
 export const STARS: { id: string; go?: AreaId; /** through a door, not through the gate */ door?: true; x: number; y: number; color: string; name: L; note: L }[] = [
@@ -399,5 +414,6 @@ export const STARS: { id: string; go?: AreaId; /** through a door, not through t
   { id: 'cards', go: 'cards', x: 40, y: 82, color: '#c79bff', name: { en: 'The card table', zh: '牌桌世界' }, note: { en: 'Generals, monsters, a tavern', zh: '武将、怪兽和酒馆' } },
   { id: 'planet', go: 'planet', x: 49, y: 20, color: '#ffa86a', name: { en: 'The little planet', zh: '小小拓荒星' }, note: { en: 'Air on a line, and a corner of cubes', zh: '氧气线和方块地' } },
   { id: 'heroes', go: 'city', x: 66, y: 78, color: '#ff5a6a', name: { en: 'City of heroes', zh: '英雄之城' }, note: { en: 'A belt, a light, five marks', zh: '腰带、光和五个圈' } },
+  { id: 'gold', go: 'gold', x: 30, y: 56, color: '#ffd84a', name: { en: 'Yellow Town', zh: '黄澄澄小镇' }, note: { en: 'Everybody here is yellow', zh: '全镇都是黄的' } },
   { id: 'arena', go: 'arena', x: 87, y: 62, color: '#7fa8ff', name: { en: 'The arena', zh: '竞技场' }, note: { en: 'A storm, three worlds and a cart', zh: '风暴三界' } },
 ]

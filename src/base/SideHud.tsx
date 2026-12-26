@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocale } from '../i18n/context'
 import type { L } from '../i18n/types'
 import type { Game } from './game'
-import { type Hue, type Key, type KitId, KITS, listOf } from './kits'
+import { type Hue, type Key, type KitId, listOf } from './kits'
 import { type Button, FULL, HEARTS, RIVAL_HP } from './sideways'
 import './side.css'
 
@@ -25,8 +25,7 @@ export function SideHud({ game, touch, near, onHit }: { game: Game; touch: boole
     return () => { window.clearInterval(id); game.leap = false }
   }, [game])
   const leap = (on: boolean) => (e: React.PointerEvent) => { e.preventDefault(); if (on) (e.currentTarget as Element).setPointerCapture(e.pointerId); game.leap = on }
-  const cap = (k: Key) => (k === '→' && s.flip ? '←' : !touch ? k : k === 'J' ? t({ en: 'light', zh: '轻' }) : k === 'K' ? t({ en: 'heavy', zh: '重' }) : k === 'L' ? '⚡' : k)
-  const own = KITS[s.kit].own
+  const cap = (k: Key) => (k === '→' && s.flip ? '←' : k === '←' && s.flip ? '→' : k === '跳' ? t({ en: 'jump', zh: '跳' }) : !touch ? k : k === 'J' ? t({ en: 'light', zh: '轻' }) : k === 'K' ? t({ en: 'heavy', zh: '重' }) : k === 'L' ? '⚡' : k)
   return (
     <>
       <p className="side-top" aria-label={t({ en: `${s.hearts} hearts, ${s.coins} coins`, zh: `${s.hearts} 颗心，${s.coins} 枚金币` })}>
@@ -39,7 +38,7 @@ export function SideHud({ game, touch, near, onHit }: { game: Game; touch: boole
       {s.hp >= 0 && <div className="side-vs" aria-hidden><i><i style={{ transform: `scaleX(${s.hearts / HEARTS})` }} /></i><b>VS</b><i><i style={{ transform: `scaleX(${s.hp / s.most})` }} /></i></div>}
       {s.cut && <div className="side-cut" style={{ color: TINT[s.cut.hue] }}><i /><b>{t(s.cut.name)}</b></div>}
       {s.ko && <p className="side-ko" role="status">K.O.</p>}
-      {own && s.hp >= 0 && (
+      {s.hp >= 0 && (
         <ol className="side-list" aria-label={t({ en: 'What to press', zh: '连招表' })}>
           {listOf(s.kit).map((q) => {
             const ult = q.keys[0] === 'L'

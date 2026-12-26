@@ -4,9 +4,10 @@ import * as THREE from 'three'
 import { fightFrame } from '../acts'
 import type { Game, HeroId, FormId } from '../game'
 import { Hero } from '../Hero'
-import type { Hue } from '../kits'
+import type { Hue, KitId } from '../kits'
 import { rock } from '../shape'
 import { bone, put } from './person'
+import { FightProps } from './FightProps'
 import { type G, Lit, Solid } from './shared'
 
 /** What is to be seen of a fight besides the bodies: sparks and flames, arcs, balls, beams, arms that are too long. */
@@ -21,13 +22,13 @@ const crescent = () => {
 }
 /** one wisp, pointing the way it flies */
 const wisp = new THREE.OctahedronGeometry(1, 0)
-const [EMBERS, ARCS, SHOTS] = [90, 4, 4]
+const [EMBERS, ARCS, SHOTS] = [90, 4, 6]
 const orb = (): G[] => [put(new THREE.IcosahedronGeometry(1, 2), '#fff', [0, 0, 0])]
 const swirl = (): G[] => Array.from({ length: 5 }, (_, i) => put(new THREE.TorusGeometry(1.18, 0.055, 4, 18, 4.2), '#fff', [0, 0, 0], 1, [i * 1.26, i * 0.9, i]))
 const arm = (): G[] => [bone('#f4b27c', [0, 0, 0], [1, 0, 0], 0.075, 0.075)]
 const fist = (): G[] => [put(rock, '#f4b27c', [0.1, 0, 0], [0.95, 0.85, 0.85]), ...[-0.48, -0.16, 0.16, 0.48].map((z) => bone('#e89c64', [0.55, 0.42, z], [0.95, -0.2, z], 0.22, 0.2))]
 
-export function FightFx({ game, who }: { game: Game; who: { id: HeroId | FormId; mode: number } }) {
+export function FightFx({ game, who, kit }: { game: Game; who: { id: HeroId | FormId; mode: number }; kit: KitId }) {
   const m = useMemo(() => ({ o: new THREE.Object3D(), c: new THREE.Color(), arc: crescent() }), [])
   const [embers, arcs, shots, ball, ring, sleeve, knuckles, beam, moon] = [useRef<THREE.InstancedMesh>(null), useRef<(THREE.Mesh | null)[]>([]), useRef<(THREE.Group | null)[]>([]), useRef<THREE.Group>(null), useRef<THREE.Group>(null), useRef<THREE.Group>(null), useRef<THREE.Group>(null), useRef<THREE.Group>(null), useRef<THREE.Mesh>(null)]
   useFrame(({ clock }) => {
@@ -66,7 +67,7 @@ export function FightFx({ game, who }: { game: Game; who: { id: HeroId | FormId;
     shots.current.forEach((g, i) => {
       if (!g) return
       const q = s.shots[i]
-      g.visible = !!q && q.kind === 'ball'
+      g.visible = !!q && !q.move.prop && q.kind !== 'crawl' && q.t < 5
       if (!g.visible) return
       g.position.set(q.x, q.y, 0)
       g.rotation.set(t * 11, 0, t * 7)
@@ -146,6 +147,7 @@ export function FightFx({ game, who }: { game: Game; who: { id: HeroId | FormId;
         <mesh position={[0.5, 0, -0.05]} rotation={[0, 0, PI / 2]}><cylinderGeometry args={[0.34, 0.24, 1, 10]} /><meshBasicMaterial transparent opacity={0.42} depthWrite={false} toneMapped={false} blending={THREE.AdditiveBlending} /></mesh>
       </group>
       <mesh ref={moon} geometry={m.arc} visible={false}><meshBasicMaterial transparent depthWrite={false} toneMapped={false} side={THREE.DoubleSide} blending={THREE.AdditiveBlending} /></mesh>
+      <FightProps key={kit} game={game} kit={kit} />
       {who.id === 'ninja' && ([1, -1] as const).map((k) => <Hero key={k} id="ninja" pose={twin(k)} />)}
     </>
   )

@@ -58,7 +58,7 @@ const EARLY = 0.32
 const FLICK = 0.16
 /** so many times in the air, and he is out of reach until he lands */
 const JUGGLE = 6
-export type Shot = { x: number; y: number; dir: 1 | -1; t: number; kind: 'ball' | 'crawl'; hue: Hue; size: number; move: Move; pal?: true }
+export type Shot = { x: number; y: number; /** up or down, metres a second */ vy?: number; /** may land this often again, and not before then */ left?: number; next?: number; dir: 1 | -1; t: number; kind: NonNullable<Move['shot']>; hue: Hue; size: number; move: Move; pal?: true }
 export type Ember = { x: number; y: number; vx: number; vy: number; t: number; life: number; size: number; hue: Hue }
 export type Arc = { x: number; y: number; dir: 1 | -1; roll: number; t: number; size: number; hue: Hue }
 export class Side {
@@ -153,8 +153,8 @@ export class Side {
     const k = KITS[this.kit]
     if (b === 'L') return this.power >= FULL ? k.ult : null
     // from one that took you up with him, straight into the next
-    if (!this.ground && !(b === 'K' && lean === 'f' && this.move?.met)) return b === 'J' ? COMMON.kick : COMMON.axe
-    if (b === 'K') return lean === 'f' ? k.f : lean === 'd' ? k.d : this.seq === 'JJ' ? k.end : this.seq === 'J' ? COMMON.knee : COMMON.smash
+    if (!this.ground && !(b === 'K' && lean === 'f' && this.move?.met)) return b === 'J' ? COMMON.kick : k.a
+    if (b === 'K') return lean === 'f' ? k.f : lean === 'd' ? k.d : lean === 'b' ? k.b : this.seq === 'JJ' ? k.end : this.seq === 'J' ? COMMON.knee : COMMON.smash
     if (lean === 'd') return COMMON.sweep
     if (run && Math.abs(this.vx) > 4.5) return COMMON.spin
     return this.seq === 'J' ? COMMON.cross : this.seq === 'JJ' ? COMMON.upper : COMMON.jab
@@ -180,7 +180,8 @@ export class Side {
     this.guarding = false
     this.hit = 0
     if (next.rise) { this.vy = next.rise; this.ground = false }
-    if (next === COMMON.axe) this.vy = -13
+    if (next.fall) this.vy = -next.fall
+    if (next.heal) this.hearts = Math.min(HEARTS, this.hearts + next.heal)
     if (next.name) this.said = { id: next.id, name: next.name, hue: next.hue ?? 'white', t: 0 }
     if (q.b === 'L') {
       this.power = 0
@@ -218,7 +219,7 @@ export class Side {
     if (m.seek && q.from === 99 && q.t >= from && q.t <= to && this.near(x, m)) { q.from = q.t; this.vx *= 0.2 }
     if (q.n <= last && q.t >= q.from + (q.n ? m.more![q.n - 1] : 0)) {
       if (m.shot) {
-        this.shots.push({ x: x + this.dir * 0.9, y: m.shot === 'crawl' ? (this.y < -1 ? this.y : 0) + 0.4 : this.y + 0.85 + (this.fighting && this.rival.mode === 'air' && Math.abs(this.rival.x - x) < 5 ? Math.max(0, this.rival.y - this.y) * 0.8 : 0), dir: this.dir, t: 0, kind: m.shot, hue: m.hue ?? 'gold', size: m.size ?? 1, move: m })
+this.send(m, x, q.n)
         this.jolt = Math.max(this.jolt, m.rank > 3 ? 0.25 : 0.08)
         if (m.rank > 3) this.vx = -this.dir * 3
         q.met = true
@@ -232,6 +233,21 @@ export class Side {
     const done = m.seek && q.from === 99 ? to + 0.25 : (q.from === 99 ? to : q.from) + (last ? m.more![last - 1] : 0) + Math.max(0.14, m.end - m.at - (m.seek ? 0 : last ? m.more![last - 1] : 0))
     if (q.t >= done) { this.move = null; this.idle = 0 }
     return x
+  }
+  /** off it goes */
+  private send(m: Move, x: number, n: number) {
+    const r = this.rival
+    const him = this.fighting && r.mode !== 'down' && Math.abs(r.x - x) < 11
+    const far = Math.abs(r.x - x)
+    const q: Shot = { x: x + this.dir * 0.9, y: this.y + 0.85, dir: this.dir, t: 0, kind: m.shot!, hue: m.hue ?? 'blue', size: m.size ?? 1, move: m }
+    if (m.shot === 'crawl') q.y = (this.y < -1 ? this.y : 0) + 0.4
+    else if (m.shot === 'drop') { q.x = (him ? r.x : x + this.dir * 3.2) + (m.more ? Math.sin(n * 2.4) * 1.1 : 0); q.y = this.y + 7; q.vy = -17 }
+    else if (m.shot === 'ride') { q.x = x - this.dir * 5; q.y = this.y; q.left = 3 }
+    else if (m.shot === 'back') q.left = 1
+    else if (m.shot === 'mine') { q.x = x + this.dir * 0.8; q.y = 0.3; if (this.y < -1) q.y += CAVE }
+    // aimed: down at him from up here, up at him while he is in the air
+    else if (him && (!this.ground || (r.mode === 'air' && far < 5))) q.vy = Math.max(-14, Math.min(9, (r.y + 0.9 - q.y) / Math.max(0.1, far / 13)))
+    this.shots.push(q)
   }
   /** is there anybody it would land on */
   private near(x: number, m: Move) {
@@ -426,15 +442,28 @@ export class Side {
     return b.x
   }
   private fire(dt: number, news: SideNews[]) {
+    const r = this.rival
     for (const q of this.shots) {
       q.t += dt
-      q.x += q.dir * (q.kind === 'crawl' ? 10 : q.pal ? 11 : 13) * dt
-      if (Math.random() < dt * 45) this.puff(1, q.x - q.dir * 0.3, q.y + (q.kind === 'crawl' ? Math.random() * 0.8 : 0), q.hue, 1.6, 0.17 * q.size, q.kind === 'crawl' ? 3 : 0.5)
-      for (const f of this.foes) if (!f.gone && Math.abs(f.x - q.x) < 0.8 && Math.abs(f.y + 0.4 - q.y) < 1) { Object.assign(f, { gone: 14, t: 0, fly: q.dir * 12 }); this.spark(f.x, f.y + 0.5, 1.4); news.push('heavy') }
-      if (this.wave && !q.pal && Math.abs(this.wave.x - q.x) < 0.9) { this.spark(q.x, q.y, 1.4, true); this.wave = null; if (q.move.rank < 4) q.t = 9 }
-      if (this.fighting && q.t < 2 && Math.abs(this.rival.x - q.x) < 0.8 && Math.abs(this.rival.y + 0.9 - q.y) < (q.kind === 'crawl' ? 3.6 : 1.6) && this.strike(news, q.move, q.dir, true, q.pal)) { q.t = 9; this.feel(news, q.move, q.dir, true) }
+      const speed = { ball: q.pal ? 11 : 13, crawl: 10, drop: 0, ride: 17, back: 15 * Math.cos(Math.min(1, q.t / 0.9) * Math.PI), mine: 0 }[q.kind]
+      q.x += q.dir * speed * dt
+      q.y += (q.vy ?? 0) * dt
+      const low = q.y < -3 ? CAVE : 0
+      if (Math.random() < dt * (q.kind === 'mine' ? 8 : 45)) this.puff(1, q.x - q.dir * 0.3, q.y + (q.kind === 'crawl' || q.kind === 'ride' ? Math.random() * 0.8 : 0), q.hue, 1.6, 0.17 * Math.min(1.4, q.size), q.kind === 'crawl' ? 3 : 0.5)
+      // how wide it is, how tall, and whether it goes on after that
+      const wide = q.kind === 'ride' ? 1.5 : 0.8 + Math.max(0, q.size - 1) * 0.35
+      const tall = q.kind === 'crawl' || q.kind === 'ride' ? 3.6 : 1.6 + Math.max(0, q.size - 1) * 0.3
+      const on = q.t >= (q.next ?? 0) && (q.kind !== 'mine' || q.t > 0.2)
+      const spent = () => { if (q.left) { q.left--; q.next = q.t + (q.kind === 'back' ? 0.42 : 0.1) } else q.t = 9 }
+      for (const f of this.foes) if (!f.gone && Math.abs(f.x - q.x) < wide && Math.abs(f.y + 0.4 - q.y) < 1.2) { Object.assign(f, { gone: 14, t: 0, fly: q.dir * 12 }); this.spark(f.x, f.y + 0.5, 1.4); news.push('heavy') }
+      if (this.wave && !q.pal && q.kind !== 'mine' && Math.abs(this.wave.x - q.x) < 0.9) { this.spark(q.x, q.y, 1.4, true); this.wave = null; if (q.move.rank < 4) q.t = 9 }
+      if (on && this.fighting && q.t < 5 && Math.abs(r.x - q.x) < wide && Math.abs(r.y + 0.9 - q.y) < tall) {
+        const last = !q.left || q.kind === 'back'
+        if (this.strike(news, q.move, q.kind === 'back' && q.t > 0.45 ? -q.dir : q.dir, last, q.pal)) { this.feel(news, q.move, q.dir, last); spent() }
+      }
+      if (q.kind === 'drop' && q.t < 5 && q.y < low + 0.4) { q.t = 9; this.spark(q.x, low + 0.3, 0.8 + q.size * 0.4); this.puff(5 + Math.round(q.size * 3), q.x, low + 0.3, q.hue, 4, 0.16); this.jolt = Math.max(this.jolt, q.size > 1.5 ? 0.3 : 0.08) }
     }
-    if (this.shots.length) this.shots = this.shots.filter((q) => q.t < 1.5)
+    if (this.shots.length) this.shots = this.shots.filter((q) => q.t < (q.kind === 'mine' ? 5 : q.kind === 'back' ? 0.95 : 1.5))
   }
   /** the one at your side takes a turn, every few seconds */
   private help(dt: number, x: number, news: SideNews[]) {

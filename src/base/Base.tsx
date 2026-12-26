@@ -2334,7 +2334,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     game.reached = performance.now()
   }, [game])
   // whose moves you have, and who fights beside you
-  useEffect(() => { game.side.kit = guest ? 'plain' : kitFor(hero, form); game.side.pal = pet }, [game, hero, form, guest, pet, area])
+  useEffect(() => { game.side.kit = kitFor(hero, form, form ? null : guest?.id); game.side.pal = pet }, [game, hero, form, guest, pet, area])
   useEffect(() => {
     game.onSide = (n) => {
       const heard: Partial<Record<SideNews, Sound>> = { jump: 'boing', coin: 'coin', heart: 'plant', bump: 'clang', stomp: 'pop', lost: 'miss', wreck: 'boom', fire: 'beam', ko: 'boom', charge: 'hum', blast: 'beam', leap: 'boing', spear: 'whirr', pipe: 'back', full: 'mark', skill: 'swing', pal: 'whirr' }
@@ -2625,7 +2625,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
             {area === 'dark' && <Dark game={game} />}
             {area === 'deep' && <DeepSea game={game} />}
             {area === 'road' && <RoadWorld game={game} />}
-            {area === 'side' && <SideWorld game={game} who={{ id: form ?? hero, mode }} />}
+            {area === 'side' && <SideWorld game={game} who={{ id: form ?? hero, mode }} kit={kitFor(hero, form, form ? null : guest?.id)} />}
             {area === 'street' && <Street game={game} duel={bout} />}
             {(area === 'lab' || area === 'couch' || area === 'den') && <Toons key={area} id={area} game={game} />}
             {area === 'arena' && <ArenaGround game={game} />}

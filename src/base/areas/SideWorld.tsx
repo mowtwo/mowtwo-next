@@ -8,6 +8,7 @@ import { plate, rock, solid } from '../shape'
 import { SCROLLERS } from '../side'
 import { BOXES, CAR, CAVE, COINS, DEN, DUMMY, END, FLAG, GATE, PLANKS, SLABS, snap, SNAPPER } from '../sideways'
 import { FightFx } from './FightFx'
+import type { KitId } from '../kits'
 import { Chatter, hop, type Move, One, shake } from './cast'
 import { b, block, bone, hull, INK, mop, pair, person, prism, put, torus } from './person'
 import { box, type G, Lit, painted, Solid, Spin } from './shared'
@@ -133,7 +134,7 @@ const carBody = (): G[] => [
   put(block(3.2, 0.62, 1.4, 0.14), '#e8c23a', [0, 0.72, 0]), put(hull([[0.95, 0, 0.6], [0.95, 0, -0.6], [0.6, 0.55, 0.5], [0.6, 0.55, -0.5]]), '#e8c23a', [-0.15, 1, 0]), ...pair((s) => [put(box, '#8ad0f0', [-0.15 + s * 0.38, 1.24, 0.6], [0.6, 0.32, 0.05], [-0.16, 0, 0]), put(prism(0.34, 0.34, 0.24, 14), '#22242e', [s * 1, 0.36, 0.66], 1, [PI / 2, 0, 0]), put(prism(0.16, 0.16, 0.26, 10), '#c8ccd4', [s * 1, 0.36, 0.67], 1, [PI / 2, 0, 0]), put(prism(0.34, 0.34, 0.24, 14), '#22242e', [s * 1, 0.36, -0.66], 1, [PI / 2, 0, 0])]), put(block(0.2, 0.16, 1.44, 0.04), '#c8ccd4', [1.6, 0.52, 0]), put(block(0.2, 0.16, 1.44, 0.04), '#c8ccd4', [-1.6, 0.52, 0]), b('#fff8d0', [1.58, 0.78, 0.45], 0.11), put(box, INK, [0.2, 0.72, 0.71], [0.18, 0.04, 0.03]),
 ]
 
-export default function SideWorld({ game, who }: { game: Game; who: { id: HeroId | FormId; mode: number } }) {
+export default function SideWorld({ game, who, kit }: { game: Game; who: { id: HeroId | FormId; mode: number }; kit: KitId }) {
   const m = useMemo(() => ({ sky: sky() }), [])
   // the map starts afresh every time you come in; the numbers live in the game
   const s = game.side
@@ -215,7 +216,7 @@ export default function SideWorld({ game, who }: { game: Game; who: { id: HeroId
       {/* the shutter that opens for a winner */}
       <Spin f={(g) => { const q = game.side.rival; g.position.set(GATE + 0.25, game.side.won ? Math.min(6, q.t * 3) : 0, 0) }}><Solid rough={0.5} build={() => Array.from({ length: 9 }, (_, i) => put(block(0.42, 0.42, DEEP - 0.3, 0.04), i % 2 ? '#e8b83a' : '#2a2c38', [0, 0.24 + i * 0.46, MID]))} /></Spin>
       <Rival game={game} />
-      <FightFx game={game} who={who} />
+      <FightFx game={game} who={who} kit={kit} />
       {SCROLLERS.map((f) => <One key={f.id} who={f} game={game} move={ACTS[f.id][1]}><Solid rough={0.6} build={ACTS[f.id][0]} /></One>)}
       <Chatter game={game} cast={SCROLLERS} />
     </>

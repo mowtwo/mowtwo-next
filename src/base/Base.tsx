@@ -78,6 +78,8 @@ import { DINERS } from './canteen'
 import { PUPILS } from './lesson'
 import { READERS } from './library'
 import { CAMPUS } from './peak'
+import { COURTS, FANS } from './stadium'
+import { Run } from './play/run'
 import { Door, type DoorKind, doorOf } from './Door'
 import { TENANTS } from './rooms'
 import { LEAGUE } from './league'
@@ -124,6 +126,9 @@ const RoadWorld = lazy(() => import('./areas/RoadWorld'))
 const ArenaGround = lazy(() => import('./areas/Arena'))
 const Partners = lazy(() => import('./areas/Partners'))
 const Table = lazy(() => import('./play/Table'))
+const Field = lazy(() => import('./play/Field'))
+const Score = lazy(() => import('./play/Score'))
+const Stadium = lazy(() => import('./areas/Stadium'))
 
 const VIEWS: { id: View; name: L; d: string }[] = [
   { id: 'classic', name: { en: 'Classic view', zh: '经典视角' }, d: 'M12 4 21 9 12 14 3 9ZM3 14l9 5 9-5' },
@@ -183,7 +188,7 @@ function Rig({ game, world, landed }: { game: Game; world: RefObject<THREE.Group
     const near = game.close
     const head = Math.hypot(cam.position.x - v.at.x, cam.position.y - v.at.y - HEAD, cam.position.z - v.at.z)
     // out of the way once the camera has come in, and until it has left again
-    game.hidden = !!near && !near.you && (!!near.fit || head < 4) ? true : game.hidden && head < 1.5 && view !== 'first'
+    game.hidden = !!near && !near.you && (near.hide || !!near.fit || head < 4) ? true : game.hidden && head < 1.5 && view !== 'first'
     if (near) {
       v.look.set(ox + near.look[0], oy + near.look[1], oz + near.look[2])
       if (near.fit) {
@@ -193,7 +198,7 @@ function Rig({ game, world, landed }: { game: Game; world: RefObject<THREE.Group
         const far = Math.max(h / 2 / tan, w / 2 / (tan * (size.width / size.height)))
         v.want.copy(v.look).addScaledVector(v.aim.set(...from), far)
       } else {
-        fov = slim ? 72 : 54
+        fov = near.fov ?? (slim ? 72 : 54)
         const [ex, ey, ez] = near.eye!
         v.want.set(ox + ex, oy + ey, oz + ez)
       }
@@ -271,7 +276,7 @@ function Rig({ game, world, landed }: { game: Game; world: RefObject<THREE.Group
     const jump = last.current !== area
     last.current = area
     // first person must not lag behind the mouse
-    const k = jump || (!near && view === 'first' && cam.position.distanceTo(v.want) < 0.4) ? 1 : 1 - Math.exp(-dt * (near || area.side || (view === 'classic' && !area.drive) || (area.drive && game.race.mode === 'meet') || was.current ? 5 : area.drive ? 9 : 14))
+    const k = jump || (!near && view === 'first' && cam.position.distanceTo(v.want) < 0.4) ? 1 : 1 - Math.exp(-dt * (near || area.side || (view === 'classic' && !area.drive) || (area.drive && game.race.mode === 'meet') || was.current ? (near?.quick ? 11 : 5) : area.drive ? 9 : 14))
     // coming back from a close look is as unhurried as going in
     was.current = !!near || (was.current && cam.position.distanceTo(v.want) > 0.3)
     cam.position.lerp(v.want, k)
@@ -801,6 +806,7 @@ const GUIDE: Record<AreaId, L[]> = {
   den: [{ en: 'Everything here reminds them of something. Do not mention the coupon.', zh: '什么事都能让他们想起另一件事。别提优惠券。' }],
   cafe: [{ en: 'Sit anywhere. The sofa is always free when it should not be.', zh: '随便坐，那张沙发总是刚好空着。' }],
   b117: [{ en: 'Six beds, six desks. Go up to each one.', zh: '六个床位，六张桌子，走近看看每一个。' }],
+  stadium: [{ en: 'Walk up to a court and somebody will play you. The two stone tables are for chess and Go.', zh: '走到球场边就能开打，对手都等着呢。两张石桌是象棋和围棋。' }, { en: 'A smash needs a high ball. A bank shot needs luck.', zh: '羽毛球趁球还高的时候打就是扣杀；投篮要在亮格里松手。' }],
   canteen: [{ en: 'Windows along the back. Ask the small chef to lift the lid.', zh: '打菜窗口在最里面。去找小厨师，让他掀开盖子。' }],
   library: [{ en: 'Keep your voice down. One of the books is on a chain.', zh: '小声一点。左边角落锁着一本会动的书。' }],
   lesson: [{ en: 'Room 101 on the left, computers on the right. Mind the back window.', zh: '左边是 101 教室，右边是机房。小心后门那块玻璃。' }],
@@ -941,6 +947,7 @@ installSeeThrough()
 const CASTS: Partial<Record<AreaId, { who: Folk[]; all: L }>> = {
   gold: { who: FOLK, all: { en: 'You know the whole town now. You look a little yellow yourself', zh: '全镇的人你都认识了。你看着也有点黄了' } },
   peak: { who: CAMPUS, all: { en: 'You know everybody in the yard. The guard still wants to know who you are', zh: '校园里的人你都认识了，但保安大爷还是要问你是谁' } },
+  stadium: { who: FANS, all: { en: 'You know everybody at the stadium. Lifelong free entry, which it was anyway', zh: '体育场的人你都认识了，送你终身免费入场（本来就免费）' } },
   canteen: { who: DINERS, all: { en: 'You know everybody at lunch. The aunt gives you one more piece', zh: '食堂的人你都认识了，阿姨又给你加了一块肉' } },
   library: { who: READERS, all: { en: 'You have met every reader. Shh', zh: '图书馆的人你都认识了。嘘——' } },
   lesson: { who: PUPILS, all: { en: 'You have met the whole class. The teacher is still not finished', zh: '全班你都认识了，老师还没讲完' } },
@@ -963,7 +970,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   const { t, locale } = useLocale()
   const [wrist, setWrist] = useState(worn)
   const [calling, setCalling] = useState(false)
-  const [about, setAbout] = useState<'menu' | 'how' | 'save' | 'phone' | 'crew' | 'state' | 'bag' | 'bench' | 'pot' | 'pals' | 'pack' | 'moves' | 'gate' | 'trio' | 'xiangqi' | 'go' | null>(null)
+  const [about, setAbout] = useState<'menu' | 'how' | 'save' | 'phone' | 'crew' | 'state' | 'bag' | 'bench' | 'pot' | 'pals' | 'pack' | 'moves' | 'gate' | 'trio' | 'xiangqi' | 'go' | 'match' | null>(null)
+  const [run, setRun] = useState<Run | null>(null)
   // an address that asks for a place wins over where you left off
   const [link] = useState(() => readLink(window.location.search))
   const asked = useRef(link)
@@ -1813,6 +1821,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       setDuel(a.duel)
     } else if ('bench' in a) setAbout('bench')
     else if ('table' in a) { sfx.ding('standby'); setAbout(a.table) }
+    else if ('match' in a) { const r = new Run(a.match, COURTS[a.match]); r.ding = (s) => sfx.ding(s); sfx.ding('horn'); setRun(r); setAbout('match') }
     else if ('summon' in a) setCalled((c) => (c.includes(a.summon) ? c.filter((x) => x !== a.summon) : [...c, a.summon]))
     else if ('fly' in a) fly(a.fly)
     else if ('href' in a) setTalk({ name: s.name, lines: [a.about ?? { en: 'This door leads out of the base.', zh: '从这扇门出去，就离开基地了。' }], i: 0, href: a.href })
@@ -2006,7 +2015,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     else setAbout('phone')
   }, [ready, link, act, game])
   const ding = useCallback((s: Sound) => sfx.ding(s), [sfx])
-  const leaveTable = useCallback(() => setAbout(null), [])
+  const leaveTable = useCallback(() => { setAbout(null); setRun(null) }, [])
   const wonTable = useCallback(() => tell({ life: { ...game.life, shells: game.life.shells + 8 }, say: { en: '+8 shells', zh: '+8 贝壳' } }), [game, tell])
   const quit = useCallback(() => {
     machine.stop()
@@ -2223,7 +2232,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       held.clear()
       steer()
     }
-    if (playing || reel || duel || singing) return // the console, or the line, has the keys
+    if (playing || reel || duel || singing || about === 'match') return // the console, or the line, has the keys
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
     window.addEventListener('blur', blur)
@@ -2321,7 +2330,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     <div className={`base at-${area} ${ready ? 'ready' : ''} ${touch ? 'by-touch' : ''}`} role="dialog" aria-label={t({ en: 'Secret base', zh: '秘密基地' })} data-no-drag>
       <Guard onFail={onLeave}>
         <Canvas frameloop="never" shadows camera={{ position: [0, 15, 20], fov: 26, near: 0.1, far: 120 }} dpr={fitDpr(power, dpr, ...room)} gl={{ antialias: false }}>
-          <Pace game={game} fps={map || about ? IDLE_FPS : spec.fps} shadow={spec.shadow} busy={!!bout} />
+          <Pace game={game} fps={map || (about && about !== 'match') ? IDLE_FPS : spec.fps} shadow={spec.shadow} busy={!!bout || about === 'match'} />
           {ready && !map && !about && <PerformanceMonitor key={area + power} bounds={() => [spec.fps === 30 ? 20 : 40, 1000]} onDecline={() => strained(performance.now()) && setDpr((d) => Math.max(0.75, d - 0.3))} />}
           <Clock time={time} onTick={onTick} />
           <Rig game={game} world={world} landed={landed} />
@@ -2346,6 +2355,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
             {area === 'dorm4' && <Dorm game={game} floor={4} />}
             {area === 'lesson' && <Lesson game={game} />}
             {area === 'canteen' && <Canteen game={game} />}
+            {area === 'stadium' && <Stadium game={game} run={about === 'match' ? run : null} />}
+            {about === 'match' && run && <Suspense fallback={null}><Field run={run} game={game} me={form ?? guest?.id ?? hero} mode={form ? modes[form] ?? 0 : 0} /></Suspense>}
             {area === 'library' && <Library game={game} />}
             {area === 'b117' && <B117 />}
             {CARD_TABLES[area] && <CardTable key={'cards-' + area} area={area} />}
@@ -2536,6 +2547,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       {ready && !map && !talk && !about && !warp && !playing && !changing && <Status guest={guest} hero={hero} form={form} modes={modes} touch={touch} onOpen={() => setAbout('state')} />}
       {ready && !map && !talk && !about && !warp && !playing && !changing && <Pocket tools={tools} onMoves={() => setAbout('moves')} life={life} touch={touch} flies={flies} up={aloft} mount={saddle ? mounted : null} shape={form && SHAPES[form].length > 1 ? t(shapeOf(form, nextShape(form, modes)).name) : null} onShape={() => shift()} onPals={() => setAbout('pals')} onRide={() => mount()} onUse={wield} onFly={toggleFly} onOpen={() => setAbout('bag')} />}
       {(about === 'trio' || about === 'xiangqi' || about === 'go') && <Suspense fallback={null}><Table id={about} ding={ding} onClose={leaveTable} onWin={wonTable} /></Suspense>}
+      {about === 'match' && run && <Suspense fallback={null}><Score run={run} touch={touch} onClose={leaveTable} onWin={wonTable} /></Suspense>}
       {about === 'moves' && <Moves touch={touch} onPick={perform} onClose={() => setAbout(null)} />}
       {about === 'gate' && <Anywhere area={area} onClose={() => setAbout(null)} onGo={(id) => { setAbout(null); sfx.ding('rift'); go(id) }} />}
       {about === 'pack' && <Pack ding={(s) => sfx.ding(s)} onClose={() => setAbout(null)} />}

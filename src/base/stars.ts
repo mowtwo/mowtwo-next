@@ -38,6 +38,6 @@ export function frame(ww: number, wh: number) {
   const [w, h] = [Math.min(1080, Math.round(ww * 0.96)), Math.min(700, Math.round(wh * 0.88))]
   const low = wh < 520
   const slim = ww < 700
-  const dot = low ? 30 : slim ? 42 : 54
-  return { w, h, dot, brief: low || slim, box: low ? { w: Math.min(150, w / 5), h: 66 } : slim ? { w: Math.min(122, w / 3), h: Math.min(100, (h - 44) / 5) } : { w: 176, h: 118 }, edge: { top: low ? 26 : 44, bottom: 0 } }
+  const dot = low ? 30 : slim ? (wh < 700 ? 34 : 42) : 54
+  return { w, h, dot, brief: low || slim, box: low ? { w: Math.min(150, w / 5), h: Math.min(66, (h - 26) / 4) } : slim ? { w: Math.min(122, w / 3), h: Math.min(100, (h - 44) / 6) } : { w: 176, h: 118 }, edge: { top: low ? 26 : 44, bottom: 0 } }
 }

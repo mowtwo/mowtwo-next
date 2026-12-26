@@ -95,7 +95,7 @@
 .choice span { min-width: 3.2em; opacity: 0.75; }
 .base .choice button { min-height: 44px; padding: 0 12px; opacity: 0.6; border-bottom: 1px solid transparent; }
 .base .choice button[aria-checked='true'] { opacity: 1; border-bottom-color: currentColor; }
-.xq text { font: 400 0.56px 'STKaiti', 'Kaiti SC', 'KaiTi', 'Songti SC', serif; text-anchor: middle; text-shadow: none; }
+.xq text { font: 400 0.56px 'STKaiti', 'Kaiti SC', 'KaiTi', 'Songti SC', serif; text-anchor: middle; letter-spacing: 0; text-shadow: none; }
 .xq .river { fill: #6a4018; font-size: 0.5px; letter-spacing: 0.4px; }
 .xq g { transition: transform 0.22s; }
 .xq .up circle:first-of-type { stroke: #ffe066; stroke-width: 0.07; }

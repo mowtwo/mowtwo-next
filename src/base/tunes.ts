@@ -429,6 +429,6 @@ export const DANCE: Song = {
       c6 . c6 . c6 - - -`, { double: 'bell' }),
   },
 }
-export const SONGS: Record<AreaId | 'arcade', Song> = { ship, room: ship, isle, cards, pets, quay, arena, planet, city, gold, toys, fairy, peak: quay, dorm: quay, dorm4: quay, lesson: quay, canteen: gold, library: isle, b117: quay, castle: isle, lab: planet, couch: gold, den: gold, dark: arena, street: city, side: gold, road: arena, deep: quay, hat: pets, tent: cards, cafe: gold, arcade }
+export const SONGS: Record<AreaId | 'arcade', Song> = { stadium: arena, ship, room: ship, isle, cards, pets, quay, arena, planet, city, gold, toys, fairy, peak: quay, dorm: quay, dorm4: quay, lesson: quay, canteen: gold, library: isle, b117: quay, castle: isle, lab: planet, couch: gold, den: gold, dark: arena, street: city, side: gold, road: arena, deep: quay, hat: pets, tent: cards, cafe: gold, arcade }
 export const danceTune = () => new Band(DANCE)
 export const tuneFor = (id: AreaId | 'arcade') => new Band(SONGS[id])

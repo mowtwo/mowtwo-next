@@ -177,6 +177,18 @@ export function Light({ area }: { area: AreaId }) {
         </Environment>
       </>
     )
+  if (area === 'stadium')
+    return (
+      <>
+        {/* night, and four masts: white from above, blue from everywhere else */}
+        <hemisphereLight args={['#dfe9ff', '#5a6a88', 1.75]} />
+        <Sun at={[-7, 14, 8]} power={2.1} color="#f4f8ff" reach={18} />
+        <Environment key="stadium" resolution={128} frames={1} environmentIntensity={0.4}>
+          <Lightformer form="rect" intensity={2.6} color="#ffffff" position={[-4, 5, 3]} scale={[4, 2, 1]} target={[0, 0, 0]} />
+          <Lightformer form="rect" intensity={1.8} color="#8ab0ff" position={[5, 4, -3]} scale={[6, 3, 1]} target={[0, 0, 0]} />
+        </Environment>
+      </>
+    )
   if (area === 'street')
     return (
       <>

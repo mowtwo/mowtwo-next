@@ -33,6 +33,8 @@ const NAMES: Record<string, Omit<Link, 'view'>> = {
   摸仙堡: { area: 'fairy' },
   黑摸仙: { area: 'fairy', spot: 'black' },
   学府: { area: 'peak' },
+  体育场: { area: 'stadium' },
+  运动场: { area: 'stadium' },
   宿舍: { area: 'dorm' },
   教学楼: { area: 'lesson' },
   食堂: { area: 'canteen' },

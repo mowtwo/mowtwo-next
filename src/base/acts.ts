@@ -13,7 +13,7 @@ import type { Rival, Side } from './sideways.ts'
 type Limb = [number, number]
 export type Frame = { y?: number; /** forward, with the blow */ z?: number; lean?: number; roll?: number; turn?: number; arms: [Limb, Limb]; legs: [Limb, Limb]; head?: [number, number] }
 export const ACT_IDS = ['wave', 'bow', 'clap', 'cheer', 'dance', 'sit', 'press', 'lie'] as const
-export type ActId = (typeof ACT_IDS)[number]
+export type ActId = (typeof ACT_IDS)[number] | 'munch' | 'gulp'
 const PI = Math.PI
 const { sin, cos, abs, min, max } = Math
 const DOWN: Limb = [0, 0.14]
@@ -32,8 +32,15 @@ export const ACTS: Record<ActId, { name: L; d: string; long?: number; f: (t: num
   sit: { name: { en: 'Sit down', zh: '坐下' }, d: 'M9 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4M9 8v7h6l3 5M9 15l-2 5M9 10l5 2', f: (t) => ({ y: -0.27, lean: -0.06, arms: [[0.45, 0.3], [0.45, 0.3]], legs: [[-1.5, 0.22 + sin(t * 3) * 0.05], [-1.5, 0.22 - sin(t * 3) * 0.05]], head: [0, sin(t * 0.8) * 0.25] }) },
   press: { name: { en: 'Push-ups', zh: '俯卧撑' }, d: 'M3 18h18M5 16l5-4 8 1M8 13l-1 5M18 13a2 2 0 1 0 1-4 2 2 0 0 0-1 4', f: (t) => { const k = 0.5 + 0.5 * cos(t * 4); return { y: 0.12, lean: PI / 2 - 0.12 - k * 0.24, arms: [[-1.5 + k * 0.1, 0.2 + (1 - k) * 0.7], [-1.5 + k * 0.1, 0.2 + (1 - k) * 0.7]], legs: [[0.1, 0], [0.1, 0]], head: [-0.4, 0] } } },
   lie: { name: { en: 'Lie flat', zh: '躺平' }, d: 'M3 17h18M4 14a2 2 0 1 0 4 0 2 2 0 0 0-4 0M9 15l5-2 6 2M15 6h4l-4 4h4', f: (t) => ({ y: 0.24, lean: -PI / 2, arms: [[-2.8, 0.6], [-2.8, 0.6]], legs: [[0, 0.25], [-0.5 + sin(t * 1.6) * 0.15, 0.1]], head: [0.25, 0] }) },
+  munch: { name: { en: 'Eat', zh: '吃' }, d: '', long: 2.2, f: (t) => { const near = max(...MUNCH.map((b) => max(0, 1 - abs(t - b) / 0.22))); return { arms: [[-1.75 - near * 0.5, -0.42], [-1.75 - near * 0.5, -0.42]], legs: STILL, head: [near * 0.18 + abs(sin(t * 13)) * 0.05, 0] } } },
+  // lifted high, a long look, the whole head goes in; then hands on hips, enormously pleased
+  gulp: { name: { en: 'Half in one go', zh: '一口半个' }, d: '', long: 3.3, f: (t) => { const near = max(...GULP.map((b) => max(0, 1 - abs(t - b) / 0.34))); if (t > 2.6) return { y: abs(sin((t - 2.6) * 9)) * 0.16, lean: -0.1, arms: [[-2.8, 0.55], [-2.8, 0.55]], legs: STILL, head: [-0.25, sin(t * 9) * 0.2] }; return { y: near * 0.05, lean: -0.16 + near * 0.42, arms: [[-2.3 + near * 0.35, -0.4], [-2.3 + near * 0.35, -0.4]], legs: [[-near * 0.25, 0.12], [near * 0.25, 0.12]], head: [-0.42 + near * 0.8, sin(t * 26) * 0.05 * (1 - near)] } } },
 }
 
+/** how a mouthful goes: up to the face at each bite, down in between to chew */
+const MUNCH = [0.55, 1.15, 1.75]
+/** the one who eats a dragon fruit: half of it, and then the other half */
+export const GULP = [0.95, 2.15]
 /** squares of chalk: where they are, and how many feet each one wants */
 export type Hop = { x: number; z: number; feet: 1 | 2 }
 /** where you are on them: which square is nearest, and how far through the jump you are (0 and 1 are on the ground) */
@@ -133,6 +140,7 @@ export function frameOf(g: Game, t: number): Frame | null {
   if (g.ride || g.area.drive) return null
   if (g.hook) return { lean: 0.3, arms: [[-1.6, 0], [0.5, 0.3]], legs: [[0.6, 0.1], [0.3, 0.1]], head: [-0.3, 0] }
   if (g.jet > 0) return { lean: 0.12, arms: [[0.35, 0.75], [0.35, 0.75]], legs: [[0.35, 0.05], [0.15, 0.05]] }
+  if (g.hop.y > 0) return g.hop.v > 0 ? { arms: [[-2.5, 0.35], [-2.5, 0.35]], legs: [[-0.7, 0.05], [0.5, 0.05]] } : { arms: [[-1.1, 1.2], [-1.1, 1.2]], legs: [[-0.4, 0.12], [0.1, 0.12]] }
   if (g.act) return ACTS[g.act.id].f(g.act.t)
   if (g.area.side) {
     const s = g.side

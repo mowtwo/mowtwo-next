@@ -2,16 +2,19 @@ import { cleanWins } from './clash.ts'
 import { cleanStuff, type StuffId } from './craft.ts'
 import type { L } from '../i18n/types.ts'
 import { cook, DISH_IDS, DISHES, type DishId, FISH, FISH_IDS, type FishId, type Food, FOOD_IDS, type Larder, POT } from './fishing.ts'
+import { cleanFarm, type Did, type Farm, levelOf, NEW_FARM, rained, SEED, type SeedId, type Shape } from './farm.ts'
 import { cleanBag, cleanHands, type ItemId } from './items.ts'
 
 /**
- * Living on the island: three beds to tend, errands that change every day, fish, a shop, and
+ * Living on the island: a farm (see farm.ts), errands that change every day, fish, a shop, and
  * three moons nobody mentions. Pure rules; crops grow by the real clock, also while you are away.
  */
-export type Bed = { due: number; wet: boolean }
 export type Chore = 'water' | 'harvest' | 'fish' | 'shake' | 'vane'
 export type Life = {
-  beds: (Bed | null)[]
+  farm: Farm
+  /** for the one who cannot leave dragon fruit alone: how red the mouth is, 0 to 5, and whether it is pyjamas today */
+  red: number
+  pyjamas: boolean
   shells: number
   moons: string[]
   /** how many things from the shop are standing outside */
@@ -40,11 +43,6 @@ export type Life = {
   wins: Record<string, number>
   dishes: DishId[]
 }
-export const CROPS: { name: L; ms: number; pays: number; food: Food }[] = [
-  { name: { en: 'radishes', zh: '萝卜' }, ms: 2 * 60_000, pays: 3, food: 'radish' },
-  { name: { en: 'strawberries', zh: '草莓' }, ms: 6 * 60_000, pays: 8, food: 'berry' },
-  { name: { en: 'pumpkins', zh: '南瓜' }, ms: 15 * 60_000, pays: 18, food: 'pumpkin' },
-]
 export const DECOR: { name: L; price: number }[] = [
   { name: { en: 'rocking horse', zh: '小木马' }, price: 12 },
   { name: { en: 'string lights', zh: '彩灯串' }, price: 25 },
@@ -53,14 +51,14 @@ export const DECOR: { name: L; price: number }[] = [
 ]
 export const MOONS = ['mill', 'tree', 'night']
 const CHORES: Record<Chore, { n: number; name: L }> = {
-  water: { n: 2, name: { en: 'water the beds', zh: '浇水' } },
-  harvest: { n: 2, name: { en: 'bring in a crop', zh: '收菜' } },
+  water: { n: 2, name: { en: 'water the farm', zh: '去农场浇水' } },
+  harvest: { n: 2, name: { en: 'bring in a crop', zh: '去农场收菜' } },
   fish: { n: 2, name: { en: 'catch something', zh: '钓鱼' } },
   shake: { n: 1, name: { en: 'shake the big tree', zh: '摇一摇大树' } },
   vane: { n: 1, name: { en: 'turn the weather vane', zh: '转一次风向标' } },
 }
 const REWARD = 8
-export const NEW_LIFE: Life = { beds: [null, null, null], shells: 0, moons: [], decor: 0, day: '', done: {}, fruit: 0, ore: 0, kit: 0, cubes: 0, bag: [], hands: [], fish: {}, larder: {}, stuff: {}, wins: {}, dishes: [] }
+export const NEW_LIFE: Life = { farm: NEW_FARM, red: 0, pyjamas: false, shells: 0, moons: [], decor: 0, day: '', done: {}, fruit: 0, ore: 0, kit: 0, cubes: 0, bag: [], hands: [], fish: {}, larder: {}, stuff: {}, wins: {}, dishes: [] }
 
 export const dayOf = (ms: number) => {
   const d = new Date(ms)
@@ -94,34 +92,20 @@ export function chore(news: News, c: Chore, now: number): News {
   life.shells += REWARD
   return { ...news, life, sound: 'coin', say: join(...(news.say ? [news.say] : []), { en: `errand done: ${name.en}`, zh: `任务完成：${name.zh}` }, plus(REWARD)) }
 }
-const withBed = (l: Life, i: number, b: Bed | null): Life => ({ ...l, beds: l.beds.map((x, j) => (j === i ? b : x)) })
-const wetter = (b: Bed, now: number): Bed => ({ due: now + (b.due - now) / 2, wet: true })
-
-/** whatever the bed needs next: sow, water, wait, bring in */
-export function tend(life: Life, i: number, now: number): News {
-  const [b, crop] = [life.beds[i], CROPS[i]]
-  if (!b) return { life: withBed(life, i, { due: now + crop.ms, wet: false }), sound: 'plant', say: { en: `Sown: ${crop.name.en}`, zh: `种下了${crop.name.zh}` } }
-  if (now >= b.due) return chore({ life: { ...withBed(life, i, null), shells: life.shells + crop.pays, larder: store(life.larder, crop.food, 2) }, sound: 'pick', say: join({ en: `Fresh ${crop.name.en}`, zh: `收了一篮${crop.name.zh}` }, plus(crop.pays)) }, 'harvest', now)
-  if (!b.wet) return chore({ life: withBed(life, i, wetter(b, now)), sound: 'water', say: { en: 'Watered. Twice as fast now', zh: '浇好了，长得快一倍' } }, 'water', now)
-  return { life, say: waitFor(b, now) }
-}
-export function waitFor(b: Bed, now: number): L {
-  const s = Math.max(1, Math.ceil((b.due - now) / 1000))
-  return s < 60 ? { en: `Ripe in ${s} s`, zh: `还要 ${s} 秒` } : { en: `Ripe in ${Math.ceil(s / 60)} min`, zh: `还要 ${Math.ceil(s / 60)} 分钟` }
+/** what a crop is worth to a cook */
+const LARDER: Partial<Record<Shape, Food>> = { root: 'radish', melon: 'pumpkin', bush: 'berry', tree: 'fruit', palm: 'fruit' }
+/** whatever was just done in the fields: the money, the noise, the errands, something for the pot */
+export function farmed(life: Life, d: Did, now: number): News {
+  const f = d.kind === 'pick' && d.seed ? LARDER[SEED[d.seed].shape] : undefined
+  const sound: Sound | undefined = ({ sow: 'plant', water: 'water', clear: 'pick', pick: 'loot', dig: 'plant', feed: 'coin', open: 'gold', no: 'miss', wait: undefined } as const)[d.kind]
+  const news: News = { life: { ...life, farm: d.farm, shells: Math.max(0, Math.min(99_999, life.shells + (d.shells ?? 0))), larder: store(life.larder, f, 2) }, sound, say: d.say, big: levelOf(d.farm.exp) > levelOf(life.farm.exp) }
+  if (news.big) news.say = join(d.say, { en: `Level ${levelOf(d.farm.exp)}! New seeds in the shop`, zh: `升到 ${levelOf(d.farm.exp)} 级，店里有新种子` })
+  return d.kind === 'water' ? chore(news, 'water', now) : d.kind === 'pick' ? chore(news, 'harvest', now) : news
 }
 /** rain does the watering; the same object back if there was nothing to do */
 export function rainOn(life: Life, now: number): Life {
-  if (!life.beds.some((b) => b && !b.wet && b.due > now)) return life
-  return { ...life, beds: life.beds.map((b) => (b && !b.wet && b.due > now ? wetter(b, now) : b)) }
-}
-/** 0 … 1 */
-export const grownBy = (b: Bed, i: number, now: number) => Math.max(0, Math.min(1, 1 - (b.due - now) / (CROPS[i].ms * (b.wet ? 0.5 : 1))))
-export function bedName(life: Life, i: number, now: number): L {
-  const [b, { name }] = [life.beds[i], CROPS[i]]
-  if (!b) return { en: `Sow ${name.en}`, zh: `种${name.zh}` }
-  if (now >= b.due) return { en: `Pick the ${name.en}`, zh: `收${name.zh}` }
-  const w = waitFor(b, now)
-  return b.wet ? { en: `${name.en[0].toUpperCase()}${name.en.slice(1)}: ${w.en.toLowerCase()}`, zh: `${name.zh}，${w.zh}` } : { en: `Water the ${name.en}`, zh: `给${name.zh}浇水` }
+  const farm = rained(life.farm, now)
+  return farm === life.farm ? life : { ...life, farm }
 }
 
 /** fruit every five minutes; null while there is none */
@@ -182,18 +166,18 @@ export function errands(life: Life, now: number): L[] {
 }
 
 const num = (x: unknown, max: number) => (typeof x === 'number' && Number.isFinite(x) ? Math.max(0, Math.min(max, x)) : 0)
+/** saves from when there were three beds, one crop each: what stood in them stands in the first three plots */
+const moved = (beds: unknown): Farm => ({ ...NEW_FARM, plots: NEW_FARM.plots.map((_, i) => { const b = (Array.isArray(beds) && i < 3 ? beds[i] : null) as { due?: unknown } | null; const id = (['radish', 'berry', 'pumpkin'] as SeedId[])[i]; return b && typeof b.due === 'number' && Number.isFinite(b.due) ? { id, at: Math.floor(b.due - SEED[id].mins * 60_000), round: 1, fixed: 30, fed: 0 } : null }) })
 /** a save can hold anything */
 export function cleanLife(x: unknown): Life {
   if (typeof x !== 'object' || x === null) return NEW_LIFE
   const s = x as Record<string, unknown>
-  const beds = Array.isArray(s.beds) ? s.beds : []
   const done = (typeof s.done === 'object' && s.done !== null ? s.done : {}) as Record<string, unknown>
   const [fish, larder] = [s.fish, s.larder].map((o) => (typeof o === 'object' && o !== null ? o : {}) as Record<string, unknown>)
   return {
-    beds: CROPS.map((_, i) => {
-      const b = beds[i] as { due?: unknown; wet?: unknown } | null | undefined
-      return b && typeof b.due === 'number' && Number.isFinite(b.due) ? { due: b.due, wet: b.wet === true } : null
-    }),
+    farm: s.farm === undefined ? moved(s.beds) : cleanFarm(s.farm),
+    red: Math.floor(num(s.red, 5)),
+    pyjamas: s.pyjamas === true,
     shells: Math.floor(num(s.shells, 99_999)),
     moons: MOONS.filter((m) => Array.isArray(s.moons) && s.moons.includes(m)),
     decor: Math.floor(num(s.decor, DECOR.length)),

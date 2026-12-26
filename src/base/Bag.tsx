@@ -59,7 +59,7 @@ export function Pocket({ tools, onMoves, life, touch, flies, up, mount, shape, o
     </div>
   )
 }
-export function BagPanel({ life, open = false, onMake, onHold, onUse, onClose }: { life: Life; /** straight to the workbench */ open?: boolean; onMake: (laid: MatId[]) => void; onHold: (id: ItemId) => void; onUse: (id: ItemId) => void; onClose: () => void }) {
+export function BagPanel({ onBasket, life, open = false, onMake, onHold, onUse, onClose }: { /** what came off the farm */ onBasket: () => void; life: Life; /** straight to the workbench */ open?: boolean; onMake: (laid: MatId[]) => void; onHold: (id: ItemId) => void; onUse: (id: ItemId) => void; onClose: () => void }) {
   const { t } = useLocale()
   const [at, setAt] = useState<ItemId | null>(life.hands[0] ?? life.bag[0] ?? null)
   const it = at && ITEMS[at]
@@ -74,6 +74,7 @@ export function BagPanel({ life, open = false, onMake, onHold, onUse, onClose }:
         <h2>{t({ en: 'Backpack', zh: '背包' })} <small>{life.bag.length} / {life.sack ? '∞' : BAG}</small></h2>
         <div className="bag-tabs" role="tablist">
           {[{ en: 'Things', zh: '东西' }, { en: 'Workbench', zh: '合成台' }].map((n, k) => <button key={k} role="tab" aria-selected={bench === !!k} onClick={() => setBench(!!k)}>{t(n)}</button>)}
+          <button role="tab" aria-selected={false} onClick={onBasket}>{t({ en: 'Basket', zh: '果篮' })}</button>
         </div>
         {bench ? <Bench life={life} onBuild={onMake} /> : <>
         <div className="bag-grid">

@@ -2,65 +2,17 @@ import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { SHOAL } from './rules'
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { air } from '../air'
 import type { Game } from '../game'
-import { grownBy } from '../life'
+import { Bed } from './Farm'
 import { ball, box, cone, cyl, type G, half, Lit, put, Solid, Spin, torus, type V3 } from './shared'
 import { hull, plate } from '../shape'
-import { Open, outdoors } from './sky'
+import { Open } from './sky'
 
 /** What you leave behind on the island: crops, a line in the water, things from the shop, moons. */
 const PI = Math.PI
-export const BEDS: V3[] = [[-5.6, 0.12, 5.4], [-4.6, 0.12, 5.4], [-3.6, 0.12, 5.4]]
-const leaf = (c: string, a: number, r: number, h: number, w = 0.05): G => put(cone, c, [Math.cos(a) * r, h / 2, Math.sin(a) * r], [w, h, w * 0.5], [Math.sin(a) * 0.55, 0, -Math.cos(a) * 0.55])
-const PLANTS: (() => G[])[] = [
-  () => [put(ball, '#f4eef0', [0, 0.05, 0], [0.12, 0.13, 0.12]), put(ball, '#e2487c', [0, 0.1, 0], [0.11, 0.08, 0.11]), ...[0, 1.26, 2.5, 3.8, 5].map((a, i) => leaf(i % 2 ? '#4fae4a' : '#6bc85a', a, 0.07, 0.36, 0.06))],
-  () => [...[0, 1.05, 2.1, 3.14, 4.2, 5.2].map((a, i) => leaf(i % 2 ? '#3d9a48' : '#58b850', a, 0.12, 0.24, 0.09)), ...[0.5, 2.6, 4.7].map((a) => put(cone, '#e5283b', [Math.cos(a) * 0.17, 0.09, Math.sin(a) * 0.17], [0.065, 0.13, 0.065], [PI, 0, 0])), put(ball, '#ffffff', [0.03, 0.25, 0.04], [0.04, 0.03, 0.04])],
-  () => [...[0, 1.05, 2.1, 3.14, 4.2, 5.24].map((a, i) => put(ball, i % 2 ? '#f58a24' : '#e9731a', [Math.cos(a) * 0.09, 0.14, Math.sin(a) * 0.09], [0.12, 0.15, 0.12])), put(cyl, '#5a7a34', [0, 0.32, 0], [0.03, 0.12, 0.03], [0.2, 0, 0.2]), leaf('#4a9a3c', 0.6, 0.2, 0.2, 0.12), leaf('#5cae48', 3.6, 0.2, 0.22, 0.12)],
-]
-/** six plants to a bed, as tall as they have had time for */
-function Crop({ game, i }: { game: Game; i: number }) {
-  const ref = useRef<THREE.InstancedMesh>(null)
-  const { geo, mat, d } = useMemo(() => {
-    const g = mergeGeometries(PLANTS[i]())
-    const p = g.getAttribute('position')
-    g.setAttribute('aSway', new THREE.Float32BufferAttribute(Array.from({ length: p.count }, (_, k) => Math.max(0, p.getY(k) - 0.12) * 0.25), 1))
-    return { geo: g, mat: outdoors(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide }), true), d: new THREE.Object3D() }
-  }, [i])
-  useFrame(() => {
-    const m = ref.current
-    const b = game.life.beds[i]
-    if (!m) return
-    m.visible = !!b
-    if (!b) return
-    const now = Date.now()
-    const u = grownBy(b, i, now)
-    const ripe = now >= b.due
-    for (let k = 0; k < 6; k++) {
-      d.position.set(BEDS[i][0] + (k % 2 ? 0.22 : -0.22), BEDS[i][1], BEDS[i][2] + (Math.floor(k / 2) - 1) * 0.52)
-      d.rotation.y = k * 1.9
-      const s = (0.22 + u * 0.95) * (0.92 + (k % 3) * 0.08) * (ripe ? 1 + Math.sin(air.t * 3 + k) * 0.03 : 1)
-      d.scale.setScalar(s)
-      d.updateMatrix()
-      m.setMatrixAt(k, d.matrix)
-    }
-    m.instanceMatrix.needsUpdate = true
-  })
-  return <instancedMesh ref={ref} args={[geo, mat, 6]} castShadow receiveShadow frustumCulled={false} />
-}
-const DRY = new THREE.Color('#8a5c36')
-const WET = new THREE.Color('#4a2f1e')
-function Soil({ game, i }: { game: Game; i: number }) {
-  const mat = useRef<THREE.MeshStandardMaterial>(null)
-  const g = useMemo(() => mergeGeometries([-0.52, 0, 0.52].map((z) => put(box, '#fff', [BEDS[i][0], 0.12, BEDS[i][2] + z], [0.86, 0.1, 0.36]))), [i])
-  useFrame((_, dt) => void mat.current?.color.lerp(game.life.beds[i]?.wet || air.wet > 0.4 ? WET : DRY, Math.min(1, dt * 4)))
-  return (
-    <mesh geometry={g} receiveShadow>
-      <meshStandardMaterial ref={mat} color="#8a5c36" roughness={1} />
-    </mesh>
-  )
-}
+/** the first three beds of the farm, as seen over the mole's fence */
+const BEDS: V3[] = [[-5.6, 0.12, 5.4], [-4.6, 0.12, 5.4], [-3.6, 0.12, 5.4]]
 
 /* ------------------------------------------------------ the landing stage */
 const PIER: V3 = [-3.4, 0, 10.4]
@@ -198,8 +150,7 @@ export default function IslandLife({ game, decor }: { game: Game; decor: number 
   }, [game, decor])
   return (
     <>
-      {BEDS.map((_, i) => <Soil key={i} game={game} i={i} />)}
-      {BEDS.map((_, i) => <Crop key={i} game={game} i={i} />)}
+      {BEDS.map((at, i) => <Bed key={i} game={game} i={i} at={at} size={0.56} />)}
       <Open rough={0.8} build={pier} />
       <Line game={game} from="pier" /><Line game={game} from="cast" />
       <Decor n={decor} />

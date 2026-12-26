@@ -1,3 +1,4 @@
+import type { SeedId } from './farm.ts'
 import { aloft, type Flight, IN, SEAT, watch } from './flight.ts'
 import { type ActId, ACTS, type Hop, hopOf } from './acts.ts'
 import { type Choir, Planks, Rope, type RopeNews } from './beat.ts'
@@ -30,10 +31,10 @@ export type FormId = (typeof CHANGES)[number]
 export const MORPH = 3.4
 export type PetId = 'leaf' | 'ember' | 'drop' | 'fox' | 'dino' | 'volt' | 'lumi' | 'tiger' | 'orbit' | 'wyrm' | 'mage'
 export const PETS: PetId[] = ['leaf', 'ember', 'drop', 'fox', 'dino', 'volt', 'lumi', 'tiger', 'orbit', 'wyrm', 'mage']
-export type AreaId = 'foot' | 'stadium' | 'ship' | 'room' | 'isle' | 'quay' | 'cards' | 'pets' | 'arena' | 'planet' | 'city' | 'gold' | 'peak' | 'dorm' | 'dorm4' | 'lesson' | 'canteen' | 'library' | 'b117' | 'castle' | 'hat' | 'tent' | 'cafe' | 'lab' | 'couch' | 'den' | 'dark' | 'street' | 'side' | 'road' | 'deep' | 'toys' | 'fairy'
+export type AreaId = 'farm' | 'foot' | 'stadium' | 'ship' | 'room' | 'isle' | 'quay' | 'cards' | 'pets' | 'arena' | 'planet' | 'city' | 'gold' | 'peak' | 'dorm' | 'dorm4' | 'lesson' | 'canteen' | 'library' | 'b117' | 'castle' | 'hat' | 'tent' | 'cafe' | 'lab' | 'couch' | 'den' | 'dark' | 'street' | 'side' | 'road' | 'deep' | 'toys' | 'fairy'
 /** the big cards you can turn over */
 export type CardId = 'crescent' | 'plumes' | 'wyrm' | 'mage'
-export type Act = { map: true } | { match: import('./play/sports.ts').Sport } | { /** conduct whoever stands there */ sing: true } | { hero: HeroId } | { say: L[]; then?: AreaId } | { draw: L[]; /** one of the cards you can carry, while there are any left */ pack?: true } | { summon: CardId } | { grow: L[] } | { go: AreaId } | { fly: AreaId } | { pet: PetId } | { href: string; /** what it is, before you go */ about?: L } | { play: true } | { weather: true } | { bed: number } | { errands: L[] } | { fish: true } | { pot: true } | { shake: L[] } | { shop: L[] } | { moon: string } | { cap: true } | { form: FormId } | { loot: true } | { moo: true } | { poke: string } | { ore: number } | { kit: L[] } | { ride: true } | { launch: true } | { reel: true } | { suit: true } | { bench: true } | { duel: string } | { swap: true } | { build: L[] } | { raise: true } | { tour: L[]; sees: Close[] } | { combine: true } | { crew: true } | { gift: L[] } | { charm: L[] } | { clash: true } | { meteor: true } | { same: true } | { /** sit down to a game: see play/Table */ table: 'trio' | 'xiangqi' | 'go' }
+export type Act = { map: true } | { match: import('./play/sports.ts').Sport } | { /** conduct whoever stands there */ sing: true } | { hero: HeroId } | { say: L[]; then?: AreaId } | { draw: L[]; /** one of the cards you can carry, while there are any left */ pack?: true } | { summon: CardId } | { grow: L[] } | { go: AreaId } | { fly: AreaId } | { pet: PetId } | { href: string; /** what it is, before you go */ about?: L } | { play: true } | { weather: true } | { plot: number } | { /** the shed: everything about the farm */ barn: 'seeds' | 'bins' | 'mates' } | { errands: L[] } | { fish: true } | { pot: true } | { shake: L[] } | { shop: L[] } | { moon: string } | { cap: true } | { form: FormId } | { loot: true } | { moo: true } | { poke: string } | { ore: number } | { kit: L[] } | { ride: true } | { launch: true } | { reel: true } | { suit: true } | { bench: true } | { duel: string } | { swap: true } | { build: L[] } | { raise: true } | { tour: L[]; sees: Close[] } | { combine: true } | { crew: true } | { gift: L[] } | { charm: L[] } | { clash: true } | { meteor: true } | { same: true } | { /** sit down to a game: see play/Table */ table: 'trio' | 'xiangqi' | 'go' }
 /** something to use; `h` is how high its marker floats */
 export type Spot = { id: string; x: number; z: number; r: number; h: number; name: L; act: Act; at?: Box; see?: Close; /** no marker: you have to come across it */ quiet?: boolean; /** how high up it is, where you can only go sideways */ y?: number }
 /** the thing itself, as a box to click on and to look at: middle, half size, height */
@@ -151,6 +152,68 @@ export class Game {
   rush = 0
   /** and how much faster it makes you */
   boost = 1.9
+  /** what you ate: seconds left of jumping, of luck, and of being another size */
+  spring = 0
+  luck = 0
+  bulk = { to: 1, left: 0, now: 1 }
+  /** what is being eaten: how big it started, and how long ago */
+  bite: { id: SeedId; t: number } | null = null
+  /** and by whom: half of it at a time */
+  gulps = false
+  /** off the ground by your own legs */
+  hop = { y: 0, v: 0 }
+  /** the fruit that turns up for one person only */
+  stray: { x: number; z: number; t: number } | null = null
+  jumpUp() {
+    if (this.spring <= 0 || this.hop.y > 0 || this.busy || this.ride || this.up || this.swim || this.hook || this.bed || this.area.side || this.area.drive || this.area.deep) return false
+    this.hop.v = 7.4
+    this.hop.y = 0.01
+    this.act = null
+    return true
+  }
+  /** somewhere out of the way that you can walk to */
+  corner(roll: () => number = Math.random): [number, number] | null {
+    const [hx, hz] = this.area.half
+    const [sx, sz] = this.area.spawn
+    let best: [number, number] | null = null
+    let far = 0
+    for (let i = 0; i < 260 && (i < 90 || !best); i++) {
+      const [x, z] = [(roll() * 2 - 1) * (hx - 0.6), (roll() * 2 - 1) * (hz - 0.6)]
+      if (!this.free(x, z, RADIUS + 0.12, false) || (this.area.sea && this.offshore(x, z) > 0)) continue
+      const d = Math.min(9, Math.hypot(x - sx, z - sz)) + Math.min(3, ...this.area.spots.map((s) => Math.hypot(x - s.x, z - s.z))) * 2 + roll() * 4
+      if (d > far && this.leads(x, z)) [best, far] = [[x, z], d]
+    }
+    return best
+  }
+  private leads(x: number, z: number) {
+    const was = [this.path, this.goal] as const
+    this.path = []
+    this.goal = null
+    this.walkTo(x, z)
+    const end = this.path.at(-1)
+    ;[this.path, this.goal] = was
+    return !!end && Math.hypot(end[0] - x, end[1] - z) < 0.6
+  }
+  /** what is eaten wears off by itself, wherever you are */
+  private digest(dt: number) {
+    this.spring = Math.max(0, this.spring - dt)
+    this.luck = Math.max(0, this.luck - dt)
+    const b = this.bulk
+    b.left = Math.max(0, b.left - dt)
+    b.now += ((b.left ? b.to : 1) - b.now) * Math.min(1, dt * 6)
+    if (!b.left && Math.abs(b.now - 1) < 0.004) b.now = 1
+    if (this.bite) this.bite.t += dt
+    if (this.stray) this.stray.t += dt
+    const h = this.hop
+    if (h.y > 0) {
+      h.v -= 17 * dt
+      h.y = Math.max(0, h.y + h.v * dt)
+      if (this.up || this.ride) h.y = 0
+    }
+    this.side.fed = { quick: this.rush > 0 ? 1.3 : 1, high: this.spring > 0 ? 1.22 : 1 }
+    if ((this.area.side || this.area.drive) && this.rush > 0) { this.rush = Math.max(0, this.rush - dt); if (!this.rush) this.boost = 1.9 }
+    if (this.area.drive && this.rush > 0) this.race.nitro = Math.max(this.race.nitro, 0.6)
+  }
   view: View = 'classic'
   /** where the camera looks in third and first person */
   look = { yaw: Math.PI, pitch: 0.18, zoom: 4.2 }
@@ -185,7 +248,7 @@ export class Game {
   /** something is moving that you are steering, whether or not your hands are */
   get going() {
     const { drive, side, deep } = this.area
-    if (this.pace > 0.05 || this.morph || this.choir || (this.area.id === 'street' && this.rope.inside) || this.away || this.glide || this.mate.since < 2 || this.act || this.jet > 0 || this.hook || this.still % 7 < 2.4 || this.rod.phase === 'reel' || this.stick.x || this.stick.y || this.leaping) return true
+    if (this.pace > 0.05 || this.morph || this.choir || (this.area.id === 'street' && this.rope.inside) || this.away || this.glide || this.mate.since < 2 || this.act || this.hop.y > 0 || this.bulk.now !== 1 || this.stray || this.jet > 0 || this.hook || this.still % 7 < 2.4 || this.rod.phase === 'reel' || this.stick.x || this.stick.y || this.leaping) return true
     if (this.flight) return true
     return drive ? this.race.mode !== 'free' || Math.abs(this.race.speed) > 0.5 : side ? this.side.fighting : !!deep && (this.sea.swims || this.sea.out || this.sea.jumped < 14)
   }
@@ -279,13 +342,13 @@ export class Game {
     this.area = area
     let [x, z, yaw] = area.spawn
     // a big place: come out of the door you went in by
-    const door = area.id === 'peak' || area.id === 'foot' ? area.spots.find((s) => from !== area.id && 'go' in s.act && s.act.go === from && s.id !== 'home') : null
+    const door = area.id === 'peak' || area.id === 'foot' || (area.id === 'isle' && from === 'farm') ? area.spots.find((s) => from !== area.id && 'go' in s.act && s.act.go === from && s.id !== 'home') : null
     if (door) { const a = door.at; [x, z, yaw] = [door.x, door.z, a ? Math.atan2(door.x - a.x, door.z - a.z) : Math.PI] }
     this.side.begin()
     if (area.deep) this.sea = new Deep()
     if (area.drive) this.race = Object.assign(new Race(), { car: this.race.car, beaten: this.race.beaten })
     // from above you arrive facing the viewer
-    Object.assign(this, { flight: null, x, z, yaw: this.view === 'classic' ? yaw + Math.PI : yaw, pace: 0, path: [], goal: null, fresh: true, close: null, hidden: false, hover: null, shroom: false, ride: 0, extra: [], fly: false, alt: 0, act: null, still: 0, car: null, jet: 0, hook: null, bed: null, glide: null, props: [] })
+    Object.assign(this, { flight: null, x, z, yaw: this.view === 'classic' ? yaw + Math.PI : yaw, pace: 0, path: [], goal: null, fresh: true, close: null, hidden: false, hover: null, shroom: false, ride: 0, extra: [], fly: false, alt: 0, act: null, still: 0, car: null, jet: 0, hook: null, bed: null, glide: null, props: [], stray: null, bite: null, hop: { y: 0, v: 0 } })
     this.rod.phase = 'idle'
     this.look.yaw = yaw
     this.setNear(null)
@@ -371,7 +434,7 @@ export class Game {
       const k = Math.max(0, Math.min(1, (this.offshore() - BEACH) / 1.1))
       if (k > 0) return this.ride + this.alt - k * (0.96 + Math.sin(performance.now() / 520) * 0.04)
     }
-    return this.ride + this.alt + (this.area.islet && !this.up ? this.trek.dig.at(this.x, this.z) : 0) + Math.max(0, ...(this.area.steps ?? []).map((s) => (Math.hypot(this.x - s.x, this.z - s.z) < s.r ? s.h : 0))) + (this.trek.riding ? 0.3 : 0)
+    return this.ride + this.alt + this.hop.y + (this.area.islet && !this.up ? this.trek.dig.at(this.x, this.z) : 0) + Math.max(0, ...(this.area.steps ?? []).map((s) => (Math.hypot(this.x - s.x, this.z - s.z) < s.r ? s.h : 0))) + (this.trek.riding ? 0.3 : 0)
   }
   private clear(a: [number, number], b: [number, number]) {
     const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.12)
@@ -532,6 +595,7 @@ export class Game {
     if (this.flight) return this.flies(this.flight, dt)
     let [vx, vz] = [0, 0]
     this.limbs(dt)
+    this.digest(dt)
     const { x: sx, y: sy } = this.hook ? { x: 0, y: 0 } : this.stick
     this.wall.t += dt
     this.mate.since += dt
@@ -621,7 +685,7 @@ export class Game {
     if (v > 0.2 && Math.floor(this.stride / Math.PI) !== was && !this.trek.riding && (this.area.deep ? !this.sea.swims : !this.up) && !this.car && !hop) this.onFoot()
     if (v > 0.01) {
       this.fresh = false
-      const speed = SPEED * (this.run && !this.trek.riding ? 1.55 : 1) * (hop ? 0.52 : 1) * (this.trek.riding ? 2 : this.car ? RIDE[this.car].quick : this.ride ? 1.8 : this.form ? (this.shape?.quick ?? 1.35) : 1) * (this.up ? 1.5 : this.swim && !(this.form && this.shape?.swims) ? 0.62 : 1) * (this.rush > 0 ? this.boost : 1)
+      const speed = SPEED * (this.run && !this.trek.riding ? 1.55 : 1) * (hop ? 0.52 : 1) * (this.trek.riding ? 2 : this.car ? RIDE[this.car].quick : this.ride ? 1.8 : this.form ? (this.shape?.quick ?? 1.35) : 1) * (this.up ? 1.5 : this.swim && !(this.form && this.shape?.swims) ? 0.62 : 1) * (this.rush > 0 ? this.boost : 1) * (this.bulk.left && this.bulk.to < 1 ? 1.3 : 1) * (this.hop.y > 0 ? 1.4 : 1)
       let [nx, nz] = [this.x, this.z]
       // small steps: fast enough, you would be past a wall before anybody looked
       const steps = Math.max(1, Math.ceil((speed * dt) / 0.24))

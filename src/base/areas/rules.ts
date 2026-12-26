@@ -26,7 +26,7 @@ import { PEOPLE } from '../people.ts'
 import type { L } from '../../i18n/types.ts'
 import { GIANTS, giantSees, MASKS, maskSees } from '../gallery.ts'
 import { ODD, oddSees, outSees, VIEWS_OUT } from '../lookout.ts'
-import { CROPS } from '../life.ts'
+import { farmland } from '../farmland.ts'
 import { ORES } from '../planet.ts'
 
 /** Where everything stands. The scenes draw it, the game walks round it. */
@@ -152,7 +152,7 @@ const isle: AreaRules = {
     enter(say('envoy', -2.7, -3.8, 0.55, 2.2, { en: 'Somebody in a pink hood', zh: '披粉斗篷的人' }, { en: 'Shh. I come from the mysterious Castle Slack.', zh: '嘘——我来自神秘的摸仙堡。' }, { en: 'No alarm clocks there and no morning meetings. We are looking for somebody who will dance in public.', zh: '那里没有闹钟，也没有晨会。女王在找一个敢当众跳舞的人。' }, { en: 'You looked round. That makes it you.', zh: '你刚才回头了，那就是你了。跟我走。' }), 'fairy'),
     turned(say('mole', -4.9, 3.3, 0.7, 2.1, { en: 'Mole', zh: '地鼠人' }, { en: 'My house, my field, my rules: everybody waters everybody else’s flowers.', zh: '我的房子我的地，规矩只有一条：路过要帮别人浇花。' }, { en: 'The big tree was here before all of us.', zh: '那棵大树，比我们谁都来得早。' }), (say) => ({ errands: say })),
     turned(say('tree', 6.2, -2.7, 0.6, 2.4, { en: 'The big tree', zh: '大树' }, { en: 'Somebody carved “see you after school tomorrow” into the bark. Nobody has crossed it out.', zh: '树皮上刻着一行字：明天放学还来。一直没有人划掉。' }), (say) => ({ shake: say })),
-    ...[0, 1, 2].map((i): Spot => ({ id: `bed${i}`, x: -5.6 + i, z: 6.85, r: 0.35, h: 1.25, name: CROPS[i].name, act: { bed: i }, at: { x: -5.6 + i, z: 5.4, w: 0.48, d: 0.9, h: 0.6 } })),
+    { id: 'farm', x: -4.6, z: 6.95, r: 0.7, h: 1.9, name: { en: 'Through to the farm', zh: '进农场' }, act: { go: 'farm' }, at: { x: -4.6, z: 5.4, w: 1.5, d: 0.9, h: 0.6 } },
     { id: 'pier', x: -3.4, z: 9.7, r: 0.5, h: 1.7, name: { en: 'Cast a line', zh: '抛竿' }, act: { fish: true }, at: { x: -3.4, z: 10.7, w: 0.75, d: 1, h: 1.1 }, see: { look: [-3.1, 0.5, 11.5], eye: [-7, 3.5, 7.1] } },
     { id: 'cast', x: SHOAL.x + 1.1, z: SHOAL.z + 4, r: 0.5, h: 1.6, name: { en: 'Cast from the sandbank', zh: '在沙洲抛竿' }, act: { fish: true }, at: { x: SHOAL.x + 1.1, z: SHOAL.z + 4.6, w: 0.6, d: 0.6, h: 1.2 }, see: { look: [SHOAL.x + 1.2, 0.4, SHOAL.z + 6.2], eye: [SHOAL.x - 2.6, 3.3, SHOAL.z + 1.2] } },
     { id: 'pot', x: SHOAL.x - 0.1, z: SHOAL.z + 1.1, r: 0.45, h: 1.7, name: { en: 'Camp fire', zh: '营火' }, act: { pot: true }, at: { x: SHOAL.x + 0.8, z: SHOAL.z + 0.8, w: 0.6, d: 0.6, h: 1.4 } },
@@ -446,7 +446,7 @@ const gold: AreaRules = {
     enter(say('home6', VILLAS[1].x, -0.3, 0.55, 2.8, { en: 'The house next door', zh: '隔壁那家' }, { en: 'Also five people and a sofa. They say it is a coincidence. There is a chicken in the hall.', zh: '也是一家人加一张沙发，他们说纯属巧合。玄关里站着一只公鸡。' }), 'den'),
   ],
 }
-export const AREAS: Record<AreaId, AreaRules> = withTables({ stadium, ship, room, isle, quay, cards, pets, arena, planet, city, gold, peak, foot, dorm, dorm4, lesson, canteen, library, b117, dark, street, side, road, deep, toys, fairy: fairyRules, ...ROOMS })
+export const AREAS: Record<AreaId, AreaRules> = withTables({ farm: farmland, stadium, ship, room, isle, quay, cards, pets, arena, planet, city, gold, peak, foot, dorm, dorm4, lesson, canteen, library, b117, dark, street, side, road, deep, toys, fairy: fairyRules, ...ROOMS })
 
 /** the star map; without `go` the gate is still being built */
 export const STARS: { id: string; go?: AreaId; /** through a door, not through the gate */ door?: true; /** never mentioned: you find it yourself */ secret?: true; x: number; y: number; color: string; name: L; note: L }[] = [
@@ -461,6 +461,7 @@ export const STARS: { id: string; go?: AreaId; /** through a door, not through t
   { id: 'planet', go: 'planet', x: 49, y: 20, color: '#ffa86a', name: { en: 'The little planet', zh: '小小拓荒星' }, note: { en: 'Air on a line, and a corner of cubes', zh: '氧气线和方块地' } },
   { id: 'heroes', go: 'city', x: 66, y: 78, color: '#ff5a6a', name: { en: 'City of heroes', zh: '英雄之城' }, note: { en: 'A belt, a light, five marks', zh: '腰带、光和五个圈' } },
   { id: 'gold', go: 'gold', x: 30, y: 56, color: '#ffd84a', name: { en: 'Yellow Town', zh: '黄澄澄小镇' }, note: { en: 'Everybody here is yellow', zh: '全镇都是黄的' } },
+  { id: 'farm', go: 'farm', door: true, x: 0, y: 0, color: '#a8e05a', name: { en: 'The island farm', zh: '全岛农场' }, note: { en: 'Sixty kinds of seed. Mind the neighbours', zh: '六十种种子，小心邻居来偷菜' } },
   { id: 'peak', go: 'peak', door: true, secret: true, x: 0, y: 0, color: '#ffb86a', name: { en: 'The school in the clouds', zh: '高山上的神秘学府' }, note: { en: 'Lessons have started. So has the queue for lunch', zh: '已经开学了，食堂也开了' } },
   { id: 'foot', go: 'foot', door: true, secret: true, x: 0, y: 0, color: '#9ad0a8', name: { en: 'The foot of the mountain', zh: '神秘学府的山脚下' }, note: { en: '256 steps up. You can see it all from here', zh: '抬头能看见整座学校，还有 256 级台阶' } },
   { id: 'dorm', go: 'dorm', door: true, secret: true, x: 0, y: 0, color: '#ffb86a', name: { en: 'East dormitory', zh: '东区宿舍' }, note: { en: 'Fifth floor. 501, 502 and 505 are open', zh: '五楼，501、502、505 开着门' } },

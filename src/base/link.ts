@@ -34,6 +34,8 @@ const NAMES: Record<string, Omit<Link, 'view'>> = {
   黑摸仙: { area: 'fairy', spot: 'black' },
   学府: { area: 'peak' },
   山脚: { area: 'foot' },
+  farm: { area: 'farm' },
+  农场: { area: 'farm' },
   体育场: { area: 'stadium' },
   运动场: { area: 'stadium' },
   宿舍: { area: 'dorm' },

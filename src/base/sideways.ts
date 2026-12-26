@@ -64,6 +64,8 @@ export type Arc = { x: number; y: number; dir: 1 | -1; roll: number; t: number; 
 export class Side {
   y = 0
   vy = 0
+  /** what you ate shows here too */
+  fed = { quick: 1, high: 1 }
   vx = 0
   dir: 1 | -1 = 1
   ground = true
@@ -128,6 +130,8 @@ export class Side {
   private solids(): Slab[] {
     return [...SLABS, ...BOXES.map((b): Slab => [b.x, b.x + 1, b.y, b.y + 1]), ...(this.won ? [] : [[GATE, GATE + 0.5, 0, 9] as Slab])]
   }
+  /** ground to stand on, and nothing in the way */
+  stands(x: number) { return !this.inside(x, 0.05) && !!this.inside(x, -0.2) }
   private inside(x: number, y: number) { return this.solids().find(([a, b, c, d]) => x + HALF > a && x - HALF < b && y + TALL > c && y < d) }
   begin() { const { kit, pal } = this; Object.assign(this, new Side(), { kit, pal }) }
   private spark(x: number, y: number, size: number, blue = false) {
@@ -365,12 +369,12 @@ export class Side {
     const plank = PLANKS.some(([a, b, y]) => x > a - HALF && x < b + HALF && Math.abs(this.y - y) < 0.02)
     this.guarding = down && this.ground && !this.move && !plank
     if (this.guarding && this.fighting && this.rival.x !== x) this.dir = this.rival.x > x ? 1 : -1
-    const want = this.guarding || (this.move && this.ground) ? 0 : go * (run ? RUN : WALK)
+    const want = this.guarding || (this.move && this.ground) ? 0 : go * (run ? RUN : WALK) * this.fed.quick
     // knocked back, you steer a little later
     this.vx += (want - this.vx) * Math.min(1, dt * (this.sore < 0.35 ? 2 : this.move?.m.dash ? 5 : this.ground ? 16 : 8))
     if (this.ground) this.twice = false
     // off the ground, and once more in the air; a blow that landed can be left by jumping after it
-    if (jump && !this.held && this.ground && (!this.move || (this.move.met && this.move.m.rank < 4))) { this.vy = JUMP; this.ground = false; this.move = null; news.push('jump') }
+    if (jump && !this.held && this.ground && (!this.move || (this.move.met && this.move.m.rank < 4))) { this.vy = JUMP * this.fed.high; this.ground = false; this.move = null; news.push('jump') }
     else if (jump && !this.held && !this.ground && !this.twice && !this.move) { this.twice = true; this.vy = JUMP * 0.86; this.puff(6, x, this.y, 'white', 2.5, 0.14, 0); news.push('jump') }
     this.held = jump
     if (down && this.ground && plank && !this.inside(x, this.y - 0.1)) { this.drop = 0.25; this.ground = false; this.vy = -1 }

@@ -1,0 +1,28 @@
+.base-about.farm { width: min(720px, 92vw); line-height: 1.5; }
+.farm h2 small { font-size: 14px; opacity: 0.8; margin-left: 8px; }
+.farm-exp { display: block; height: 2px; margin: 0 0 12px; background: linear-gradient(90deg, #ffd76a calc(var(--k) * 100%), rgba(255, 255, 255, 0.16) 0); }
+.base .farm svg { width: 34px; height: 34px; fill: none; stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; }
+.base .farm .base-x svg { width: 24px; height: 24px; }
+.farm p { margin: 2px 0 8px; font-size: 14px; line-height: 1.6; }
+.farm-one { display: grid; grid-template-columns: 56px 1fr auto; gap: 4px 14px; align-items: center; min-height: 92px; margin-bottom: 14px; }
+.base .farm .farm-one > svg { width: 56px; height: 56px; }
+.farm-one b { font-weight: 400; font-size: 18px; }
+.farm-go { display: flex; gap: 10px; }
+.base .farm-go button { display: grid; place-content: center; min-width: 96px; min-height: 48px; padding: 4px 12px; text-align: center; border: 0.5px solid; border-radius: 4px; }
+.base .farm-go button b { font-size: 15px; }
+.farm-go small { font-size: 12px; opacity: 0.85; }
+.base .farm button:disabled { opacity: 0.4; }
+.farm-boon { padding: 0 8px; margin-right: 6px; color: var(--c); border: 0.5px solid var(--c); border-radius: 9px; font-size: 13px; white-space: nowrap; }
+.farm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; max-height: 38dvh; overflow-y: auto; touch-action: pan-y; }
+.base .farm-grid button { display: grid; justify-items: center; align-content: center; gap: 1px; min-height: 86px; padding: 6px 2px; border: 0.5px solid color-mix(in srgb, var(--c), transparent 65%); border-radius: 4px; }
+.base .farm-grid button.on { border-color: var(--c); box-shadow: inset 0 0 14px color-mix(in srgb, var(--c), transparent 60%); }
+.base .farm-grid button.no { opacity: 0.45; }
+.farm-grid b { font-size: 14px; font-weight: 400; text-align: center; line-height: 1.25; }
+.farm-grid small { font-size: 12px; color: var(--c); }
+.base .farm-wide { display: block; width: 100%; min-height: 44px; margin-top: 10px; font-size: 15px; border: 0.5px solid; border-radius: 4px; }
+.farm-mates { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-bottom: 6px; }
+.base .farm-mates button { min-height: 44px; padding: 0; font-size: 15px; opacity: 0.6; border-bottom: 1px solid transparent; }
+.base .farm-mates button.on { opacity: 1; border-color: currentColor; }
+.farm-note { opacity: 0.8; }
+@media (max-width: 560px) { .farm-one { grid-template-columns: 44px 1fr; } .base .farm .farm-one > svg { width: 44px; height: 44px; } .farm-go { grid-column: 1 / -1; } .base .farm-go button { flex: 1; } }
+@media (max-height: 460px) { .farm-grid { max-height: none; } }

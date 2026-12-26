@@ -152,7 +152,7 @@ const cache = new Map<string, { body: G; head: G; glow: G; arms: G[]; legs: G[];
 function parts(id: HeroId | FormId | GuestId | FighterId, mode = 0) {
   let p = cache.get(id + mode)
   if (!p) {
-    const look = id in FORMS ? lookOf(id as FormId, mode) : id in FRIENDS ? FRIENDS[id as GuestId]() : id === 'tin' && mode === DIVING ? diver() : LOOKS[id as HeroId]()
+    const look = id in FORMS ? lookOf(id as FormId, mode) : id in FRIENDS ? FRIENDS[id as GuestId](mode) : id === 'tin' && mode === DIVING ? diver() : LOOKS[id as HeroId]()
     p = { look, body: mergeGeometries(look.body), head: mergeGeometries(look.head), glow: mergeGeometries(look.glow), arms: ([1, -1] as const).map((s) => mergeGeometries(look.arm(s))), legs: ([1, -1] as const).map((s) => mergeGeometries(look.leg(s))) }
     cache.set(id + mode, p)
   }

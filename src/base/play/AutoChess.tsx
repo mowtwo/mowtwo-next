@@ -1,3 +1,4 @@
+import { tally } from '../stats'
 import { Canvas } from '@react-three/fiber'
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocale } from '../../i18n/context'
@@ -80,7 +81,7 @@ export default function AutoChess({ self, friends, touch, face, ding, onRoll, on
       setNews({ word: won === 0 ? l('赢了！', 'Won!') : won === 1 ? l('输了', 'Lost') : l('平局，两边都扣血', 'A draw. It costs both'), tone: won === 0 ? 'good' : 'bad' })
       wait.current = window.setTimeout(() => {
         g.end(); show.stop(); show.acts.clear(); again()
-        if (g.phase === 'over') { const place = g.me.place; if (place === 1) onWin(); const was = best(); if (!was || place < was) { try { localStorage.setItem(KEY, String(place)) } catch { /* only for today */ } setRecord(place) } ding(place < 4 ? 'win' : 'back') }
+        if (g.phase === 'over') { const place = g.me.place; tally('auto', place === 1); if (place === 1) onWin(); const was = best(); if (!was || place < was) { try { localStorage.setItem(KEY, String(place)) } catch { /* only for today */ } setRecord(place) } ding(place < 4 ? 'win' : 'back') }
       }, 1500)
     }
     return () => window.clearTimeout(wait.current)
@@ -166,7 +167,7 @@ export default function AutoChess({ self, friends, touch, face, ding, onRoll, on
           <button className="main" onClick={() => setHelp(false)}>{t(l('知道了', 'All right'))}</button></div>
       )}
       {quit && <div className="ac-ask"><p>{t(l('不玩了？这一局不会保存。', 'Leaving? This game will not be kept.'))}</p><button className="main" onClick={onClose}>{t(l('离开', 'Leave'))}</button><button onClick={() => setQuit(false)}>{t(l('接着玩', 'Stay'))}</button></div>}
-      {phase === 'over' && <div className="ac-ask end"><img src={face(self)} alt="" /><h1>{t(l(`第 ${me.place} 名`, `Number ${me.place}`))}</h1><p>{t(me.place === 1 ? l('全场就剩你一个，鱼都给你鼓掌。+8 贝壳', 'Nobody left but you. The fish applaud. +8 shells') : me.place < 4 ? l('前三，可以吹一天', 'In the top three. Worth a day of bragging') : l('下次一定', 'Next time, surely'))}</p>{!!record && <small>{t(l(`最好成绩：第 ${record} 名`, `Best so far: ${record}`))}</small>}<div><button className="main" onClick={restart}>{t(l('再来一局', 'Again'))}</button><button onClick={onClose}>{t(l('离开', 'Leave'))}</button></div></div>}
+      {phase === 'over' && <div className="ac-ask end"><img src={face(self)} alt="" /><h1>{t(l(`第 ${me.place} 名`, `Number ${me.place}`))}</h1><p>{t(me.place === 1 ? l('全场就剩你一个，鱼都给你鼓掌。+8 M2 Coin', 'Nobody left but you. The fish applaud. +8 M2 Coin') : me.place < 4 ? l('前三，可以吹一天', 'In the top three. Worth a day of bragging') : l('下次一定', 'Next time, surely'))}</p>{!!record && <small>{t(l(`最好成绩：第 ${record} 名`, `Best so far: ${record}`))}</small>}<div><button className="main" onClick={restart}>{t(l('再来一局', 'Again'))}</button><button onClick={onClose}>{t(l('离开', 'Leave'))}</button></div></div>}
     </div>
   )
 }

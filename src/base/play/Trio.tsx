@@ -1,3 +1,4 @@
+import { tally } from '../stats'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { L } from '../../i18n/types'
 import { useLocale } from '../../i18n/context'
@@ -88,7 +89,7 @@ export default function Trio({ ding, onClose, onWin }: { ding: (s: Sound) => voi
     setSel([])
     setG(s)
     news(s)
-    if (s.over !== null) { later(500, () => ding(s.over ? 'win' : 'doh')); if (s.over) { onWin(s.round); burst(1, () => 0, 16, 120); burst(2, () => 0, 16, 120); speak(1, pick(SAY.fury)) } }
+    if (s.over !== null) { later(500, () => ding(s.over ? 'win' : 'doh')); tally('trio', !!s.over); if (s.over) { onWin(s.round); burst(1, () => 0, 16, 120); burst(2, () => 0, 16, 120); speak(1, pick(SAY.fury)) } }
   }, [g, ding, news, later, onWin, burst, speak])
 
   const me = g ? mover(g) : 0

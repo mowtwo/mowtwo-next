@@ -1,3 +1,4 @@
+import { tally } from '../stats'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { L } from '../../i18n/types'
 import { useLocale } from '../../i18n/context'
@@ -55,6 +56,7 @@ export function Xiangqi({ ding, onClose, onWin }: Props) {
     setSel(-1)
     setG(next)
     ding(r ? (r.winner === side ? 'win' : r.winner ? 'doh' : 'mark') : next.past.at(-1)!.check ? 'horn' : next.past.at(-1)!.took ? 'clang' : 'plant')
+    if (r?.winner) tally('xiangqi', r.winner === side)
     if (r?.winner === side) onWin()
   }, [ding, onWin, side])
   const { ask, forget } = useMind((a) => { if (a.step && g) go(g, a.step) })
@@ -158,8 +160,8 @@ export function Weiqi({ ding, flair, onClose, onWin }: Props & { flair?: boolean
   }, [ding, flair])
   useEffect(() => { if (stroke) { const id = window.setTimeout(() => setStroke(null), 1100 + stroke.shape.loud * 350); return () => window.clearTimeout(id) } }, [stroke])
   const { ask, forget } = useMind((a) => {
-    if (a.score) { setSum(a.score); const won = Math.sign(a.score.lead) === side; ding(won ? 'win' : 'doh'); if (won) onWin() }
-    if (a.stone && g) { if (a.stone.quit) { setQuit(-side); ding('win'); onWin() } else go(g, a.stone.at, false) }
+    if (a.score) { setSum(a.score); const won = Math.sign(a.score.lead) === side; ding(won ? 'win' : 'doh'); tally('go', won); if (won) onWin() }
+    if (a.stone && g) { if (a.stone.quit) { setQuit(-side); ding('win'); tally('go', true); onWin() } else go(g, a.stone.at, false) }
   })
   const theirs = !!g && !over && g.side !== side
   useEffect(() => { if (theirs && g) { const id = window.setTimeout(() => ask({ game: 'go', g, level }), 240); return () => window.clearTimeout(id) } }, [theirs, g, ask, level])
@@ -225,6 +227,7 @@ export function Gomoku({ ding, onClose, onWin }: Props) {
     setG(next)
     const mine = q.side === side
     ding(Five.line(next) ? (mine ? 'win' : 'doh') : 'plant')
+    if (Five.line(next)) tally('gomoku', mine)
     if (mine && Five.line(next)) onWin()
   }, [ding, onWin, side])
   const { ask, forget } = useMind((a) => { if (a.five !== undefined && g) go(g, a.five) })

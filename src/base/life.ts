@@ -1,3 +1,5 @@
+import { type Bank, cleanBank, NEW_BANK } from './bank.ts'
+import { cleanTallies, type Tallies } from './stats.ts'
 import { cleanMate, type Mate, NEW_MATE } from './mate.ts'
 import { cleanWins } from './clash.ts'
 import { cleanStuff, type StuffId } from './craft.ts'
@@ -49,6 +51,11 @@ export type Life = {
   stuff: Partial<Record<StuffId, number>>
   /** how often you have beaten whom in the dish */
   wins: Record<string, number>
+  /** no racing before then: you gave up and could not pay */
+  barred: number
+  bank: Bank
+  /** everything with a winner, counted */
+  log: Tallies
   dishes: DishId[]
   /** insects, ore and treasure: how many, and the biggest */
   finds: Album
@@ -70,7 +77,7 @@ const CHORES: Record<Chore, { n: number; name: L }> = {
   vane: { n: 1, name: { en: 'turn the weather vane', zh: '转一次风向标' } },
 }
 const REWARD = 8
-export const NEW_LIFE: Life = { farm: NEW_FARM, red: 0, pyjamas: false, mate: NEW_MATE, waves: 0, shells: 0, dollars: 0, moons: [], decor: 0, day: '', done: {}, fruit: 0, ore: 0, kit: 0, cubes: 0, bag: [], hands: [], fish: {}, larder: {}, stuff: {}, wins: {}, dishes: [], finds: {}, sign: { day: '', n: 0 } }
+export const NEW_LIFE: Life = { farm: NEW_FARM, red: 0, pyjamas: false, mate: NEW_MATE, waves: 0, shells: 0, dollars: 0, moons: [], decor: 0, barred: 0, bank: NEW_BANK, day: '', done: {}, fruit: 0, ore: 0, kit: 0, cubes: 0, bag: [], hands: [], fish: {}, larder: {}, stuff: {}, wins: {}, log: {}, dishes: [], finds: {}, sign: { day: '', n: 0 } }
 
 export const dayOf = (ms: number) => {
   const d = new Date(ms)
@@ -88,7 +95,7 @@ export function choresOf(day: string): Chore[] {
 
 export type Sound = 'suck' | 'doh' | 'bass' | 'swing' | 'hum' | 'clang' | 'door' | 'slap' | 'standby' | 'plant' | 'water' | 'pick' | 'coin' | 'shake' | 'splash' | 'bite' | 'miss' | 'moon' | 'pop' | 'morph' | 'back' | 'loot' | 'gold' | 'moo' | 'whirr' | 'rift' | 'horn' | 'win' | 'drill' | 'launch' | 'mark' | 'boom' | 'beam' | 'giggle' | 'shout' | 'boing' | 'quack' | 'bark'
 export type News = { life: Life; say?: L; sound?: Sound; big?: boolean }
-const plus = (n: number): L => ({ en: `+${n} shells`, zh: `+${n} 贝壳` })
+const plus = (n: number): L => ({ en: `+${n} M2 Coin`, zh: `+${n} M2 Coin` })
 const join = (...p: L[]): L => ({ en: p.map((x) => x.en).join(' · '), zh: p.map((x) => x.zh).join(' · ') })
 
 /** one step further with today's errands, if this is one of them */
@@ -180,7 +187,7 @@ export function buy(life: Life): News {
   const d = DECOR[life.decor]
   if (!d) return { life }
   const short = d.price - life.shells
-  if (short > 0) return { life, sound: 'miss', say: { en: `${short} shells short`, zh: `还差 ${short} 个贝壳` } }
+  if (short > 0) return { life, sound: 'miss', say: { en: `${short} M2 Coin short`, zh: `还差 ${short} M2 Coin` } }
   return { life: { ...life, shells: life.shells - d.price, decor: life.decor + 1 }, sound: 'coin', say: { en: `Out on the island now: ${d.name.en}`, zh: `${d.name.zh}已经摆到岛上了` } }
 }
 export function findMoon(life: Life, id: string): News {
@@ -198,7 +205,7 @@ export function errands(life: Life, now: number): L[] {
     left.length
       ? { en: `Today, if you have a minute: ${left.map((c) => `${c.name.en} (${c.had}/${c.n})`).join(', ')}.`, zh: `今天想请你帮忙：${left.map((c) => `${c.name.zh}（${c.had}/${c.n}）`).join('、')}。` }
       : { en: 'All done for today! Come back tomorrow, there is always something.', zh: '今天的忙都帮完啦！明天再来，地里总有活干。' },
-    { en: `You have ${life.shells} shells. The bear-eared cottage takes them.`, zh: `你有 ${life.shells} 个贝壳，可以去熊耳朵小屋换东西。` },
+    { en: `You have ${life.shells} M2 Coin. The bear-eared cottage takes them.`, zh: `你有 ${life.shells} M2 Coin，可以去熊耳朵小屋换东西。` },
   ]
 }
 
@@ -234,6 +241,9 @@ export function cleanLife(x: unknown): Life {
     larder: Object.fromEntries(FOOD_IDS.flatMap((f) => { const n = Math.floor(num(larder[f], 99)); return n ? [[f, n]] : [] })),
     stuff: cleanStuff(s.stuff),
     wins: cleanWins(s.wins),
+    barred: num(s.barred, 1e14),
+    bank: cleanBank(s.bank),
+    log: cleanTallies(s.log),
     dishes: DISH_IDS.filter((d) => Array.isArray(s.dishes) && s.dishes.includes(d)),
     finds: cleanFinds(s.finds),
     sign: cleanSign(s.sign),

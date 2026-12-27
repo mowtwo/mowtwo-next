@@ -63,6 +63,9 @@ export class Range {
   dazed = 0
   /** you are asleep, and they have forgotten you were ever here */
   blind = false
+  /** a partner of yours, who joins in by itself */
+  pal: { dmg: number; rest: number; color: string } | null = null
+  palCool = 2
   toy: ToyId | null = null
   hold = false
   /** one press is at least one shot */
@@ -215,6 +218,7 @@ export class Range {
     this.puts = this.puts.filter((p) => p.t < 18)
     this.back = this.back.filter((b) => { if (b.at > this.t) return true; if (!this.on) this.post(b.i); return false })
     if (this.on) this.crowd(dt, me)
+    if (this.pal && this.on && (this.palCool -= dt) <= 0) { const m = this.near(me.x, me.z, 7); this.palCool = m ? this.pal.rest : 0.3; if (m) { this.puffs.push({ x: m.x, z: m.z, t: 0, r: 0.9, color: this.pal.color, star: true }); this.hurt(m, this.pal.dmg, me) } }
     for (const m of this.mobs) { m.ouch += dt; m.born += dt }
     this.mobs = this.mobs.filter((m) => m.hp > 0)
     this.air(dt, me)

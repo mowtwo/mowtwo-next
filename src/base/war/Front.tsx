@@ -5,6 +5,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { flat, Lit, painted, put, Solid, Spin } from '../areas/shared'
 import type { Game } from '../game'
 import { Hero } from '../Hero'
+import { stageOf } from '../mon'
+import { Pet } from '../Pet'
 import { lookPast } from '../seethrough'
 import { Wrecker } from '../Wrecker'
 import { ball, block, bone, hull, plate, prism, rock, torus, type G, type V3 } from '../shape'
@@ -20,7 +22,7 @@ import { dirOf, eyeOf, glassy, gunOf, magOf, type Man as Body, zoomOf } from './
 
 /** The paint yard: what the match looks like from behind your own eyes. */
 const PI = Math.PI
-const { sin, cos, min, max } = Math
+const { sin, cos, min, max, abs } = Math
 const rnd = (i: number) => { const v = sin(i * 91.7 + 3.3) * 43758.5453; return v - Math.floor(v) }
 export const PAINT = ['#3a9aff', '#ff5a3a'] as const
 /** yours, or somebody else's: there may be more than two sides */
@@ -328,6 +330,7 @@ function Air({ match }: { match: Match }) {
         // and it stays on the ground where it lands
         if (n.to.y < 0.06 || Math.abs(n.to.y - w.at.floorAt(n.to.x, n.to.z, n.to.y + 0.05)) < 0.03) { d.position.set(n.to.x, n.to.y + 0.012, n.to.z); d.rotation.set(-PI / 2, 0, Math.random() * 6); d.scale.setScalar(0.07 + Math.random() * 0.1); d.updateMatrix(); spots.current.setMatrixAt(s.spot % SPOTS, d.matrix); spots.current.setColorAt(s.spot++ % SPOTS, s.paint[side]); spots.current.count = min(SPOTS, s.spot); spots.current.instanceMatrix.needsUpdate = true; if (spots.current.instanceColor) spots.current.instanceColor.needsUpdate = true }
       }
+      if (n.k === 'pal') { const a = new THREE.Vector3(n.from.x, n.from.y, n.from.z); const b = new THREE.Vector3(n.to.x, n.to.y, n.to.z); s.trails.push({ a, b, t: 0, side: 0, fat: 0.05 }); if (s.trails.length > TRAILS) s.trails.shift(); splash(b.x, b.y, b.z, 0, 9, 4) }
       if (n.k === 'boom') { const side = tint(w.men[n.by].team); s.booms.push({ p: [n.at.x, n.at.y, n.at.z], r: n.r, t: 0, side }); if (s.booms.length > BOOMS) s.booms.shift(); splash(n.at.x, n.at.y + 0.2, n.at.z, side, 22, 8) }
       if (n.k === 'clink') splash(n.at.x, n.at.y, n.at.z, tint(w.me.team), 5, 3)
       if (n.k === 'down') { const m = w.men[n.who]; splash(m.x, m.y + 0.9, m.z, tint(w.men[n.by].team), 26, 6) }
@@ -618,6 +621,17 @@ function Ready({ of }: { of: RefObject<THREE.Group | null> }) {
   return null
 }
 
+/** the partner that came along */
+function Mate({ match }: { match: Match }) {
+  const p = match.war.pal!
+  return <Pet line={p.mon.line} stage={stageOf(p.mon.lv)} pose={(g, t) => {
+    g.visible = p.here
+    const leap = p.since < 0.45 ? sin((p.since / 0.45) * PI) : 0
+    g.position.set(p.x + sin(p.yaw) * leap * 0.5, p.y + abs(sin(t * 9)) * 0.09 * min(1, p.pace) + leap * 0.35, p.z + cos(p.yaw) * leap * 0.5)
+    g.rotation.set(leap * 0.25, p.yaw, 0, 'YXZ')
+    g.scale.setScalar([0.9, 0.72, 0.6][stageOf(p.mon.lv)])
+  }} />
+}
 export default function Front({ match, game }: { match: Match; game: Game }) {
   if (import.meta.env.DEV) Object.assign(window, { m2war: match })
   const all = useRef<THREE.Group>(null)
@@ -629,6 +643,7 @@ export default function Front({ match, game }: { match: Match; game: Game }) {
       <Pickups match={match} />
       <Things match={match} />
       {match.war.men.slice(1).map((m) => <Man key={m.n} match={match} n={m.n} />)}
+      {match.war.pal && <Mate match={match} />}
       <Marks match={match} />
       <Arrivals match={match} />
       <Air match={match} />

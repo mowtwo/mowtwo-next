@@ -1,8 +1,9 @@
 import type { L } from '../i18n/types.ts'
+import { hourOf, now as trueNow } from './clock.ts'
 
 /**
- * The sky's state, shared by everything outdoors. One real hour is a whole day here: midnight on
- * the hour, noon at half past, the same for everybody. The weather is over everywhere on earth: the
+ * The sky's state, shared by everything outdoors. It is as late here as it is where you are: dark
+ * outside, dark on the island. The weather is over everywhere on earth: the
  * island, its farm, and the school on the mountain.
  */
 export type Weather = 'clear' | 'cloudy' | 'windy' | 'rain' | 'snow' | 'fog'
@@ -15,17 +16,17 @@ export const WEATHER_NAME: Record<Weather, L> = {
   snow: { en: 'snow', zh: '下雪' },
   fog: { en: 'fog', zh: '起雾' },
 }
-export const DAY_MS = 3_600_000
-/** pushed on by hand: hours, and the weather somebody asked for */
-export const mine = { skip: 0, weather: null as Weather | null }
-export const hourAt = (ms: number) => ((ms % DAY_MS) / DAY_MS) * 24
+/** how long one kind of weather lasts */
+const SPELL = 40 * 60_000
+/** the weather somebody asked for; the time is nobody's to change */
+export const mine = { weather: null as Weather | null }
 const roll = (n: number) => {
   const x = Math.sin(n * 127.1 + 11.7) * 43758.5453
   return x - Math.floor(x)
 }
-/** changes every four hours of island time; in winter most of the rain is snow */
+/** changes every forty minutes; in winter most of the rain is snow */
 export function weatherAt(ms: number): Weather {
-  const block = Math.floor(ms / (DAY_MS / 6))
+  const block = Math.floor(ms / SPELL)
   const r = roll(block)
   const month = new Date(ms).getMonth()
   const winter = month === 11 || month < 2
@@ -92,13 +93,12 @@ let begun = false
 let outside = false
 
 /** `open` is false where there is a sky but no weather */
-export function blow(dt: number, open: boolean, now = Date.now()) {
+export function blow(dt: number, open: boolean, ms = trueNow()) {
   const a = air
   // out of a door: it has been raining for a while already
   if (open && !outside) begun = false
   outside = open
-  const ms = now + (mine.skip / 24) * DAY_MS
-  a.hour = hourAt(ms)
+  a.hour = hourOf(ms)
   a.weather = open ? (mine.weather ?? weatherAt(ms)) : 'clear'
   const i = Math.max(0, LIT.findIndex((k) => k.h > a.hour) - 1)
   const [p, q] = [LIT[i], LIT[i + 1]]
@@ -142,4 +142,4 @@ export function blow(dt: number, open: boolean, now = Date.now()) {
   a.low = mix3(mix3(p.low, q.low, u), g, a.grey * 0.6)
 }
 /** 14:20 */
-export const clockText = (h: number) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 6) * 10).padStart(2, '0')}`
+export const clockText = (h: number) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60 + 1e-6)).padStart(2, '0')}`

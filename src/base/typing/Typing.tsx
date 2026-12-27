@@ -1,3 +1,4 @@
+import { tally } from '../stats'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocale } from '../../i18n/context'
 import type { L } from '../../i18n/types'
@@ -40,6 +41,7 @@ export default function Typing({ owner, touch, ding, clack, onClose, onWin }: { 
     setBest(Math.max(was, r.score))
     try { if (r.score > was) localStorage.setItem(`${KEY}.${r.mode}`, String(r.score)) } catch { /* private window */ }
     ding(r.state === 'won' ? 'win' : 'doh')
+    tally('typing', r.state === 'won')
     if (r.state === 'won') onWin()
   }, [ding, onWin])
   const start = useCallback((m: Mode) => { rain.current = new Rain(m, touch ? 1.55 : 1); setMode(m); setFoes([]); setFlash(null); setStage('play') }, [touch])

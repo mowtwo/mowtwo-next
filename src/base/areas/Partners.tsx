@@ -2,11 +2,11 @@ import { PERSON } from '../person'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { FORMS } from '../forms'
-import type { FormId, Game, PetId } from '../game'
+import type { FormId, Game } from '../game'
 import { Hero } from '../Hero'
-import { Pet } from '../Pet'
 import { block, bone, hull, pair, plate, prism, rock, solid, star } from '../shape'
-import { HOMES, SPIRITS, TABLETS } from './rules'
+import { SPIRITS, TABLETS } from './rules'
+import { Wildland } from './Wildland'
 import { ball, box, cyl, flat, type G, Gate, half, Lit, painted, put, Solid, Spin, torus, type V3 } from './shared'
 import { dim, Flags, Open, Sky } from './sky'
 
@@ -212,12 +212,12 @@ function Spirits({ form }: { form: FormId | null }) {
     </>
   )
 }
-export default function Partners({ game, pals, form }: { game: Game; pals: PetId[]; form: FormId | null }) {
+export default function Partners({ game, form }: { game: Game; form: FormId | null }) {
   const map = useMemo(ground, [])
   const haze = useRef<THREE.MeshBasicMaterial>(null)
   return (
     <>
-      <Sky r={60} />
+      <Sky r={120} />
       <mesh rotation={flat} position={[0, 0.006, 0]} receiveShadow>
         <circleGeometry args={[12.4, 48]} />
         <meshStandardMaterial map={map} roughness={0.85} />
@@ -264,16 +264,14 @@ export default function Partners({ game, pals, form }: { game: Game; pals: PetId
       </Spin>
       <Tail game={game} />
       <Spirits form={form} />
-      {HOMES.map(({ id, x, z }, i) => (
-        <Pet key={id} id={id} pose={(g, t) => { g.visible = !pals.includes(id); g.position.set(x, Math.abs(Math.sin(t * 2.2 + i)) * 0.07, z); g.rotation.y = Math.sin(t * 0.7 + i) * 0.4 }} />
-      ))}
+      <Wildland game={game} />
       <Gate at={[0, 0, 9.6]} color="#5fd8a8" size={0.8} />
     </>
   )
 }
 function cloud() {
   const list: G[] = []
-  for (let i = 0; i < 60; i++) { const a = i * 2.4; const r = 17 + rnd(i) * 26; const s = 1.6 + rnd(i + 7) * 3; list.push(put(rock, '#fff', [Math.cos(a) * r, -5.5 - rnd(i + 4) * 5, Math.sin(a) * r], [s * 1.7, s * 0.55, s])) }
+  for (let i = 0; i < 60; i++) { const a = i * 2.4; const r = 19 + rnd(i) * 60; const s = 1.6 + rnd(i + 7) * 3; list.push(put(rock, '#fff', [Math.cos(a) * r, -9 - rnd(i + 4) * 7, Math.sin(a) * r], [s * 1.7, s * 0.55, s])) }
   const pos = list.flatMap((g) => Array.from(g.getAttribute('position').array))
   return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
 }

@@ -1,3 +1,4 @@
+import { tally } from '../stats'
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { useLocale } from '../../i18n/context'
@@ -73,6 +74,7 @@ export default function Emblem({ self, friends, touch, face, photo, ding, onRoll
       on: 'fight', level: c, team: line, sauces: [], seed, log,
       onTurn: (all, turn) => keepMid({ i, seed, team: base, log: all, turn }),
       over: (won) => {
+        tally('emblem', won)
         const first = won && i >= save.story
         keepMid(null)
         // what was learnt is kept, win or lose
@@ -119,6 +121,7 @@ export default function Emblem({ self, friends, touch, face, photo, ding, onRoll
     setScreen({
       on: 'fight', level: board(road.seed, road.floor, stop), team, sauces: road.sauces, seed: road.seed * 3 + road.floor,
       over: (won) => {
+        tally('emblem', won)
         const last = road.floor === FLOORS - 1
         if (!won || last) {
           const best = Math.max(save.best, road.floor + (won ? 1 : 0)); keep({ ...save, road: null, best })

@@ -4,8 +4,9 @@
  */
 import { lasts, MOST, WORTH } from './cash.ts'
 import type { L } from '../i18n/types.ts'
-import type { PetId } from './game.ts'
-import { COMMON, HELPS, type Hue, type KitId, KITS, type Move } from './kits.ts'
+import type { Mon } from './mon.ts'
+import { helpOf } from './pals.ts'
+import { COMMON, type Hue, type KitId, KITS, type Move } from './kits.ts'
 export type Slab = [x0: number, x1: number, y0: number, y1: number]
 export const END = 48
 export const CAVE = -6
@@ -44,7 +45,7 @@ export const REACH = 10
 const HAND = 1
 export type Foe = { kind: 'cap' | 'slime'; x: number; y: number; from: number; to: number; dir: 1 | -1; /** seconds until it is back; 0 = here */ gone: number; /** knocked for six: how fast */ fly: number; vy: number; t: number }
 const foe = (kind: Foe['kind'], x: number, y: number, from: number, to: number): Foe => ({ kind, x, y, from, to, dir: -1, gone: 0, fly: 0, vy: 0, t: 0 })
-export type SideNews = 'jump' | 'coin' | 'heart' | 'bump' | 'stomp' | 'hurt' | 'lost' | 'punch' | 'crack' | 'wreck' | 'wind' | 'blow' | 'fire' | 'ko' | 'clear' | 'hit' | 'heavy' | 'guard' | 'charge' | 'blast' | 'leap' | 'spear' | 'next' | 'pipe' | 'full' | 'skill' | 'pal' | 'bite' | 'reel' | 'grounded'
+export type SideNews = 'beaten' | 'jump' | 'coin' | 'heart' | 'bump' | 'stomp' | 'hurt' | 'lost' | 'punch' | 'crack' | 'wreck' | 'wind' | 'blow' | 'fire' | 'ko' | 'clear' | 'hit' | 'heavy' | 'guard' | 'charge' | 'blast' | 'leap' | 'spear' | 'next' | 'pipe' | 'full' | 'skill' | 'pal' | 'bite' | 'reel' | 'grounded'
 export type Kind = 'jab' | 'heavy' | 'wave' | 'leap' | 'spear'
 /** how long he shows what is coming, and what he does in what order */
 const WIND: Record<Kind, number> = { jab: 0.42, heavy: 0.6, wave: 0.75, leap: 0.4, spear: 0.7 }
@@ -114,7 +115,7 @@ export class Side {
   embers: Ember[] = []
   arcs: Arc[] = []
   /** somebody at your side */
-  pal: PetId | null = null
+  pal: Mon | null = null
   ally: { mode: 'rest' | 'go' | 'back'; t: number; cool: number; x: number; y: number; done: boolean } = { mode: 'rest', t: 0, cool: 2.5, x: 0, y: 0, done: false }
   /** jumped again in the air */
   private twice = false
@@ -579,7 +580,7 @@ export class Side {
     if (fell || this.hearts <= 0) {
       const ring = this.fighting
       if (fell && !this.cheat) this.hearts--
-      if (this.hearts <= 0) { this.hearts = HEARTS; if (this.fighting) this.rival = stand(this.rival.who) }
+      if (this.hearts <= 0) { this.hearts = HEARTS; if (this.fighting) { news.push('beaten'); this.rival = stand(this.rival.who) } }
       ;[x, this.y] = ring ? [RIM + 2, 0] : SAVES[this.save]
       Object.assign(this, { vx: 0, vy: 0, sore: 0, wave: null, shots: [], move: null, buf: [], seq: '', claw: null })
       news.push('lost')
@@ -627,7 +628,7 @@ export class Side {
   private help(dt: number, x: number, news: SideNews[]) {
     const [a, r] = [this.ally, this.rival]
     if (!this.pal) return
-    const p = HELPS[this.pal]
+    const p = helpOf(this.pal)
     a.t += dt
     if (a.mode === 'rest') {
       if (this.fighting) a.cool -= dt
@@ -650,7 +651,7 @@ export class Side {
     } else {
       a.x += (x - this.dir * 0.9 - a.x) * Math.min(1, dt * 7)
       a.y += (this.y - a.y) * Math.min(1, dt * 7)
-      if (a.t > 0.45) Object.assign(a, { mode: 'rest', t: 0, cool: 4.5 })
+      if (a.t > 0.45) Object.assign(a, { mode: 'rest', t: 0, cool: p.rest })
     }
   }
   private others(dt: number, x: number, news: SideNews[]) {

@@ -104,7 +104,6 @@
 .bag-side .bag-one > .pic { width: 168px; height: 168px; }
 .bag-side .go { justify-content: center; }
 /* the partners' panel is built like it, without a picture */
-.base-about.base-bag.base-pals { width: min(640px, 88vw); padding: 24px 4px; }
 .base-pals .bag-one { display: block; }
 @media (max-width: 760px) {
   .bag-two { grid-template-columns: minmax(0, 1fr); gap: 12px; }

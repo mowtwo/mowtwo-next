@@ -10,6 +10,7 @@ import { Gate } from './shared'
 import { Floor, Store, Terminal, Theatre } from './Harbour'
 import type { Game } from '../game'
 import { DOCKS } from '../flight'
+import Bank from './Bank'
 import Pier from './Pier'
 import Plane from './Plane'
 import { AREAS } from './rules'
@@ -39,6 +40,7 @@ export default function Quay({ time, game }: { time: Time; game: Game }) {
         <Terminal glow={glow} />
         <Theatre />
         <Store glow={glow} />
+        <Bank glow={glow} />
         <Gate at={[-6.4, 0, 1.6]} color="#4ad2ff" size={0.75} />
         <Pier glow={glow} game={game} />
         <Plane game={game} dock={DOCKS.quay!} />

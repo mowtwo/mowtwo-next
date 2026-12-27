@@ -10,7 +10,7 @@ export const STUFF_IDS = ['clay', 'resin', 'crystal', 'scrap', 'fossil'] as cons
 export type StuffId = (typeof STUFF_IDS)[number]
 export type MatId = StuffId | 'ore' | 'shell'
 export const MATS: Record<MatId, { name: L; color: string; d: string }> = {
-  shell: { name: { en: 'Shell', zh: '贝壳' }, color: '#ffd0c0', d: 'M12 20C5 18 3 11 6 6c2 2 3 2 6-2 3 4 4 4 6 2 3 5 1 12-6 14ZM12 20V6M12 20 7.500 9M12 20l4.500-11' },
+  shell: { name: { en: 'M2 Coin', zh: 'M2 Coin' }, color: '#ffc93a', d: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M8 15.500V9l4 4 4-4v6.500' },
   clay: { name: { en: 'Clay', zh: '陶土' }, color: '#ff9a6a', d: 'M4 17c0-4 3-4 4-7s6-4 8 0 4 3 4 7ZM8 13h3M13 10h2' },
   ore: { name: { en: 'Ore', zh: '矿石' }, color: '#8ff0c8', d: 'M5 14l3-7 6-2 5 6-2 7-8 1ZM8 7l4 6 7-2M12 13l-3 6' },
   resin: { name: { en: 'Resin', zh: '树脂' }, color: '#ffd84a', d: 'M12 3c4 6 6 8 6 12a6 6 0 0 1-12 0c0-4 2-6 6-12ZM9 15a3 3 0 0 0 3 3' },

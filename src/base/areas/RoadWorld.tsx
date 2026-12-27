@@ -1,5 +1,5 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { Game } from '../game'
 import { VEHICLES } from '../gear'
@@ -7,6 +7,8 @@ import { CAR, type CarId, CARS, COURSES, HOUSES, offRoad, PLACES, RACERS, TREES,
 import { Vehicle3D } from '../Ride'
 import { rock, solid } from '../shape'
 import { b, block, bone, hull, INK, mop, pair, person, prism, put, spikes, torus } from './person'
+import { Course } from './Track'
+import { Town } from './Town'
 import { box, flat, type G, Lit, painted, Solid, Spin, type V3 } from './shared'
 
 /** Two loops of road, a town in the middle, a mountain of cherry trees, a beach, and the stone age. */
@@ -125,20 +127,22 @@ export default function RoadWorld({ game }: { game: Game }) {
   const camera = useThree((q) => q.camera) as THREE.PerspectiveCamera
   useEffect(() => {
     const was = camera.far
-    camera.far = 280
+    camera.far = 320
     camera.updateProjectionMatrix()
     return () => { camera.far = was; camera.updateProjectionMatrix() }
   }, [camera])
   const marks = useRef<THREE.InstancedMesh>(null)
   const beam = useRef<THREE.Group>(null)
   const st = useMemo(() => ({ o: new THREE.Object3D(), n: 0, x: 0, z: 0 }), [])
+  const [track, setTrack] = useState(game.race.track)
   useFrame(({ camera, clock }) => {
     const g = game.race
+    if (g.track !== track) { setTrack(g.track); if (marks.current) marks.current.count = 0; st.n = 0 }
     dome.current?.position.set(camera.position.x, 0, camera.position.z)
     // rubber on the road where you slid
     if (marks.current && g.slide && Math.hypot(g.x - st.x, g.z - st.z) > 0.55) {
       const mesh = marks.current
-      for (const s of [1, -1]) { st.o.position.set(g.x - Math.cos(g.yaw) * s * 0.7 - Math.sin(g.yaw), 0.05, g.z + Math.sin(g.yaw) * s * 0.7 - Math.cos(g.yaw)); st.o.rotation.set(0, Math.atan2(g.vx, g.vz), 0); st.o.scale.set(0.2, 0.01, 0.75); st.o.updateMatrix(); mesh.setMatrixAt(st.n % 240, st.o.matrix); st.n++ }
+      for (const s of [1, -1]) { st.o.position.set(g.x - Math.cos(g.yaw) * s * 0.7 - Math.sin(g.yaw), g.y + 0.06, g.z + Math.sin(g.yaw) * s * 0.7 - Math.cos(g.yaw)); st.o.rotation.set(0, Math.atan2(g.vx, g.vz), 0); st.o.scale.set(0.2, 0.01, 0.75); st.o.updateMatrix(); mesh.setMatrixAt(st.n % 240, st.o.matrix); st.n++ }
       mesh.count = Math.min(240, st.n)
       mesh.instanceMatrix.needsUpdate = true
       Object.assign(st, { x: g.x, z: g.z })
@@ -147,14 +151,19 @@ export default function RoadWorld({ game }: { game: Game }) {
   })
   return (
     <>
-      <color attach="background" args={['#cfe4ec']} />
-      <fog attach="fog" args={['#cfe4ec', 55, 165]} />
-      <mesh ref={dome} renderOrder={-9}><sphereGeometry args={[150, 24, 14]} /><meshBasicMaterial map={m.sky} side={THREE.BackSide} depthWrite={false} toneMapped={false} fog={false} /></mesh>
+      {track && <Course key={track.id} t={track} />}
+      {!track && <color attach="background" args={['#cfe4ec']} />}
+      {!track && <fog attach="fog" args={['#cfe4ec', 70, 215]} />}
+      <group visible={!track}>
+      <Town game={game} />
+      <mesh ref={dome} renderOrder={-9}><sphereGeometry args={[230, 24, 14]} /><meshBasicMaterial map={m.sky} side={THREE.BackSide} depthWrite={false} toneMapped={false} fog={false} /></mesh>
       <mesh rotation={flat} receiveShadow renderOrder={-8}><planeGeometry args={[184, 184]} /><meshStandardMaterial map={m.land} roughness={1} /></mesh>
       <mesh geometry={m.verge} receiveShadow renderOrder={-7}><meshStandardMaterial color="#c8b48c" roughness={1} side={THREE.DoubleSide} {...layer(1)} /></mesh>
       <mesh geometry={m.tar} receiveShadow renderOrder={-6}><meshStandardMaterial color="#5a5e6a" roughness={0.9} side={THREE.DoubleSide} {...layer(2)} /></mesh>
       {[...m.edge, m.mid].map((g, i) => <mesh key={i} geometry={g} renderOrder={-5}><meshStandardMaterial color={i === 2 ? '#ffd45a' : '#f4f4f0'} roughness={0.8} side={THREE.DoubleSide} {...layer(3)} /></mesh>)}
+      </group>
       <instancedMesh ref={marks} args={[box, undefined, 240]} count={0} frustumCulled={false}><meshBasicMaterial color="#26282f" transparent opacity={0.55} depthWrite={false} /></instancedMesh>
+      <group visible={!track}>
       <Solid rough={0.75} build={houses} />
       <Solid rough={0.9} build={trees} />
       <Solid rough={0.7} build={sights} />
@@ -162,9 +171,10 @@ export default function RoadWorld({ game }: { game: Game }) {
       {/* home, and somewhere to be */}
       <Spin f={(g, t) => { g.position.set(-52, 2.1, 9); g.rotation.set(0, PI / 2 + 0.4, t * 0.6) }}><Lit color={[0.6, 1.8, 2.8]} build={() => [put(torus(1.8, 0.09), '#fff'), put(torus(1.5, 0.03), '#fff')]} /></Spin>
       <group ref={beam} visible={false}><mesh position={[0, 9, 0]}><cylinderGeometry args={[2.6, 2.6, 18, 24, 1, true]} /><meshBasicMaterial color={[1.5, 0.6, 2.2]} transparent opacity={0.3} depthWrite={false} side={THREE.DoubleSide} toneMapped={false} fog={false} /></mesh><mesh rotation={flat} position={[0, 0.09, 0]}><ringGeometry args={[5.8, 6.4, 40]} /><meshBasicMaterial color={[1.6, 0.6, 2.3]} toneMapped={false} /></mesh></group>
+      </group>
       <Yours game={game} />
       {RACERS.map((r, i) => (
-        <Spin key={r.id} f={(g, t) => { const q = game.race.racers[i]; g.position.set(q.x, Math.abs(Math.sin(t * 15 + i)) * 0.03 * Math.min(1, q.v / 5), q.z); g.rotation.set(0, q.yaw, 0) }}>
+        <Spin key={r.id} f={(g, t) => { const q = game.race.racers[i]; g.visible = !game.race.track || game.race.rival === q; g.position.set(q.x, q.y + Math.abs(Math.sin(t * 15 + i)) * 0.03 * Math.min(1, q.v / 5), q.z); g.rotation.set(q.tilt, q.yaw, 0, 'YXZ') }}>
           <Solid rough={0.4} metal={r.id === 'when' ? 0.5 : 0.1} build={BODY[r.id].body} />{r.id !== 'stone' && <Lit color={BODY[r.id].color} build={BODY[r.id].lit} />}
           <group position={[0, CAR[r.id].seat - 0.1, -0.2]}><Solid rough={0.65} build={DRIVER[r.id]} /></group>
         </Spin>
@@ -184,14 +194,14 @@ function Yours({ game }: { game: Game }) {
     const [r, t] = [game.race, clock.elapsedTime]
     const s = -r.vx * Math.cos(r.yaw) + r.vz * Math.sin(r.yaw)
     st.lean += (THREE.MathUtils.clamp(s * 0.02, -0.12, 0.12) - st.lean) * Math.min(1, dt * 8)
-    if (g.current) { g.current.position.set(r.x, Math.abs(Math.sin(t * 17)) * 0.03 * Math.min(1, Math.abs(r.speed) / 6), r.z); g.current.rotation.set(0, r.yaw, st.lean, 'YXZ') }
+    if (g.current) { g.current.position.set(r.x, r.y + Math.abs(Math.sin(t * 17)) * 0.03 * Math.min(1, Math.abs(r.speed) / 6), r.z); g.current.rotation.set(r.tilt, r.yaw, st.lean, 'YXZ') }
     CARS.forEach((id, i) => { const c = cars.current[i]; if (c) c.visible = !game.own && id === r.car })
     VEHICLES.forEach((id, i) => { const c = own.current[i]; if (c) c.visible = id === game.own })
-    if (fire.current) { fire.current.visible = r.fast; fire.current.scale.set(1, 1, 0.8 + Math.sin(t * 50) * 0.25) }
+    if (fire.current) { fire.current.visible = r.fast || r.push > 0; fire.current.scale.set(1, 1, 0.8 + Math.sin(t * 50) * 0.25) }
     st.last += dt
     if (r.slide && Math.abs(s) > 1 && st.last > 0.05) { st.last = 0; const k = st.n++ % 2 ? 1 : -1; st.p[st.n % FLAMES] = { x: r.x - Math.sin(r.yaw) * 1.3 - Math.cos(r.yaw) * k * 0.8, z: r.z - Math.cos(r.yaw) * 1.3 + Math.sin(r.yaw) * k * 0.8, t: 0 } }
     if (puff.current) {
-      st.p.forEach((q, i) => { q.t += dt; const u = q.t / 0.8; st.o.position.set(q.x, 0.3 + u * 0.8, q.z); st.o.scale.setScalar(u < 1 ? 0.25 + Math.sin(u * PI) * 0.55 : 0.0001); st.o.updateMatrix(); puff.current!.setMatrixAt(i, st.o.matrix) })
+      st.p.forEach((q, i) => { q.t += dt; const u = q.t / 0.8; st.o.position.set(q.x, r.y + 0.3 + u * 0.8, q.z); st.o.scale.setScalar(u < 1 ? 0.25 + Math.sin(u * PI) * 0.55 : 0.0001); st.o.updateMatrix(); puff.current!.setMatrixAt(i, st.o.matrix) })
       puff.current.instanceMatrix.needsUpdate = true
     }
   }, -0.5)

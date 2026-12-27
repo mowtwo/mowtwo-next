@@ -1,5 +1,5 @@
 import type { L } from '../i18n/types.ts'
-import type { FormId, HeroId, PetId } from './game.ts'
+import type { FormId, HeroId } from './game.ts'
 import type { Vehicle } from './gear.ts'
 import type { GuestId } from './guests.ts'
 import type { ItemId } from './items.ts'
@@ -229,14 +229,4 @@ export const listOf = (id: KitId): { id: string; keys: Key[]; name: L }[] => {
     { id: k.a.id, keys: ['跳', 'K'], name: k.a.name! },
     { id: k.ult.id, keys: ['L'], name: k.ult.name! },
   ]
-}
-
-/** how the one at your side joins in */
-export type Help = { how: 'leap' | 'spit' | 'bolt'; hue: Hue; dmg: number; name: L }
-const h = (how: Help['how'], hue: Hue, zh: string, en: string, dmg = 2): Help => ({ how, hue, dmg, name: { zh, en } })
-export const HELPS: Record<PetId, Help> = {
-  leaf: h('spit', 'green', '飞叶子', 'Leaves'), ember: h('spit', 'fire', '喷火', 'A small fire'), drop: h('spit', 'blue', '喷水', 'A jet of water'),
-  fox: h('leap', 'gold', '尾巴一扫', 'Tails'), dino: h('spit', 'fire', '吐火球', 'A ball of fire'), volt: h('bolt', 'gold', '打雷', 'Thunder'),
-  lumi: h('leap', 'white', '扑过去', 'A pounce'), tiger: h('leap', 'fire', '拔刀', 'The sword'), orbit: h('leap', 'gold', '撞上去', 'A flying star'),
-  wyrm: h('spit', 'blue', '吐息', 'Breath', 3), mage: h('bolt', 'violet', '黑魔法', 'Dark magic', 3),
 }

@@ -105,11 +105,11 @@ function seo(site: string): Plugin {
     ...(game ? { display_override: ['fullscreen', 'standalone'], categories: ['games'] } : {}),
     background_color: game ? '#070b1c' : '#050712',
     theme_color: game ? '#070b1c' : '#050712',
-    icons: [192, 512].flatMap((n) => ['any', 'maskable'].map((purpose) => ({ src: `/app/${game ? 'base' : 'm2'}-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose }))),
+    icons: [192, 512].flatMap((n) => ['any', 'maskable'].map((purpose) => ({ src: `/app/${game ? 'base-r2' : 'm2'}-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose }))),
   })
   const appHead = (l: Locale, game: boolean) => `
     <link rel="manifest" href="/app/${game ? 'base' : 'm2'}-${l}.webmanifest" />
-    <link rel="apple-touch-icon" href="/app/${game ? 'base' : 'm2'}-180.png" />
+    <link rel="apple-touch-icon" href="/app/${game ? 'base-r2' : 'm2'}-180.png" />
     <meta name="apple-mobile-web-app-title" content="${app(l, game).short_name}" />`
 
   const head = (l: Locale) => `${appHead(l, false)}
@@ -202,6 +202,7 @@ function seo(site: string): Plugin {
       author: { '@type': 'Person', '@id': `${url}/#person`, name: profile.name[l], url: home(l) },
     }
     return `${appHead(l, true)}
+    <link rel="preload" href="/app/base-robot.webp" as="image" />
     <title>${esc(s.title)}</title>
     <meta name="description" content="${esc(s.description)}" />
     <meta name="author" content="${esc(profile.name[l])}" />
@@ -389,8 +390,9 @@ ${(['en', 'zh'] as const)
         const ahead: [string, string] = ['  </head>', `${hints}  </head>`]
         const zh: [string, string] = ['<html lang="en">', '<html lang="zh-CN">']
         make('zh/index.html', [zh, [head('en'), head('zh')], [noscript('en'), noscript('zh')]])
-        make('secret-base/index.html', [[head('en'), baseHead('en')], [noscript('en'), baseText('en')], ahead])
-        make('zh/secret-base/index.html', [zh, [head('en'), baseHead('zh')], [noscript('en'), baseText('zh')], ahead])
+        const icon: [string, string] = ['<link rel="icon" type="image/svg+xml" href="/favicon.svg" />', '<link rel="icon" type="image/png" href="/app/base-r2-64.png" />']
+        make('secret-base/index.html', [icon, [head('en'), baseHead('en')], [noscript('en'), baseText('en')], ahead])
+        make('zh/secret-base/index.html', [zh, icon, [head('en'), baseHead('zh')], [noscript('en'), baseText('zh')], ahead])
         // the service worker knows the files of this release by name
         const names = Object.keys(bundle).filter((f) => f.startsWith('assets/')).map((f) => `/${f}`).sort()
         const list = JSON.stringify(names)

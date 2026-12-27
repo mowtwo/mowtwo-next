@@ -1,3 +1,4 @@
+import { tally } from '../stats'
 import { useEffect, useRef, useState } from 'react'
 import { useLocale } from '../../i18n/context'
 import type { L } from '../../i18n/types'
@@ -23,7 +24,7 @@ export default function Score({ run, touch, onClose, onWin }: { run: Run; touch:
   const m = run.match
   useEffect(() => { run.onNews = () => paint((n) => n + 1); return () => { run.onNews = () => {} } }, [run])
   useEffect(() => { const id = window.setTimeout(() => setHelp(false), 9000); return () => clearTimeout(id) }, [])
-  useEffect(() => { if (m.winner === 0 && paid.current !== m) { paid.current = m; onWin() } })
+  useEffect(() => { if ((m.winner === 0 || m.winner === 1) && paid.current !== m) { paid.current = m; tally(run.sport, m.winner === 0); if (m.winner === 0) onWin() } })
   useEffect(() => {
     run.touch = touch
     const held = new Set<string>()

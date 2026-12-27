@@ -1,3 +1,4 @@
+import { tally } from '../stats'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocale } from '../../i18n/context'
 import { lend } from '../chess/cellar'
@@ -29,7 +30,7 @@ export default function RiftPlay({ self, friends, touch, face, ding, onRoll, onC
     if (!stop) {
       const u = me.u; u.by = { x: way.current.x, z: way.current.z }
       g.step(dt)
-      if (g.over !== null && done.current !== g) { done.current = g; ding(g.over ? 'doh' : 'win'); if (!g.over) onWin() }
+      if (g.over !== null && done.current !== g) { done.current = g; ding(g.over ? 'doh' : 'win'); tally('rift', !g.over); if (!g.over) onWin() }
     }
     scene.take(g.m.news)
     const u = me.u; scene.eye.want = { x: Math.max(8, Math.min(VALLEY[0].length - 9, u.dead ? 5 : u.x + 1.5)), z: Math.max(5, Math.min(13, u.z)), far: 16.5 }
@@ -65,7 +66,7 @@ export default function RiftPlay({ self, friends, touch, face, ding, onRoll, onC
       </footer>
       {shop && <ul className="mm-shop">{GOODS.map((q, i) => <li key={q.id}><button className={me.had.includes(q.id) ? 'had' : me.gold < q.cost ? 'dear' : ''} onClick={() => buy(q.id)}><Sign d={q.d} /><b>{t(q.name)}</b><small>{t(q.does)}</small><em>{me.had.includes(q.id) ? '✓' : q.cost}</em>{!touch && <kbd>{i + 1}</kbd>}</button></li>)}</ul>}
       {touch && !panel && g.over === null && <Thumb way={way} />}
-      {g.over !== null && <div className="mm-ask end"><img src={face(self)} alt="" /><h1>{t(g.over ? l('锅被端了', 'They took the pot') : l('推平了！', 'Flattened!'))}</h1><p>{t(l(`${clock} · 打倒 ${me.kills}，倒下 ${me.downs}，帮忙 ${me.helps}`, `${clock} · ${me.kills} downs, ${me.downs} falls, ${me.helps} assists`))}{!g.over && t(l('　+8 贝壳', '  +8 shells'))}</p><button className="main" onClick={again}>{t(l('再来一局', 'Again'))}</button><button onClick={onClose}>{t(l('离开', 'Leave'))}</button></div>}
+      {g.over !== null && <div className="mm-ask end"><img src={face(self)} alt="" /><h1>{t(g.over ? l('锅被端了', 'They took the pot') : l('推平了！', 'Flattened!'))}</h1><p>{t(l(`${clock} · 打倒 ${me.kills}，倒下 ${me.downs}，帮忙 ${me.helps}`, `${clock} · ${me.kills} downs, ${me.downs} falls, ${me.helps} assists`))}{!g.over && t(l('　+8 M2 Coin', '  +8 M2 Coin'))}</p><button className="main" onClick={again}>{t(l('再来一局', 'Again'))}</button><button onClick={onClose}>{t(l('离开', 'Leave'))}</button></div>}
     </Frame>
   )
 }

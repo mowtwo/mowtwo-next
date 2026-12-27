@@ -1,95 +1,49 @@
 import { useFrame } from '@react-three/fiber'
-import { useMemo, useRef } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { bone, type G, hull, pair, plate, put, repaint, rock, solid, star, torus, type V3 } from './shape'
-import { type Figure, FIGURES } from './areas/Figures'
-import type { PetId } from './game'
+import { lookOf } from './beasts'
+import type { LineId, Stage } from './mon'
 
-/**
- * The partners. Each one stands for a whole shelf of childhood: the three you first choose from, a
- * fox, a small dinosaur, a storm sprite, a star-tailed cub, a tiger with a sword, a star with a
- * ring. All have a second form. Small ones are about 0.7 tall, grown ones 1.3; they look down +z.
- */
-type Look = { body: G[]; glow?: G[]; light?: V3 }
-const DARK = '#1b1822'
-const PI = Math.PI
-const gem = (c: string, p: V3, s: V3, r?: V3) => put(rock, c, p, s, r)
-const flip = (s: number, pts: [number, number][]) => pts.map(([a, b]) => [a * s, b] as [number, number])
-const eyes = (x: number, y: number, z: number, k = 1, turn = 0.3, iris = DARK): G[] => pair((s) => [put(plate([[0, 0.058], [0.036, 0.026], [0.036, -0.03], [0, -0.056], [-0.036, -0.03], [-0.036, 0.026]], 0.02, 0.004), iris, [s * x, y, z], k, [0, s * turn, 0]), put(plate([[0, 0.016], [0.014, 0], [0, -0.016], [-0.014, 0]], 0.01, 0.002), '#fff', [s * x + 0.01 * k, y + 0.024 * k, z + 0.016 * k], k, [0, s * turn, 0])])
-/** narrowed eyes, for the grown ones */
-const glare = (x: number, y: number, z: number, c: string, k = 1, turn = 0.35): G[] => pair((s) => [put(plate(flip(s, [[-0.05, 0.004], [0.06, 0.05], [0.055, -0.02], [-0.03, -0.034]]), 0.02, 0.004), c, [s * x, y, z], k, [0, s * turn, 0])])
-const feet = (c: string, x: number, k = 1): G[] => pair((s) => [put(hull([[0.05, 0.07, -0.05], [0.07, 0, -0.07], [0.07, 0, 0.09], [0.045, 0.05, 0.08]]), c, [s * x, 0, 0.03], k)])
-const claws = (at: V3, c: string, k = 1): G[] => [-1, 0, 1].map((i) => bone(c, [at[0] + i * 0.035 * k, at[1], at[2]], [at[0] + i * 0.045 * k, at[1] - 0.03 * k, at[2] + 0.08 * k], 0.02 * k, 0.002))
-const legs4 = (c: string, paw: string, x: number, z: number, h: number, r: number): G[] => pair((s) => [z, -z].flatMap((d) => [bone(c, [s * x, h, d], [s * x * 1.05, 0.06, d + 0.02], r * 1.25, r), put(hull([[r * 1.05, r * 1.3, -r], [r * 1.3, 0, -r * 1.2], [r * 1.3, 0, r * 1.9], [r * 0.8, r, r * 1.7]]), paw, [s * x * 1.05, 0, d + 0.02])]))
-
-/** the two off the cards: the same figure, first knee-high, then full size */
-const sized = (make: () => Figure, k: number) => (): Look => { const f = make(); return { body: f.body.map((g) => g.scale(k, k, k)), glow: f.glow.map((g) => g.scale(k, k, k)), light: f.light } }
-const SMALL: Record<PetId, () => Look> = {
-  wyrm: sized(FIGURES.wyrm, 0.42),
-  mage: sized(FIGURES.mage, 0.42),
-  leaf: () => ({ body: [gem('#7cc458', [0, 0.27, 0], [0.25, 0.25, 0.23]), gem('#eef5c4', [0, 0.23, 0.09], [0.17, 0.18, 0.16]), ...eyes(0.095, 0.31, 0.235), ...feet('#4f9a3f', 0.12), ...pair((s) => [bone('#5fae48', [s * 0.21, 0.26, 0.03], [s * 0.34, 0.2, 0.09], 0.05, 0.03), put(plate(flip(s, [[0, 0], [0.12, 0.09], [0.3, 0.08], [0.18, -0.03]]), 0.025), '#4fae4a', [0, 0.6, 0], 1, [0.1, -s * 0.3, s * 0.35])]), put(hull([[0.2, 0.42, 0.12], [0.22, 0.4, -0.12], [0.1, 0.54, 0]]), '#f2a0bc'), bone('#5fa544', [0, 0.5, 0], [0, 0.62, 0], 0.03, 0.02)] }),
-  ember: () => ({ body: [gem('#f0713a', [0, 0.27, 0], [0.24, 0.26, 0.22]), gem('#ffe2b0', [0, 0.22, 0.09], [0.16, 0.17, 0.155]), ...eyes(0.095, 0.32, 0.225), ...feet('#c24a26', 0.12), ...pair((s) => [bone('#f0713a', [s * 0.2, 0.26, 0.03], [s * 0.34, 0.24, 0.1], 0.05, 0.035)]), ...([[0, 0.8, 0.14], [-0.13, 0.68, 0.1], [0.13, 0.68, 0.1]] as V3[]).map(([x, y, r]) => bone('#f0713a', [x * 0.8, 0.42, 0], [x * 1.3, y, -0.05], r, 0.01)), bone('#d8542a', [0, 0.14, -0.18], [0, 0.26, -0.36], 0.05, 0.03)], glow: [bone('#fff', [0, 0.24, -0.35], [0, 0.46, -0.4], 0.07, 0.005)], light: [2.6, 1.2, 0.3] }),
-  drop: () => ({ body: [gem('#4fa8e8', [0, 0.27, 0], [0.24, 0.25, 0.23]), gem('#e2f4ff', [0, 0.21, 0.09], [0.17, 0.16, 0.165]), ...eyes(0.1, 0.31, 0.235), ...feet('#2f78bd', 0.12), bone('#4fa8e8', [0, 0.44, 0], [0, 0.7, -0.1], 0.13, 0.01), ...pair((s) => [put(plate(flip(s, [[0, 0.06], [0.2, 0.14], [0.15, 0], [0.2, -0.09], [0, -0.05]]), 0.025), '#2f78bd', [s * 0.2, 0.29, -0.02], 1, [0, s * 0.4, 0])]), bone('#4fa8e8', [0, 0.14, -0.18], [0, 0.12, -0.34], 0.07, 0.03), ...pair((s) => [bone('#2f78bd', [0, 0.12, -0.33], [s * 0.13, 0.18, -0.44], 0.04, 0.005)])] }),
-  fox: () => ({ body: [gem('#b0713c', [0, 0.25, -0.03], [0.15, 0.14, 0.24]), ...legs4('#b0713c', '#8a5428', 0.09, 0.13, 0.22, 0.036), gem('#f2e2bd', [0, 0.33, 0.13], [0.17, 0.13, 0.13]), gem('#b0713c', [0, 0.48, 0.19], [0.17, 0.145, 0.15]), bone('#c98a52', [0, 0.45, 0.28], [0, 0.44, 0.38], 0.07, 0.035), gem(DARK, [0, 0.455, 0.385], [0.02, 0.016, 0.016]), ...eyes(0.085, 0.5, 0.315, 0.9, 0.35), ...pair((s) => [put(solid([[s * 0.05, 0.56, 0.18], [s * 0.15, 0.54, 0.17], [s * 0.1, 0.55, 0.12], [s * 0.24, 0.88, 0.1]]), '#b0713c'), put(solid([[s * 0.075, 0.58, 0.2], [s * 0.14, 0.565, 0.195], [s * 0.21, 0.8, 0.13]]), '#5a3420')]), bone('#b0713c', [0, 0.3, -0.24], [0, 0.42, -0.4], 0.07, 0.12), bone('#f2e2bd', [0, 0.42, -0.4], [0, 0.58, -0.5], 0.12, 0.01)] }),
-  dino: () => ({ body: [gem('#f09a38', [0, 0.27, -0.02], [0.18, 0.21, 0.17]), gem('#ffd9a0', [0, 0.24, 0.05], [0.13, 0.16, 0.13]), put(hull([[0.17, 0.62, 0.02], [0.16, 0.5, -0.1], [0.1, 0.7, 0], [0.17, 0.48, 0.12], [0.11, 0.54, 0.34], [0.1, 0.45, 0.34], [0.09, 0.66, 0.14]]), '#f09a38'), put(hull([[0.13, 0.46, 0.06], [0.09, 0.43, 0.3], [0.09, 0.4, 0.08]]), '#d97f28'), ...pair((s) => [gem(DARK, [s * 0.05, 0.54, 0.345], [0.014, 0.012, 0.012]), bone('#f09a38', [s * 0.16, 0.34, 0.02], [s * 0.26, 0.22, 0.12], 0.05, 0.045), ...claws([s * 0.27, 0.21, 0.14], '#f7f2e4', 0.9), bone('#f09a38', [s * 0.11, 0.18, 0], [s * 0.13, 0.05, 0.02], 0.075, 0.06), put(hull([[0.06, 0.06, -0.06], [0.075, 0, -0.07], [0.075, 0, 0.1], [0.05, 0.05, 0.09]]), '#f09a38', [s * 0.13, 0, 0.03]), ...claws([s * 0.13, 0.03, 0.1], '#f7f2e4', 0.8)]), ...eyes(0.115, 0.6, 0.13, 0.95, 0.75, '#1f7a4a'), bone('#f09a38', [0, 0.16, -0.14], [0, 0.08, -0.36], 0.08, 0.01)] }),
-  volt: () => ({ body: [gem('#f6f3ea', [0, 0.27, 0], [0.13, 0.17, 0.11]), ...pair((s) => [bone('#f6f3ea', [s * 0.06, 0.18, 0], [s * 0.09, 0.1, 0.01], 0.055, 0.04), bone('#ffc928', [s * 0.09, 0.13, 0.01], [s * 0.1, 0, 0.05], 0.03, 0.055), put(solid([[s * 0.1, 0.38, 0.03], [s * 0.1, 0.32, -0.03], [s * 0.15, 0.36, 0], [s * 0.36, 0.06, 0.04], [s * 0.24, 0.1, 0.06], [s * 0.3, 0.16, -0.04]]), '#ffc928')]), put(hull([[0.13, 0.55, 0.05], [0.12, 0.5, -0.09], [0.05, 0.4, 0.12], [0.06, 0.4, -0.06], [0.1, 0.62, 0.06], [0, 0.44, 0.16]]), '#fff6d8'), ...([[0, 0.98, 0.1], [-0.16, 0.9, 0.085], [0.16, 0.9, 0.085], [-0.29, 0.74, 0.07], [0.29, 0.74, 0.07]] as V3[]).map(([x, y, r]) => bone('#ffc928', [x * 0.42, 0.55, -0.02], [x, y, -0.06], r, 0.004)), put(plate([[-0.1, 0.03], [0, -0.05], [0.1, 0.03], [0, 0.1]], 0.03), '#ffc928', [0, 0.58, 0.115])], glow: glare(0.062, 0.51, 0.13, '#fff', 0.8), light: [2.4, 0.5, 0.35] }),
-  lumi: () => ({ body: [gem('#3f7de0', [0, 0.27, -0.04], [0.15, 0.14, 0.23]), ...legs4('#3f7de0', '#3f7de0', 0.09, 0.12, 0.23, 0.042), gem('#f4f7ff', [0, 0.33, 0.12], [0.13, 0.12, 0.11]), gem('#3f7de0', [0, 0.5, 0.15], [0.2, 0.165, 0.16]), put(hull([[0.15, 0.53, 0.26], [0.17, 0.44, 0.2], [0.07, 0.38, 0.27], [0.05, 0.57, 0.3], [0.08, 0.45, 0.33]]), '#f4f7ff'), ...eyes(0.09, 0.485, 0.325, 0.95, 0.3), gem(DARK, [0, 0.45, 0.345], [0.016, 0.012, 0.012]), ...pair((s) => [put(solid([[s * 0.06, 0.6, 0.16], [s * 0.18, 0.55, 0.15], [s * 0.12, 0.58, 0.08], [s * 0.2, 0.78, 0.1], [s * 0.24, 0.76, 0.1]]), '#3f7de0'), bone('#ffc93c', [s * 0.21, 0.755, 0.105], [s * 0.25, 0.87, 0.09], 0.045, 0.004)]), bone('#3f7de0', [0, 0.32, -0.24], [0, 0.48, -0.42], 0.03, 0.02), put(plate(star(0.15, 0.075), 0.05), '#3f7de0', [0, 0.6, -0.48], 1, [0.2, 0.5, 0.2])], glow: [put(plate([[-0.05, 0.04], [0, 0], [0.05, 0.04], [0, -0.045]], 0.02, 0.004), '#fff', [0, 0.575, 0.3], 1, [-0.4, 0, 0]), put(plate(star(0.06, 0.03), 0.075), '#fff', [0, 0.6, -0.48], 1, [0.2, 0.5, 0.2])], light: [2.6, 1.9, 0.6] }),
-  tiger: () => ({ body: [gem('#f3f0e8', [0, 0.25, 0], [0.16, 0.18, 0.14]), ...feet('#e8963a', 0.09), ...pair((s) => [bone('#e8963a', [s * 0.13, 0.32, 0.02], [s * 0.25, 0.22, 0.08], 0.05, 0.05), gem('#f3f0e8', [s * 0.26, 0.21, 0.1], [0.05, 0.045, 0.05]), bone('#e8963a', [s * 0.09, 0.14, 0], [s * 0.09, 0.05, 0.02], 0.06, 0.06), gem('#e8963a', [s * 0.17, 0.66, 0.02], [0.07, 0.075, 0.04]), gem('#f3f0e8', [s * 0.17, 0.655, 0.045], [0.04, 0.045, 0.03]), put(plate(flip(s, [[0, 0], [0.09, 0.02], [0.08, 0.05], [0, 0.035]]), 0.02), '#3a2620', [s * 0.13, 0.48, 0.13], 1, [0, s * 0.8, 0])]), gem('#e8963a', [0, 0.52, 0.03], [0.21, 0.165, 0.17]), gem('#f3f0e8', [0, 0.47, 0.13], [0.11, 0.08, 0.09]), gem(DARK, [0, 0.5, 0.215], [0.022, 0.016, 0.016]), ...eyes(0.09, 0.55, 0.185, 0.9), ...[-0.05, 0, 0.05].map((x) => bone('#3a2620', [x, 0.69, 0.06], [x * 0.7, 0.62, 0.17], 0.013, 0.008)), put(hull([[0.17, 0.4, 0.08], [0.17, 0.37, -0.1], [0.14, 0.34, 0.12], [0.1, 0.4, 0.15]]), '#c22f3a'), bone('#c22f3a', [0.06, 0.38, -0.12], [0.2, 0.3, -0.38], 0.05, 0.035), bone('#8a94a4', [-0.2, 0.62, -0.17], [0.16, 0.14, -0.17], 0.022, 0.035), bone('#c99a3a', [-0.16, 0.56, -0.17], [-0.23, 0.65, -0.17], 0.045, 0.03)] }),
-  orbit: () => ({ body: [put(plate(star(0.32, 0.19), 0.16, 0.04), '#ffd766', [0, 0.38, 0]), put(plate(star(0.2, 0.125), 0.2, 0.03), '#fff3c8', [0, 0.38, 0.02]), ...eyes(0.065, 0.4, 0.145, 0.85, 0.1), ...feet('#e8a92e', 0.12)], glow: [...Array.from({ length: 12 }, (_, i) => { const p = (a: number): V3 => [Math.cos(a) * 0.45, 0.38 + Math.sin(a) * 0.13, Math.sin(a) * 0.43]; return bone('#fff', p(i * 0.5236), p((i + 1) * 0.5236), 0.014, 0.014) }), gem('#fff', [0.45, 0.38, 0], [0.05, 0.05, 0.05])], light: [0.6, 1.7, 2.8] }),
+/** One partner, standing on the ground and looking down +z; see beasts.ts for what they look like. */
+type Made = { body: THREE.BufferGeometry; glow: THREE.BufferGeometry | null; light: [number, number, number] }
+const kept = new Map<string, Made>()
+const plain = (g: THREE.BufferGeometry) => (g.index ? g.toNonIndexed() : g)
+export function madeOf(line: LineId, stage: Stage): Made {
+  const key = `${line}${stage}`
+  const had = kept.get(key)
+  if (had) return had
+  const l = lookOf(line, stage)
+  const m: Made = { body: mergeGeometries(l.body.map(plain)), glow: l.glow.length ? mergeGeometries(l.glow.map(plain)) : null, light: l.light }
+  kept.set(key, m)
+  return m
 }
-const GROWN: Record<PetId, () => Look> = {
-  wyrm: sized(FIGURES.wyrm, 0.85),
-  mage: sized(FIGURES.mage, 0.72),
-  leaf: () => ({ body: [gem('#5fae48', [0, 0.52, 0], [0.24, 0.3, 0.2]), gem('#eef5c4', [0, 0.5, 0.08], [0.16, 0.22, 0.14]), gem('#7cc458', [0, 0.95, 0.03], [0.21, 0.19, 0.19]), ...eyes(0.095, 0.95, 0.205), ...pair((s) => [bone('#4f9a3f', [s * 0.12, 0.32, 0], [s * 0.15, 0.08, 0], 0.09, 0.07), ...feet('#3f8436', 0.15).slice(0, 0), put(plate(flip(s, [[0, 0], [0.2, 0.05], [0.46, -0.2], [0.24, -0.16]]), 0.03), '#3f9444', [s * 0.12, 0.76, 0.02], 1, [0, s * 0.1, 0]), bone('#5fae48', [s * 0.22, 0.66, 0.02], [s * 0.38, 0.46, 0.1], 0.06, 0.05), put(plate(flip(s, [[-0.05, 0], [0.05, 0.02], [0.1, -0.26], [0, -0.46], [-0.07, -0.2]]), 0.025), '#a5dc62', [s * 0.4, 0.5, 0.12], 1, [-0.5, 0, s * 0.3])]), ...feet('#3f8436', 0.15, 1.4), ...[0, 1, 2, 3, 4, 5].map((i) => { const a = i * 1.047 + 0.5; return put(solid([[-0.09, 0, 0.02], [0.09, 0, 0.02], [0, 0.04, -0.02], [-0.1, 0.14, 0.2], [0.1, 0.14, 0.2], [0, 0.2, 0.3], [0, 0.1, 0.2]]), i % 2 ? '#f2a0bc' : '#ffc4d6', [0, 1.08, 0.01], 1, [0, a, 0]) }), gem('#ffd766', [0, 1.17, 0.01], [0.09, 0.07, 0.09]), bone('#5fae48', [0, 0.36, -0.15], [0, 0.28, -0.48], 0.09, 0.03), put(plate([[0, -0.12], [0.1, 0.05], [0, 0.24], [-0.1, 0.05]], 0.025), '#3f9444', [0, 0.38, -0.55], 1, [-0.6, 0, 0])] }),
-  ember: () => ({ body: [gem('#e2582c', [0, 0.55, 0], [0.24, 0.28, 0.19]), gem('#ffd9a0', [0, 0.52, 0.08], [0.16, 0.2, 0.13]), gem('#f0713a', [0, 0.98, 0.04], [0.2, 0.18, 0.18]), put(hull([[0.1, 0.93, 0.15], [0.09, 0.86, 0.2], [0.05, 0.95, 0.24]]), '#ffd9a0'), ...glare(0.09, 1.01, 0.2, '#fff4d0', 0.95), ...pair((s) => [bone('#e2582c', [s * 0.13, 0.36, 0], [s * 0.18, 0.1, 0], 0.1, 0.08), bone('#e2582c', [s * 0.24, 0.72, 0], [s * 0.4, 0.56, 0.08], 0.085, 0.07), bone('#e2582c', [s * 0.4, 0.56, 0.08], [s * 0.38, 0.52, 0.28], 0.07, 0.08), put(rock, '#4a2a2a', [s * 0.38, 0.52, 0.32], 0.1), ...[0, 1, 2].map((i) => bone(i % 2 ? '#2a2026' : '#ffc93c', [s * (0.17 + i * 0.07), 1.06 + i * i * 0.025, 0.02], [s * (0.24 + i * 0.07), 1.06 + (i + 1) ** 2 * 0.025, 0.02], 0.055 - i * 0.015, 0.042 - i * 0.017)), put(both([[0.18, 0.86, 0.05], [0.2, 0.7, 0.1], [0.36, 0.82, 0], [0.16, 0.78, -0.12]])(s), '#ffc93c')]), ...feet('#4a2a2a', 0.18, 1.5), bone('#e2582c', [0, 0.4, -0.15], [0, 0.42, -0.46], 0.08, 0.05)], glow: [...([[0, 1.5, 0.12], [-0.14, 1.36, 0.09], [0.14, 1.36, 0.09]] as V3[]).map(([x, y, r]) => bone('#fff', [x * 0.7, 1.12, -0.03], [x * 1.3, y, -0.14], r, 0.005)), bone('#fff', [0, 0.42, -0.44], [0, 0.78, -0.54], 0.12, 0.005)], light: [2.6, 0.95, 0.2] }),
-  drop: () => ({ body: [gem('#2f86d0', [0, 0.52, 0], [0.23, 0.32, 0.2]), gem('#e2f4ff', [0, 0.5, 0.08], [0.15, 0.24, 0.14]), gem('#4fa8e8', [0, 0.98, 0.04], [0.19, 0.17, 0.19]), put(hull([[0.11, 0.94, 0.16], [0.07, 0.9, 0.34], [0.04, 0.97, 0.33], [0.09, 0.86, 0.16]]), '#e2f4ff'), ...glare(0.1, 1.02, 0.2, '#ffe28a', 0.9), put(plate([[0, 0], [0.16, 0.26], [0.4, 0.36], [0.3, 0.12], [0.36, -0.06], [0.16, -0.14]], 0.03), '#1f5f9f', [0, 1.05, 0], 1, [0, Math.PI / 2, 0]), ...pair((s) => [put(plate(flip(s, [[0, 0.05], [0.2, 0.2], [0.17, 0.06], [0.26, -0.02], [0.02, -0.08]]), 0.02), '#8fe0f2', [s * 0.15, 0.98, -0.02], 1, [0, s * 0.5, 0]), bone('#2f86d0', [s * 0.2, 0.7, 0.02], [s * 0.36, 0.52, 0.1], 0.07, 0.05), put(plate(flip(s, [[-0.04, 0.04], [0.16, 0], [0.24, -0.26], [0.03, -0.14]]), 0.03), '#1f5f9f', [s * 0.36, 0.55, 0.1], 1, [0, s * 0.4, 0]), bone('#2f86d0', [s * 0.12, 0.3, 0], [s * 0.16, 0.08, 0.01], 0.09, 0.07)]), ...feet('#1f5f9f', 0.16, 1.5), bone('#2f86d0', [0, 0.34, -0.14], [0, 0.2, -0.44], 0.12, 0.08), bone('#2f86d0', [0, 0.2, -0.44], [0, 0.34, -0.66], 0.08, 0.04), ...pair((s) => [put(plate(flip(s, [[0, -0.03], [0.26, 0.12], [0.1, 0.14], [0, 0.1]]), 0.02), '#8fe0f2', [0, 0.36, -0.68], 1, [-0.4, 0, 0])])], glow: [put(rock, '#fff', [0, 0.74, 0.19], [0.05, 0.065, 0.04])], light: [0.4, 1.8, 2.8] }),
-  fox: () => ({ body: [gem('#a8642f', [0, 0.58, -0.08], [0.18, 0.18, 0.38]), ...legs4('#a8642f', '#4a2c1c', 0.12, 0.24, 0.52, 0.045), gem('#f6ead0', [0, 0.72, 0.2], [0.24, 0.24, 0.19]), gem('#fff8e6', [0, 0.6, 0.32], [0.13, 0.17, 0.1]), gem('#a8642f', [0, 0.98, 0.3], [0.17, 0.145, 0.17]), bone('#c98a52', [0, 0.95, 0.42], [0, 0.92, 0.58], 0.075, 0.03), gem(DARK, [0, 0.935, 0.585], [0.022, 0.018, 0.018]), ...glare(0.09, 1, 0.435, '#fff0c0', 0.9), ...pair((s) => [put(solid([[s * 0.04, 1.08, 0.28], [s * 0.15, 1.05, 0.26], [s * 0.1, 1.06, 0.2], [s * 0.26, 1.46, 0.14]]), '#a8642f'), put(solid([[s * 0.065, 1.1, 0.3], [s * 0.14, 1.075, 0.285], [s * 0.225, 1.36, 0.18]]), '#5a3420')]), ...([[-0.42, '#ff7a3c'], [0, '#ffd23d'], [0.42, '#4fb4f0']] as const).flatMap(([a, c]) => { const p = (k: number, y: number): V3 => [Math.sin(a) * k, y, -0.4 - Math.cos(a) * k]; return [bone('#a8642f', p(0, 0.64), p(0.26, 0.82), 0.06, 0.12), bone('#f6ead0', p(0.26, 0.82), p(0.4, 1.02), 0.12, 0.1), bone(c, p(0.4, 1.02), p(0.46, 1.28), 0.1, 0.005)] })], glow: [put(plate([[0, 0.05], [0.03, 0], [0, -0.05], [-0.03, 0]], 0.02, 0.004), '#fff', [0, 1.085, 0.425], 1, [-0.5, 0, 0])], light: [2.4, 1.9, 0.8] }),
-  dino: () => ({ body: [gem('#ea8a2c', [0, 0.62, -0.04], [0.27, 0.32, 0.25]), gem('#ffd9a0', [0, 0.57, 0.07], [0.19, 0.25, 0.18]), ...[0.5, 0.64, 0.78].flatMap((y) => pair((s) => [put(plate(flip(s, [[0, 0], [0.13, 0.03], [0.02, 0.055]]), 0.02), '#2f62b8', [s * 0.17, y, -0.17], 1, [0, s * 2.2, 0])])), put(hull([[0.16, 1.1, 0.02], [0.15, 0.96, -0.08], [0.17, 0.94, 0.16], [0.12, 0.97, 0.5], [0.1, 1.02, 0.48]]), '#ea8a2c'), put(hull([[0.13, 0.92, 0.08], [0.1, 0.87, 0.44], [0.1, 0.84, 0.1]]), '#ea8a2c'), ...[-0.07, 0, 0.07].map((x) => bone('#fff', [x, 0.95, 0.46], [x, 0.9, 0.47], 0.018, 0.003)), put(hull([[0.21, 1.14, 0.06], [0.2, 1.02, -0.12], [0.1, 1.24, -0.05], [0.19, 1.04, 0.2], [0.12, 1.06, 0.46], [0.08, 1.12, 0.4]]), '#6a3f28'), ...pair((s) => [bone('#e8dcc4', [s * 0.16, 1.16, -0.02], [s * 0.36, 1.32, 0.16], 0.055, 0.005), ...glare(0.13, 1.065, 0.3, '#ff5a3c', 0.9, 0.7).slice(s > 0 ? 0 : 1, s > 0 ? 1 : 2), bone('#ea8a2c', [s * 0.24, 0.78, 0.02], [s * 0.4, 0.58, 0.14], 0.085, 0.075), ...claws([s * 0.42, 0.55, 0.2], '#f7f2e4', 1.5), bone('#ea8a2c', [s * 0.17, 0.42, -0.02], [s * 0.21, 0.1, 0], 0.13, 0.1), put(hull([[0.1, 0.11, -0.1], [0.12, 0, -0.12], [0.12, 0, 0.18], [0.08, 0.08, 0.16]]), '#ea8a2c', [s * 0.21, 0, 0.02]), ...claws([s * 0.21, 0.04, 0.18], '#f7f2e4', 1.4)]), bone('#e8dcc4', [0, 1.1, 0.4], [0, 1.34, 0.5], 0.05, 0.005), bone('#ea8a2c', [0, 0.42, -0.22], [0, 0.18, -0.52], 0.15, 0.08), bone('#ea8a2c', [0, 0.18, -0.52], [0, 0.14, -0.8], 0.08, 0.01)] }),
-  volt: () => ({ body: [gem('#f6f3ea', [0, 0.72, 0], [0.19, 0.24, 0.14]), put(hull([[0.2, 0.9, 0.05], [0.19, 0.88, -0.1], [0.07, 0.66, 0.16], [0.03, 0.9, 0.16]]), '#ffc928'), gem('#f6f3ea', [0, 0.52, 0], [0.13, 0.09, 0.11]), ...pair((s) => [bone('#f6f3ea', [s * 0.09, 0.5, 0], [s * 0.15, 0.28, 0.02], 0.075, 0.055), put(solid([[s * 0.09, 0.32, 0.06], [s * 0.21, 0.36, 0.02], [s * 0.15, 0.3, -0.06], [s * 0.1, 0, 0.16], [s * 0.22, 0, 0.12], [s * 0.16, 0, -0.08]]), '#ffc928'), put(both([[0.18, 0.95, 0.07], [0.18, 0.93, -0.09], [0.42, 1.04, -0.02], [0.32, 0.8, 0.03]])(s), '#ffc928'), bone('#f6f3ea', [s * 0.27, 0.85, 0], [s * 0.37, 0.66, 0.06], 0.055, 0.045), put(solid([[s * 0.32, 0.72, 0.1], [s * 0.42, 0.72, 0.06], [s * 0.36, 0.72, -0.02], [s * 0.56, 0.24, 0.04], [s * 0.42, 0.34, 0.12], [s * 0.4, 0.42, 0.02]]), '#ffc928')]), put(hull([[0.14, 1.14, 0.06], [0.13, 1.08, -0.1], [0.05, 0.96, 0.12], [0.06, 0.96, -0.06], [0.1, 1.2, 0.08], [0, 1, 0.17]]), '#fff6d8'), ...([[0, 1.72, 0.12], [-0.2, 1.62, 0.1], [0.2, 1.62, 0.1], [-0.36, 1.42, 0.08], [0.36, 1.42, 0.08], [-0.42, 1.2, 0.06], [0.42, 1.2, 0.06]] as V3[]).map(([x, y, r]) => bone('#ffc928', [x * 0.32, 1.13, -0.03], [x, y, -0.1], r, 0.004)), put(plate([[-0.11, 0.04], [0, -0.05], [0.11, 0.04], [0, 0.13]], 0.03), '#ffc928', [0, 1.17, 0.13])], glow: [...glare(0.068, 1.085, 0.14, '#fff', 0.9), put(plate([[0.03, 0.09], [-0.05, 0], [0, 0], [-0.03, -0.09], [0.05, 0.01], [0, 0.01]], 0.02, 0.003), '#fff', [0, 0.8, 0.165])], light: [0.6, 1.6, 3] }),
-  lumi: () => ({ body: [gem('#3570d8', [0, 0.6, -0.08], [0.2, 0.2, 0.38]), ...legs4('#3570d8', '#f4f7ff', 0.13, 0.24, 0.54, 0.055), gem('#f4f7ff', [0, 0.7, 0.2], [0.2, 0.22, 0.17]), gem('#3570d8', [0, 1.02, 0.28], [0.21, 0.18, 0.18]), put(hull([[0.15, 1.05, 0.41], [0.17, 0.95, 0.34], [0.07, 0.88, 0.42], [0.05, 1.1, 0.45], [0.08, 0.96, 0.5]]), '#f4f7ff'), gem(DARK, [0, 0.975, 0.51], [0.02, 0.015, 0.015]), ...glare(0.092, 1.03, 0.475, '#1b1822', 0.95), ...pair((s) => [put(solid([[s * 0.06, 1.14, 0.28], [s * 0.19, 1.08, 0.26], [s * 0.12, 1.12, 0.18], [s * 0.24, 1.38, 0.16], [s * 0.3, 1.36, 0.16]]), '#3570d8'), bone('#ffc93c', [s * 0.265, 1.36, 0.165], [s * 0.34, 1.56, 0.1], 0.055, 0.004), ...([[[0, 0], [0.34, 0.42], [0.3, 0.1]], [[0.02, -0.02], [0.32, 0.12], [0.62, 0.3], [0.44, -0.02]], [[0.02, -0.06], [0.44, -0.04], [0.66, -0.02], [0.36, -0.2]]] as [number, number][][]).map((w, i) => put(plate(flip(s, w), 0.03), ['#ffffff', '#dfeaff', '#ffd766'][i], [s * 0.14, 0.76, -0.08 - i * 0.03], 1, [0, s * 0.5, 0]))]), bone('#3570d8', [0, 0.68, -0.42], [0, 0.96, -0.66], 0.045, 0.03), put(plate(star(0.25, 0.12), 0.07), '#3570d8', [0, 1.14, -0.74], 1, [0.2, 0.4, 0.2])], glow: [put(plate([[-0.06, 0.05], [0, 0.005], [0.06, 0.05], [0, -0.055]], 0.02, 0.004), '#fff', [0, 1.12, 0.445], 1, [-0.4, 0, 0]), put(plate(star(0.11, 0.055), 0.1), '#fff', [0, 1.14, -0.74], 1, [0.2, 0.4, 0.2])], light: [2.7, 1.9, 0.6] }),
-  tiger: () => ({ body: [put(hull([[0.24, 0.92, 0.06], [0.23, 0.9, -0.14], [0.15, 0.54, 0.1], [0.15, 0.54, -0.12], [0.13, 0.8, 0.19]]), '#2f3f66'), put(plate([[-0.13, 0.12], [0, 0.07], [0.13, 0.12], [0.09, -0.08], [0, -0.15], [-0.09, -0.08]], 0.04), '#e0b04a', [0, 0.78, 0.17], 1, [-0.1, 0, 0]), ...pair((s) => [bone('#f3f0e8', [s * 0.1, 0.52, 0], [s * 0.14, 0.3, 0.01], 0.09, 0.07), bone('#2f3f66', [s * 0.14, 0.32, 0.01], [s * 0.16, 0.07, 0.02], 0.075, 0.085), put(both([[0.2, 0.98, 0.09], [0.2, 0.96, -0.12], [0.44, 0.94, 0], [0.34, 0.8, 0.09], [0.34, 0.78, -0.09]])(s), '#e0b04a'), bone('#e8963a', [s * 0.32, 0.82, 0.01], [s * 0.42, 0.6, 0.08], 0.07, 0.065), gem('#f3f0e8', [s * 0.43, 0.55, 0.11], [0.075, 0.07, 0.075]), gem('#e8963a', [s * 0.18, 1.28, 0.02], [0.075, 0.085, 0.045]), gem('#f3f0e8', [s * 0.18, 1.275, 0.05], [0.045, 0.05, 0.03]), put(solid([[s * 0.16, 1.1, 0.12], [s * 0.2, 1.02, 0], [s * 0.14, 0.98, 0.12], [s * 0.34, 1.02, -0.04]]), '#f3f0e8'), put(plate(flip(s, [[0, 0], [0.1, 0.02], [0.09, 0.05], [0, 0.035]]), 0.02), '#3a2620', [s * 0.14, 1.12, 0.12], 1, [0, s * 0.8, 0])]), ...feet('#e0b04a', 0.16, 1.5), put(solid([[-0.2, 0.94, -0.13], [0.2, 0.94, -0.13], [-0.34, 0.16, -0.36], [0.34, 0.16, -0.36], [0, 0.12, -0.32], [0, 0.5, -0.4]]), '#c22f3a'), gem('#e8963a', [0, 1.12, 0.03], [0.21, 0.175, 0.18]), gem('#f3f0e8', [0, 1.06, 0.13], [0.12, 0.085, 0.1]), gem(DARK, [0, 1.095, 0.225], [0.024, 0.018, 0.018]), ...glare(0.09, 1.16, 0.19, '#ffe28a', 0.95), ...[-0.055, 0, 0.055].map((x) => bone('#3a2620', [x, 1.3, 0.05], [x * 0.7, 1.22, 0.18], 0.014, 0.008)), bone('#5a3a24', [0.43, 0.44, 0.13], [0.43, 0.66, 0.1], 0.03, 0.03), put(plate([[-0.13, 0], [0.13, 0], [0.13, 0.05], [-0.13, 0.05]], 0.06), '#e0b04a', [0.43, 0.67, 0.1]), put(plate([[-0.065, 0], [0.065, 0], [0.075, 0.72], [0, 0.88], [-0.075, 0.72]], 0.03), '#d5dee8', [0.43, 0.72, 0.1])], glow: [put(plate([[-0.012, 0], [0.012, 0], [0.012, 0.6], [0, 0.68], [-0.012, 0.6]], 0.045, 0.002), '#fff', [0.43, 0.76, 0.1])], light: [2.6, 1.2, 0.4] }),
-  orbit: () => ({ body: [put(hull([[0.2, 0.92, 0.06], [0.2, 0.9, -0.12], [0.1, 0.56, 0.08], [0.1, 0.56, -0.08], [0.1, 0.8, 0.17]]), '#3b3f8a'), put(plate(star(0.13, 0.065), 0.05), '#ffd766', [0, 0.8, 0.16]), put(plate(star(0.3, 0.18), 0.17, 0.04), '#ffd766', [0, 1.18, 0]), put(plate(star(0.19, 0.12), 0.21, 0.03), '#fff3c8', [0, 1.18, 0.02]), ...eyes(0.065, 1.2, 0.15, 0.9, 0.1), ...pair((s) => [bone('#ffd766', [s * 0.2, 0.85, 0], [s * 0.38, 0.72, 0.08], 0.05, 0.04), gem('#fff3c8', [s * 0.4, 0.71, 0.1], [0.06, 0.055, 0.06]), bone('#3b3f8a', [s * 0.08, 0.56, 0], [s * 0.12, 0.28, 0], 0.075, 0.055), put(plate(flip(s, [[0, 0], [0.2, 0.3], [0.24, 0.08], [0.44, 0.1], [0.24, -0.12], [0.26, -0.34], [0.06, -0.16]]), 0.03), '#8f9cff', [s * 0.12, 0.84, -0.14], 1, [0, s * 0.35, 0]), put(solid([[s * 0.06, 0.3, 0.06], [s * 0.18, 0.3, 0], [s * 0.1, 0.3, -0.07], [s * 0.13, 0.04, 0.05], [s * 0.12, 0.08, 0.14]]), '#ffd766')])], glow: [...[0, 1].flatMap((k) => Array.from({ length: 14 }, (_, i) => { const p = (a: number): V3 => [Math.cos(a) * (0.56 - k * 0.14), (k ? 0.36 : 0.74) + Math.sin(a) * (k ? -0.08 : 0.16), Math.sin(a) * (0.52 - k * 0.12)]; return bone('#fff', p(i * 0.4488), p((i + 1) * 0.4488), 0.015, 0.015) })), gem('#fff', [0.56, 0.74, 0], [0.06, 0.06, 0.06]), gem('#fff', [-0.42, 0.36, 0], [0.045, 0.045, 0.045])], light: [0.6, 1.7, 2.8] }),
-}
-function both(pts: V3[]) {
-  return (s: 1 | -1) => solid(pts.map(([x, y, z]) => [x * s, y, z] as V3))
-}
-
-/** the other foxes: new coat, new tails, and something to know it by */
-const COAT = ['#a8642f', '#4a2c1c', '#f6ead0', '#fff8e6', '#c98a52', '#5a3420', '#ff7a3c', '#ffd23d', '#4fb4f0']
-const coat = (...to: string[]) => (g: G) => repaint(g, Object.fromEntries(COAT.map((c, i) => [c, to[i]])))
-const ring = (r: number, at: V3, turn: V3): G => put(torus(r, r * 0.1), '#fff', at, 1, turn)
-const FOX: (() => Look)[] = [
-  GROWN.fox,
-  () => { const l = GROWN.fox(); return { body: [...l.body.map(coat('#c79be0', '#8a5fb4', '#f7ecfb', '#ffffff', '#e2bdf0', '#6a4a96', '#f4a0c8', '#fbe3f2', '#b48ae8')), ...pair((s) => [bone('#f7ecfb', [s * 0.14, 1.0, 0.3], [s * 0.36, 0.86, 0.2], 0.05, 0.004), bone('#f7ecfb', [s * 0.14, 0.95, 0.3], [s * 0.32, 0.74, 0.22], 0.045, 0.004)])], glow: [put(rock, '#fff', [0, 1.1, 0.42], [0.045, 0.06, 0.035])], light: [3, 0.6, 1.1] } },
-  () => { const l = GROWN.fox(); return { body: l.body.map(coat('#262a36', '#14161e', '#343948', '#2c303d', '#3a4050', '#14161e', '#262a36', '#343948', '#262a36')), glow: [ring(0.055, [0, 1.09, 0.42], [-0.5, 0, 0]), ...pair((s) => [ring(0.075, [s * 0.12, 0.34, 0.27], [PI / 2, 0, 0]), ring(0.075, [s * 0.12, 0.34, -0.21], [PI / 2, 0, 0]), ring(0.075, [s * 0.185, 1.26, 0.2], [PI / 2 - 0.2, 0, 0])]), ...[-0.42, 0, 0.42].map((a) => ring(0.12, [Math.sin(a) * 0.33, 0.92, -0.4 - Math.cos(a) * 0.33], [PI / 2 - 0.7, 0, a]))], light: [2.9, 2.3, 0.4] } },
-  () => { const l = GROWN.fox(); return { body: [...l.body.map(coat('#e2582c', '#8f2a18', '#ffd45a', '#ffe9a8', '#f58a4a', '#8f2a18', '#ffd45a', '#fff0b0', '#ffd45a')), ...([[0, 1.1, 0.26, 0, 1.44, 0.08], [0.08, 1.06, 0.2, 0.16, 1.3, 0], [-0.08, 1.06, 0.2, -0.16, 1.3, 0], [0.16, 0.84, 0.16, 0.36, 0.98, 0], [-0.16, 0.84, 0.16, -0.36, 0.98, 0], [0.16, 0.66, 0.2, 0.36, 0.62, 0.04], [-0.16, 0.66, 0.2, -0.36, 0.62, 0.04]] as number[][]).map(([a, b, c, d, e, f], i) => bone(i % 2 ? '#ffb43c' : '#ffd45a', [a, b, c], [d, e, f], 0.09, 0.004))], glow: l.glow, light: [3, 1.2, 0.3] } },
-  () => { const l = GROWN.fox(); return { body: [...l.body.map(coat('#8fd0ee', '#3f86c0', '#f2fbff', '#ffffff', '#c2e8f8', '#3f86c0', '#5ab4e8', '#d8f3ff', '#5ab4e8')), ...pair((s) => [bone('#3f86c0', [s * 0.12, 1.06, 0.38], [s * 0.3, 0.66, 0.36], 0.035, 0.05)]), ...[-0.07, 0, 0.07].map((x, i) => bone('#d8f3ff', [x, 1.08, 0.36], [x * 1.8, i === 1 ? 1.36 : 1.25, 0.3], 0.035, 0.003))], glow: [put(plate([[0, 0.07], [0.045, 0], [0, -0.07], [-0.045, 0]], 0.03, 0.004), '#fff', [0, 1.09, 0.425], 1, [-0.5, 0, 0])], light: [0.8, 2, 3] } },
-]
 /** how long the change takes, and when one shape has become the other */
-const CHANGE = 1.7
-export function Pet({ id, kind = 0, grown = false, pose }: { id: PetId; /** which of the foxes */ kind?: number; grown?: boolean; pose: (g: THREE.Group, t: number, dt: number) => void }) {
+const CHANGE = 1.9
+type Form = { who: number | string; line: LineId; stage: Stage }
+export function Pet({ who = 0, line, stage, pose, hurt, whole = false }: { /** never thinned out, however near the camera */ whole?: boolean; /** the same one in another shape evolves; somebody else just appears */ who?: number | string; line: LineId; stage: Stage; pose: (g: THREE.Group, t: number, dt: number) => void; /** 0 … 1: how white it flashes */ hurt?: () => number }) {
   const [g, a, b, ring] = [useRef<THREE.Group>(null), useRef<THREE.Group>(null), useRef<THREE.Group>(null), useRef<THREE.Mesh>(null)]
-  const look = useMemo(() => [SMALL[id], id === 'fox' ? FOX[kind] : GROWN[id]].map((f) => { const l = f(); return { body: mergeGeometries(l.body), glow: l.glow && mergeGeometries(l.glow), light: l.light } }), [id, kind])
+  const [{ now, was }, set] = useState<{ now: Form; was: Form | null }>({ now: { who, line, stage }, was: null })
+  // the shape it had, to turn from
+  if (now.who !== who || now.line !== line || now.stage !== stage) set({ now: { who, line, stage }, was: now.who === who ? now : null })
   const skin = useMemo(() => new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.16, clearcoat: 0.45, side: THREE.DoubleSide, emissive: '#ffffff', emissiveIntensity: 0 }), [])
-  const st = useRef({ id, grown, since: -9 })
+  // a function of its own keeps it out of the shader that thins things out
+  useMemo(() => { if (whole) skin.onBeforeCompile = () => {} }, [skin, whole])
+  const st = useRef<{ was: Form | null; since: number }>({ was: null, since: -9 })
   useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime
-    if (!g.current || !a.current || !b.current) return
+    if (!g.current || !b.current) return
     pose(g.current, t, Math.min(dt, 0.1))
     const s = st.current
-    // somebody else came along: nothing to celebrate
-    if (s.id !== id) Object.assign(s, { id, grown, since: -9 })
-    if (s.grown !== grown) Object.assign(s, { grown, since: t })
+    if (s.was !== was) Object.assign(s, { was, since: was ? t : -9 })
     const u = Math.min(1, (t - s.since) / CHANGE)
-    const on = u < 0.55 ? !grown : grown
-    a.current.visible = !on
-    b.current.visible = on
+    b.current.visible = !was || u >= 0.55
+    if (a.current) a.current.visible = u < 0.55
     // white from head to foot while the shape changes, as it has always been done
     const white = u < 1 ? THREE.MathUtils.smoothstep(u, 0, 0.35) * (1 - THREE.MathUtils.smoothstep(u, 0.68, 1)) : 0
-    skin.emissiveIntensity = white * 1.6
+    skin.emissiveIntensity = Math.max(white * 1.6, hurt?.() ?? 0)
     const swell = u < 1 ? 1 + Math.sin(u * Math.PI) * 0.22 * (0.7 + 0.3 * Math.sin(u * 44)) : 1
-    a.current.scale.setScalar(swell)
+    a.current?.scale.setScalar(swell)
     b.current.scale.setScalar(swell)
     if (u < 1) g.current.rotation.y += u * u * (3 - 2 * u) * Math.PI * 4
     if (ring.current) {
@@ -98,18 +52,19 @@ export function Pet({ id, kind = 0, grown = false, pose }: { id: PetId; /** whic
       ;(ring.current.material as THREE.MeshBasicMaterial).opacity = Math.sin(u * Math.PI)
     }
   })
+  const body = (f: Form) => {
+    const l = madeOf(f.line, f.stage)
+    return (
+      <>
+        <mesh geometry={l.body} material={skin} castShadow dispose={null} />
+        {l.glow && <mesh geometry={l.glow} dispose={null}><meshBasicMaterial color={l.light} toneMapped={false} side={THREE.DoubleSide} /></mesh>}
+      </>
+    )
+  }
   return (
     <group ref={g}>
-      {look.map((l, i) => (
-        <group key={i} ref={i ? b : a} visible={false}>
-          <mesh geometry={l.body} material={skin} castShadow />
-          {l.glow && (
-            <mesh geometry={l.glow}>
-              <meshBasicMaterial color={l.light} toneMapped={false} side={THREE.DoubleSide} />
-            </mesh>
-          )}
-        </group>
-      ))}
+      {was && <group ref={a}>{body(was)}</group>}
+      <group ref={b}>{body(now)}</group>
       <mesh ref={ring} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.04, 0]} visible={false}>
         <ringGeometry args={[0.44, 0.5, 6]} />
         <meshBasicMaterial color={[2, 2.4, 3]} toneMapped={false} transparent depthWrite={false} side={THREE.DoubleSide} />

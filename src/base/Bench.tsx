@@ -69,7 +69,7 @@ export function Bench({ life, onBuild }: { life: Life; onBuild: (laid: MatId[]) 
   const line = full ? { en: 'The backpack is full', zh: '背包满了，先腾个位置' }
     : all.length < LEAST ? { en: 'Drag a few things in. Which square does not matter, and nobody counts', zh: '拖几样东西进来，放哪格都行，比例差不多就行' }
       : it ? (g.sure > 0.93 ? { en: `That is a ${it.name.en.toLowerCase()}`, zh: `这就是${it.name.zh}` } : g.sure > 0.7 ? { en: `Looks like a ${it.name.en.toLowerCase()}`, zh: `看着像${it.name.zh}` } : { en: `Could be a ${it.name.en.toLowerCase()}, if you squint`, zh: `眯着眼看，有点像${it.name.zh}` })
-        : { en: 'You have all of these already. Worth a few shells', zh: '能做的你都有了，可以换点贝壳' }
+        : { en: 'You have all of these already. Worth a few M2 Coin', zh: '能做的你都有了，可以换点 M2 Coin' }
   return (
     <div className="bench">
       <div className="bench-top">
@@ -99,7 +99,7 @@ export function Bench({ life, onBuild }: { life: Life; onBuild: (laid: MatId[]) 
           )
         })}
       </div>
-      {MAT_IDS.every((m) => have(life, m) < 1) && <p className="bench-none">{t({ en: 'Nothing to work with. Shells are on the island; the rest is under the soft ground of the little planet.', zh: '还没有材料。贝壳在小岛上攒，其他的去小小拓荒星，过桥到松土地里吸。' })}</p>}
+      {MAT_IDS.every((m) => have(life, m) < 1) && <p className="bench-none">{t({ en: 'Nothing to work with. M2 Coin is on the island; the rest is under the soft ground of the little planet.', zh: '还没有材料。M2 Coin 在小岛上攒，其他的去小小拓荒星，过桥到松土地里吸。' })}</p>}
       {drag?.moved && <i className="bench-drag" style={{ ...color(MATS[drag.m].color), transform: `translate(${drag.x}px, ${drag.y}px)` }} aria-hidden><Mat m={drag.m} /></i>}
     </div>
   )

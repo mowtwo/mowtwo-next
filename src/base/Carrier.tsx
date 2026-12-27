@@ -2,13 +2,14 @@ import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { half, Lit, Solid } from './areas/shared'
-import type { Game, PetId } from './game'
+import type { Game } from './game'
+import { colorOf, type Mon, stageOf } from './mon'
 import { Pet } from './Pet'
-import { type Carrier, PALS } from './pals'
+import { type Carrier, carrierOf } from './pals'
 import { block, type G, plate, prism, put, star } from './shape'
 
 /** Somebody comes out of what they rest in, or goes back. */
-export type Toss = { n: number; id: PetId; out: boolean; grown: boolean; kind: number; x: number; y: number; z: number }
+export type Toss = { n: number; mon: Mon; out: boolean; x: number; y: number; z: number }
 const PI = Math.PI
 /** when it opens, and when it is all over */
 export const OPEN = 0.45
@@ -20,7 +21,7 @@ const BUILD: Record<Carrier, (c: string) => { solid: G[]; glow: G[] }> = {
 export function Tossed({ toss, game }: { toss: Toss; game: Game }) {
   const [thing, flash] = [useRef<THREE.Group>(null), useRef<THREE.Mesh>(null)]
   const t = useRef(0)
-  const look = useMemo(() => BUILD[PALS[toss.id].in](PALS[toss.id].color), [toss.id])
+  const look = useMemo(() => BUILD[carrierOf(toss.mon.line)](colorOf(toss.mon.line)), [toss.mon.line])
   useFrame((_, dt) => {
     t.current += Math.min(dt, 0.05)
     const [g, f] = [thing.current, flash.current]
@@ -49,9 +50,9 @@ export function Tossed({ toss, game }: { toss: Toss; game: Game }) {
       </group>
       <mesh ref={flash} visible={false}>
         <icosahedronGeometry args={[0.7, 0]} />
-        <meshBasicMaterial color={PALS[toss.id].color} transparent depthWrite={false} toneMapped={false} />
+        <meshBasicMaterial color={colorOf(toss.mon.line)} transparent depthWrite={false} toneMapped={false} />
       </mesh>
-      {!toss.out && <Pet id={toss.id} kind={toss.kind} grown={toss.grown} pose={(g) => {
+      {!toss.out && <Pet line={toss.mon.line} stage={stageOf(toss.mon.lv)} pose={(g) => {
         const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
         const s = Math.max(0, 1 - t.current / OPEN)
         g.visible = !game.hidden && s > 0.01

@@ -1,6 +1,7 @@
 import { type Folk, l, spotsOf } from './cast.ts'
 import { ROPE } from './beat.ts'
 import { FOES } from './clash.ts'
+import { RIVALS } from './meet.ts'
 import { PERSON } from './person.ts'
 import type { AreaRules, Block, Spot } from './game.ts'
 
@@ -31,7 +32,7 @@ export const street: AreaRules = {
   spots: [
     { id: 'home', x: 0, z: 9.8, r: 0.9, h: 2.2, name: l('回飞船', 'Back to the ship'), act: { go: 'ship' } },
     // whoever has something to throw will throw it
-    ...spotsOf(PLAYERS).map((s): Spot => (s.id in FOES ? { ...s, act: { duel: s.id } } : s)),
+    ...spotsOf(PLAYERS).map((s): Spot => (s.id in FOES ? { ...s, act: { duel: s.id } } : s.id in RIVALS ? { ...s, act: { rival: s.id } } : s)),
     say('giant', -9.4, -6.6, 0.5, 4.2, { x: -11.4, z: -8, w: 1.4, d: 1.4, h: 4 }, l('会转的大陀螺', 'The great top'), l('广告牌陀螺，从 2001 年转到现在，没人按过开始。', 'It has been advertising itself since 2001. Nobody ever switched it on.'), l('它停下来的那天，大家就长大了。', 'The day it stops, everybody will have grown up.')),
     say('shell', 9.4, -6.6, 0.5, 4, { x: 11.4, z: -8, w: 1.4, d: 1.4, h: 3.4 }, l('过一会儿就打开的大弹珠', 'The great marble that opens now and then'), l('里面睡着一条龙，每隔一会儿打个哈欠。', 'A dragon sleeps inside, and yawns every so often.'), l('它合上的时候，你会听见「咔」的一声，整条街都安静了。', 'When it shuts, it goes “clack”, and the whole street is quiet.')),
     say('capsules', -7.1, -6.6, 0.5, 2.3, { x: -7.1, z: -7.8, w: 1.1, d: 0.4, h: 1.7 }, l('扭蛋机', 'The capsule machines'), l('你投了一块钱，扭出来一个你已经有的。', 'You put a coin in. Out comes one you have.'), l('你又投了一块钱。', 'You put another coin in.')),

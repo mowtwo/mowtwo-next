@@ -50,7 +50,7 @@ export const STAFF: Record<HallId, Folk[]> = {
 }
 const say = (id: string, x: number, z: number, h: number, at: Spot['at'], name: Spot['name'], ...lines: Spot['name'][]): Spot => ({ id, x, z, r: 0.6, h, name, act: { say: lines }, at })
 const draw = (id: string, x: number, z: number, h: number, at: Spot['at'], name: Spot['name'], ...lines: Spot['name'][]): Spot => ({ id, x, z, r: 0.6, h, name, act: { draw: lines }, at })
-const can = (x: number, z: number, at: Spot['at'], name = l('自动售货机：投一个贝壳', 'Vending machine: one shell')): Spot => ({ id: 'can', x, z, r: 0.6, h: 2.3, name, at, act: { odd: 'can', lines: [l('机器在补货，屏幕上写着：再等等。', 'The machine is being filled. The screen says: one moment.')] } })
+const can = (x: number, z: number, at: Spot['at'], name = l('自动售货机：投一个 M2 Coin', 'Vending machine: one M2 Coin')): Spot => ({ id: 'can', x, z, r: 0.6, h: 2.3, name, at, act: { odd: 'can', lines: [l('机器在补货，屏幕上写着：再等等。', 'The machine is being filled. The screen says: one moment.')] } })
 const sit = (id: string, x: number, z: number, h: number, name: Spot['name'], ...lines: Spot['name'][]): Spot => ({ id, x, z, r: 0.55, h, name, act: { odd: 'sit', lines } })
 const court = (id: keyof typeof GYM, x: number, z: number, h: number, name: Spot['name']): Spot => ({ id, x, z, r: 0.8, h, name, act: { match: id, at: [...GYM[id]] }, at: { x: GYM[id][0], z: GYM[id][2], w: 0.8, d: id === 'pong' ? 1.4 : 0.5, h: h - 0.3 } })
 

@@ -1,0 +1,7 @@
+.logbook { display: grid; gap: 14px; font-size: 13px; } .stats-none { font-size: 13px; line-height: 1.6; }
+.stats-sum { display: flex; justify-content: space-between; margin: 0; } .stats-sum span { display: grid; font-size: 11.5px; } .stats-sum b { font-weight: 200; font-size: 28px; line-height: 1.1; color: var(--lit); }
+.logbook h3 { margin: 0 0 6px; font-size: 12px; font-weight: 400; color: var(--lit); } .logbook ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.logbook li { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; align-items: center; } .logbook li b { font-weight: 400; } .logbook li span { font-size: 12px; }
+.logbook .bar { grid-column: 1 / -1; height: 2px; background: linear-gradient(90deg, var(--lit) calc(var(--k) * 100%), color-mix(in srgb, currentColor, transparent 80%) 0); }
+.logbook small { display: flex; gap: 3px; } .logbook small i { width: 6px; height: 6px; border-radius: 50%; border: 0.5px solid currentColor; opacity: 0.6; } .logbook small .w { background: var(--lit); border-color: var(--lit); opacity: 1; }
+.logbook em { font-style: normal; font-size: 11.5px; opacity: 0.8; text-align: right; }

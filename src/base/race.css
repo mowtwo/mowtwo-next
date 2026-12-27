@@ -63,3 +63,29 @@
   .race-meet b { font-size: 60px; }
   .race-end, .race-meet { padding-top: 50px; }
 }
+
+/* where the road goes next, as a co-driver would say it */
+.race-map .chart path { fill: none; stroke: rgba(230, 240, 246, 0.85); }
+.race-map .chart .thin { stroke: rgba(14, 30, 40, 0.65); }
+.race-map .chart .me { fill: #ffe05a; stroke: #1c1a10; }
+.race-turn { position: absolute; top: calc(70px + env(safe-area-inset-top)); left: 50%; display: flex; align-items: center; gap: 12px; margin: 0; padding: 7px 18px 7px 12px; color: #fff; background: rgba(8, 14, 26, 0.5); border: 0.5px solid rgba(255, 255, 255, 0.35); transform: translateX(-50%); pointer-events: none; }
+.base .race-turn svg { width: 46px; height: 42px; fill: none; stroke: #8fe0ff; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.base .race-turn.now svg { stroke: #ffd24a; }
+.race-turn span { display: grid; font-size: 14px; white-space: nowrap; } .race-turn b { font-size: 21px; font-weight: 300; font-variant-numeric: tabular-nums; }
+.base .race-quit { position: absolute; top: calc(166px + env(safe-area-inset-top)); right: calc(26px + env(safe-area-inset-right)); min-height: 38px; padding: 0 14px; color: #fff; font-size: 14px; background: rgba(8, 14, 26, 0.45); border: 0.5px solid rgba(255, 255, 255, 0.35); }
+.race-quit kbd, .race-sure kbd { margin-left: 8px; font: inherit; font-size: 12px; opacity: 0.7; }
+.race-sure { position: absolute; top: 34%; left: 50%; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; box-sizing: border-box; width: min(360px, calc(100vw - 40px)); padding: 18px; color: #fff; text-align: center; background: rgba(8, 14, 26, 0.82); border: 0.5px solid rgba(255, 255, 255, 0.4); transform: translateX(-50%); }
+.race-sure p { grid-column: 1 / -1; margin: 0 0 4px; font-size: 17px; font-weight: 300; line-height: 1.5; }
+.base .race-sure button { min-height: 44px; color: #fff; font-size: 16px; border: 0.5px solid rgba(255, 255, 255, 0.55); }
+.base .race-pal { position: absolute; right: calc(26px + env(safe-area-inset-right)); bottom: calc(142px + env(safe-area-inset-bottom)); width: 58px; height: 58px; padding: 4px; color: #fff; background: rgba(8, 14, 26, 0.45); border: 0.5px solid rgba(143, 224, 255, 0.8); box-shadow: 0 0 12px rgba(90, 224, 255, 0.35); }
+.base .race-pal .pic { width: 100%; height: 100%; object-fit: contain; } .race-pal kbd { position: absolute; right: 4px; bottom: 1px; font: inherit; font-size: 12px; } .race-pal b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 22px; font-weight: 300; background: rgba(8, 14, 26, 0.45); } .race-pal span { position: absolute; top: 50%; right: calc(100% + 8px); font-size: 13px; white-space: nowrap; text-shadow: 0 1px 6px #000; transform: translateY(-50%); }
+.base .race-pal:disabled { border-color: rgba(255, 255, 255, 0.3); box-shadow: none; opacity: 1; } .race-pal:disabled .pic { opacity: 0.5; }
+.race-bar { position: absolute; top: calc(76px + env(safe-area-inset-top)); left: 50%; display: flex; gap: 10px; margin: 0; padding: 7px 16px; color: #ffd0c8; font-size: 16px; background: rgba(40, 10, 10, 0.6); transform: translateX(-50%); pointer-events: none; } .race-bar b { font-weight: 400; font-variant-numeric: tabular-nums; }
+.race-meet small { display: block; margin-top: 12px; font-size: 14px; opacity: 0.85; }
+.base:has(.race-turn, .race-bar, .race-end) .base-place { display: none; }
+.base .race-end button:disabled { opacity: 0.4; }
+.base.by-touch .race-turn { top: calc(62px + env(safe-area-inset-top)); padding: 4px 14px 4px 8px; } .base.by-touch .race-turn svg { width: 36px; height: 34px; } .base.by-touch .race-turn b { font-size: 18px; }
+.base:has(.race-map).by-touch .race-lap { top: calc(236px + env(safe-area-inset-top)); } .base.by-touch .race-lap b { font-size: 40px; }
+.base.by-touch .race-quit { top: calc(118px + env(safe-area-inset-top)); }
+.base.by-touch .race-pal { right: auto; bottom: auto; top: calc(264px + env(safe-area-inset-top)); left: calc(24px + env(safe-area-inset-left)); } .base.by-touch .race-pal span { display: none; }
+@media (max-height: 460px) { .base:has(.race-map).by-touch .race-lap { top: 104px; right: 210px; } .base.by-touch .race-quit { top: 60px; right: 90px; } .base.by-touch .race-pal { top: 116px; left: 136px; } }

@@ -1,3 +1,4 @@
+import { tally } from '../stats'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -113,7 +114,7 @@ export function ToyShow({ game, range, sound, onWave, onFray }: { game: Game; ra
     range.says.length = 0
     for (const s of heard) {
       if (s === 'shot') { if (t - v.at > 0.13) { v.at = t; sound(range.toy ? BANG[range.toy] : 'swing') } } else if (NOISE[s]) sound(NOISE[s])
-      if (s === 'clear' || s === 'over') { const b = s === 'clear' ? range.wave : range.best; if (b > v.best) onWave((v.best = b)) }
+      if (s === 'clear' || s === 'over') { const b = s === 'clear' ? range.wave : range.best; tally('range', s === 'clear', b); if (b > v.best) onWave((v.best = b)) }
     }
     const { m, q, p, s, e, c } = v
     const lay = (mesh: THREE.InstancedMesh, i: number) => mesh.setMatrixAt(i, m.compose(p, q.setFromEuler(e), s))

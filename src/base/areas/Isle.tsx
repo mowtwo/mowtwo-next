@@ -4,8 +4,7 @@ import { b as bodyPart, person } from './person'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { Hero } from '../Hero'
-import { Pet } from '../Pet'
-import type { Game, PetId } from '../game'
+import type { Game } from '../game'
 import IslandLife from './Life'
 import Beach from './Beach'
 import { air } from '../air'
@@ -174,7 +173,6 @@ function Water() {
     </Spin>
   )
 }
-const PETS: [PetId, V3][] = [['leaf', [2.4, 0.22, 5.9]], ['ember', [3.8, 0.22, 5.6]], ['drop', [5.2, 0.22, 5.9]]]
 
 const BOW: V3 = [6, -4, -44]
 const FLIES: V3[] = [[-8.2, 0, 4.4], [6.8, 0.3, 2.6], [5, 0, -5.8], [-4, 0, -5.4], [3, 0, 7.6]]
@@ -205,7 +203,7 @@ function Fruit({ game }: { game: Game }) {
 const envoy = () => person({ top: '#ff8ac8', legs: '#fff2f8', boots: '#e0458f', gloves: '#fff2f8', belt: '#ffd23d', arms: ['down', [[0.4, 1.16, 0.2], [0.08, 1.5, 0.3]]], cape: '#e0458f', mouth: 'smile', extra: [
   bodyPart('#e0458f', [0, 1.72, -0.07], [0.29, 0.31, 0.27]), bodyPart('#ff8ac8', [0, 1.98, -0.16], [0.13, 0.14, 0.15]), ...[-1, 1].map((s) => bodyPart('#ffd23d', [s * 0.09, 1.67, 0.19], [0.085, 0.055, 0.03])), bodyPart('#ffd23d', [0, 1.4, 0.16], 0.05),
 ] })
-export default function Isle({ game, pals, decor }: { game: Game; pals: PetId[]; decor: number }) {
+export default function Isle({ game, decor }: { game: Game; decor: number }) {
   const floor = useMemo(() => outdoors(new THREE.MeshStandardMaterial({ map: ground(), roughness: 1, transparent: true }), false, 0.86) as THREE.MeshStandardMaterial, [])
   // rain makes it shine
   useFrame(() => void (floor.roughness = 1 - air.wet * 0.62))
@@ -274,9 +272,6 @@ export default function Isle({ game, pals, decor }: { game: Game; pals: PetId[];
       <Gate at={[0, 0, 8.6]} color="#4ad2ff" size={0.8} />
       <Hero id="elf" pose={(g, t) => { g.position.set(2.2, 0, -4.3); g.rotation.y = -0.35 + Math.sin(t * 0.6) * 0.15; g.scale.setScalar(PERSON); return { pace: 0 } }} />
       <Hero id="mole" pose={(g, t) => { g.position.set(-4.9, 0, 2.6); g.rotation.y = 0.5 + Math.sin(t * 0.5) * 0.15; g.scale.setScalar(PERSON); return { pace: 0 } }} />
-      {PETS.map(([id, p], i) => (
-        <Pet key={id} id={id} pose={(g, t) => { g.visible = !pals.includes(id); g.position.set(p[0], p[1] + Math.abs(Math.sin(t * 2.4 + i)) * 0.09, p[2]); g.rotation.y = Math.sin(t * 0.8 + i) * 0.35 }} />
-      ))}
     </>
   )
 }

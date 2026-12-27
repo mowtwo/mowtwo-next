@@ -27,7 +27,6 @@ export function effectsOf(g: Game): Effect[] {
   if (g.luck > 0) out.push({ id: 'luck', name: l('好运气', 'Luck'), on: l('卖菜多三成，偷菜不会被狗追', 'A third more at the till; dogs look away'), left: g.luck, whole: Math.max(g.luck, 90) })
   if (g.shroom) out.push({ id: 'cap', name: l('蘑菇身体', 'A mushroom'), on: l('只有你：不能变身、骑东西、做动作，再点一次帽子恢复', 'Only you: no changing, riding or moves. Touch the hat again to stop') })
   if (mine.weather && g.area.sea) out.push({ id: 'vane', name: l(`风向标：${WEATHER_NAME[mine.weather].zh}`, `Weather vane: ${WEATHER_NAME[mine.weather].en}`), on: l('整座小岛的天气，一直到你离开网页', 'The whole island, until you close the page') })
-  if (mine.skip) out.push({ id: 'clock', name: l('时间被拨快了', 'The clock is ahead'), on: l(`所有户外地图，快 ${mine.skip} 小时`, `Every place outdoors, ${mine.skip} hours ahead`) })
   const door = g.props.find((q) => q.kind === 'door')
   if (door) out.push({ id: 'door', name: l('折叠门开着', 'A door stands open'), on: l('走进去就到别处', 'Walk in and be somewhere else'), left: 9 - door.t, whole: 9 })
   if (g.jet > 0) out.push({ id: 'jet', name: l('喷气中', 'Jets burning'), on: l('只有你：烧完自己落地', 'Only you: down again when it is out'), left: g.jet, whole: 2.6 })

@@ -1,8 +1,9 @@
 import { withTables } from '../play/where.ts'
+import { onLand, WILD_BLOCKS, WILD_SPOTS, withWilds } from '../wildland.ts'
 import { HALLS } from '../halls.ts'
 import { fairyRules } from '../fairy.ts'
 import { toys } from '../toys.ts'
-import { type Act, type AreaId, type AreaRules, type CardId, CREW, type FormId, type HeroId, type PetId, type Spot } from '../game.ts'
+import { type Act, type AreaId, type AreaRules, type CardId, CREW, type FormId, type HeroId, type Spot } from '../game.ts'
 import { spotsOf } from '../cast.ts'
 import { FOLK, GOLD, GOLD_BLOCKS, VILLAS } from '../gold.ts'
 import { LEAGUE, LEAGUE_BLOCKS } from '../league.ts'
@@ -121,7 +122,7 @@ export function setCrew(crew: HeroId[]) {
 }
 /** somebody who does more than talk; the lines are kept for when there is nothing to do */
 const VERBS: Partial<Record<import('../odd.ts').OddId, L>> = {
-  wish: { en: 'Wishing pond: throw in a shell', zh: '许愿池：扔 1 个贝壳' }, can: { en: 'Drinks machine: one shell', zh: '自动售货机：1 个贝壳' }, drum: { en: 'Beat the war drum', zh: '敲战鼓' }, peach: { en: 'Pick peaches', zh: '摘桃子' },
+  wish: { en: 'Wishing pond: throw in an M2 Coin', zh: '许愿池：扔 1 M2 Coin' }, can: { en: 'Drinks machine: one M2 Coin', zh: '自动售货机：1 M2 Coin' }, drum: { en: 'Beat the war drum', zh: '敲战鼓' }, peach: { en: 'Pick peaches', zh: '摘桃子' },
   grass: { en: 'Part the tall grass', zh: '拨开草丛' }, egg: { en: 'Rock the cradle', zh: '摇一摇摇篮' }, brew: { en: 'Cauldron: cook something', zh: '魔药锅：乱炖' }, sword: { en: 'Sword in the stone: sign in today', zh: '石中剑：今日签到' },
   dial: { en: 'Telephone box: make a call', zh: '电话亭：打个电话' }, sky: { en: 'Observatory: the star map', zh: '观星台：看星图' }, craft: { en: 'Table and oven: make something', zh: '工作台：合成' }, resin: { en: 'Mine the square tree', zh: '挖方块树' }, home: { en: 'Swirling stone: take me home', zh: '旋涡石：送我回飞船' }, sit: { en: 'Sit on the bench', zh: '坐长椅上歇会儿' },
 }
@@ -175,7 +176,7 @@ const isle: AreaRules = {
     { id: 'tanuki', x: 4.5, z: 0.1, r: 0.55, h: 2, name: { en: 'Pocket pedlar', zh: '口袋货郎' }, act: { gift: [{ en: 'Eleven pockets, and I have looked in all twelve.', zh: '我有十一个口袋，十二个都翻过了。' }, { en: 'Sold out for today. Nice weather for an empty apron.', zh: '今天卖空了，围裙轻了，走路都快了。' }] }, at: { x: 4.7, z: -1, w: 0.5, d: 0.5, h: 1.6 }, see: { look: [4.7, 0.72, -1], eye: [4, 1.35, 1.9] } },
     { ...say('tub', SHOAL.x, SHOAL.z - 0.8, 0.6, 2.2, { en: 'Uncle Start', zh: '启动叔' }, { en: 'Other people go to the sea to swim. I bring my own bath. It is called having standards.', zh: '别人来海边游泳，我自带浴缸。这叫讲究。' }, { en: 'I say START and the lights come on. The eel says it is the eel. We do not discuss it.', zh: '我喊一声启动，灯就亮了。鳗鱼说是它的功劳，这事我们不聊。' }, { en: 'Tomorrow I will start getting up early. Tomorrow.', zh: '明天开始，我也要启动早起。明天。' }), at: { x: SHOAL.x, z: SHOAL.z - 2.3, w: 1.6, d: 1, h: 1.8 } },
     { ...say('eel', SHOAL.x + 2.7, SHOAL.z - 0.7, 0.5, 1.7, { en: 'Eel generator', zh: '鳗鱼发电机' }, { en: 'One eel, forty volts, two tea breaks a day. The kettle is for the eel.', zh: '一条鳗鱼，四十伏，一天要休息两次喝下午茶。旁边那个水壶就是它的。' }), at: { x: SHOAL.x + 2.7, z: SHOAL.z - 1.9, w: 1.5, d: 0.9, h: 1.5 } },
-    { ...say('lolly', SHOAL.x - 2.6, SHOAL.z - 1.4, 0.55, 2.6, { en: 'Lolly stall', zh: '冰棍摊' }, { en: 'Flavours today: blue, yellow, and “ask again in summer”. Pay with a shell or a good joke.', zh: '今天的口味：蓝色、黄色，还有「夏天再来问」。付贝壳可以，讲个笑话也行。' }), at: { x: SHOAL.x - 2.6, z: SHOAL.z - 2.4, w: 2, d: 0.9, h: 2.4 } },
+    { ...say('lolly', SHOAL.x - 2.6, SHOAL.z - 1.4, 0.55, 2.6, { en: 'Lolly stall', zh: '冰棍摊' }, { en: 'Flavours today: blue, yellow, and “ask again in summer”. Pay with an M2 Coin or a good joke.', zh: '今天的口味：蓝色、黄色，还有「夏天再来问」。付 M2 Coin 可以，讲个笑话也行。' }), at: { x: SHOAL.x - 2.6, z: SHOAL.z - 2.4, w: 2, d: 0.9, h: 2.4 } },
     { ...say('washing', SHOAL.x - 1.6, SHOAL.z + 2, 0.5, 2.1, { en: 'Washing line', zh: '晾衣绳' }, { en: 'Two socks, neither of which knows the other. The big spotted shorts are said to double as a sail.', zh: '两只袜子互相不认识。那条大花裤衩，听说刮风的时候能当船帆用。' }), at: { x: SHOAL.x - 1.7, z: SHOAL.z + 2.9, w: 3, d: 0.3, h: 1.8 } },
     { id: 'moon-mill', x: -8.4, z: -5.2, r: 0.5, h: 0.8, name: { en: '???', zh: '？？？' }, act: { moon: 'mill' }, quiet: true },
     { id: 'moon-tree', x: 7.6, z: -5.9, r: 0.5, h: 0.8, name: { en: '???', zh: '？？？' }, act: { moon: 'tree' }, quiet: true },
@@ -183,9 +184,6 @@ const isle: AreaRules = {
     odd(say('pond', 4.7, 2.6, 0.6, 1.4, { en: 'Pond', zh: '许愿池' }, { en: 'A bottle floats by. The wish inside: “I want to be online all summer.”', zh: '漂来一个瓶子，里面的愿望是：想要一整个暑假都在线。' }), 'wish'),
     say('mill', -5.2, -3.6, 0.6, 2.4, { en: 'Windmill', zh: '风车' }, { en: 'It grinds nothing. It just looks right from every window.', zh: '它其实什么都没在磨，只是从每扇窗户看出去都刚刚好。' }),
     turned({ ...say('bear', 7.6, 0.45, 0.5, 2.6, { en: 'Bear-eared cottage', zh: '熊耳朵小屋' }, { en: 'Dress up, do the room, invite everyone round. Nobody ever finishes decorating.', zh: '换身衣服，布置房间，再喊大家来做客。装修这件事从来没人做完过。' }), at: { x: 8.3, z: -1.1, w: 1.05, d: 1.05, h: 2.4 } }, (say) => ({ shop: say })),
-    { id: 'leaf', x: 2.4, z: 5.9, r: 0.7, h: 1.25, name: { en: 'Take the sprout', zh: '带走小芽' }, act: { pet: 'leaf' } },
-    { id: 'ember', x: 3.8, z: 5.6, r: 0.7, h: 1.25, name: { en: 'Take the ember', zh: '带走小火苗' }, act: { pet: 'ember' } },
-    { id: 'drop', x: 5.2, z: 5.9, r: 0.7, h: 1.25, name: { en: 'Take the drop', zh: '带走小水滴' }, act: { pet: 'drop' } },
   ],
 }
 const quay: AreaRules = {
@@ -197,11 +195,12 @@ const quay: AreaRules = {
   spawn: [0, 2.6, Math.PI],
   blocks: [
     { x: 0, z: -3.3, w: 8, d: 2.3 }, { x: -6.9, z: -3.1, w: 4.8, d: 2.6 }, { x: 6.9, z: -3.1, w: 4.8, d: 2.6 },
-    { x: 0, z: -0.55, w: 1.9, d: 0.7 }, { x: 1.75, z: 0.35, r: 0.36 }, { x: -2.2, z: 0.2, r: 0.4 }, { x: 5, z: 1.1, w: 3, d: 0.9 },
+    { x: 0, z: -0.55, w: 1.9, d: 0.7 }, { x: 1.75, z: 0.35, r: 0.36 }, { x: -2.2, z: 0.2, r: 0.4 }, { x: 5, z: 1.1, w: 3, d: 0.9 }, { x: 7.45, z: 3, w: 1.9, d: 3.1 },
     ...PIER_BLOCKS,
   ],
   spots: [
     ...PIER_SPOTS,
+    { id: 'bank', x: 6.1, z: 3, r: 0.8, h: 2.7, name: { en: 'The M2 Bank: savings, radishes, lottery', zh: 'M2 银行：存款、大头菜、彩票' }, at: { x: 7.5, z: 3, w: 0.8, d: 1, h: 2.4 }, act: { bank: true } },
     { id: 'home', x: -6.4, z: 1.6, r: 0.9, h: 2.2, name: { en: 'Back to the ship', zh: '回飞船' }, act: { go: 'ship' } },
     { id: 'show', x: 0, z: 0.35, r: 0.8, h: 2.2, name: { en: 'Rehearse a festival', zh: '彩排台：放一场节日彩蛋' }, at: { x: 0, z: -0.55, w: 1, d: 0.5, h: 1.4 }, act: { show: null } },
     { id: 'site', x: -6.9, z: -1.25, r: 0.7, h: 2.5, name: { en: 'Ferry terminal: to the main site', zh: '客运站：去官网首页' }, at: { x: -6.9, z: -2.4, w: 2.2, d: 0.8, h: 2.8 }, act: { href: '/', about: { en: 'One boat, one stop: the front page of the site.', zh: '这里只有一班船，只停一站：官网首页。' } } },
@@ -239,7 +238,7 @@ const cards: AreaRules = {
   spots: [
     { id: 'home', x: 0, z: 4.9, r: 0.9, h: 2.2, name: { en: 'Back to the ship', zh: '回飞船' }, act: { go: 'ship' } },
     ...CARDS.map((c): Spot => ({ id: c.id, x: c.x, z: c.z + 1.65, r: 0.65, h: 0.75, name: c.name, act: { summon: c.id }, at: { x: c.x, z: c.z, w: 1, d: 1.35, h: 0.7 } })),
-    { id: 'swipe', x: 3.5, z: 4.75, r: 0.55, h: 2.9, name: { en: 'Swipe a card', zh: '刷一张卡' }, act: { grow: [{ en: 'The blue card needs somebody to land on. Bring a partner first.', zh: '蓝色卡片要刷在伙伴身上才有用，先带一只来。' }] } },
+    { id: 'swipe', x: 3.5, z: 4.75, r: 0.55, h: 2.9, name: { en: 'Swipe a card', zh: '刷一张卡' }, act: { altar: [{ en: 'The blue card needs somebody to land on. Bring a partner first.', zh: '蓝色卡片要刷在伙伴身上才有用，先带一只来。' }] } },
     { id: 'meteor', x: 0, z: 18.7, r: 0.6, h: 1.5, mark: { en: 'Standing stones', zh: '巨石阵' }, name: { en: 'Ten meteors at once', zh: '巨石阵 · 十连抽' }, act: { meteor: true }, at: { x: 0, z: 21, w: 1.4, d: 1.4, h: 0.5 } },
     say('ring', -4.1, 14.4, 0.5, 2.9, { en: 'Standing stones', zh: '石头圈' }, { en: 'A calendar, a temple, a graveyard. Nobody dared to write “telephone” in the paper.', zh: '有人说是历法，有人说是神庙，有人说是墓地。论文里没人敢写：这是电话。' }, { en: 'Nobody knows how they moved the stones. The stones say they walked.', zh: '没人知道石头是怎么搬来的。石头说是自己走来的。' }),
     say('hearth', -12.8, -4.55, 0.6, 2.4, { en: 'Tavern fireplace', zh: '酒馆壁炉' }, { en: 'Pull up a chair by the fire. The innkeeper has been saying that for years and still means it.', zh: '来炉火边坐坐吧。老板这句话说了很多年，每次都是真心的。' }, { en: 'Ten crystals by the door. Seven lit: exactly one short of the card in your hand.', zh: '门口摆着十颗水晶，亮了七颗，刚好比你手上那张牌少一费。' }),
@@ -272,15 +271,6 @@ const cards: AreaRules = {
     say('pendant', 6.1, 3.6, 0.55, 2.3, { en: 'Gold pendant', zh: '黄金吊坠' }, { en: 'It came in pieces. It took eight years to put together, and then somebody moved in.', zh: '它原本是一盒碎片，拼了八年才拼好，然后里面就住进了一个人。' }),
   ],
 }
-/** who waits where in partner land, one to a slice */
-export const HOMES: { id: PetId; x: number; z: number; name: L }[] = [
-  { id: 'fox', x: -4.9, z: 4.2, name: { en: 'Take the bushy-tailed fox', zh: '带走绒尾狐' } },
-  { id: 'dino', x: 2.9, z: 5.6, name: { en: 'Take the small dinosaur', zh: '带走小恐龙' } },
-  { id: 'volt', x: -6.3, z: -0.9, name: { en: 'Take the storm sprite', zh: '带走雷冠精灵' } },
-  { id: 'lumi', x: 6.2, z: 0.4, name: { en: 'Take the star-tailed cub', zh: '带走星尾兽' } },
-  { id: 'tiger', x: -5.2, z: -5.6, name: { en: 'Take the little swordtiger', zh: '带走小剑虎' } },
-  { id: 'orbit', x: 4.7, z: -5.1, name: { en: 'Take the ringed star', zh: '带走环星' } },
-]
 /** where the two warriors' spirits stand, and where you stand to take one on */
 export const SPIRITS: { form: 'flame' | 'light'; x: number; z: number; sx: number; sz: number; name: L }[] = [
   { form: 'flame', x: 3.1, z: 6.1, sx: 2.2, sz: 5.4, name: { en: 'Spirit of flame: change!', zh: '火之魂：变身！' } },
@@ -290,10 +280,11 @@ export const TABLETS = [0, 1, 2, 3, 4, 5].map((i): [number, number] => { const a
 const pets: AreaRules = {
   id: 'pets',
   name: { en: 'Partner land', zh: '伙伴大陆' },
-  half: [12, 12],
-  disc: 11.7,
+  // the round island, a bridge, and the wild country north of it
+  half: [30, 72], south: 12, north: 72, within: onLand,
   spawn: [0, 7.6, Math.PI],
   blocks: [
+    ...WILD_BLOCKS,
     { x: 0, z: 0, r: 1.75 },
     // grass
     { x: -7, z: 6.6, r: 1.55 }, { x: -2.7, z: 4.9, r: 0.75 }, { x: -8.6, z: 4.2, r: 0.75 },
@@ -310,10 +301,10 @@ const pets: AreaRules = {
   ],
   spots: [
     { id: 'home', x: 0, z: 9.6, r: 0.9, h: 2.2, name: { en: 'Back to the ship', zh: '回飞船' }, act: { go: 'ship' } },
-    { id: 'grow', x: 0, z: 2.35, r: 0.7, h: 1.9, name: { en: 'Evolution altar', zh: '进化台' }, act: { grow: [{ en: 'The altar is waiting for two. Bring a partner and come back.', zh: '进化台要两个人一起来。先去找个伙伴吧。' }] } },
-    ...HOMES.map((h): Spot => ({ id: h.id, x: h.x, z: h.z, r: 0.75, h: 1.25, name: h.name, act: { pet: h.id } })),
+    ...WILD_SPOTS,
+    { id: 'grow', x: 0, z: 2.35, r: 0.7, h: 1.9, name: { en: 'Evolution altar', zh: '进化台' }, act: { altar: [{ en: 'They grow by themselves: at level 20, and again at 40. The altar only shows what into. Bring somebody first.', zh: '伙伴到 20 级、40 级会自己进化。这座台子能告诉你它可能变成谁，先带一只来吧。' }] } },
     odd({ ...say('grass', -2.4, 7.4, 0.6, 1.3, { en: 'Tall grass', zh: '草丛' }, { en: 'Something is moving in there. Save first.', zh: '草在动。别急，先存个档。' }, { en: 'Every time you walk through here with one health point left, that is when it happens.', zh: '每次只剩一滴血的时候，偏偏就会在草里遇到东西。' }), see: { look: [-4, 0.5, 7.4], eye: [-1.6, 1.4, 8.1] } }, 'grass'),
-    say('balls', -3.1, 5.85, 0.45, 1.5, { en: 'Three balls', zh: '三选一' }, { en: 'Grass, fire or water. The most serious decision of the whole summer holiday.', zh: '草、火、水，选一个。整个暑假最严肃的一次决定。' }, { en: 'These three are already living on the island. Fetch one there.', zh: '这三只已经搬去小岛了，想带走就去那边找它们。' }),
+    { id: 'balls', x: -3.1, z: 5.85, r: 0.45, h: 1.5, name: { en: 'Grass, fire or water', zh: '草、火、水，三选一' }, act: { starter: true } },
     ...SPIRITS.map((p): Spot => ({ id: p.form, x: p.sx, z: p.sz, r: 0.5, h: 2.1, name: p.name, act: { form: p.form }, at: { x: p.x, z: p.z, w: 0.45, d: 0.45, h: 1.9 } })),
     { ...say('tablets', 7, 7.15, 0.5, 1.7, { en: 'Six tablets', zh: '六块石板' },
       { en: 'First stone: seven children, one summer, and a whistle.', zh: '第一块：七个小孩，一个暑假，还有一声哨子。' },
@@ -461,7 +452,7 @@ const gold: AreaRules = {
     enter(say('home6', VILLAS[1].x, -0.3, 0.55, 2.8, { en: 'The house next door', zh: '隔壁那家' }, { en: 'Also five people and a sofa. They say it is a coincidence. There is a chicken in the hall.', zh: '也是一家人加一张沙发，他们说纯属巧合。玄关里站着一只公鸡。' }), 'den'),
   ],
 }
-export const AREAS: Record<AreaId, AreaRules> = withTables({ farm: farmland, stadium, ship, room, isle, quay, cards, pets, arena, planet, city, gold, peak, foot, dorm, dorm4, lesson, canteen, library, studio, ...HALLS, b117, dark, street, side, road, deep, toys, fairy: fairyRules, ...ROOMS })
+export const AREAS: Record<AreaId, AreaRules> = withWilds(withTables({ farm: farmland, stadium, ship, room, isle, quay, cards, pets, arena, planet, city, gold, peak, foot, dorm, dorm4, lesson, canteen, library, studio, ...HALLS, b117, dark, street, side, road, deep, toys, fairy: fairyRules, ...ROOMS }))
 
 /** the star map; without `go` the gate is still being built */
 export const STARS: { id: string; go?: AreaId; /** through a door, not through the gate */ door?: true; /** never mentioned: you find it yourself */ secret?: true; /** where the games are; the rest is for living in */ play?: true; x: number; y: number; color: string; name: L; note: L }[] = [
@@ -471,7 +462,7 @@ export const STARS: { id: string; go?: AreaId; /** through a door, not through t
   { id: 'quay', go: 'quay', x: 74, y: 30, color: '#ff9a4a', name: { en: "M2's quay", zh: 'M2 的码头' }, note: { en: 'Rehearse any festival', zh: '节日彩蛋随时彩排' } },
   { id: 'toys', go: 'toys', x: 80, y: 20, color: '#8fe08a', name: { en: 'The island of toys', zh: '小玩具岛' }, note: { en: 'Giggle Lab, on foot. Or take the plane', zh: 'Giggle Lab 的小岛，也能坐飞机去' } },
   { id: 'fairy', go: 'fairy', x: 62, y: 12, color: '#ff8ac8', name: { en: 'Castle Slack', zh: '摸仙堡' }, note: { en: 'Balala, and mind the overtime', zh: '巴啦啦，今天不加班' } },
-  { id: 'pets', go: 'pets', x: 16, y: 70, color: '#ffd23d', name: { en: 'Partner land', zh: '伙伴大陆' }, note: { en: 'Six worlds, six partners', zh: '六块土地，六种伙伴' } },
+  { id: 'pets', go: 'pets', x: 16, y: 70, color: '#ffd23d', name: { en: 'Partner land', zh: '伙伴大陆' }, note: { en: 'Pick one of three, then over the bridge into the wild', zh: '三选一，再过桥去野外抓伙伴' } },
   { id: 'cards', go: 'cards', play: true, x: 40, y: 82, color: '#c79bff', name: { en: 'The card table', zh: '牌桌世界' }, note: { en: 'Generals, a tavern, standing stones', zh: '武将、酒馆，还有能抽陨石的巨石阵' } },
   { id: 'planet', go: 'planet', x: 49, y: 20, color: '#ffa86a', name: { en: 'The little planet', zh: '小小拓荒星' }, note: { en: 'Air on a line, and a corner of cubes', zh: '氧气线和方块地' } },
   { id: 'heroes', go: 'city', play: true, x: 66, y: 78, color: '#ff5a6a', name: { en: 'City of heroes', zh: '英雄之城' }, note: { en: 'A belt, a light, five marks', zh: '腰带、光和五个圈' } },

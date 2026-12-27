@@ -16,6 +16,7 @@ import { Combine } from './gallery.ts'
 import { City } from './city.ts'
 import { Deep, type DeepNews } from './deep.ts'
 import { CAR, Race, type RaceNews } from './race.ts'
+import { CAR_SPOT, kerb, stroll } from './road.ts'
 import { Side, type SideNews, steer } from './sideways.ts'
 import type { Clash } from './clash.ts'
 import type { Pulled } from './dig.ts'
@@ -40,12 +41,10 @@ export const FAMOUS = ['mask', 'drake', 'tails', 'gears', 'gold', 'moon'] as con
 export const LEFT = 9
 /** how long that takes, in seconds */
 export const MORPH = 3.4
-export type PetId = 'leaf' | 'ember' | 'drop' | 'fox' | 'dino' | 'volt' | 'lumi' | 'tiger' | 'orbit' | 'wyrm' | 'mage'
-export const PETS: PetId[] = ['leaf', 'ember', 'drop', 'fox', 'dino', 'volt', 'lumi', 'tiger', 'orbit', 'wyrm', 'mage']
 export type AreaId = 'farm' | 'foot' | 'stadium' | 'ship' | 'room' | 'isle' | 'quay' | 'cards' | 'pets' | 'arena' | 'planet' | 'city' | 'gold' | 'peak' | 'dorm' | 'dorm4' | 'lesson' | 'canteen' | 'library' | 'studio' | 'gym' | 'club' | 'bench' | 'mall' | 'desk' | 'clinic' | 'b117' | 'castle' | 'hat' | 'tent' | 'cafe' | 'lab' | 'couch' | 'den' | 'dark' | 'street' | 'side' | 'road' | 'deep' | 'toys' | 'fairy'
 /** the big cards you can turn over */
 export type CardId = 'crescent' | 'plumes' | 'wyrm' | 'mage'
-export type Act = { map: true } | { /** rehearse a festival: that one, or whichever you choose */ show: string | null } | { /** off the rack in the hall */ toy: import('./war/toys.ts').ToyId | 'box' } | { /** and somebody to use it on */ bell: true } | { /** through this gate, into a match */ war: import('./war/modes.ts').ModeId } | { match: import('./play/sports.ts').Sport; /** the middle of the court, if not one of the stadium’s */ at?: V3 } | { /** conduct whoever stands there */ sing: true } | { hero: HeroId } | { say: L[]; then?: AreaId } | { draw: L[]; /** one of the cards you can carry, while there are any left */ pack?: true } | { summon: CardId } | { grow: L[] } | { go: AreaId; /** and right up to this, there */ to?: string } | { fly: AreaId } | { pet: PetId } | { href: string; /** what it is, before you go */ about?: L } | { play: true } | { weather: true } | { plot: number } | { /** the shed: everything about the farm */ barn: 'seeds' | 'bins' | 'mates' } | { errands: L[] } | { fish: true } | { pot: true } | { shake: L[] } | { shop: L[] } | { moon: string } | { cap: true } | { form: FormId } | { loot: true } | { moo: true } | { poke: string } | { ore: number } | { kit: L[] } | { ride: true } | { launch: true } | { reel: true } | { suit: true } | { bench: true } | { /** see finds.ts */ find: number } | { /** does something of its own: see odd.ts */ odd: import('./odd.ts').OddId; lines: L[] } | { duel: string } | { swap: true } | { build: L[] } | { raise: true } | { tour: L[]; sees: Close[] } | { combine: true } | { crew: true } | { gift: L[] } | { charm: L[] } | { clash: true } | { meteor: true } | { same: true } | { /** sit down to a game: see play/Table */ table: 'trio' | 'xiangqi' | 'go' | 'gomoku' | 'typing' | 'emblem' | 'auto' | 'rift' | 'kitchen' | 'cellar' }
+export type Act = { map: true } | { /** the counter of the bank */ bank: true } | { /** back into the car you got out of */ board: true } | { /** rehearse a festival: that one, or whichever you choose */ show: string | null } | { /** off the rack in the hall */ toy: import('./war/toys.ts').ToyId | 'box' } | { /** and somebody to use it on */ bell: true } | { /** through this gate, into a match */ war: import('./war/modes.ts').ModeId } | { match: import('./play/sports.ts').Sport; /** the middle of the court, if not one of the stadium’s */ at?: V3 } | { /** conduct whoever stands there */ sing: true } | { hero: HeroId } | { say: L[]; then?: AreaId } | { draw: L[]; /** one of the cards you can carry, while there are any left */ pack?: true } | { summon: CardId } | { /** what your partner may become, and what beats what */ altar: L[] } | { go: AreaId; /** and right up to this, there */ to?: string } | { fly: AreaId } | { /** a wild one: who, and about how old. `first`: it simply comes along if you have nobody yet */ wild: import('./mon.ts').LineId; lv: number; first?: true } | { /** one of three, for whoever has nobody yet */ starter: true } | { /** another trainer: see rivals.ts */ rival: string } | { href: string; /** what it is, before you go */ about?: L } | { play: true } | { weather: true } | { plot: number } | { /** the shed: everything about the farm */ barn: 'seeds' | 'bins' | 'mates' } | { errands: L[] } | { fish: true } | { pot: true } | { shake: L[] } | { shop: L[] } | { moon: string } | { cap: true } | { form: FormId } | { loot: true } | { moo: true } | { poke: string } | { ore: number } | { kit: L[] } | { ride: true } | { launch: true } | { reel: true } | { suit: true } | { bench: true } | { /** see finds.ts */ find: number } | { /** does something of its own: see odd.ts */ odd: import('./odd.ts').OddId; lines: L[] } | { duel: string } | { swap: true } | { build: L[] } | { raise: true } | { tour: L[]; sees: Close[] } | { combine: true } | { crew: true } | { gift: L[] } | { charm: L[] } | { clash: true } | { meteor: true } | { same: true } | { /** sit down to a game: see play/Table */ table: 'trio' | 'xiangqi' | 'go' | 'gomoku' | 'typing' | 'emblem' | 'auto' | 'rift' | 'kitchen' | 'cellar' }
 /** something to use; `h` is how high its marker floats */
 export type Spot = { id: string; x: number; z: number; r: number; h: number; name: L; act: Act; at?: Box; see?: Close; /** no marker: you have to come across it */ quiet?: boolean; /** worth finding: always on the small map, by this name */ mark?: L; /** how high up it is, where you can only go sideways */ y?: number }
 /** the thing itself, as a box to click on and to look at: middle, half size, height */
@@ -517,7 +516,8 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
     this.side.begin()
     this.wild.open()
     if (area.deep) this.sea = new Deep()
-    if (area.drive) this.race = Object.assign(new Race(), { car: this.race.car, beaten: this.race.beaten })
+    if (this.race.racing) { this.race.quit(); this.onRace('quit') }
+    if (area.drive) this.race = Object.assign(new Race(), { car: this.race.car, beaten: this.race.beaten, got: this.race.got, barred: this.race.barred })
     // from above you arrive facing the viewer
     Object.assign(this, { flight: null, climb: null, x, z, yaw: this.view === 'classic' ? yaw + Math.PI : yaw, pace: 0, path: [], goal: null, fresh: true, close: null, hidden: false, hover: null, shroom: false, ride: 0, extra: [], fly: false, alt: 0, act: null, still: 0, car: null, jet: 0, hook: null, aiming: null, cast: null, bed: null, glide: null, props: [], stray: null, cash: null, bite: null, feast: null, winged: false, tuned: null, flip: null, trick: null, surge: 0, parked: null, hop: { y: 0, v: 0, twice: false, spin: 1 } })
     this.rod.phase = 'idle'
@@ -549,6 +549,30 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
     if (this.area.deep && s.y) this.sea.land(x, z)
     if (this.area.drive) Object.assign(this.race, { x, z, yaw, vx: 0, vz: 0 })
     this.look.yaw = yaw
+  }
+  /** out of the car, onto the kerb; false if there is no room, or you are still rolling */
+  alight(): boolean {
+    const r = this.race
+    if (!this.area.drive || r.mode !== 'free' || Math.abs(r.speed) > 4) return false
+    const at = kerb(r.x, r.z, r.yaw)
+    if (!at) return false
+    Object.assign(r, { vx: 0, vz: 0, afoot: true, call: null })
+    Object.assign(CAR_SPOT, { x: r.x, z: r.z, at: { ...CAR_SPOT.at, x: r.x, z: r.z } })
+    this.area = stroll
+    const yaw = Math.atan2(at[0] - r.x, at[1] - r.z)
+    Object.assign(this, { x: at[0], z: at[1], yaw, path: [], goal: null, pace: 0, fresh: false, extra: [{ x: r.x, z: r.z, r: 1.05 }] })
+    // seen from the end of the car you are not standing at, or the picture is taken from inside it
+    this.look.yaw = this.yaw = r.yaw + (Math.cos(yaw - r.yaw) > 0.1 ? Math.PI : 0)
+    this.setNear(null)
+    return true
+  }
+  /** and in again */
+  board(car: AreaRules) {
+    const r = this.race
+    r.afoot = false
+    Object.assign(this, { car: null, ride: 0, hook: null, act: null, fly: false, alt: 0, path: [], goal: null, extra: [], x: r.x, z: r.z, yaw: r.yaw })
+    this.area = car
+    this.setNear(null)
   }
   setView(v: View) {
     if (v !== 'classic' && this.view === 'classic') {
@@ -642,7 +666,7 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
     if (this.flight) return this.flightY
     if (this.climb) return whereOn(this.climb).y
     if (this.area.side) return this.side.y
-    if (this.area.drive) return this.own ? RIDE[this.own].seat / RIDE[this.own].size : CAR[this.race.car].seat - 0.55
+    if (this.area.drive) return this.own ? RIDE[this.own].seat / RIDE[this.own].size + this.race.y : CAR[this.race.car].seat - 0.55 + this.race.y
     if (this.area.sea && this.alt < 0.5) {
       // the beach runs down into the water
       const k = Math.max(0, Math.min(1, (this.offshore() - BEACH) / 1.1))
@@ -922,6 +946,7 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
     this.shifted += dt
     if (this.area.side) return this.sideways(dt)
     if (this.area.drive) return this.drives(dt)
+    if (this.race.afoot) this.race.idle(dt, this.x, this.z).forEach((n) => this.onRace(n))
     if (this.ride && (this.shroom || this.trek.riding || this.morph)) this.ride = 0
     for (const p of this.props) p.t += dt
     this.props = this.props.filter((p) => p.kind === 'block' || p.t < (p.kind === 'door' ? 9 : p.kind === 'bubbles' ? 5 : 3))

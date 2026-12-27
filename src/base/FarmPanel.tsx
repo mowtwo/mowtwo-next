@@ -40,7 +40,7 @@ export function FarmPanel({ life, first, plot, seed, lucky, here, act, onClose }
     <div className="base-map" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <article className="base-about farm">
         <button className="base-x" aria-label={t({ en: 'Close', zh: '关闭' })} onClick={onClose}><svg viewBox="0 0 24 24" aria-hidden><path d="M6 6l12 12M18 6 6 18" /></svg></button>
-        <h2>{t(here ? { en: 'The farm', zh: '全岛农场' } : { en: 'Basket', zh: '果篮' })} <small>{t({ en: `level ${level} · ${life.shells} shells`, zh: `${level} 级 · ${life.shells} 贝壳` })}</small></h2>
+        <h2>{t(here ? { en: 'The farm', zh: '全岛农场' } : { en: 'Basket', zh: '果篮' })} <small>{t({ en: `level ${level} · ${life.shells} M2 Coin`, zh: `${level} 级 · ${life.shells} M2 Coin` })}</small></h2>
         <i className="farm-exp" style={{ '--k': along(f.exp) } as CSSProperties} aria-hidden />
         {p ? (() => {
           const s = SEED[p.id]
@@ -70,12 +70,12 @@ export function FarmPanel({ life, first, plot, seed, lucky, here, act, onClose }
                 <p>{t({ en: `${span(at.mins * 60_000).en} · ${at.seasons} round(s) · about ${at.yield} each · ${at.pays} apiece`, zh: `${span(at.mins * 60_000).zh}成熟 · 收 ${at.seasons} 季 · 每季约 ${at.yield} 个 · 单价 ${at.pays}` })}<br />{t({ en: 'Eaten: ', zh: '吃了：' })}{boon(at.boon)}{at.id === 'dragon' && boon('leap')}{(f.got[at.id] ?? 0) > 0 && t({ en: ` · picked ${f.got[at.id]}`, zh: ` · 收过 ${f.got[at.id]} 个` })}</p>
               </div>
               <div className="farm-go">
-                <button disabled={level < at.level || life.shells < at.price || !free} onClick={() => act.sow(at.id, false)}><b>{t(plot === null ? { en: 'Sow one', zh: '种一块' } : { en: 'Sow here', zh: '种在这里' })}</b><small>{t({ en: `${at.price} shells`, zh: `${at.price} 贝壳` })}</small></button>
+                <button disabled={level < at.level || life.shells < at.price || !free} onClick={() => act.sow(at.id, false)}><b>{t(plot === null ? { en: 'Sow one', zh: '种一块' } : { en: 'Sow here', zh: '种在这里' })}</b><small>{t({ en: `${at.price} M2 Coin`, zh: `${at.price} M2 Coin` })}</small></button>
                 <button disabled={level < at.level || life.shells < at.price || !free} onClick={() => act.sow(at.id, true)}><b>{t({ en: 'Fill every bed', zh: '种满空地' })}</b><small>{t({ en: `${free} free`, zh: `空 ${free} 块` })}</small></button>
               </div>
             </section>
             <div className="farm-grid">
-              {[...SEEDS].sort((a, b) => a.level - b.level).map((s) => <button key={s.id} className={`${s.id === at.id ? 'on' : ''} ${s.level > level ? 'no' : ''}`} style={color(BOON[s.boon])} onClick={() => act.pick(s.id)}><Glyph id={s.id} /><b>{t(s.name)}</b><small>{s.level > level ? t({ en: `level ${s.level}`, zh: `${s.level} 级` }) : t({ en: `${s.price} sh`, zh: `${s.price} 贝壳` })}</small></button>)}
+              {[...SEEDS].sort((a, b) => a.level - b.level).map((s) => <button key={s.id} className={`${s.id === at.id ? 'on' : ''} ${s.level > level ? 'no' : ''}`} style={color(BOON[s.boon])} onClick={() => act.pick(s.id)}><Glyph id={s.id} /><b>{t(s.name)}</b><small>{s.level > level ? t({ en: `level ${s.level}`, zh: `${s.level} 级` }) : t({ en: `${s.price} M2 Coin`, zh: `${s.price} M2 Coin` })}</small></button>)}
             </div>
           </>}
           {tab === 'bins' && <>
@@ -90,9 +90,9 @@ export function FarmPanel({ life, first, plot, seed, lucky, here, act, onClose }
               </section>
             ) : <p>{t({ en: 'Nothing in here yet. Sow something on the island farm.', zh: '还是空的。去小岛的农场种点东西吧。' })}</p>}
             <div className="farm-grid">{bins.map((s) => <button key={s.id} className={s.id === held?.id ? 'on' : ''} style={color(BOON[s.boon])} onClick={() => setBin(s.id)}><Glyph id={s.id} /><b>{t(s.name)}</b><small>× {f.bins[s.id]}</small></button>)}</div>
-            {bins.length > 1 && <button className="farm-wide" onClick={() => act.sell(null)}>{t({ en: `Sell the lot: +${total} shells`, zh: `整仓卖掉：+${total} 贝壳` })}</button>}
-            {here && next && <button className="farm-wide" disabled={level < next.level || life.shells < next.price} onClick={act.open}>{t({ en: `Clear a new bed (${f.open}/18): ${next.price} shells, level ${next.level}`, zh: `开一块新地（${f.open}/18）：${next.price} 贝壳，要 ${next.level} 级` })}</button>}
-            {here && <button className="farm-wide" disabled={f.dog > now || life.shells < DOG.price} onClick={act.dog}>{f.dog > now ? t({ en: `The dog is on duty: ${span(f.dog - now).en}`, zh: `看门狗值班中，还有 ${span(f.dog - now).zh}` }) : t({ en: `${DOG.name.en}: ${DOG.price} shells. Nobody steals`, zh: `${DOG.name.zh}：${DOG.price} 贝壳，没人敢来偷菜` })}</button>}
+            {bins.length > 1 && <button className="farm-wide" onClick={() => act.sell(null)}>{t({ en: `Sell the lot: +${total} M2 Coin`, zh: `整仓卖掉：+${total} M2 Coin` })}</button>}
+            {here && next && <button className="farm-wide" disabled={level < next.level || life.shells < next.price} onClick={act.open}>{t({ en: `Clear a new bed (${f.open}/18): ${next.price} M2 Coin, level ${next.level}`, zh: `开一块新地（${f.open}/18）：${next.price} M2 Coin，要 ${next.level} 级` })}</button>}
+            {here && <button className="farm-wide" disabled={f.dog > now || life.shells < DOG.price} onClick={act.dog}>{f.dog > now ? t({ en: `The dog is on duty: ${span(f.dog - now).en}`, zh: `看门狗值班中，还有 ${span(f.dog - now).zh}` }) : t({ en: `${DOG.name.en}: ${DOG.price} M2 Coin. Nobody steals`, zh: `${DOG.name.zh}：${DOG.price} M2 Coin，没人敢来偷菜` })}</button>}
           </>}
           {tab === 'mates' && here && <>
             <div className="farm-mates">{MATES.map((m, k) => <button key={m.id} className={k === mate ? 'on' : ''} onClick={() => setMate(k)}>{t(m.name)}</button>)}</div>

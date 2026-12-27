@@ -200,7 +200,7 @@ function Sky({ art }: { art: THREE.Texture[] }) {
   )
 }
 
-export default function Cards({ game, called, pals }: { game: Game; called: string[]; /** a card you have picked up is not on the table */ pals: string[] }) {
+export default function Cards({ game, called }: { game: Game; called: string[] }) {
   const map = useMemo(felt, [])
   const art = useMemo(() => ({ faces: Object.fromEntries(CARDS.map((c) => [c.id, face(c.id)])), backs: [back(true), back(false)] }), [])
   const sky = useMemo(() => painted(1024, 512, (x) => {
@@ -209,7 +209,7 @@ export default function Cards({ game, called, pals }: { game: Game; called: stri
     x.fillStyle = g; x.fillRect(0, 0, 1024, 512)
     for (let i = 0; i < 260; i++) { x.fillStyle = `rgba(255,240,255,${0.25 + (i % 5) * 0.15})`; const s = i % 17 ? 1 : 2.4; x.fillRect((i * 379) % 1024, (i * 97) % 225, s, s) }
   }), [])
-  const up = (id: string) => called.includes(id) && !pals.includes(id)
+  const up = (id: string) => called.includes(id)
   const [west, east] = [CARDS.some((c) => c.x < 0 && up(c.id)), CARDS.some((c) => c.x > 0 && up(c.id))]
   return (
     <>
@@ -256,7 +256,7 @@ export default function Cards({ game, called, pals }: { game: Game; called: stri
           </mesh>
         </Spin>
       ))}
-      {CARDS.filter((c) => !pals.includes(c.id)).map((c) => (
+      {CARDS.map((c) => (
         // with somebody on the other side to look at, they look at them
         <Card key={c.id} at={[c.x, 0, c.z]} up={up(c.id)} art={[art.faces[c.id], art.backs[c.x < 0 ? 0 : 1]]} make={FIGURES[c.id]} size={c.id === 'wyrm' ? 1.35 : 1.1} turn={west && east ? (c.x < 0 ? 0.85 : -0.85) : 0} />
       ))}

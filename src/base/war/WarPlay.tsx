@@ -1,3 +1,4 @@
+import { tally } from '../stats'
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { useLocale } from '../../i18n/context'
 import type { Sfx } from '../sfx'
@@ -5,6 +6,8 @@ import { l } from '../cast'
 import Cheat from '../Cheat'
 import { type ArmId, ARMS, ARMS_IDS, armOf, HELM, LONG, nameOf, PRICE, TINT, VEST } from './arms'
 import { HEROES, type KitId, KITS } from './kits'
+import { picOf } from '../PalsPanel'
+import { Pic } from '../pics'
 import type { Match } from './match'
 import type { Ground } from './ground'
 import { glassy, gunOf, magOf, type Man, type News, zoomOf } from './war'
@@ -56,6 +59,7 @@ export default function WarPlay({ match, touch, sfx, phone, onPhone, onAgain, on
     const side = (x: number, z: number) => { const [dx, dz] = [x - me.x, z - me.z]; const d = Math.hypot(dx, dz); return { d, pan: d < 0.5 ? 0 : -(dx * Math.cos(me.yaw) - dz * Math.sin(me.yaw)) / d } }
     match.hear = (n: News) => {
       if (n.k === 'shot' || n.k === 'throw' || n.k === 'swing') { if ('more' in n) return; const m = w.men[n.by]; const { d, pan } = side(m.x, m.z); if (n.k === 'swing') { if (d < 8) sfx.hit(0) } else sfx.bang(gunOf(m).deep ?? DEEP[m.kit], n.by ? 0.34 / (1 + d * 0.22) : 0.55, n.by ? pan : 0) }
+      else if (n.k === 'pal') sfx.ding('pop')
       else if (n.k === 'boom') { const { d, pan } = side(n.at.x, n.at.z); sfx.bang(n.soft ? 1.6 : 3, 1 / (1 + d * 0.12), pan) }
       else if (n.k === 'mark') sfx.tone(n.head ? 1760 : 1175, 0.06, 0.5)
       else if (n.k === 'ouch') sfx.hit(1)
@@ -71,7 +75,7 @@ export default function WarPlay({ match, touch, sfx, phone, onPhone, onAgain, on
       else if (n.k === 'land' && !n.who) sfx.ding('clang')
       else if (n.k === 'point' || n.k === 'round') sfx.ding(n.team ? 'miss' : 'mark')
       else if (n.k === 'tick') { if (n.n) sfx.ding('pick'); else sfx.ding('horn') }
-      else if (n.k === 'over') sfx.ding((mode.alone ? w.place === 1 : w.score[0] >= w.score[1]) ? 'win' : 'miss')
+      else if (n.k === 'over') { const won = mode.alone ? w.place === 1 : w.score[0] >= w.score[1]; sfx.ding(won ? 'win' : 'miss'); tally(`war-${mode.id}`, won, w.me.down) }
       else if ('by' in n && n.by === 0) { const s = ({ load: 'pop', blink: 'rift', rewind: 'whirr', dash: 'launch', shield: 'clang', back: 'clang', jet: 'launch', hook: 'swing', heal: 'plant', jump: 'boing', swap: 'pop', slam: 'clang' } as const)[n.k as 'load']; if (s) sfx.ding(s) }
       else if (n.k === 'clink') { if (side(n.at.x, n.at.z).d < 9) sfx.tone(2600, 0.09, 0.35) }
     }
@@ -252,6 +256,7 @@ export default function WarPlay({ match, touch, sfx, phone, onPhone, onAgain, on
           {!w.near && !w.pad && match.got && w.t - match.got.t < 1.6 && <p className="war-got">+ {t(nameOf(match.got.what))}</p>}
           {w.cheat && powers && <Anybody match={match} touch={touch} />}
           {armed && !me.sky && <div className="war-places">{me.bag.map((a, k) => a && a !== 'fist' && <button key={k} tabIndex={-1} className={k === me.slot ? 'on' : ''} style={{ '--c': ARMS[a].color } as React.CSSProperties} {...(touch ? { onPointerDown: (e: React.PointerEvent) => { e.stopPropagation(); me.will.slot = k } } : {})}>{!touch && <kbd>{k + 1}</kbd>}{t(ARMS[a].name)}</button>)}</div>}
+          {w.pal && <div className={`war-pal ${w.pal.since < 0.6 ? 'hit' : ''}`} style={{ '--c': w.pal.hue, '--k': Math.max(0, w.pal.cool / w.pal.rest) } as React.CSSProperties}><Pic of={picOf(w.pal.mon)} /><span>{t(w.pal.say)}</span></div>}
           <div className="war-gun">
             {skill(powers ? 'Q' : 'G', t(kit.q.name), me.qs > 0 ? 0 : me.q, kit.q.cool, kit.q.stock ? me.qs : undefined, 'q')}
             {skill(powers ? 'E' : 'H', t(kit.e.name), me.e, kit.e.cool, undefined, 'e')}

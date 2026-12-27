@@ -1,23 +1,29 @@
 import type { L } from '../i18n/types.ts'
-import type { PetId } from './game.ts'
+import { RIVAL_IDS } from './meet.ts'
+import { ELS, LINES, type LineId, type Mon, nameOf, type Stage, stageOf } from './mon.ts'
 
 /**
  * Two things, one dish. They stand where they are and run at each other; whoever is pushed over the
  * rim, or stops first, has lost. No turns, no moves to choose: one key, at the right moment.
  */
-export type Kind = 'top' | 'ball' | 'yoyo' | 'pal'
-export type Piece = { id: string; kind: Kind; name: L; color: string; trim: string; /** how hard to move, how hard it hits, how long it lasts */ mass: number; dash: number; stay: number }
+export type Kind = 'top' | 'ball' | 'yoyo'
+export type Piece = { id: string; kind: Kind; name: L; color: string; trim: string; /** how hard to move, how hard it hits, how long it lasts */ mass: number; dash: number; stay: number; /** who it is */ mon?: { line: LineId; stage: Stage } }
 const p = (kind: Kind, id: string, zh: string, en: string, color: string, trim: string, mass: number, dash: number, stay: number): Piece => ({ id, kind, name: { zh, en }, color, trim, mass, dash, stay })
 export const PIECES: Piece[] = [
   p('top', 'azure', '青龙', 'Azure Dragon', '#2f7ad8', '#c8e4ff', 5, 6, 6), p('top', 'tiger', '白虎', 'White Tiger', '#e8ecf0', '#3ac86a', 4, 9, 4), p('top', 'phoenix', '朱雀', 'Vermilion Bird', '#e0402a', '#ffc83a', 4, 7, 6), p('top', 'turtle', '玄武', 'Black Tortoise', '#6a6fb0', '#c88af8', 9, 3, 5), p('top', 'wooden', '巷口的木陀螺', 'The wooden one from the lane', '#b8804a', '#e8402a', 7, 4, 8),
   p('ball', 'blaze', '炎龙弹珠', 'Blaze dragon', '#e0402a', '#ffc83a', 6, 7, 4), p('ball', 'tide', '水蛇弹珠', 'Tide serpent', '#2f8ad8', '#bff0ff', 5, 5, 7), p('ball', 'gleam', '光鹰弹珠', 'Gleam hawk', '#f0e4b8', '#ffb83a', 3, 9, 5), p('ball', 'gloom', '暗狼弹珠', 'Gloom wolf', '#7a5ab8', '#e08aff', 7, 6, 4), p('ball', 'glass', '真的玻璃弹珠', 'An actual glass marble', '#7ad8b8', '#e8604a', 4, 6, 8),
   p('yoyo', 'flame', '火力小子', 'Firepower', '#f0602a', '#ffe05a', 4, 8, 5), p('yoyo', 'gaze', '大眼珠', 'The Eye', '#f0e4e0', '#c8282a', 6, 5, 6), p('yoyo', 'frost', '冰霜', 'Frost', '#7ac8f0', '#ffffff', 7, 4, 6), p('yoyo', 'last', '五彩斑斓的那个', 'The one with all the colours', '#c86aff', '#6affd8', 5, 7, 5), p('yoyo', 'gift', '买汽水送的', 'Free with a soft drink', '#e83a3a', '#ffffff', 4, 6, 7),
 ]
-const PAL: Record<PetId, [string, string, number, number, number]> = {
-  leaf: ['#6ac85a', '#ffffff', 6, 4, 7], ember: ['#ff8a3a', '#ffffff', 4, 8, 5], drop: ['#5ab4f0', '#ffffff', 7, 4, 6], fox: ['#e8a03a', '#ffffff', 3, 9, 5], dino: ['#ffa82a', '#ffffff', 7, 6, 4],
-  volt: ['#ffd83a', '#ffffff', 3, 10, 4], lumi: ['#e8c8ff', '#ffffff', 3, 6, 8], tiger: ['#ff9a3a', '#ffffff', 6, 7, 4], orbit: ['#8ad0f0', '#ffffff', 5, 5, 7], wyrm: ['#e8f4ff', '#ffffff', 7, 8, 3], mage: ['#a86ae0', '#ffffff', 4, 8, 5],
+/**
+ * One of your partners, taking part as a top, a yo-yo or a marble. What it is like decides what the
+ * thing is like: hide and health are weight, its blow is the rush, its pace is how long it lasts.
+ */
+export function pieceOf(m: Pick<Mon, 'k' | 'line' | 'lv'>, kind: Kind): Piece {
+  const { el, race, base: [hp, atk, def, spd] } = LINES[m.line]
+  const st = stageOf(m.lv)
+  const at = (v: number, lo: number, hi: number) => Math.max(2, Math.min(9, Math.round(2.6 + ((v - lo) / (hi - lo)) * 5.2 + st * 0.4)))
+  return { id: `mon${m.k}`, kind, name: nameOf(m), color: ELS[el].color, trim: { beast: '#ffd9a0', wing: '#eaf6ff', bug: '#caff9a', mech: '#c8d0dc', dragon: '#ff9a7a' }[race], mass: at((hp + def) / 2, 80, 130), dash: at(atk, 84, 126), stay: at(spd, 58, 130), mon: { line: m.line, stage: st } }
 }
-export const palPiece = (id: PetId, name: L): Piece => ({ id, kind: 'pal', name, color: PAL[id][0], trim: PAL[id][1], mass: PAL[id][2], dash: PAL[id][3], stay: PAL[id][4] })
 
 /** who stands round the dish, what they play and how well: 0 … 1 */
 export type Foe = { id: string; kind: Kind; piece: string; skill: number; before: L; lost: L; won: L }
@@ -29,7 +35,6 @@ export const FOES: Record<string, Foe> = {
   mask: { id: 'mask', kind: 'ball', piece: 'gloom', skill: 0.72, before: { zh: '另一个次元正在看着你', en: 'Another dimension is watching' }, lost: { zh: '面具……没歪吧？', en: 'My mask… is it straight?' }, won: { zh: '回你的次元去', en: 'Back to your own dimension' } },
   string: { id: 'string', kind: 'yoyo', piece: 'flame', skill: 0.5, before: { zh: '火力全开！这一招我在天台练了一整部剧', en: 'Full power! I practised this on a roof for a whole series' }, lost: { zh: '绳子打结了，不算', en: 'The string was knotted. Does not count' }, won: { zh: '睡眠、遛狗、环绕地球，你差得远', en: 'Sleeper, walk the dog, around the world. Keep at it' } },
   square: { id: 'square', kind: 'yoyo', piece: 'last', skill: 0.8, before: { zh: '（他把十九个悠悠球合成了一个）', en: '(made one yo-yo out of nineteen)' }, lost: { zh: '（掉了一地金币，跑去复活了）', en: '(drops coins everywhere; goes to respawn)' }, won: { zh: '（把你的墓碑摆好了）', en: '(puts up a gravestone for you)' } },
-  stare: { id: 'stare', kind: 'pal', piece: 'ember', skill: 0.45, before: { zh: '我们的目光对上了！那就没办法了！', en: 'Our eyes met! Then it cannot be helped!' }, lost: { zh: '眼前一片漆黑……', en: 'Everything went dark…' }, won: { zh: '我还会站在这里，等下一个人看我', en: 'I shall stand here until somebody looks at me' } },
 }
 export const FOE_IDS = Object.keys(FOES)
 
@@ -125,4 +130,4 @@ export class Clash {
   get at() { return this.phase === 'back' || this.phase === 'over' ? this.from + (this.x - this.from) * Math.min(1, this.t / (this.phase === 'over' ? 0.5 : 0.35)) : this.x }
 }
 export const prize = (foe: Foe, first: boolean) => Math.round(4 + foe.skill * 8) + (first ? 15 : 0)
-export const cleanWins = (x: unknown): Record<string, number> => { const o = (typeof x === 'object' && x ? x : {}) as Record<string, unknown>; return Object.fromEntries([...FOE_IDS, 'side', 'car-panda', 'car-van', 'car-stone', 'car-kart', 'car-when', 'calls', 'gate', 'jelly', 'overtime', 'rope', 'planks', 'choir'].flatMap((f) => { const v = o[f]; return typeof v === 'number' && v >= 1 && v < 1e9 ? [[f, Math.min(9999, Math.floor(v))]] : [] })) }
+export const cleanWins = (x: unknown): Record<string, number> => { const o = (typeof x === 'object' && x ? x : {}) as Record<string, unknown>; return Object.fromEntries([...FOE_IDS, ...RIVAL_IDS, 'side', 'car-panda', 'car-van', 'car-stone', 'car-kart', 'car-when', 'calls', 'gate', 'jelly', 'overtime', 'rope', 'planks', 'choir'].flatMap((f) => { const v = o[f]; return typeof v === 'number' && v >= 1 && v < 1e9 ? [[f, Math.min(9999, Math.floor(v))]] : [] })) }

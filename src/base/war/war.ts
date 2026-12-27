@@ -1,4 +1,5 @@
 import { Cart, MORE, NEAR } from './cart.ts'
+import type { WarPal } from './pal.ts'
 import type { L } from '../../i18n/types'
 import { type Ground, GROUNDS, type P3, R, TALL } from './ground.ts'
 import { FACES, kindOf } from './kinds.ts'
@@ -20,6 +21,7 @@ export type Man = {
   /** what is carried, which one is out, what is left in each; what they wear and look through */
   bag: Bag; slot: number; clips: number[]; helm: number; helmHp: number; vest: number; vestHp: number; glass: 0 | 1 | 4; big: boolean
   /** the one in the ball: rolling, coming down hard, how long until it may again, and a second skin */
+  /** seconds of being slowed down */ chill?: number
   roll: boolean; drop: boolean; slam: number; bump: number; extra: number
   /** how far down on one knee, how far out to the side in metres, put down in a row, money, when they last went down */
   /** seconds of sleep left: out of it, and out of everybody's mind */
@@ -31,6 +33,7 @@ export type Man = {
 export type Bolt = P3 & { n: number; kind: 'nade' | 'rocket' | 'trio' | 'star' | 'sticky' | 'gas' | 'push' | 'rain' | 'mine'; vx: number; vy: number; vz: number; g: number; by: number; dmg: number; blast: number; life: number; stuck?: number; age: number }
 export type Ring = P3 & { r: number; t: number; heal: boolean; by: number; team: number }
 export type News =
+  | { k: 'pal'; from: P3; to: P3; hue: string }
   | { k: 'shot'; by: number; from: P3; to: P3; kit: KitId; /** one of several at once */ more?: true } | { k: 'crate' | 'landed'; at: P3 } | { k: 'off' | 'open' | 'land'; who: number } | { k: 'took'; by: number; what: What } | { k: 'swap' | 'slam'; by: number } | { k: 'swing' | 'load' | 'jump' | 'blink' | 'rewind' | 'dash' | 'shield' | 'back' | 'throw' | 'jet' | 'hook' | 'heal'; by: number }
   | { k: 'boom'; at: P3; r: number; by: number; soft?: true } | { k: 'mark'; head: boolean; n: number; at: P3 } | { k: 'ouch'; from: P3; n: number } | { k: 'down'; by: number; who: number; head: boolean; how: KitId } | { k: 'born'; who: number } | { k: 'hero'; who: number; kit: KitId } | { k: 'ult'; by: number; kit: KitId } | { k: 'clink'; at: P3 } | { k: 'tick'; n: number } | { k: 'point'; team: number } | { k: 'scout'; team: number } | { k: 'round'; team: number } | { k: 'closing' } | { k: 'over' }
 /** the ring everybody has to stay inside: where it is, where it is going, seconds until it starts or stops */
@@ -113,6 +116,8 @@ export class War {
   private bag: KitId[] = []
   /** how good the others are: 0 … 1 */
   readonly sharp: number
+  /** one of your own partners, running along */
+  pal: WarPal | null = null
   constructor(id: ModeId = 'hero', alone = false, start?: Partial<Start>, sharp?: number) {
     const mode = MODES[id]
     this.mode = mode
@@ -385,6 +390,8 @@ export class War {
     if (to.dead || to.safe > 0 || this.phase !== 'play' || (by.team === to.team && by !== to)) return
     if (to.n === 0 && this.cheat && !to.bot) return
     if (by === to) n *= 0.35; else n *= this.mode.hurt
+    const gift = this.pal?.is
+    if (gift && by !== to) { if (to.n === 0) n *= 1 - (gift.hurt ?? 0); if (by.n === 0) { n *= 1 + (gift.dmg ?? 0); if (gift.steal) this.mend(n * gift.steal); if (gift.chill) { to.vx *= 1 - gift.chill; to.vz *= 1 - gift.chill; to.chill = 1.1 } } }
     // armour made for grandfathers
     if (to.kit === 'hammer') n *= 0.8
     // those who think for themselves are kinder to you than to each other, and slow at both
@@ -421,6 +428,9 @@ export class War {
     if (this.mode.id === 'team' && who !== to && this.score[who.team as 0 | 1] >= this.to) this.end()
     if (this.mode.alone) { const left = this.up(); if (to.n === 0) this.place = left + 1; if (left <= 1) { if (!this.me.dead) this.place = 1; this.end() } }
   }
+  /** what a partner does: a little health for you, a bite for them */
+  mend(n: number) { this.heal(this.me, n) }
+  bite(m: Man, n: number, from: P3) { this.harm(this.me, m, n, false, from) }
   private heal(m: Man, n: number) { if (!m.dead) m.hp = Math.min(KITS[m.kit].hp, m.hp + n) }
   private end() { this.phase = 'over'; this.news.push({ k: 'over' }) }
   private boom(at: P3, r: number, dmg: number, by: Man, soft = false) {
@@ -510,12 +520,13 @@ export class War {
     m.shot += dt
     m.hurt += dt
     m.safe = Math.max(0, m.safe - dt)
-    m.cool = Math.max(0, m.cool - dt)
+    m.cool = Math.max(0, m.cool - dt * (m.n === 0 ? 1 + (this.pal?.is.every ?? 0) : 1))
+    if (m.chill) m.chill = Math.max(0, m.chill - dt)
     m.e = Math.max(0, m.e - dt)
     m.back = Math.max(0, m.back - dt)
     m.stun = Math.max(0, m.stun - dt)
     const stock = k.q.stock ?? 1
-    if (m.qs < stock) { m.q -= dt; if (m.q <= 0) { m.qs++; m.q = m.qs < stock ? k.q.cool : 0 } }
+    if (m.qs < stock) { m.q -= dt * (m.n === 0 ? 1 + (this.pal?.is.cool ?? 0) : 1); if (m.q <= 0) { m.qs++; m.q = m.qs < stock ? k.q.cool : 0 } }
     if (m.kit !== 'trooper' && !m.on && this.phase === 'play') m.ult = Math.min(1, m.ult + dt / 75)
     if (m.on > 0 && (m.on -= dt) <= 0) m.on = 0
     if (this.mode.mends && m.hurt > 5) this.heal(m, dt * 14)
@@ -541,7 +552,7 @@ export class War {
     m.aim += ((w.aim && go && !m.load && !g.melee && m.kit !== 'ball' ? 1 : 0) - m.aim) * Math.min(1, dt * 14)
     // --- walking
     const run = w.run && !w.low && !w.tilt && !w.fire && !w.aim && w.z > 0.3 && !m.up
-    const speed = 4.7 * this.mode.pace * (1 - m.low * 0.5) * k.quick * (g.slow ?? 1) * (m.roll ? 1.7 : 1) * (run ? 1.32 : 1) * (1 - m.aim * 0.42) * (m.up ? 0.62 : 1) * (m.kit === 'blade' && m.on ? 1.25 : 1) * (m.kit === 'comet' && m.on ? 0.12 : 1)
+    const speed = 4.7 * this.mode.pace * (m.n === 0 ? 1 + (this.pal?.is.pace ?? 0) : m.chill ? 0.62 : 1) * (1 - m.low * 0.5) * k.quick * (g.slow ?? 1) * (m.roll ? 1.7 : 1) * (run ? 1.32 : 1) * (1 - m.aim * 0.42) * (m.up ? 0.62 : 1) * (m.kit === 'blade' && m.on ? 1.25 : 1) * (m.kit === 'comet' && m.on ? 0.12 : 1)
     const far = Math.max(1, Math.hypot(w.x, w.z))
     const [s, c] = [Math.sin(m.yaw), Math.cos(m.yaw)]
     const [ax, az] = go ? [((s * w.z - c * w.x) / far) * speed, ((c * w.z + s * w.x) / far) * speed] : [0, 0]
@@ -600,7 +611,7 @@ export class War {
     // --- the gun
     if (m.roll) return
     const mag = magOf(m)
-    if (m.load > 0) { if ((m.load -= dt) <= 0) { m.load = 0; m.ammo = mag } return }
+    if (m.load > 0) { if ((m.load -= dt * (m.n === 0 ? 1 + (this.pal?.is.load ?? 0) : 1)) <= 0) { m.load = 0; m.ammo = mag } return }
     if (mag && ((w.load && m.ammo < mag) || m.ammo <= 0) && !(m.kit === 'blade' && m.on)) { m.load = g.load; this.news.push({ k: 'load', by: m.n }); return }
     if (!w.fire || m.cool > 0 || m.up || m.dash || run) return
     this.fire(m)
@@ -886,6 +897,7 @@ export class War {
       if (m.bot && this.phase === 'play') this.wits(m, dt)
       this.live(m, dt)
     }
+    this.pal?.step(this, dt)
     if (this.cheat && !this.me.on) this.me.ult = 1
     // alone, and down: a moment to see who it was, and that was it
     if (this.mode.alone && !this.me.bot && this.me.dead && this.t - this.me.fell > 3.5) return this.end()

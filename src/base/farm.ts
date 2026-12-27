@@ -99,7 +99,7 @@ export function sow(f: Farm, i: number, id: SeedId, now: number, shells: number)
   const s = SEED[id]
   if (i >= f.open || f.plots[i]) return no(f, '这块地现在种不了', 'Nothing can go in here just now')
   if (levelOf(f.exp) < s.level) return no(f, `${s.level} 级才能种${s.name.zh}`, `${s.name.en}: level ${s.level}`)
-  if (shells < s.price) return no(f, `还差 ${s.price - shells} 个贝壳`, `${s.price - shells} shells short`)
+  if (shells < s.price) return no(f, `还差 ${s.price - shells} M2 Coin`, `${s.price - shells} M2 Coin short`)
   return { farm: set({ ...f, exp: f.exp + 2 }, i, { id, at: now, round: 1, fixed: 0, fed: 0 }), shells: -s.price, kind: 'sow', seed: id, say: { zh: `种下了${s.name.zh}，${span(s.mins * MIN).zh}后成熟`, en: `Sown: ${s.name.en}. Ripe in ${span(s.mins * MIN).en}` } }
 }
 export function span(ms: number): L {
@@ -133,7 +133,7 @@ export function feed(f: Farm, i: number, kind: 0 | 1, now: number, shells: numbe
   const age = AGES.findLastIndex((k) => u >= k)
   if (p.fed & (1 << age)) return no(f, '这个阶段已经施过肥了', 'Fed already at this age')
   const { price, name } = FEEDS[kind]
-  if (shells < price) return no(f, `还差 ${price - shells} 个贝壳`, `${price - shells} shells short`)
+  if (shells < price) return no(f, `还差 ${price - shells} M2 Coin`, `${price - shells} M2 Coin short`)
   const left = (AGES[age + 1] - u) * lengthOf(p) * (kind ? 1 : 0.5)
   // the dice for weeds hang on when it was sown: whole minutes would reroll them, so what is cured stays cured
   return { farm: set({ ...f, exp: f.exp + 1 }, i, { ...p, at: p.at - Math.ceil(left), fed: p.fed | (1 << age) }), shells: -price, kind: 'feed', say: { zh: `${name.zh}：快了 ${span(left).zh}`, en: `${name.en}: ${span(left).en} sooner` } }
@@ -144,7 +144,7 @@ export function reclaim(f: Farm, shells: number): Did {
   const n = nextPlot(f.open)
   if (!n) return no(f, '地都开完了', 'There is no more land')
   if (levelOf(f.exp) < n.level) return no(f, `${n.level} 级才能开这块地`, `This one opens at level ${n.level}`)
-  if (shells < n.price) return no(f, `开这块地还差 ${n.price - shells} 个贝壳`, `${n.price - shells} shells short of a new bed`)
+  if (shells < n.price) return no(f, `开这块地还差 ${n.price - shells} M2 Coin`, `${n.price - shells} M2 Coin short of a new bed`)
   return { farm: { ...f, open: f.open + 1 }, shells: -n.price, kind: 'open', say: { zh: '开了一块新地', en: 'One more bed' } }
 }
 /** everything that can be done without deciding anything */
@@ -200,8 +200,8 @@ export function visit(f: Farm, m: number, i: number, now: number, roll: number, 
   if (!b || b.done) return no(f, '这块已经来过了', 'Been here already')
   const s = SEED[b.id]
   const farm = { ...f, out: { w, did: [...(f.out.w === w ? f.out.did : []), `${m}.${i}`] } }
-  if (!b.ripe) return { farm: { ...farm, exp: f.exp + 2 }, shells: 1, kind: 'clear', say: { zh: `${CURE[b.woe ?? 'dry'].zh}，邻居谢谢你 +1 贝壳`, en: `${CURE[b.woe ?? 'dry'].en}. Thanks from over the fence, +1 shell` } }
-  if (!lucky && roll < MATES[m].dog) return { farm, shells: -3, kind: 'no', say: { zh: '汪！被狗追了三条街，掉了 3 个贝壳', en: 'Woof! Chased three streets, 3 shells dropped' } }
+  if (!b.ripe) return { farm: { ...farm, exp: f.exp + 2 }, shells: 1, kind: 'clear', say: { zh: `${CURE[b.woe ?? 'dry'].zh}，邻居谢谢你 +1 M2 Coin`, en: `${CURE[b.woe ?? 'dry'].en}. Thanks from over the fence, +1 M2 Coin` } }
+  if (!lucky && roll < MATES[m].dog) return { farm, shells: -3, kind: 'no', say: { zh: '汪！被狗追了三条街，掉了 3 M2 Coin', en: 'Woof! Chased three streets, 3 M2 Coin dropped' } }
   const n = 1 + Math.floor(((roll * 97) % 1) * 3)
   return { farm: { ...farm, exp: f.exp + 1, bins: { ...f.bins, [b.id]: Math.min(999, (f.bins[b.id] ?? 0) + n) } }, kind: 'pick', seed: b.id, n, say: { zh: `偷到 ${n} 个${s.name.zh}，快跑`, en: `${n} × ${s.name.en}. Run` } }
 }

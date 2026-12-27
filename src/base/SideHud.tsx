@@ -2,6 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocale } from '../i18n/context'
 import type { L } from '../i18n/types'
 import type { Game } from './game'
+import { colorOf, type Mon, nameOf } from './mon'
+import { helpOf } from './pals'
+import { picOf } from './PalsPanel'
+import { Pic } from './pics'
 import { type Hue, type Key, type KitId, listOf } from './kits'
 import { type Button, FULL, HEARTS, RIVAL_HP } from './sideways'
 import './side.css'
@@ -11,14 +15,14 @@ const TINT: Record<Hue, string> = { gold: '#ffd83a', blue: '#6ac8ff', fire: '#ff
 const along = (keys: Key[], seq: string) => { let n = 0; while (n < seq.length && keys[n] === seq[n]) n++; return n === seq.length ? n : 0 }
 
 /** hearts, coins, two bars while somebody is hitting back, a list of what to press, and buttons for thumbs */
-export function SideHud({ game, touch, near, onHit, onLeave }: { /** had enough of this fight */ onLeave: () => void; game: Game; touch: boolean; near: string | null; onHit: (b: Button) => void }) {
+export function SideHud({ game, touch, near, onHit, onLeave, onSwap }: { /** the next of your partners, please */ onSwap?: () => void; /** had enough of this fight */ onLeave: () => void; game: Game; touch: boolean; near: string | null; onHit: (b: Button) => void }) {
   const { t } = useLocale()
-  const [s, set] = useState({ hearts: HEARTS, coins: 0, hp: -1, most: 1, ko: false, power: 0, combo: 0, seq: '', kit: 'plain' as KitId, did: '', said: null as { name: L; hue: Hue } | null, cut: null as { name: L; hue: Hue } | null, flip: false })
+  const [s, set] = useState({ hearts: HEARTS, coins: 0, hp: -1, most: 1, ko: false, power: 0, combo: 0, seq: '', kit: 'plain' as KitId, did: '', pal: null as Mon | null, rest: 0, said: null as { name: L; hue: Hue } | null, cut: null as { name: L; hue: Hue } | null, flip: false })
   const key = useRef('')
   useEffect(() => {
     const id = window.setInterval(() => {
       const { hearts, coins, rival: r, fighting, power, combo, seq, kit, said, cut } = game.side
-      const now = { hearts, coins: coins.size, hp: fighting ? Math.max(0, r.hp) : -1, most: RIVAL_HP[r.who], power: Math.round(power), combo: combo.since < 1.3 && combo.n > 1 ? combo.n : 0, ko: r.mode === 'down' && r.t < 2.2, seq, kit, did: said && said.t < 0.7 ? said.id : '', said: said && said.t < 1.1 ? { name: said.name, hue: said.hue } : null, cut: cut && { name: cut.name, hue: cut.hue }, flip: fighting && r.x < game.x }
+      const now = { pal: game.side.pal, rest: game.side.pal && game.side.ally.mode === 'rest' ? Math.ceil(Math.max(0, game.side.ally.cool / helpOf(game.side.pal).rest) * 10) / 10 : 0, hearts, coins: coins.size, hp: fighting ? Math.max(0, r.hp) : -1, most: RIVAL_HP[r.who], power: Math.round(power), combo: combo.since < 1.3 && combo.n > 1 ? combo.n : 0, ko: r.mode === 'down' && r.t < 2.2, seq, kit, did: said && said.t < 0.7 ? said.id : '', said: said && said.t < 1.1 ? { name: said.name, hue: said.hue } : null, cut: cut && { name: cut.name, hue: cut.hue }, flip: fighting && r.x < game.x }
       const k = JSON.stringify(now)
       if (k !== key.current) { key.current = k; set(now) }
     }, 50)
@@ -33,6 +37,7 @@ export function SideHud({ game, touch, near, onHit, onLeave }: { /** had enough 
         <b><i aria-hidden />{s.coins}</b>
       </p>
       {s.power > 0 && <i className={`side-power ${s.power >= FULL ? 'full' : ''}`} aria-hidden><i style={{ transform: `scaleX(${s.power / FULL})` }} /></i>}
+      {s.pal && <button className="side-pal" disabled={!onSwap} style={{ '--c': colorOf(s.pal.line), '--k': s.rest } as React.CSSProperties} aria-label={t({ en: `${nameOf(s.pal).en} helps by itself. Swap for the next one`, zh: `${nameOf(s.pal).zh}会自己助战，点一下换下一只` })} onClick={(e) => { e.currentTarget.blur(); onSwap?.() }}><Pic of={picOf(s.pal)} />{onSwap && !touch && <kbd>U</kbd>}</button>}
       {s.combo > 0 && <p key={`combo-${s.combo}`} className="side-combo"><b>{s.combo}</b>{t({ en: 'hits', zh: '连击' })}</p>}
       {s.said && !s.cut && <p key={`said-${s.said.name.zh}`} className="side-said" style={{ color: TINT[s.said.hue] }}>{t(s.said.name)}</p>}
       {s.hp >= 0 && <div className="side-vs" aria-hidden><i><i style={{ transform: `scaleX(${s.hearts / HEARTS})` }} /></i><b>VS</b><i><i style={{ transform: `scaleX(${s.hp / s.most})` }} /></i></div>}

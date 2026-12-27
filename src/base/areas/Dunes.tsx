@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { FIELD, type Kind, KINDS, N, spotOf } from '../dig'
 import type { Game } from '../game'
-import { block, bone, hull, pair, prism, rock, solid } from '../shape'
+import { block, bone, pair, prism, rock, solid } from '../shape'
 import { box, flat, type G, Lit, painted, put, Solid, Spin, torus, type V3 } from './shared'
 
 /** The soft ground over the bridge: what it looks like dug, what is in it, and the hose. */
@@ -66,7 +66,7 @@ const MODEL: Record<Kind, { build: () => G[]; glow?: V3 }> = {
   resin: { build: () => [put(rock, '#fff', [0, 0.08, 0], [0.2, 0.17, 0.2]), put(rock, '#fff', [0.17, 0.04, 0.09], 0.11), put(rock, '#fff', [-0.13, 0.05, -0.1], 0.1)], glow: [2.6, 1.7, 0.25] },
   scrap: { build: () => [put(prism(0.16, 0.16, 0.07, 8), '#aeb8c6', [0, 0.1, 0], 1, [1.1, 0, 0.3]), ...[0, 1, 2, 3, 4, 5].map((i) => put(box, '#aeb8c6', [0, 0, 0], [0.42, 0.07, 0.07]).rotateY((i * PI) / 6).rotateX(1.1).rotateZ(0.3).translate(0, 0.1, 0)), bone('#d8743a', [-0.2, 0, 0.1], [0.12, 0.2, 0.16], 0.03, 0.03)] },
   fossil: { build: () => [put(torus(0.16, 0.055), '#f0e4cc', [0, 0.12, 0], 1, [0.7, 0, 0]), put(torus(0.075, 0.045), '#dccba8', [0.02, 0.13, 0.02], 1, [0.7, 0, 0]), put(rock, '#f0e4cc', [0.19, 0.05, 0.06], [0.09, 0.08, 0.07])] },
-  shell: { build: () => [put(hull([[0.18, 0.02, 0.12], [0.12, 0.02, -0.12], [0.04, 0.02, -0.18], [0.1, 0.16, 0.1], [0, 0.18, 0]]), '#ffc4b4'), ...[-0.1, 0, 0.1].map((x) => bone('#ffe6dc', [x * 1.2, 0.09, 0.14], [x * 0.3, 0.1, -0.14], 0.022, 0.012))] },
+  shell: { build: () => [put(prism(0.2, 0.2, 0.06, 20), '#ffc93a', [0, 0.12, 0], 1, [1.1, 0, 0.2]), put(prism(0.15, 0.15, 0.075, 20), '#f0a81c', [0, 0.12, 0], 1, [1.1, 0, 0.2])] },
   box: { build: () => [put(block(0.4, 0.3, 0.4, 0.03), '#ffb02a', [0, 0.14, 0]), put(box, '#fff4d8', [0, 0.15, 0], [0.42, 0.31, 0.09]), put(box, '#fff4d8', [0, 0.15, 0], [0.09, 0.31, 0.42]), ...pair((s) => [put(torus(0.07, 0.022), '#fff4d8', [s * 0.07, 0.33, 0], 1, [0, 0, s * 0.5])])] },
 }
 const MANY = 20

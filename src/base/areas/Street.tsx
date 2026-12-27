@@ -3,7 +3,7 @@ import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useLocale } from '../../i18n/context'
 import type { Clash, Piece } from '../clash'
-import type { Game, PetId } from '../game'
+import type { Game } from '../game'
 import { Pet } from '../Pet'
 import { rock, solid, star } from '../shape'
 import { ROPE } from '../beat'
@@ -81,9 +81,7 @@ function Fighter({ c, side, s }: { c: Clash; side: 'me' | 'foe'; s: 1 | -1 }) {
     y = Math.max(0.02, y)
     spin.current += dt * (lost ? Math.max(0, 1 - c.t) * 14 : 13 + c[side].spin * 9)
     o.position.set(DISH.x + x, y, DISH.z)
-    if (piece.kind === 'pal') { o.rotation.set(0, -s * PI / 2, 0); o.rotation.order = 'YXZ'; o.rotation.x = c.phase === 'rush' ? (1 - c.gap) * 0.35 : 0; o.rotation.z = lost ? tilt : 0; o.scale.setScalar(0.92) } else {
-      o.rotation.set(0, 0, tilt + (piece.kind === 'top' ? Math.sin(t * 9 + s) * 0.05 * (1.6 - c[side].spin) : 0))
-    }
+    o.rotation.set(0, 0, tilt + (piece.kind === 'top' ? Math.sin(t * 9 + s) * 0.05 * (1.6 - c[side].spin) : 0))
     if (inner.current) {
       if (piece.kind === 'top') inner.current.rotation.set(0, spin.current * s, 0)
       else if (piece.kind === 'yoyo') { inner.current.position.y = 0.5; inner.current.rotation.set(0, 0, spin.current * s) }
@@ -109,12 +107,13 @@ function Fighter({ c, side, s }: { c: Clash; side: 'me' | 'foe'; s: 1 | -1 }) {
       cord.current.visible = !(lost && c.out)
     }
   }
-  useFrame(({ clock }, dt) => { if (piece.kind !== 'pal' && g.current) pose(g.current, clock.elapsedTime, Math.min(0.05, dt)) })
-  if (piece.kind === 'pal') return <Pet id={piece.id as PetId} pose={pose} />
+  useFrame(({ clock }, dt) => { if (g.current) pose(g.current, clock.elapsedTime, Math.min(0.05, dt)) })
   return (
     <>
       <group ref={g}>
-        {piece.kind === 'ball' ? <><group ref={shut}><Solid rough={0.3} build={() => shutOf(piece)} /></group><group ref={open} visible={false}><Solid rough={0.4} build={() => openOf(piece)} /></group></> : <group ref={inner}><Solid rough={0.32} metal={piece.id === 'wooden' ? 0 : 0.25} build={() => (piece.kind === 'top' ? topOf(piece) : yoyoOf(piece))} /></group>}
+        {piece.kind === 'ball' ? <><group ref={shut}><Solid rough={0.3} build={() => shutOf(piece)} /></group><group ref={open} visible={false}>{piece.mon ? <Pet line={piece.mon.line} stage={piece.mon.stage} pose={(o) => o.scale.setScalar([0.95, 0.75, 0.62][piece.mon!.stage])} /> : <Solid rough={0.4} build={() => openOf(piece)} />}</group></> : <group ref={inner}><Solid rough={0.32} metal={piece.id === 'wooden' ? 0 : 0.25} build={() => (piece.kind === 'top' ? topOf(piece) : yoyoOf(piece))} /></group>}
+        {/* one of yours rides on its own top, and looks where it is going */}
+        {piece.mon && piece.kind === 'top' && <Pet line={piece.mon.line} stage={piece.mon.stage} pose={(o, t) => { o.position.set(0, 0.52 + Math.abs(Math.sin(t * 5)) * 0.03, 0); o.rotation.y = -s * PI / 2; o.scale.setScalar([0.6, 0.48, 0.4][piece.mon!.stage]) }} />}
       </group>
       {piece.kind === 'yoyo' && <mesh ref={cord}><cylinderGeometry args={[0.012, 0.012, 1, 5]} /><meshBasicMaterial color="#fff8e0" /></mesh>}
     </>

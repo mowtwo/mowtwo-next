@@ -117,7 +117,7 @@ export function Decks() {
       <Spin f={(g, t) => { const u = (t * 0.45) % 1; g.position.set(14.6, 0.95 + Math.sin(Math.min(1, u * 1.6) * PI) * 1.1, 1.5); g.rotation.set(u < 0.625 ? u * 1.6 * PI * 8 : 0, 0.3, 0) }}>
         <Solid rough={0.25} metal={0.5} build={() => [put(prism(0.42, 0.42, 0.09, 12), '#f0b93c', [0, 0, 0], 1, [PI / 2, 0, 0]), put(plate(star(0.26, 0.12), 0.12), '#fff0b0')]} />
       </Spin>
-      <Pet id="fox" grown pose={(g, t) => { g.position.set(X, 0.05 + Math.abs(Math.sin(t * 1.4)) * 0.02, -0.1); g.rotation.y = Math.sin(t * 0.5) * 0.35 }} />
+      <Pet line="wolf" stage={1} pose={(g, t) => { g.position.set(X, 0.05 + Math.abs(Math.sin(t * 1.4)) * 0.02, -0.1); g.rotation.y = Math.sin(t * 0.5) * 0.35 }} />
       <Reader />
     </>
   )

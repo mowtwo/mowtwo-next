@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentProps, type ComponentType } from 'react'
+import BaseStart from './components/BaseStart'
 import Preloader from './components/Preloader'
 import Standby from './components/Standby'
 import GearDial from './components/GearDial'
@@ -40,6 +41,10 @@ export default function App() {
   // festival eggs: the dock offers them; one may also open by itself after loading (see eggs/index.tsx)
   const [opening] = useState(() => (base ? null : openingEgg()))
   const [egg, setEgg] = useState<Egg | null>(null)
+  /** the secret base starts up in its own way */
+  const [start, setStart] = useState<'up' | 'ready' | 'over'>('up')
+  const baseUp = useCallback(() => setStart((s) => (s === 'up' ? 'ready' : s)), [])
+  const baseIn = useCallback(() => setStart('over'), [])
   const [worldReady, setWorldReady] = useState(false)
   useEffect(() => {
     if (!direct) void loadWorld().then(() => setWorldReady(true))
@@ -111,12 +116,18 @@ export default function App() {
     if (b.stage === 'film') requestAnimationFrame(() => window.scrollTo(0, b.y))
   }, [toggle])
   const eggGone = useCallback(() => setEgg(null), [])
+  // the base has a face of its own, in the tab as well
+  useEffect(() => {
+    const icon = document.querySelector<HTMLLinkElement>('link[rel=icon]')
+    if (icon) Object.assign(icon, base ? { type: 'image/png', href: '/app/base-r2-64.png' } : { type: 'image/svg+xml', href: '/favicon.svg' })
+  }, [base])
 
   // the secret base: knocks on the robot's forehead (see World > Rig), or its address.
   // The address follows it, so back and forward work and the page can be shared.
   const openBase = useCallback(() => {
     back.current = { stage, y: window.scrollY, music: onRef.current }
     if (onRef.current) toggle()
+    setStart('up')
     setBase(true)
     setStage('egg')
     document.title = BASE_SEO[locale].title
@@ -262,9 +273,10 @@ export default function App() {
       {stage === 'loading' && <Preloader ready={worldReady} onDone={loaded} />}
       {stage === 'film' && !selected && <Knock sound={on} />}
       {(stage === 'standby' || stage === 'film') && !selected && <Dock onBase={enterBase} onEgg={playEgg} />}
+      {base && start !== 'over' && <BaseStart ready={start === 'ready'} onDone={baseIn} />}
       {base && (
         <Suspense fallback={<div style={{ position: 'fixed', inset: 0, zIndex: 95, background: '#070b1c' }} />}>
-          <Base onLeave={leaveBase} />
+          <Base onLeave={leaveBase} onReady={baseUp} />
         </Suspense>
       )}
       {egg && (

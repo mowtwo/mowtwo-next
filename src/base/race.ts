@@ -1,5 +1,8 @@
 import type { L } from '../i18n/types.ts'
 import type { Block } from './game.ts'
+import { type Aid, NO_AID } from './ridealong.ts'
+import { AVENUES, type Cab, cabs, COINS, offStreet, REACH, rolls, STREETS, strolls, TOWN_BLOCKS, type Walker, walkers } from './town.ts'
+import { along, COURSE_OF, stepAt, type Track, TRACKS } from './tracks.ts'
 
 /**
  * Roads where a look is an invitation. You drive about; whoever meets your eye from the other lane
@@ -25,9 +28,8 @@ function curve(pts: P[]): P[] {
   return out
 }
 export const COURSES: P[][] = [curve(RING), curve(HOUR)]
-export const LAPS = 2
 /** how far off the middle of the nearest road */
-export const offRoad = (x: number, z: number) => { let d = Infinity; for (const c of COURSES) for (let i = 0; i < c.length; i += 2) d = Math.min(d, Math.hypot(c[i][0] - x, c[i][1] - z)); return d }
+export const offRoad = (x: number, z: number) => { let d = offStreet(x, z); if (z < 72) for (const c of COURSES) for (let i = 0; i < c.length; i += 2) d = Math.min(d, Math.hypot(c[i][0] - x, c[i][1] - z)); return d }
 
 export const CARS = ['granny', 'panda', 'van', 'stone', 'kart', 'when'] as const
 export type CarId = (typeof CARS)[number]
@@ -41,6 +43,9 @@ export const CAR: Record<CarId, { name: L; top: number; acc: number; turn: numbe
   when: { name: { en: 'The silver car from another year', zh: '从别的年份开来的银色车' }, top: 20.5, acc: 8, turn: 2, seat: 0.7 },
 }
 export type RacerId = 'panda' | 'van' | 'stone' | 'kart' | 'when'
+/** what giving up costs, by course; and how long you sit out if you have not got it */
+export const FORFEIT = [16, 12, 20]
+export const BAR = 3 * 60_000
 export const RACERS: { id: RacerId; course: number; skill: number; name: L; meet: L; lost: L; won: L }[] = [
   { id: 'stone', course: 1, skill: 0.72, name: { en: 'The man from the stone age', zh: '石器时代来的大叔' }, meet: { en: 'YABBA— you looked at me!', zh: '呀吧——你看我了！' }, lost: { en: 'My feet! My poor feet!', zh: '我的脚！我可怜的脚！' }, won: { en: 'No petrol. No problem', zh: '不烧油，不堵车' } },
   { id: 'kart', course: 1, skill: 0.77, name: { en: 'The plumber on his day off', zh: '休假的水管工' }, meet: { en: 'Here we goooo!', zh: '出发喽——！' }, lost: { en: 'Who left a banana there?!', zh: '谁在那儿放的香蕉皮？！' }, won: { en: 'Blue shell next time, eh?', zh: '下次记得带蓝龟壳' } },
@@ -80,10 +85,10 @@ export const TREES: { x: number; z: number; s: number; kind: 'pink' | 'pine' | '
   }
   return out
 })()
-export const RACE_BLOCKS: Block[] = [...HOUSES.map((h) => box(h.x, h.z, h.w, h.d)), ...TREES.map((t) => ({ x: t.x, z: t.z, r: 0.45 })), { x: 0, z: 0, r: 3 }, { x: 80, z: -14, r: 1.9 }, { x: -46, z: -61, w: 6, d: 2 }]
+export const RACE_BLOCKS: Block[] = [...HOUSES.map((h) => box(h.x, h.z, h.w, h.d)), ...TREES.map((t) => ({ x: t.x, z: t.z, r: 0.45 })), { x: 0, z: 0, r: 3 }, { x: 80, z: -14, r: 1.9 }, { x: -46, z: -61, w: 6, d: 2 }, ...TOWN_BLOCKS]
 
-export type Racer = { id: RacerId; x: number; z: number; yaw: number; v: number; /** place along its course */ at: number; dir: 1 | -1; cool: number }
-export type RaceNews = 'meet' | 'tick' | 'go' | 'bump' | 'lap' | 'won' | 'lost' | 'ring' | 'arrived' | 'late' | 'boost'
+export type Racer = { id: RacerId; x: number; z: number; yaw: number; v: number; /** place along its course */ at: number; dir: 1 | -1; cool: number; y: number; tilt: number }
+export type RaceNews = 'meet' | 'tick' | 'go' | 'bump' | 'lap' | 'won' | 'lost' | 'ring' | 'arrived' | 'late' | 'boost' | 'hop' | 'pal' | 'coin' | 'quit'
 const LANE = 2.1
 const TAU = Math.PI * 2
 const turnTo = (from: number, to: number) => { const d = (to - from) % TAU; return d > Math.PI ? d - TAU : d < -Math.PI ? d + TAU : d }
@@ -100,7 +105,7 @@ export class Race {
   tune = 1
   slide = false
   fast = false
-  racers: Racer[] = RACERS.map((r, i) => ({ id: r.id, x: 0, z: 0, yaw: 0, v: 7, at: COURSES[r.course].length * (0.24 + i * 0.17), dir: -1, cool: 0 }))
+  racers: Racer[] = RACERS.map((r, i) => ({ id: r.id, x: 0, z: 0, yaw: 0, v: 7, at: COURSES[r.course].length * (0.24 + i * 0.17), dir: -1, cool: 0, y: 0, tilt: 0 }))
   mode: 'free' | 'meet' | 'count' | 'race' | 'end' = 'free'
   t = 0
   rival: Racer | null = null
@@ -109,6 +114,30 @@ export class Race {
   theirs = 0
   time = 0
   won = false
+  /** nothing here but this road, for as long as the two of you are at it */
+  track: Track | null = null
+  /** how high the road is, and how it slopes, where you are */
+  y = 0
+  tilt = 0
+  private back: [number, number, number] = [0, 0, 0]
+  /** got out: the car stays where it is, and the town goes on without it */
+  afoot = false
+  cabs: Cab[] = cabs()
+  folk: Walker[] = walkers()
+  /** what the one in the passenger seat does by itself, and what it has just done */
+  aid = NO_AID
+  pal: Aid | null = null
+  /** seconds until it can do that again */
+  rest = 0
+  /** what has been picked up off the street since the page was opened */
+  got = new Set<number>()
+  /** no racing until then, by the clock on the wall */
+  barred = 0
+  /** seconds left of a push from it, how strong; and of the other one being held up */
+  push = 0
+  held = 0
+  /** it takes the next knocks for you */
+  guard = 0
   /** races won so far, so that a look is only a look */
   beaten = new Set<string>()
   call: Call | null = null
@@ -119,8 +148,15 @@ export class Race {
   private roll: () => number
   constructor(roll: () => number = Math.random) { this.roll = roll; for (const r of this.racers) this.put(r) }
   get speed() { return this.vx * Math.sin(this.yaw) + this.vz * Math.cos(this.yaw) }
-  get course() { return COURSES[this.rival ? RACERS.find((r) => r.id === this.rival!.id)!.course : 0] }
+  get next() { return TRACKS[COURSE_OF[this.rival?.id ?? 'panda']] }
   private put(r: Racer) {
+    if (this.track && r === this.rival) {
+      const p = along(this.track, r.at)
+      r.yaw += turnTo(r.yaw, p.yaw) * 0.25
+      Object.assign(r, { x: p.x - Math.cos(p.yaw) * LANE, z: p.z + Math.sin(p.yaw) * LANE, y: p.y, tilt: p.tilt })
+      return
+    }
+    Object.assign(r, { y: 0, tilt: 0 })
     const c = COURSES[RACERS.find((q) => q.id === r.id)!.course]
     const n = c.length
     const i = ((Math.floor(r.at) % n) + n) % n
@@ -131,22 +167,51 @@ export class Race {
     r.x = a[0] + (b[0] - a[0]) * k - Math.cos(yaw) * LANE
     r.z = a[1] + (b[1] - a[1]) * k + Math.sin(yaw) * LANE
   }
-  challenge(r: Racer) { Object.assign(this, { mode: 'meet', t: 0, rival: r, call: null }) }
-  /** on the line, side by side */
+  private before = 0
+  challenge(r: Racer) { this.before = r.at; this.won = false; Object.assign(this, { mode: 'meet', t: 0, rival: r, call: null }) }
+  /** the town is cleared away; on the line, side by side */
   private line() {
-    const c = this.course
-    const r = this.rival!
-    const yaw = Math.atan2(c[1][0] - c[0][0], c[1][1] - c[0][1])
-    Object.assign(this, { x: c[0][0] + Math.cos(yaw) * LANE, z: c[0][1] - Math.sin(yaw) * LANE, yaw, vx: 0, vz: 0, mine: 0, theirs: 0, time: 0, nitro: Math.max(0.4, this.nitro) })
-    Object.assign(r, { at: 0, dir: 1, v: 0, yaw })
-    this.put(r)
+    this.back = [this.x, this.z, this.yaw]
+    const t = (this.track = this.next)
+    const p = along(t, 0)
+    Object.assign(this, { x: p.x + Math.cos(p.yaw) * LANE, z: p.z - Math.sin(p.yaw) * LANE, y: p.y, yaw: p.yaw, vx: 0, vz: 0, mine: 0, theirs: 0, lap: 0, time: 0, push: 0, held: 0, guard: 0, nitro: Math.max(0.4, this.nitro) })
+    Object.assign(this.rival!, { at: 0, dir: 1, v: 0, yaw: p.yaw })
+    this.put(this.rival!)
   }
-  /** back to cruising; whoever you raced goes on their way */
+  /** back to cruising where you were stopped; whoever you raced goes on their way */
   leave() {
-    if (this.rival) Object.assign(this.rival, { dir: -1, v: 7, cool: this.won ? 0 : 25, at: this.rival.at + 12 })
-    Object.assign(this, { mode: 'free', rival: null, t: 0 })
+    const r = this.rival
+    if (this.track) { const [x, z, yaw] = this.back; Object.assign(this, { track: null, x, z, yaw, vx: 0, vz: 0, y: 0, tilt: 0 }) }
+    if (r) { const c = COURSES[RACERS.find((q) => q.id === r.id)!.course]; Object.assign(r, { dir: -1, v: 7, cool: this.won ? 0 : 25, at: this.before + c.length * 0.12 }); this.put(r) }
+    Object.assign(this, { mode: 'free', rival: null, t: 0, push: 0, held: 0, guard: 0 })
     this.quiet = Math.max(this.quiet, 12)
   }
+  /** in the middle of it, one way or another */
+  get racing() { return this.mode === 'count' || this.mode === 'race' }
+  /** given up: it counts as lost, and the other one is owed something */
+  quit(): boolean {
+    if (!this.racing) return false
+    Object.assign(this, { won: false, mode: 'end', t: 0 })
+    return true
+  }
+  /** whoever is in the passenger seat */
+  board(pal: Aid | null) { this.pal = pal; this.aid = pal?.aid ?? NO_AID }
+  /** and what they can do; false if not yet */
+  trick(): boolean {
+    if (!this.pal || this.rest > 0 || !(this.mode === 'race' || this.mode === 'free')) return false
+    const k = this.pal.trick
+    if (k === 'dash') this.push = 2.2
+    if (k === 'lift') this.nitro = Math.min(1, this.nitro + 0.7)
+    // nobody to hold up when you are only driving about
+    if (k === 'web') { if (this.track) this.held = 3; else this.push = 1.2 }
+    if (k === 'shell') { this.guard = 6; this.push = 0.8 }
+    if (k === 'blaze') { this.push = 1.5; if (this.track) this.held = 1.3 }
+    this.rest = this.pal.rest
+    return true
+  }
+  private pick(x: number, z: number, news: RaceNews[]) { COINS.forEach((c, i) => { if (!this.got.has(i) && Math.hypot(c[0] - x, c[1] - z) < 2) { this.got.add(i); news.push('coin') } }) }
+  /** the same two, the same road, from the start */
+  again() { const r = this.rival; if (!r) return; this.leave(); this.challenge(r) }
   answer(yes: boolean) {
     if (!this.call) return
     this.job = yes ? { call: this.call, left: this.call.secs } : null
@@ -155,11 +220,24 @@ export class Race {
   }
   /** back on the road, pointing the right way */
   rescue() {
+    if (this.track) { const p = along(this.track, this.mine); return void Object.assign(this, { x: p.x, z: p.z, yaw: p.yaw, vx: 0, vz: 0 }) }
+    // in town the nearest street, along it; else the nearest bit of the two loops
+    if (this.z > 78) { const [x, z] = streetAt(this.x, this.z); return void Object.assign(this, { x, z, yaw: Math.abs(x - this.x) > Math.abs(z - this.z) ? 0 : Math.PI / 2, vx: 0, vz: 0 }) }
     let [best, c, k] = [Infinity, COURSES[0], 0]
-    for (const q of this.mode === 'race' ? [this.course] : COURSES) q.forEach((p, i) => { const d = Math.hypot(p[0] - this.x, p[1] - this.z); if (d < best) [best, c, k] = [d, q, i] })
-    if (this.mode === 'race') k = ((Math.floor(this.mine) % c.length) + c.length) % c.length
+    for (const q of COURSES) q.forEach((p, i) => { const d = Math.hypot(p[0] - this.x, p[1] - this.z); if (d < best) [best, c, k] = [d, q, i] })
     const q = c[(k + 1) % c.length]
     Object.assign(this, { x: c[k][0], z: c[k][1], yaw: Math.atan2(q[0] - c[k][0], q[1] - c[k][1]), vx: 0, vz: 0 })
+  }
+  /** the town without you at the wheel */
+  idle(dt: number, x: number, z: number): RaceNews[] {
+    const news: RaceNews[] = []
+    this.rest = Math.max(0, this.rest - dt)
+    this.pick(x, z, news)
+    Object.assign(this, { vx: 0, vz: 0, call: null, slide: false, fast: false })
+    rolls(this.cabs, dt, { x, z })
+    strolls(this.folk, dt, { x: 0, z: 0, v: 0 })
+    for (const r of this.racers) this.cruise(r, dt, [], x, z)
+    return news
   }
   step(dt: number, gas: number, steer: number, slide: boolean, fast: boolean): RaceNews[] {
     const news: RaceNews[] = []
@@ -171,7 +249,15 @@ export class Race {
     }
     const still = this.mode === 'meet' || this.mode === 'count' || this.mode === 'end'
     this.drive(dt, still ? 0 : gas, still ? 0 : steer, slide && !still, fast && !still, still, news)
-    for (const r of this.racers) this.cruise(r, dt, news)
+    ;[this.push, this.held, this.guard] = [this.push, this.held, this.guard].map((v) => Math.max(0, v - dt)) as [number, number, number]
+    if (this.mode === 'race' || this.mode === 'free') this.rest = Math.max(0, this.rest - dt)
+    if (this.track) this.cruise(this.rival!, dt, news)
+    else {
+      this.pick(this.x, this.z, news)
+      for (const r of this.racers) this.cruise(r, dt, news)
+      rolls(this.cabs, dt, this)
+      if (strolls(this.folk, dt, { x: this.x, z: this.z, v: Math.abs(this.speed) })) news.push('hop')
+    }
     if (this.mode === 'race') this.judge(dt, news)
     if (this.mode === 'free') this.phone(dt, news)
     return news
@@ -181,74 +267,99 @@ export class Race {
     const [fx, fz] = [Math.sin(this.yaw), Math.cos(this.yaw)]
     let f = this.vx * fx + this.vz * fz
     let s = -this.vx * fz + this.vz * fx
-    const road = offRoad(this.x, this.z) < WIDE + 0.4
+    const road = !!this.track || offRoad(this.x, this.z) < WIDE + 0.4
     const go = fast && this.nitro > 0.01 && gas > 0
     if (go && !this.fast) news.push('boost')
     this.fast = go
-    this.nitro = Math.max(0, Math.min(1, this.nitro - (go ? dt * 0.38 : 0) + (slide && Math.abs(s) > 1.5 && road ? dt * 0.34 : 0) + (this.mode === 'race' ? dt * 0.012 : 0)))
-    const top = c.top * this.tune * (road ? 1 : 0.52) * (go ? 1.32 : 1)
-    if (gas > 0) f += c.acc * (go ? 1.7 : 1) * gas * Math.max(-1.2, 1 - f / top) * dt
+    this.nitro = Math.max(0, Math.min(1, this.nitro - (go ? dt * 0.38 : 0) + (slide && Math.abs(s) > 1.5 && road ? dt * 0.34 * this.aid.fill : 0) + (this.mode === 'race' ? dt * 0.012 : 0)))
+    const top = c.top * this.tune * this.aid.top * (road ? 1 : 0.52) * (go ? 1.32 : 1) * (this.push > 0 ? 1.28 : 1)
+    if (gas > 0) f += c.acc * (go || this.push > 0 ? 1.7 : 1) * gas * Math.max(-1.2, 1 - f / top) * dt
     else if (gas < 0) f = f > 0.5 ? f - 24 * dt : Math.max(-6, f - 8 * dt)
     if (!gas || still) f *= Math.exp(-dt * (still ? 4 : 0.9))
     this.slide = slide && f > 5
     const bite = Math.min(1, Math.abs(f) / 6) * (1 - 0.32 * Math.min(1, Math.abs(f) / c.top)) * Math.sign(f || 1)
-    this.yaw -= steer * c.turn * bite * (this.slide ? 1.4 : 1) * dt
-    s *= Math.exp(-dt * (this.slide ? 1.9 : 8))
+    this.yaw -= steer * c.turn * this.aid.turn * bite * (this.slide ? 1.4 : 1) * dt
+    s *= Math.exp(-dt * (this.slide ? 1.9 : 8 * this.aid.grip))
     // the speed stays where it was pointing for a moment; that is what a slide is
     ;[this.vx, this.vz] = [fx * f - fz * s, fz * f + fx * s]
     let [x, z] = [this.x + this.vx * dt, this.z + this.vz * dt]
-    const push = (nx: number, nz: number, by: number) => { x += nx * by; z += nz * by; const v = this.vx * nx + this.vz * nz; if (v < 0) { if (v < -5) news.push('bump'); this.vx -= nx * v * 1.3; this.vz -= nz * v * 1.3 } }
+    const push = (nx: number, nz: number, by: number) => { x += nx * by; z += nz * by; const v = this.vx * nx + this.vz * nz; if (v < 0) { const k = this.guard > 0 ? 1 : 1.3; if (v < -5) news.push('bump'); this.vx -= nx * v * k; this.vz -= nz * v * k } }
     const R = 1.15
+    if (this.track) {
+      // a rail either side: along the road is the only way there is
+      const t = this.track
+      this.mine = this.place(x, z)
+      const p = along(t, this.mine)
+      const [nx, nz] = [Math.cos(p.yaw), -Math.sin(p.yaw)]
+      const o = (x - p.x) * nx + (z - p.z) * nz
+      const room = t.wide - R
+      if (Math.abs(o) > room) push(-Math.sign(o) * nx, -Math.sign(o) * nz, Math.abs(o) - room)
+      const f = this.rival!
+      const d = Math.hypot(x - f.x, z - f.z)
+      if (d < 2.3 && d > 0.001 && Math.abs(f.y - p.y) < 3) { push((x - f.x) / d, (z - f.z) / d, 2.3 - d); if (!this.guard) f.v *= 0.96; else f.v *= 0.9 }
+      Object.assign(this, { x, z, y: p.y, tilt: p.tilt })
+      return
+    }
     for (const b of RACE_BLOCKS) {
-      if (Math.abs(b.x - x) > 12 || Math.abs(b.z - z) > 12) continue
+      const reach = 'r' in b ? b.r + 2 : Math.max(b.w, b.d) / 2 + 2
+      if (Math.abs(b.x - x) > reach || Math.abs(b.z - z) > reach) continue
       const [qx, qz] = 'r' in b ? [b.x, b.z] : [Math.max(b.x - b.w / 2, Math.min(b.x + b.w / 2, x)), Math.max(b.z - b.d / 2, Math.min(b.z + b.d / 2, z))]
       const [d, r] = [Math.hypot(x - qx, z - qz), R + ('r' in b ? b.r : 0)]
       if (d < r && d > 0.001) push((x - qx) / d, (z - qz) / d, r - d)
     }
     for (const r of this.racers) { const d = Math.hypot(x - r.x, z - r.z); if (d < 2.3 && d > 0.001) { push((x - r.x) / d, (z - r.z) / d, 2.3 - d); r.v *= 0.94 } }
-    if (Math.abs(x) > LAND[0] - 1.5) push(-Math.sign(x), 0, Math.abs(x) - LAND[0] + 1.5)
-    if (Math.abs(z) > LAND[1] - 1.5) push(0, -Math.sign(z), Math.abs(z) - LAND[1] + 1.5)
+    for (const r of this.cabs) { const d = Math.hypot(x - r.x, z - r.z); if (d < 2.4 && d > 0.001) { push((x - r.x) / d, (z - r.z) / d, 2.4 - d); r.v = 0; if (!r.cross) { r.cross = 2.5; news.push('bump') } } }
+    // the edge of the land: wide in town, narrower up by the loops
+    const [o, w] = [REACH.old, REACH.town]
+    const edge = (z > w.z0 ? w.x : o.x) - 1.5
+    if (Math.abs(x) > edge) { if (z > w.z0 && z - w.z0 < 3 && Math.abs(x) < w.x - 1.5) push(0, 1, 0.1); else push(-Math.sign(x), 0, Math.abs(x) - edge) }
+    if (z < o.z0 + 1.5) push(0, 1, o.z0 + 1.5 - z)
+    if (z > w.z1 - 1.5) push(0, -1, z - w.z1 + 1.5)
+    if (Math.abs(x) > o.x - 1.5 && z > w.z0 && z < w.z0 + 1.5) push(0, 1, w.z0 + 1.5 - z)
     this.x = x
     this.z = z
   }
-  private cruise(r: Racer, dt: number, news: RaceNews[]) {
+  private cruise(r: Racer, dt: number, news: RaceNews[], px = this.x, pz = this.z) {
     const who = RACERS.find((q) => q.id === r.id)!
-    const c = COURSES[who.course]
     r.cool = Math.max(0, r.cool - dt)
     const mine = r === this.rival
     if (mine && this.mode === 'race') {
       // slower for a bend, a little faster when you are ahead, a little slower when you are not
-      const [a, b] = [c[(Math.floor(r.at) + 4) % c.length], c[(Math.floor(r.at) + 9) % c.length]]
-      const bend = Math.abs(turnTo(r.yaw, Math.atan2(b[0] - a[0], b[1] - a[1])))
-      const want = 17.6 * who.skill * (1 - Math.min(0.3, bend * 0.32)) * (1 + Math.max(-0.12, Math.min(0.06, (this.mine - this.theirs) * 0.003)))
+      const t = this.track!
+      const bend = Math.abs(turnTo(along(t, r.at + 1).yaw, along(t, r.at + 7).yaw))
+      const want = 18.8 * who.skill * (1 - Math.min(0.3, bend * 0.32)) * (1 + Math.max(-0.12, Math.min(0.06, (this.mine - this.theirs) * 0.003))) * (this.held > 0 ? 0.55 : 1)
       r.v += (want - r.v) * Math.min(1, dt * 0.9)
     } else if (mine) r.v *= Math.exp(-dt * 4)
     else {
       // they wait rather than drive through you
-      const [dx, dz] = [this.x - r.x, this.z - r.z]
+      const [dx, dz] = [px - r.x, pz - r.z]
       const ahead = Math.hypot(dx, dz) < 6 && dx * Math.sin(r.yaw) + dz * Math.cos(r.yaw) > 0
       r.v += ((ahead ? 0 : 7.5) - r.v) * Math.min(1, dt * 2)
     }
     r.at += (r.dir * r.v * dt) / 1.5
     this.put(r)
     if (mine && this.mode === 'race') this.theirs = r.at
-    if (this.mode === 'free' && !this.beaten.has(r.id) && !r.cool && !this.job && Math.abs(this.speed) > 2) {
+    if (this.mode === 'free' && !this.afoot && Date.now() > this.barred && !this.beaten.has(r.id) && !r.cool && !this.job && Math.abs(this.speed) > 2) {
       const [dx, dz] = [r.x - this.x, r.z - this.z]
       const d = Math.hypot(dx, dz)
       if (d < 13 && d > 3 && (dx * Math.sin(this.yaw) + dz * Math.cos(this.yaw)) / d > 0.86 && -(dx * Math.sin(r.yaw) + dz * Math.cos(r.yaw)) / d > 0.86) { this.challenge(r); news.push('meet') }
     }
   }
+  /** the step of the road you are at: the nearest just ahead of or behind the last one, so no short cuts */
+  private place(x: number, z: number) {
+    const t = this.track!
+    const n = t.at.length
+    let [best, at] = [Infinity, this.mine]
+    for (let k = -4; k < 14; k++) { const i = Math.floor(this.mine) + k; if (!t.loop && (i < 0 || i >= n)) continue; const p = t.at[stepAt(t, i)]; const d = Math.hypot(p[0] - x, p[1] - z); if (d < best) [best, at] = [d, i] }
+    return at
+  }
   private judge(dt: number, news: RaceNews[]) {
     this.time += dt
-    const c = this.course
-    const n = c.length
-    const was = Math.floor(this.mine / n)
-    // the nearest step just ahead of or behind the last one: no short cuts
-    let [best, at] = [WIDE + 7, this.mine]
-    for (let k = -4; k < 14; k++) { const i = Math.floor(this.mine) + k; const p = c[((i % n) + n) % n]; const d = Math.hypot(p[0] - this.x, p[1] - this.z); if (d < best) [best, at] = [d, i] }
-    this.mine = at
-    if (Math.floor(this.mine / n) > was && this.mine < n * LAPS) news.push('lap')
-    const [me, them] = [this.mine >= n * LAPS, this.theirs >= n * LAPS]
+    const t = this.track!
+    const lap = Math.floor(this.mine / t.at.length)
+    if (t.loop && lap > this.lap && this.mine < t.total) news.push('lap')
+    this.lap = Math.max(this.lap, lap)
+    const [me, them] = [this.mine >= t.total, this.theirs >= t.total]
     if (me || them) {
       this.won = me
       this.mode = 'end'
@@ -257,6 +368,7 @@ export class Race {
       news.push(me ? 'won' : 'lost')
     }
   }
+  private lap = 0
   private phone(dt: number, news: RaceNews[]) {
     if (this.job) {
       const p = PLACES[this.job.call.to]
@@ -276,4 +388,11 @@ export class Race {
     this.quiet = 12
     news.push('ring')
   }
+}
+/** the nearest point in the middle of a street */
+function streetAt(x: number, z: number): P {
+  const [ax, sz] = [AVENUES.reduce((a, b) => (Math.abs(a - x) < Math.abs(b - x) ? a : b)), STREETS.reduce((a, b) => (Math.abs(a - z) < Math.abs(b - z) ? a : b))]
+  const cz = Math.max(STREETS[0], Math.min(STREETS.at(-1)!, z))
+  const cx = Math.max(AVENUES[0], Math.min(AVENUES.at(-1)!, x))
+  return Math.abs(ax - x) < Math.abs(sz - z) && offStreet(ax, cz) < 1 ? [ax, cz] : [cx, sz]
 }

@@ -1,3 +1,4 @@
+import { tally } from '../stats'
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocale } from '../../i18n/context'
 import type { L } from '../../i18n/types'
@@ -33,10 +34,10 @@ export default function CellarPlay({ self, friends, touch, face, ding, onRoll, o
   const kept = useRef(0); const beaten = useRef(0)
   const tick = (dt: number) => {
     scene.me = g.me
-    if (!stop) { g.me.by = { x: way.current.x, z: way.current.z }; g.step(dt); if (g.out) { ding('doh'); saveBag(bag); redo((n) => n + 1) } }
+    if (!stop) { g.me.by = { x: way.current.x, z: way.current.z }; g.step(dt); if (g.out) { ding('doh'); tally('cellar', false); saveBag(bag); redo((n) => n + 1) } }
     scene.take(g.m.news)
     if ((kept.current += dt) > 6) { kept.current = 0; saveBag(bag) }
-    if (g.boss?.dead && beaten.current !== g.floor) { beaten.current = g.floor; onWin() }
+    if (g.boss?.dead && beaten.current !== g.floor) { beaten.current = g.floor; tally('cellar', true); onWin() }
     if (floor !== g.floor) setFloor(g.floor)
     scene.eye.want = { x: g.me.x, z: g.me.z, far: 13.5 }
     const lit = (x: number, z: number) => Math.abs(x - g.me.x) < 16 && Math.abs(z - g.me.z) < 12

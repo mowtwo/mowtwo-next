@@ -1,0 +1,33 @@
+.base-start { position: fixed; inset: 0; z-index: 130; overflow: hidden; background: linear-gradient(#16407c, #3f86c4 46%, #bfe6f2 78%); color: #fff; user-select: none; }
+.base-start-in, .base-start-in svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+/* through the door: it is a little under the middle of the picture */
+.base-start-in { transform-origin: 50% 67%; }
+.base-start svg g, .base-start svg path { transform-box: fill-box; }
+.base-start .far { animation: bs-rise 0.7s 0.1s cubic-bezier(0.2, 1.3, 0.4, 1) both; transform-origin: 50% 100%; }
+.base-start .sea { animation: bs-fade 0.5s both; }
+.base-start .hill { animation: bs-lift 0.6s 0.25s cubic-bezier(0.2, 1.2, 0.4, 1) both; }
+.base-start .tower { transform-origin: 50% 100%; animation: bs-rise 0.62s cubic-bezier(0.25, 1.55, 0.45, 1) both; }
+.base-start .t3 { animation-delay: 0.62s; } .base-start .t1 { animation-delay: 0.82s; } .base-start .t2 { animation-delay: 0.96s; }
+.base-start .flag { transform-origin: 0 50%; animation: bs-flag 0.9s 1.4s ease-in-out infinite alternate; }
+.base-start .gem { animation: bs-gem 1.3s 1.3s ease-in-out infinite alternate; }
+.base-start .light { opacity: 0; } .base-start .leaf { transition: transform 0.45s ease-in; } .base-start .leaf.l { transform-origin: 0 50%; } .base-start .leaf.r { transform-origin: 100% 50%; }
+.base-start > img { position: absolute; left: 50%; bottom: -3vmin; width: min(52vmin, 480px); margin-left: calc(min(52vmin, 480px) / -2 + min(27vmin, 27vw)); filter: drop-shadow(0 14px 22px rgba(10, 28, 56, 0.5)); transform-origin: 50% 100%; animation: bs-hop 0.75s 1.25s cubic-bezier(0.3, 1.4, 0.5, 1) both, bs-idle 1.6s 2s ease-in-out infinite alternate; }
+.base-start-say { position: absolute; left: max(28px, env(safe-area-inset-left)); bottom: max(28px, env(safe-area-inset-bottom)); display: grid; gap: 8px; width: min(230px, 40vw); text-shadow: 0 1px 10px rgba(6, 24, 50, 0.8); animation: bs-fade 0.5s 0.4s both; }
+.base-start-say b { font-size: clamp(24px, 5vmin, 40px); font-weight: 200; letter-spacing: 0.1em; } .base-start-say small { font-size: 14px; }
+.base-start-say i { height: 1px; background: #fff; box-shadow: 0 0 8px #9fe8ff; transform-origin: 0 50%; animation: bs-wait 9s cubic-bezier(0.1, 0.7, 0.3, 1) both; }
+.base-start.go { pointer-events: none; animation: bs-out 0.35s 0.7s ease-in both; }
+.base-start.go .base-start-in { transform: scale(9); transition: transform 0.95s 0.12s cubic-bezier(0.7, 0, 0.85, 0.4); }
+.base-start.go .light { opacity: 1; } .base-start.go .leaf { transform: scaleX(0.12); }
+.base-start.go > img { translate: 70vw 0; rotate: 10deg; transition: translate 0.6s ease-in, rotate 0.6s ease-in; }
+.base-start.go .base-start-say { opacity: 0; transition: opacity 0.3s; animation: none; }
+@media (orientation: portrait) { .base-start-in { transform-origin: 50% 59%; } .base-start-in svg { scale: 1.2; } .base-start > img { width: 62vw; margin-left: -14vw; bottom: 13vh; } .base-start-say { left: 0; right: 0; width: auto; justify-items: center; bottom: max(5vh, env(safe-area-inset-bottom)); } .base-start-say i { width: 200px; } }
+@keyframes bs-rise { from { transform: scaleY(0); } }
+@keyframes bs-lift { from { transform: translateY(60%); } }
+@keyframes bs-fade { from { opacity: 0; } }
+@keyframes bs-hop { from { transform: translateY(110%) scale(0.86, 1.2); } 55% { transform: translateY(-9%) scale(0.97, 1.05); } 80% { transform: translateY(0) scale(1.06, 0.93); } to { transform: none; } }
+@keyframes bs-idle { to { transform: rotate(1.6deg) translateY(-1%); } }
+@keyframes bs-flag { to { transform: skewY(9deg) scaleX(0.84); } }
+@keyframes bs-gem { to { fill: #e8fdff; } }
+@keyframes bs-wait { from { transform: scaleX(0); } to { transform: scaleX(0.94); } }
+@keyframes bs-out { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .base-start *, .base-start > img { animation-duration: 0.01s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; } .base-start.go .base-start-in { transform: none; } .base-start.go > img { translate: none; rotate: none; } }

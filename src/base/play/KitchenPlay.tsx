@@ -1,3 +1,4 @@
+import { tally } from '../stats'
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocale } from '../../i18n/context'
 import { lend } from '../chess/cellar'
@@ -36,7 +37,7 @@ export default function KitchenPlay({ self, friends, touch, face, ding, onRoll, 
   const tick = (dt: number) => {
     if (!stop) {
       g.step(dt); const e = scene.eye.want; if (way.current.x || way.current.z) look(e.x + way.current.x * dt * 19, e.z + way.current.z * dt * 19)
-      if (g.over !== null && done.current !== g) { done.current = g; ding(g.over ? 'doh' : 'win'); if (!g.over) onWin() }
+      if (g.over !== null && done.current !== g) { done.current = g; ding(g.over ? 'doh' : 'win'); tally('kitchen', !g.over); if (!g.over) onWin() }
       // whoever comes in person comes dressed
       const h = g.hero[0]; if (h && h !== dressed.current) { dressed.current = h; const q = lend(loadBag()); h.atk += q.atk; h.max += q.hp; h.hp += q.hp; h.def += q.def }
     }
@@ -100,7 +101,7 @@ export default function KitchenPlay({ self, friends, touch, face, ding, onRoll, 
       </footer>}
       {hero && !hero.dead && <Skills t={g.self} u={hero} touch={touch} onCast={doCast} />}
       {!on && !panel && <div className="mm-ask"><h2>{t(l('后厨战争', 'Kitchen Wars'))}</h2><p>{t(l('对面的后厨也想要这锅汤。', 'The kitchen across the way wants the same broth.'))}</p>{LEVELS.map((q) => <button key={q.k} className={q.k === 1 ? 'main' : ''} onClick={() => start(q.k)}>{t(q.name)}</button>)}</div>}
-      {g.over !== null && <div className="mm-ask end"><img src={face((g.over ? g.rival.id : self) as HeroId)} alt="" /><h1>{t(g.over ? l('大锅被掀了', 'They tipped your pot') : l('全场你最能吃！', 'The kitchen is yours!'))}</h1><p>{t(l(`${clock} · 打倒 ${own.downs}，损失 ${own.lost}`, `${clock} · ${own.downs} beaten, ${own.lost} lost`))}{!g.over && t(l('　+8 贝壳', '  +8 shells'))}</p><button className="main" onClick={() => start(g.hard)}>{t(l('再来一局', 'Again'))}</button><button onClick={() => { setG(begin(1)); setOn(false) }}>{t(l('换个难度', 'Another difficulty'))}</button><button onClick={onClose}>{t(l('离开', 'Leave'))}</button></div>}
+      {g.over !== null && <div className="mm-ask end"><img src={face((g.over ? g.rival.id : self) as HeroId)} alt="" /><h1>{t(g.over ? l('大锅被掀了', 'They tipped your pot') : l('全场你最能吃！', 'The kitchen is yours!'))}</h1><p>{t(l(`${clock} · 打倒 ${own.downs}，损失 ${own.lost}`, `${clock} · ${own.downs} beaten, ${own.lost} lost`))}{!g.over && t(l('　+8 M2 Coin', '  +8 M2 Coin'))}</p><button className="main" onClick={() => start(g.hard)}>{t(l('再来一局', 'Again'))}</button><button onClick={() => { setG(begin(1)); setOn(false) }}>{t(l('换个难度', 'Another difficulty'))}</button><button onClick={onClose}>{t(l('离开', 'Leave'))}</button></div>}
     </Frame>
   )
 }

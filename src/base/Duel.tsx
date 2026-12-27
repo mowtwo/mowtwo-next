@@ -1,25 +1,29 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocale } from '../i18n/context'
 import type { L } from '../i18n/types'
-import { Clash, FOES, type Grade, type Piece, palPiece, PIECES } from './clash'
-import type { Game, PetId } from './game'
-import { palName } from './pals'
+import { Clash, FOES, type Grade, type Piece, pieceOf, PIECES } from './clash'
+import type { Game } from './game'
+import type { Mon } from './mon'
+import { Pic, type PicKey } from './pics'
+import { monPics } from './play/monpics'
 import type { Sound } from './life'
 import './duel.css'
 
 const TOLD: Record<Grade, L> = { perfect: { en: 'Perfect!', zh: '正中！' }, good: { en: 'Good', zh: '不错' }, poor: { en: 'Off', zh: '没撞上劲' } }
 const ART: Record<Piece['kind'], string> = {
   top: 'M12 3v3M5 9c0-2 3-3 7-3s7 1 7 3-3 4-7 4-7-2-7-4ZM8 12.500l4 8.500 4-8.500', ball: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16M4.500 10h15M4.500 14h15M9 10l1.500 4M15 10l-1.500 4',
-  yoyo: 'M9 8a6 6 0 1 0 0 12 6 6 0 0 0 0-12M9 12.500a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3M15 14C18 10 16 6 19 3', pal: 'M7 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4M17 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4M12 12c-3 0-5 3-5 5s2 2.500 5 2.500 5-.5 5-2.500-2-5-5-5',
+  yoyo: 'M9 8a6 6 0 1 0 0 12 6 6 0 0 0 0-12M9 12.500a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3M15 14C18 10 16 6 19 3'
 }
 /** seconds the result stays up */
 const STAYS = 6
+monPics()
 const paint = (c: string) => ({ '--c': c }) as React.CSSProperties
-type Props = { game: Game; id: string; pals: PetId[]; grown: PetId[]; fox: number; touch: boolean; ding: (s: Sound) => void; onFight: (c: Clash | null) => void; onEnd: (won: boolean, piece: Piece) => void; onClose: () => void }
-export function Duel({ game, id, pals, grown, fox, touch, ding, onFight, onEnd, onClose }: Props) {
+type Props = { game: Game; id: string; /** the six you would take */ team: Mon[]; touch: boolean; ding: (s: Sound) => void; onFight: (c: Clash | null) => void; onEnd: (won: boolean, piece: Piece) => void; onClose: () => void }
+export function Duel({ game, id, team, touch, ding, onFight, onEnd, onClose }: Props) {
   const { t } = useLocale()
   const foe = FOES[id]
-  const choice = useMemo(() => (foe.kind === 'pal' ? (pals.length ? pals : (['leaf'] as PetId[])).map((p) => palPiece(p, palName(p, grown, fox))) : PIECES.filter((p) => p.kind === foe.kind)), [foe, pals, grown, fox])
+  // your own first, then the ones anybody can borrow
+  const choice = useMemo(() => [...team.map((m) => pieceOf(m, foe.kind)), ...PIECES.filter((p) => p.kind === foe.kind)], [foe, team])
   const [mine, setMine] = useState<Piece | null>(null)
   const [round, setRound] = useState(0)
   const [end, setEnd] = useState<'won' | 'lost' | null>(null)
@@ -30,9 +34,9 @@ export function Duel({ game, id, pals, grown, fox, touch, ding, onFight, onEnd, 
   // look at the dish from the moment you choose. Each fight cleans up after itself and nobody else's
   useEffect(() => {
     if (!mine) return
-    const theirs = foe.kind === 'pal' ? palPiece(foe.piece as PetId, palName(foe.piece as PetId, [], 0)) : { ...PIECES.find((p) => p.id === foe.piece)! }
+    const theirs = { ...PIECES.find((p) => p.id === foe.piece)! }
     // the same one on both sides: theirs has been painted
-    if (theirs.kind !== 'pal' && theirs.id === mine.id) theirs.color = '#59647e'
+    if (theirs.id === mine.id) theirs.color = '#59647e'
     const c = new Clash(mine, theirs, foe.skill)
     game.duel = c
     fn.current.onFight(c)
@@ -97,13 +101,13 @@ export function Duel({ game, id, pals, grown, fox, touch, ding, onFight, onEnd, 
           {choice.map((p, i) => (
             // oxlint-disable-next-line jsx-a11y/no-autofocus
             <button key={p.id} autoFocus={i === 0 && !touch} style={paint(p.color)} onClick={() => setMine(p)}>
-              <svg viewBox="0 0 24 24" aria-hidden><path d={ART[p.kind]} /></svg>
+              {p.mon ? <Pic of={`mon:${p.mon.line}${p.mon.stage}` as PicKey} d={ART[p.kind]} /> : <svg viewBox="0 0 24 24" aria-hidden><path d={ART[p.kind]} /></svg>}
               <b>{t(p.name)}</b>
               {([[{ en: 'Weight', zh: '重量' }, p.mass], [{ en: 'Rush', zh: '冲劲' }, p.dash], [{ en: 'Stamina', zh: '耐力' }, p.stay]] as const).map(([n, v]) => <span key={n.en}>{t(n)}<i aria-label={String(v)}><i style={{ width: `${v * 10}%` }} /></i></span>)}
             </button>
           ))}
         </div>
-        {foe.kind === 'pal' && !pals.length && <p className="duel-note">{t({ en: 'You have no partner yet, so somebody lends you theirs.', zh: '你还没有伙伴，先借你一只。' })}</p>}
+        {!team.length && <p className="duel-note">{t({ en: 'Have a partner of your own and it can go in, too.', zh: '有了自己的伙伴，也能让它变成陀螺上场。' })}</p>}
         <button className="duel-off" onClick={onClose}>{t({ en: 'Not today', zh: '下次吧' })}</button>
       </div>
     )
@@ -112,7 +116,7 @@ export function Duel({ game, id, pals, grown, fox, touch, ding, onFight, onEnd, 
       {!end && <button className="duel-quit" onClick={onClose}>{t(touch ? { en: 'Leave', zh: '不玩了' } : { en: 'Leave · Esc', zh: '不玩了 · Esc' })}</button>}
       <div className="duel-bars" hidden={!!end}>
         <span style={paint(mine.color)}><b>{t(mine.name)}</b><i><i ref={meBar} /></i></span>
-        <span style={paint(game.duel?.foe.piece.color ?? '#fff')}><b>{t(foe.kind === 'pal' ? palName(foe.piece as PetId, [], 0) : PIECES.find((p) => p.id === foe.piece)!.name)}</b><i><i ref={foeBar} /></i></span>
+        <span style={paint(game.duel?.foe.piece.color ?? '#fff')}><b>{t(PIECES.find((p) => p.id === foe.piece)!.name)}</b><i><i ref={foeBar} /></i></span>
         <em aria-hidden><i ref={mark} /></em>
       </div>
       {!end && <svg className="duel-ring" viewBox="0 0 200 200" aria-hidden><circle className="spot" cx="100" cy="100" r="26" /><circle className="near" ref={ring} cx="100" cy="100" r="88" /></svg>}

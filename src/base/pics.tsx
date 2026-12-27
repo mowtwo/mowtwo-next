@@ -14,11 +14,11 @@ import type { ItemId } from './items'
 import { photo } from './things'
 
 /** A picture of the thing itself, instead of a drawing of it. Taken one at a time, so nobody notices. */
-export type PicKey = `find:${FindId}` | `fish:${FishId}` | `mat:${MatId}` | `food:${Food}` | `item:${ItemId}` | `crop:${SeedId}` | `gear:${string}` | `toy:${string}`
+export type PicKey = `find:${FindId}` | `fish:${FishId}` | `mat:${MatId}` | `food:${Food}` | `item:${ItemId}` | `crop:${SeedId}` | `gear:${string}` | `toy:${string}` | `mon:${string}`
 /** models that only some panels need are handed in by them, so that they stay out of the first download */
 const MORE: Record<string, (id: string) => G[]> = {}
-export const picsOf = (kind: 'gear' | 'toy', make: (id: string) => G[]) => { MORE[kind] = make }
-const lit = (g: G, c: [number, number, number] = [1, 1, 1]) => { const q = g.clone(); const n = q.getAttribute('position').count; const top = Math.max(1, ...c); q.setAttribute('color', new THREE.BufferAttribute(new Float32Array(Array.from({ length: n }, () => c.map((v) => Math.min(1, v / top + 0.12))).flat()), 3)); return q }
+export const picsOf = (kind: 'gear' | 'toy' | 'mon', make: (id: string) => G[]) => { MORE[kind] = make }
+export const lit = (g: G, c: [number, number, number] = [1, 1, 1]) => { const q = g.clone(); const n = q.getAttribute('position').count; const top = Math.max(1, ...c); q.setAttribute('color', new THREE.BufferAttribute(new Float32Array(Array.from({ length: n }, () => c.map((v) => Math.min(1, v / top + 0.12))).flat()), 3)); return q }
 const FLAT: FindId[] = ['white', 'swallow', 'moth', 'dragon', 'lady', 'cicada', 'bonefish']
 const FRUITS: Partial<Record<Food, SeedId>> = { radish: 'radish', berry: 'berry', pumpkin: 'pumpkin' }
 const build = (key: PicKey): G => {

@@ -1,10 +1,12 @@
+import { StatsPage } from './StatsPage'
 import { askWord, type Guest } from './guests'
 import { Contacts } from './Contacts'
 import { remember } from './known'
 import { useCallback, useEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from 'react'
 import { useLocale } from '../i18n/context'
 import type { L } from '../i18n/types'
-import type { AreaId, FormId, HeroId, PetId } from './game'
+import type { AreaId, FormId, HeroId } from './game'
+import { FORMS as SHAPES_OF, type Roster } from './mon'
 import type { GuestId } from './guests'
 import { Everybody } from './Roster'
 import { MatePage } from './MatePage'
@@ -37,7 +39,7 @@ const STATIONS: { id: Station; name: L; note: L }[] = [
 ]
 /** what the other end says; `go` is what happens once the phone has snapped shut */
 export type Answer = { say: L; go?: () => void }
-export type App = 'play' | 'album' | 'jobs' | 'camera' | 'radio' | 'swap' | 'mate' | 'dial'
+export type App = 'stats' | 'play' | 'album' | 'jobs' | 'camera' | 'radio' | 'swap' | 'mate' | 'dial'
 type Props = {
   /** which page it opens at; the same phone, however you got there */
   start: App | null
@@ -56,7 +58,7 @@ type Props = {
   onForm: (f: FormId) => void
   time: string
   life: Life
-  grown: PetId[]
+  mons: Roster
   hero: HeroId
   station: Station | null
   onStation: (s: Station | null) => void
@@ -87,6 +89,7 @@ const APPS: { id: App | 'map' | 'menu' | 'watch'; name: L; d: string }[] = [
   { id: 'play', name: { en: 'Play', zh: '去玩' }, d: 'M7 8h10a4 4 0 0 1 4 4.500c-.3 3-1.500 5-3 5-1.300 0-2-2-3.500-2h-5c-1.500 0-2.200 2-3.500 2-1.500 0-2.700-2-3-5A4 4 0 0 1 7 8ZM8 10.500v3M6.500 12h3M15.500 11h.1M17.500 13h.1' },
   { id: 'map', name: { en: 'Map', zh: '星图' }, d: 'm4 7 5-2 6 2 5-2v12l-5 2-6-2-5 2ZM9 5v12M15 7v12' },
   { id: 'jobs', name: { en: 'To do', zh: '要做的事' }, d: 'm5 7 1.500 1.500L9 6M5 13l1.500 1.500L9 12M12.500 7.500H19M12.500 13.500H19M6 19h13' },
+  { id: 'stats', name: { en: 'Record', zh: '战绩' }, d: 'M4.500 20h15M7 17v-5M12 17V6M17 17V9.500' },
   { id: 'camera', name: { en: 'Camera', zh: '拍照' }, d: 'M4 8h3.500L9 5.500h6L16.500 8H20v11H4ZM12 16.500a3.200 3.200 0 1 0 0-6.400 3.200 3.200 0 0 0 0 6.400Z' },
   { id: 'radio', name: { en: 'Radio', zh: '电台' }, d: 'M4 10h16v9H4ZM7 10l9-5M15.500 14.500h.010M7 13.500h4M7 16h4' },
   { id: 'swap', name: { en: 'Swap', zh: '换人' }, d: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM3.500 19c.500-3.500 2.500-5 5.500-5s5 1.500 5.500 5M16 5l3 3-3 3M19 8h-4' },
@@ -192,7 +195,7 @@ export function Phone(p: Props) {
             <div className="phone-home">
               <div className="phone-clock">
                 <b>{p.time}</b>
-                <span>{t({ en: `${p.life.shells} shells`, zh: `贝壳 ${p.life.shells}` })}</span>
+                <span>{t({ en: `${p.life.shells} M2 Coin`, zh: `M2 Coin ${p.life.shells}` })}</span>
               </div>
               <div className="phone-apps">
                 {APPS.map((a, i) => (
@@ -205,10 +208,11 @@ export function Phone(p: Props) {
               </div>
             </div>
           ) : (
-            <div className={`phone-app ${app}`} key={app}>
+            <div className={`phone-app ${app === 'stats' ? 'record' : app}`} key={app}>
               <h2>{t(title!)}</h2>
               {app === 'play' && <Trips life={p.life} onTrip={p.onTrip} bell={p.bell} />}
-              {app === 'jobs' && <Jobs life={p.life} grown={p.grown} />}
+              {app === 'jobs' && <Jobs life={p.life} mons={p.mons} />}
+              {app === 'stats' && <StatsPage life={p.life} />}
               {app === 'radio' && (
                 <Rows>
                   {[{ id: null, name: { en: 'Off', zh: '关掉' }, note: { en: 'Whatever is playing here', zh: '听这里本来的音乐' } }, ...STATIONS].map((s) => (
@@ -265,14 +269,14 @@ function Trips({ life, onTrip, bell }: { life: Life; onTrip: Props['onTrip']; be
     </div>
   )
 }
-function Jobs({ life, grown }: { life: Life; grown: PetId[] }) {
+function Jobs({ life, mons }: { life: Life; mons: Roster }) {
   const { t } = useLocale()
   const [now] = useState(() => Date.now())
   const kit = KITS[life.kit]
   const list: { where: L; what: L; done: boolean }[] = [
     { where: { en: 'The island', zh: '小岛' }, what: errands(life, now)[0], done: false },
     { where: { en: 'Moons nobody mentions', zh: '没人提起的月亮' }, what: { en: `${life.moons.length} of ${MOONS.length} found`, zh: `找到 ${life.moons.length} / ${MOONS.length}` }, done: life.moons.length === MOONS.length },
-    { where: { en: 'Partners', zh: '伙伴' }, what: { en: `${grown.length} have evolved`, zh: `有 ${grown.length} 只进化过` }, done: false },
+    { where: { en: 'Partners', zh: '伙伴' }, what: { en: `${mons.dex.length} of ${SHAPES_OF.length} in the album`, zh: `图鉴 ${mons.dex.length} / ${SHAPES_OF.length}` }, done: mons.dex.length === SHAPES_OF.length },
     { where: { en: 'The little planet', zh: '拓荒星' }, what: kit ? { en: `Next: ${kit.name.en}, ${life.ore}/${kit.price} ore`, zh: `下一样：${kit.name.zh}，矿石 ${life.ore}/${kit.price}` } : { en: 'The camp is complete', zh: '营地都造好了' }, done: !kit },
     { where: { en: 'The square house', zh: '方块屋' }, what: life.cubes >= HOUSE.length ? { en: 'Finished', zh: '盖好了' } : { en: `${Math.round((life.cubes / HOUSE.length) * 100)}% up`, zh: `盖了 ${Math.round((life.cubes / HOUSE.length) * 100)}%` }, done: life.cubes >= HOUSE.length },
   ]

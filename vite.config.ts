@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import { about, acts, categories, experience, profile, projects, skills } from './src/data/content.ts'
@@ -91,7 +93,26 @@ function seo(site: string): Plugin {
     ],
   })
 
-  const head = (l: Locale) => `
+  /* ---- on the home screen: the site and the base are two apps ---- */
+  const app = (l: Locale, game: boolean) => ({
+    id: game ? BASE[l] : HOME[l],
+    name: game ? BASE_SEO[l].h1 : SEO[l].title,
+    short_name: game ? (l === 'zh' ? '秘密基地' : 'Secret Base') : 'M2',
+    lang: l === 'zh' ? 'zh-CN' : 'en',
+    start_url: game ? BASE[l] : HOME[l],
+    scope: '/',
+    display: 'standalone',
+    ...(game ? { display_override: ['fullscreen', 'standalone'], categories: ['games'] } : {}),
+    background_color: game ? '#070b1c' : '#050712',
+    theme_color: game ? '#070b1c' : '#050712',
+    icons: [192, 512].flatMap((n) => ['any', 'maskable'].map((purpose) => ({ src: `/app/${game ? 'base' : 'm2'}-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose }))),
+  })
+  const appHead = (l: Locale, game: boolean) => `
+    <link rel="manifest" href="/app/${game ? 'base' : 'm2'}-${l}.webmanifest" />
+    <link rel="apple-touch-icon" href="/app/${game ? 'base' : 'm2'}-180.png" />
+    <meta name="apple-mobile-web-app-title" content="${app(l, game).short_name}" />`
+
+  const head = (l: Locale) => `${appHead(l, false)}
     <title>${esc(SEO[l].title)}</title>
     <meta name="description" content="${esc(SEO[l].description)}" />
     <meta name="keywords" content="${esc(keywords)}" />
@@ -180,7 +201,7 @@ function seo(site: string): Plugin {
       offers: { '@type': 'Offer', price: 0, priceCurrency: 'USD' },
       author: { '@type': 'Person', '@id': `${url}/#person`, name: profile.name[l], url: home(l) },
     }
-    return `
+    return `${appHead(l, true)}
     <title>${esc(s.title)}</title>
     <meta name="description" content="${esc(s.description)}" />
     <meta name="author" content="${esc(profile.name[l])}" />
@@ -284,6 +305,7 @@ function seo(site: string): Plugin {
 
   const today = new Date().toISOString().slice(0, 10)
   const files: Record<string, string> = {
+    ...Object.fromEntries((['en', 'zh'] as const).flatMap((l) => [false, true].map((game) => [`app/${game ? 'base' : 'm2'}-${l}.webmanifest`, JSON.stringify(app(l, game))]))),
     'llms.txt': llms,
     'llms-full.txt': llmsFull,
     'robots.txt': [
@@ -329,7 +351,7 @@ ${(['en', 'zh'] as const)
       server.middlewares.use((req, res, next) => {
         const name = req.url?.split('?')[0].replace(/^\//, '') ?? ''
         if (!(name in files)) return next()
-        res.setHeader('Content-Type', name.endsWith('.xml') ? 'application/xml; charset=utf-8' : 'text/plain; charset=utf-8')
+        res.setHeader('Content-Type', name.endsWith('.xml') ? 'application/xml; charset=utf-8' : name.endsWith('.webmanifest') ? 'application/manifest+json' : 'text/plain; charset=utf-8')
         res.end(files[name])
       })
     },
@@ -350,10 +372,30 @@ ${(['en', 'zh'] as const)
           }
           this.emitFile({ type: 'asset', fileName, source })
         }
+        // the base's own code is named in its page, so that it is fetched at once and not one step after another
+        const early = new Set<string>()
+        const css = new Set<string>()
+        const walk = (f: string) => {
+          const c = bundle[f]
+          if (c?.type !== 'chunk' || early.has(f)) return
+          early.add(f)
+          c.viteMetadata?.importedCss.forEach((s) => css.add(s))
+          c.imports.forEach(walk)
+        }
+        const main = Object.values(bundle).find((c) => c.type === 'chunk' && c.facadeModuleId?.endsWith('/src/base/Base.tsx'))
+        if (!main) return this.error('the base has no chunk of its own any more')
+        walk(main.fileName)
+        const hints = [...early].filter((f) => !english.includes(f)).map((f) => `    <link rel="modulepreload" crossorigin href="/${f}" />\n`).join('') + [...css].filter((f) => !english.includes(f)).map((f) => `    <link rel="preload" as="style" crossorigin href="/${f}" />\n`).join('')
+        const ahead: [string, string] = ['  </head>', `${hints}  </head>`]
         const zh: [string, string] = ['<html lang="en">', '<html lang="zh-CN">']
         make('zh/index.html', [zh, [head('en'), head('zh')], [noscript('en'), noscript('zh')]])
-        make('secret-base/index.html', [[head('en'), baseHead('en')], [noscript('en'), baseText('en')]])
-        make('zh/secret-base/index.html', [zh, [head('en'), baseHead('zh')], [noscript('en'), baseText('zh')]])
+        make('secret-base/index.html', [[head('en'), baseHead('en')], [noscript('en'), baseText('en')], ahead])
+        make('zh/secret-base/index.html', [zh, [head('en'), baseHead('zh')], [noscript('en'), baseText('zh')], ahead])
+        // the service worker knows the files of this release by name
+        const names = Object.keys(bundle).filter((f) => f.startsWith('assets/')).map((f) => `/${f}`).sort()
+        const list = JSON.stringify(names)
+        const source = readFileSync(new URL('./src/pwa/sw.js', import.meta.url), 'utf8').replace("'__BUILD__'", () => `'${createHash('sha256').update(list).digest('hex').slice(0, 12)}'`).replace('const FILES = __FILES__', () => `const FILES = ${list}`)
+        this.emitFile({ type: 'asset', fileName: 'sw.js', source })
       },
     },
   }

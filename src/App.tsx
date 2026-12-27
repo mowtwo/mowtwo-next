@@ -16,8 +16,11 @@ import { useLocale } from './i18n/context'
 
 // three.js and the scene are most of the code: fetched behind the preloader. No WebGL chunk → the text still works.
 type WorldType = ComponentType<ComponentProps<typeof import('./three/World').default>>
-const worldChunk: Promise<{ default: WorldType }> = import('./three/World').catch(() => ({ default: () => null }))
-const World = lazy(() => worldChunk)
+let worldChunk: Promise<{ default: WorldType }> | undefined
+const loadWorld = () => (worldChunk ??= import('./three/World').catch(() => ({ default: () => null })))
+const World = lazy(loadWorld)
+// whoever comes straight to the base does not need it (nor a second WebGL context behind the game)
+if (!isBase(window.location.pathname)) void loadWorld()
 const Base = lazy(() => import('./base/Base'))
 
 export type Stage = 'loading' | 'egg' | 'standby' | 'film'
@@ -39,8 +42,8 @@ export default function App() {
   const [egg, setEgg] = useState<Egg | null>(null)
   const [worldReady, setWorldReady] = useState(false)
   useEffect(() => {
-    void worldChunk.then(() => setWorldReady(true))
-  }, [])
+    if (!direct) void loadWorld().then(() => setWorldReady(true))
+  }, [direct])
   useEffect(() => opening?.preload(), [opening]) // fetch it behind the preloader
   const loaded = useCallback(() => {
     if (!opening) return setStage('standby')
@@ -231,7 +234,7 @@ export default function App() {
   return (
     <>
       <Suspense fallback={null}>
-        <World storyRef={storyRef} pointerRef={pointerRef} levelRef={levelRef} stage={stage} />
+        {!direct && <World storyRef={storyRef} pointerRef={pointerRef} levelRef={levelRef} stage={stage} />}
       </Suspense>
 
       {/* vignette for text legibility over the world */}

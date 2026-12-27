@@ -3,7 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="apple-touch-icon" href="/brand/m2-avatar-1024.png" />
+    <!-- the home-screen app; the base pages get their own in vite.config.ts -->
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
     <!-- an immersive WebGL piece: no pinch / double-tap zoom, full-bleed under the notch -->
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta name="theme-color" content="#050712" />
@@ -16,6 +19,27 @@
   <body>
     <div id="root"></div>
     <!--seo:noscript-->
+    <script>
+      // before the app itself: if nothing has shown up after a while, offer a way out instead of a blank page
+      setTimeout(function () {
+        if (document.getElementById('root').firstChild) return
+        var zh = document.documentElement.lang.indexOf('zh') === 0
+        var b = document.createElement('button')
+        b.textContent = zh ? '没加载出来，点一下清缓存重试' : 'Nothing loaded. Clear the cache and try again'
+        b.style.cssText = 'position:fixed;inset:0;margin:auto;width:280px;height:64px;font:300 15px system-ui,sans-serif;color:#e9fbff;background:none;border:.5px solid #5fe6ff88'
+        b.onclick = async function () {
+          try {
+            var r = await navigator.serviceWorker.getRegistrations()
+            for (var i = 0; i < r.length; i++) await r[i].unregister()
+            var k = await caches.keys()
+            for (var j = 0; j < k.length; j++) if (k[j].indexOf('m2-') === 0) await caches.delete(k[j])
+          } catch (e) {}
+          location.reload()
+        }
+        document.body.append(b)
+        new MutationObserver(function (_, o) { b.remove(); o.disconnect() }).observe(document.getElementById('root'), { childList: true })
+      }, 15000)
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

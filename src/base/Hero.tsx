@@ -1,11 +1,11 @@
 import { useFrame } from '@react-three/fiber'
-import { useMemo, useRef } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { block, eye, type G, hull, pair, plate, prism, put, solid, star, type V3 } from './shape'
 import { FORMS } from './forms'
 import { lookOf } from './shapes3d'
-import type { FormId, Game, HeroId } from './game'
+import type { FormId, HeroId } from './game'
 import { MORE } from './people3d'
 import { isOut, swingOf } from './blades.ts'
 import { isBig, Thing } from './Held'
@@ -151,7 +151,7 @@ const diver = (): Look => {
 }
 const LEG_Y = 0.36
 const cache = new Map<string, { body: G; head: G; glow: G; arms: G[]; legs: G[]; look: Look }>()
-function parts(id: HeroId | FormId | GuestId | FighterId | WarId, mode = 0) {
+export function parts(id: HeroId | FormId | GuestId | FighterId | WarId, mode = 0) {
   let p = cache.get(id + mode)
   if (!p) {
     const look = id.startsWith('war-') ? warLook(id as WarId) : id in FORMS ? lookOf(id as FormId, mode) : id in FRIENDS ? FRIENDS[id as GuestId](mode) : id === 'tin' && mode === DIVING ? diver() : LOOKS[id as HeroId]()
@@ -161,6 +161,12 @@ function parts(id: HeroId | FormId | GuestId | FighterId | WarId, mode = 0) {
   return p
 }
 export const skin = new THREE.MeshPhysicalMaterial({ emissive: '#ffffff', emissiveIntensity: 0, vertexColors: true, metalness: 0.3, roughness: 0.32, clearcoat: 0.7, clearcoatRoughness: 0.22, side: THREE.DoubleSide })
+
+/** the same, never thinned out: what is your own and right in front of you */
+export const bare = skin.clone()
+bare.onBeforeCompile = () => { /* as it comes */ }
+/** not there to look at, but it still throws its shadow */
+const ghost = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide })
 
 /** put somebody together before anybody asks for them */
 export const ahead = (id: HeroId | FormId | GuestId) => void parts(id)
@@ -219,7 +225,7 @@ function Sticker({ mode }: { mode: number }) {
   })
   return <mesh geometry={(bent ??= curved())} material={m} position={STUCK} renderOrder={1} />
 }
-export type Pose = { pace: number; /** what the arms and legs are asked to do instead of walking */ frame?: Frame | null; /** hidden in first person */ show?: boolean; /** 0 … 4: legs, body, arms, head snap on one after the other */ built?: number; /** the same the other way: so many parts have left already */ gone?: number; /** arms out: flying, or swimming */ /** astride something */ sit?: boolean; glide?: number }
+export type Pose = { pace: number; /** seen through their own eyes: a body to look down at, no head and no arms, and still a whole shadow */ own?: boolean; /** which way the eyes are turned, up or down and to the side: what somebody else sees of a look */ gaze?: [number, number]; /** what the arms and legs are asked to do instead of walking */ frame?: Frame | null; /** hidden in first person */ show?: boolean; /** 0 … 4: legs, body, arms, head snap on one after the other */ built?: number; /** the same the other way: so many parts have left already */ gone?: number; /** arms out: flying, or swimming */ /** astride something */ sit?: boolean; glide?: number }
 const NONE: ItemId[] = []
 /** the robot's own head, on shoulders for once */
 const [MASK_AT, MASK_BY] = [0.34, 0.36]
@@ -238,11 +244,18 @@ export function Hero({ id, mode = 0, held = NONE, whirl = false, pose }: { id: H
   const limbs = useRef<(THREE.Group | null)[]>([])
   const walked = useRef(0)
   const blades = useRef<THREE.Group>(null)
+  const inner = useRef<THREE.Group>(null)
+  const mine = useRef(false)
+  const eyes = useRef<[number, number]>([0, 0])
+  const [own, setMine] = useState(false)
   const p = useMemo(() => parts(id, mode), [id, mode])
   useFrame(({ clock }, dt) => {
     if (!root.current || !torso.current || !head.current) return
     const t = clock.elapsedTime
-    const { pace, show = true, built = 4, gone = 0, glide = 0, sit = false, frame = null } = pose(root.current, t)
+    const { pace, show = true, built = 4, gone = 0, glide = 0, sit = false, frame = null, own = false, gaze } = pose(root.current, t)
+    if (own !== mine.current) setMine((mine.current = own))
+    // stood a little back from the eyes, or the chest would be in them
+    if (inner.current) inner.current.position.z = own ? -0.23 : 0
     const lift = held.length > 0 && isBig(held[0])
     const on = (i: number) => { if (gone > i) return 0.001; const u = Math.max(0, Math.min(1, built - i)); return u < 1 ? Math.max(0.001, u * (1 + Math.sin(u * Math.PI) * 0.5)) : 1 }
     chest.current?.scale.setScalar(on(1))
@@ -254,7 +267,13 @@ export function Hero({ id, mode = 0, held = NONE, whirl = false, pose }: { id: H
     const w = walked.current
     torso.current.position.y = Math.abs(Math.sin(w)) * 0.05 * pace + Math.sin(t * 2.1) * 0.008
     torso.current.rotation.z = Math.sin(w) * 0.035 * pace
-    head.current.rotation.set(Math.sin(t * 1.3) * 0.02, Math.sin(t * 0.7) * 0.09 * (1 - pace), 0)
+    if (gaze) {
+      // the head goes where the eyes go, and takes a moment about it
+      const e = eyes.current
+      const k = 1 - Math.exp(-Math.min(dt, 0.1) * 10)
+      e[0] = mix(e[0], Math.max(-0.7, Math.min(0.6, gaze[0])), k); e[1] = mix(e[1], Math.max(-1.1, Math.min(1.1, gaze[1])), k)
+      head.current.rotation.set(e[0], e[1], 0, 'YXZ')
+    } else head.current.rotation.set(Math.sin(t * 1.3) * 0.02, Math.sin(t * 0.7) * 0.09 * (1 - pace), 0)
     limbs.current.forEach((g, i) => {
       if (!g) return
       const s = i % 2 ? -1 : 1
@@ -297,82 +316,33 @@ export function Hero({ id, mode = 0, held = NONE, whirl = false, pose }: { id: H
   const top = useMemo(() => { p.head.computeBoundingBox(); return p.head.boundingBox!.max.y }, [p])
   return (
     <group ref={root}>
+      <group ref={inner}>
       <group ref={whole}>
       <group ref={torso}>
-        <mesh ref={chest} geometry={p.body} material={skin} castShadow />
+        <mesh ref={chest} geometry={p.body} material={own ? bare : skin} castShadow />
         <group ref={head} position={[0, look.headY, 0]}>
-          <mesh geometry={p.head} material={skin} castShadow />
-          <mesh geometry={p.glow}>
+          <mesh geometry={p.head} material={own ? ghost : skin} castShadow />
+          <mesh geometry={p.glow} visible={!own}>
             <meshBasicMaterial color={look.glowColor} toneMapped={false} />
           </mesh>
-          {id === 'g3' && <Mask />}
-          {look.sticker !== undefined && <Sticker mode={look.sticker} />}
-          {whirl && <group ref={blades} position={[0, top - 0.02, 0]} scale={1.3}><Thing id="copter" /></group>}
+          {id === 'g3' && !own && <Mask />}
+          {look.sticker !== undefined && !own && <Sticker mode={look.sticker} />}
+          {whirl && !own && <group ref={blades} position={[0, top - 0.02, 0]} scale={1.3}><Thing id="copter" /></group>}
         </group>
         {p.arms.map((g, i) => (
           <group key={i} ref={(o) => void (limbs.current[i] = o)} position={[look.armAt[0] * (i ? -1 : 1), look.armAt[1], look.armAt[2]]}>
-            <mesh geometry={g} material={skin} castShadow />
-            {held[i ? 0 : 1] && !isBig(held[0]) && <group position={[i ? -0.07 : 0.07, -0.33, 0.05]} rotation={[0.45, 0, 0]}><Thing id={held[i ? 0 : 1]} /></group>}
+            <mesh geometry={g} material={own ? ghost : skin} castShadow />
+            {held[i ? 0 : 1] && !own && !isBig(held[0]) && <group position={[i ? -0.07 : 0.07, -0.33, 0.05]} rotation={[0.45, 0, 0]}><Thing id={held[i ? 0 : 1]} /></group>}
           </group>
         ))}
-        {held[0] && isBig(held[0]) && <group position={[0, look.headY + top + 0.04, 0]}><Thing id={held[0]} /></group>}
+        {held[0] && !own && isBig(held[0]) && <group position={[0, look.headY + top + 0.04, 0]}><Thing id={held[0]} /></group>}
       </group>
       {p.legs.map((g, i) => (
         <group key={i} ref={(o) => void (limbs.current[i + 2] = o)} position={[look.legX * (i ? -1 : 1), LEG_Y, look.legZ ?? 0]}>
-          <mesh geometry={g} material={skin} castShadow />
+          <mesh geometry={g} material={own ? bare : skin} castShadow />
         </group>
       ))}
       </group>
-    </group>
-  )
-}
-
-const bare = skin.clone()
-bare.onBeforeCompile = () => { /* these are your own: never thinned out */ }
-/** Your own two arms, in first person. Drawn small and close, so that they never go into a wall. */
-export function OwnArms({ id, mode = 0, held = NONE, game }: { id: HeroId | FormId | GuestId | FighterId | WarId; mode?: number; held?: ItemId[]; game: Game }) {
-  const root = useRef<THREE.Group>(null)
-  const arms = useRef<(THREE.Group | null)[]>([])
-  const p = useMemo(() => parts(id, mode), [id, mode])
-  const lag = useRef({ yaw: 0, pitch: 0 })
-  useFrame(({ camera, clock }, dt) => {
-    const g = root.current
-    if (!g) return
-    g.visible = game.view === 'first' && !game.close && !game.hidden && !game.away && !game.morph && !game.shroom && !p.look.four && !game.ride
-    if (!g.visible) return
-    g.position.copy(camera.position)
-    g.quaternion.copy(camera.quaternion)
-    // they come round a little after the eyes do
-    const l = lag.current
-    const turn = Math.atan2(Math.sin(game.look.yaw - l.yaw), Math.cos(game.look.yaw - l.yaw))
-    l.yaw += turn * Math.min(1, dt * 14)
-    l.pitch += (game.look.pitch - l.pitch) * Math.min(1, dt * 14)
-    const t = clock.elapsedTime
-    const w = game.stride
-    const reach = Math.max(0, 1 - (performance.now() - game.reached) / 420)
-    const push = Math.sin(reach * Math.PI)
-    const lift = held.length > 0 && isBig(held[0])
-    arms.current.forEach((a, i) => {
-      if (!a) return
-      const s = i ? -1 : 1
-      const full = !!held[i ? 0 : 1] || lift
-      a.position.set(s * 0.42 - turn * 0.25, -0.25 + Math.sin(w + i * Math.PI) * 0.035 * game.pace + Math.sin(t * 1.9) * 0.008 + (full ? 0.03 : -0.05) + (i ? push * 0.12 : 0), 0.3 + (i ? push * 0.28 : 0) + Math.sin(w + i * Math.PI) * 0.05 * game.pace)
-      a.rotation.set((full ? -1.3 : -1.12) + (game.look.pitch - l.pitch) * 0.3 - (i ? push * 0.25 : 0) - game.pace * 0.06, s * -0.12, s * -0.1)
-      const k = swingOf(held[i ? 0 : 1])
-      if (k) { a.rotation.x += k * 0.8; a.rotation.z += s * k * 0.35; a.position.z += Math.max(0, k) * 0.18 }
-      if (a.children[1]) a.children[1].visible = !isOut(held[i ? 0 : 1])
-    })
-  })
-  return (
-    <group ref={root} visible={false}>
-      <group rotation={[0, Math.PI, 0]} scale={0.3}>
-        {p.arms.map((g, i) => (
-          <group key={i} ref={(o) => void (arms.current[i] = o)}>
-            <mesh geometry={g} material={bare} frustumCulled={false} />
-            {held[i ? 0 : 1] && !isBig(held[0]) && <group position={[i ? -0.07 : 0.07, -0.33, 0.05]} rotation={[0.75, 0, 0]}><Thing id={held[i ? 0 : 1]} near /></group>}
-          </group>
-        ))}
-        {held[0] && isBig(held[0]) && <group position={[0, -0.5, 1.1]}><Thing id={held[0]} near /></group>}
       </group>
     </group>
   )

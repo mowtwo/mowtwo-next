@@ -1,3 +1,4 @@
+import { PERSON } from './person.ts'
 import type { AreaRules, Block, Spot } from './game.ts'
 import { type Folk, l, spotsOf } from './cast.ts'
 
@@ -19,7 +20,7 @@ export const READERS: Folk[] = [
 ]
 const say = (id: string, x: number, z: number, h: number, name: Spot['name'], ...lines: Spot['name'][]): Spot => ({ id, x, z, r: 0.55, h, name, act: { say: lines } })
 export const library: AreaRules = {
-  id: 'library', name: l('圆顶图书馆', 'The round library'), half: [LR, LR], disc: LR, roof: 7.6, spawn: [0, 7.2, Math.PI],
+  id: 'library', folk: PERSON, name: l('圆顶图书馆', 'The round library'), half: [LR, LR], disc: LR, roof: 7.6, spawn: [0, 7.2, Math.PI],
   blocks: [
     { x: 0, z: 0, r: 1.55 }, ...READ.map(([x, z]): Block => ({ x, z, w: 4.2, d: 2.2 })),
     { x: CHAINED.x, z: CHAINED.z, r: 0.75 }, { x: SEALED.x, z: SEALED.z, r: 0.5 }, { x: 3.5, z: -7.5, r: 0.34 }, { x: 8.7, z: -0.1, r: 0.34 }, { x: -1.6, z: -9.6, w: 0.8, d: 1 }, { ...PAPERS, w: 1.5, d: 0.6 },

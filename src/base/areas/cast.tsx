@@ -48,7 +48,7 @@ export function One({ who, game, move = hop, children }: { who: Folk; game: Game
     const p = game.poked.id === f.id ? air.t - game.poked.t : 99
     move(g.current, air.t + f.x, p, Math.max(0, 1 - Math.hypot(game.x - f.x, game.z - f.z) / 6), game)
   })
-  return <group position={[f.x, 0, f.z]} rotation={[0, f.yaw, 0]}><group ref={g}>{children}</group></group>
+  return <group position={[f.x, 0, f.z]} rotation={[0, f.yaw, 0]} scale={game.area.folk ?? 1}><group ref={g}>{children}</group></group>
 }
 
 const bubble = (text: string) => {

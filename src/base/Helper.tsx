@@ -102,7 +102,8 @@ export function Helper({ game, body: shape, coat, time, at }: { game: Game; body
         g.rotation.set(Math.sin(t * 1.7) * 0.05 + game.pace * 0.12, s.yaw, Math.sin(t * 1.3) * 0.05)
         g.scale.setScalar(first ? 0.2 : 0.27)
         g.visible = !game.close && !game.hidden
-        at.current.copy(g.position)
+        const k = game.size
+        at.current.set(ox + game.x, oy + game.height - game.ride, oz + game.z).multiplyScalar(1 - k).addScaledVector(g.position, k)
       }}
     >
       <group key={shape + coat} position={[0, 0.16, 0]} scale={1.22}>

@@ -2,6 +2,7 @@ import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useLocale } from '../../i18n/context'
+import { PERSON } from '../person'
 import type { Game } from '../game'
 import { Hero } from '../Hero'
 import { BadCourt, HoopCourt, Pitch, PongTable } from '../play/courts'
@@ -133,7 +134,7 @@ export default function Stadium({ game, run }: { game: Game; run: Run | null }) 
       <Lit color={[3, 3.1, 3.3]} build={lamps} />
       <Crowd run={run} /><Big run={run} />
       <group position={COURTS.badminton}><BadCourt /></group><group position={COURTS.pong}><PongTable /></group><group position={COURTS.hoops}><HoopCourt /></group><group position={COURTS.kick}><Pitch /></group>
-      {SPORTS.filter((s) => s !== run?.sport).map((s) => { const [x, , z] = COURTS[s]; return <Hero key={s} id={RIVAL[s]} pose={(g, t) => { g.position.set(x + WAIT[s][0], 0, z + WAIT[s][1]); return { pace: 0, frame: { ...frameFor(s === 'kick' ? 'hoops' : s, STILL, t + x, false)!, y: Math.abs(Math.sin(t * 2.4 + x)) * 0.05 } } }} /> })}
+      {SPORTS.filter((s) => s !== run?.sport).map((s) => { const [x, , z] = COURTS[s]; return <Hero key={s} id={RIVAL[s]} pose={(g, t) => { g.position.set(x + WAIT[s][0], 0, z + WAIT[s][1]); g.scale.setScalar(PERSON); return { pace: 0, frame: { ...frameFor(s === 'kick' ? 'hoops' : s, STILL, t + x, false)!, y: Math.abs(Math.sin(t * 2.4 + x)) * 0.05 } } }} /> })}
       {FANS.map((f) => <One key={f.id} who={f} game={game} move={FACES[f.id].move}><Solid rough={0.75} build={FACES[f.id].build} /></One>)}
       <Chatter game={game} cast={FANS} />
       <Spin f={(g, t) => { g.position.y = Math.sin(t * 1.5) * 0.06 }}><Solid rough={0.3} build={() => [put(prism(0.03, 0.1, 0.1, 8), '#ffe9a0', [12.3, 1.5, 7.4]), put(new THREE.OctahedronGeometry(0.12), '#ffe9a0', [12.3, 1.68, 7.4])]} /></Spin>

@@ -200,7 +200,7 @@ function Pods({ wearing, crew }: { wearing: HeroId; crew: HeroId[] }) {
             <meshPhysicalMaterial color={hero === wearing ? '#5fe6ff' : '#bfe9ff'} transparent opacity={hero === wearing ? 0.3 : 0.13} roughness={0.05} side={THREE.DoubleSide} depthWrite={false} />
           </mesh>
           {/* whoever you are now is out walking */}
-          <Hero id={hero} pose={(g, t) => { g.position.set(-8.4, 0.28 + Math.sin(t * 1.1 + z) * 0.03, z); g.rotation.y = PI / 2 + Math.sin(t * 0.5 + z) * 0.25; return { pace: 0, show: hero !== wearing } }} />
+          <Hero id={hero} pose={(g, t) => { g.position.set(-8.4, 0.28 + Math.sin(t * 1.1 + z) * 0.03, z); g.rotation.y = PI / 2 + Math.sin(t * 0.5 + z) * 0.25; g.scale.setScalar(0.86); return { pace: 0, show: hero !== wearing } }} />
         </group>
       ))}
     </>

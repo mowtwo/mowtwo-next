@@ -1,3 +1,4 @@
+import { PERSON } from './person.ts'
 import { AGAIN, busyWith, poseOf, SHELL, STILL, TRICK } from './trick.ts'
 import type { SeedId } from './farm.ts'
 import { aloft, type Flight, IN, SEAT, watch } from './flight.ts'
@@ -41,16 +42,16 @@ export const LEFT = 9
 export const MORPH = 3.4
 export type PetId = 'leaf' | 'ember' | 'drop' | 'fox' | 'dino' | 'volt' | 'lumi' | 'tiger' | 'orbit' | 'wyrm' | 'mage'
 export const PETS: PetId[] = ['leaf', 'ember', 'drop', 'fox', 'dino', 'volt', 'lumi', 'tiger', 'orbit', 'wyrm', 'mage']
-export type AreaId = 'farm' | 'foot' | 'stadium' | 'ship' | 'room' | 'isle' | 'quay' | 'cards' | 'pets' | 'arena' | 'planet' | 'city' | 'gold' | 'peak' | 'dorm' | 'dorm4' | 'lesson' | 'canteen' | 'library' | 'studio' | 'b117' | 'castle' | 'hat' | 'tent' | 'cafe' | 'lab' | 'couch' | 'den' | 'dark' | 'street' | 'side' | 'road' | 'deep' | 'toys' | 'fairy'
+export type AreaId = 'farm' | 'foot' | 'stadium' | 'ship' | 'room' | 'isle' | 'quay' | 'cards' | 'pets' | 'arena' | 'planet' | 'city' | 'gold' | 'peak' | 'dorm' | 'dorm4' | 'lesson' | 'canteen' | 'library' | 'studio' | 'gym' | 'club' | 'bench' | 'mall' | 'desk' | 'clinic' | 'b117' | 'castle' | 'hat' | 'tent' | 'cafe' | 'lab' | 'couch' | 'den' | 'dark' | 'street' | 'side' | 'road' | 'deep' | 'toys' | 'fairy'
 /** the big cards you can turn over */
 export type CardId = 'crescent' | 'plumes' | 'wyrm' | 'mage'
-export type Act = { map: true } | { /** rehearse a festival: that one, or whichever you choose */ show: string | null } | { /** off the rack in the hall */ toy: import('./war/toys.ts').ToyId | 'box' } | { /** and somebody to use it on */ bell: true } | { /** through this gate, into a match */ war: import('./war/modes.ts').ModeId } | { match: import('./play/sports.ts').Sport } | { /** conduct whoever stands there */ sing: true } | { hero: HeroId } | { say: L[]; then?: AreaId } | { draw: L[]; /** one of the cards you can carry, while there are any left */ pack?: true } | { summon: CardId } | { grow: L[] } | { go: AreaId; /** and right up to this, there */ to?: string } | { fly: AreaId } | { pet: PetId } | { href: string; /** what it is, before you go */ about?: L } | { play: true } | { weather: true } | { plot: number } | { /** the shed: everything about the farm */ barn: 'seeds' | 'bins' | 'mates' } | { errands: L[] } | { fish: true } | { pot: true } | { shake: L[] } | { shop: L[] } | { moon: string } | { cap: true } | { form: FormId } | { loot: true } | { moo: true } | { poke: string } | { ore: number } | { kit: L[] } | { ride: true } | { launch: true } | { reel: true } | { suit: true } | { bench: true } | { /** see finds.ts */ find: number } | { /** does something of its own: see odd.ts */ odd: import('./odd.ts').OddId; lines: L[] } | { duel: string } | { swap: true } | { build: L[] } | { raise: true } | { tour: L[]; sees: Close[] } | { combine: true } | { crew: true } | { gift: L[] } | { charm: L[] } | { clash: true } | { meteor: true } | { same: true } | { /** sit down to a game: see play/Table */ table: 'trio' | 'xiangqi' | 'go' | 'gomoku' | 'typing' | 'emblem' | 'auto' | 'rift' | 'kitchen' | 'cellar' }
+export type Act = { map: true } | { /** rehearse a festival: that one, or whichever you choose */ show: string | null } | { /** off the rack in the hall */ toy: import('./war/toys.ts').ToyId | 'box' } | { /** and somebody to use it on */ bell: true } | { /** through this gate, into a match */ war: import('./war/modes.ts').ModeId } | { match: import('./play/sports.ts').Sport; /** the middle of the court, if not one of the stadium’s */ at?: V3 } | { /** conduct whoever stands there */ sing: true } | { hero: HeroId } | { say: L[]; then?: AreaId } | { draw: L[]; /** one of the cards you can carry, while there are any left */ pack?: true } | { summon: CardId } | { grow: L[] } | { go: AreaId; /** and right up to this, there */ to?: string } | { fly: AreaId } | { pet: PetId } | { href: string; /** what it is, before you go */ about?: L } | { play: true } | { weather: true } | { plot: number } | { /** the shed: everything about the farm */ barn: 'seeds' | 'bins' | 'mates' } | { errands: L[] } | { fish: true } | { pot: true } | { shake: L[] } | { shop: L[] } | { moon: string } | { cap: true } | { form: FormId } | { loot: true } | { moo: true } | { poke: string } | { ore: number } | { kit: L[] } | { ride: true } | { launch: true } | { reel: true } | { suit: true } | { bench: true } | { /** see finds.ts */ find: number } | { /** does something of its own: see odd.ts */ odd: import('./odd.ts').OddId; lines: L[] } | { duel: string } | { swap: true } | { build: L[] } | { raise: true } | { tour: L[]; sees: Close[] } | { combine: true } | { crew: true } | { gift: L[] } | { charm: L[] } | { clash: true } | { meteor: true } | { same: true } | { /** sit down to a game: see play/Table */ table: 'trio' | 'xiangqi' | 'go' | 'gomoku' | 'typing' | 'emblem' | 'auto' | 'rift' | 'kitchen' | 'cellar' }
 /** something to use; `h` is how high its marker floats */
 export type Spot = { id: string; x: number; z: number; r: number; h: number; name: L; act: Act; at?: Box; see?: Close; /** no marker: you have to come across it */ quiet?: boolean; /** worth finding: always on the small map, by this name */ mark?: L; /** how high up it is, where you can only go sideways */ y?: number }
 /** the thing itself, as a box to click on and to look at: middle, half size, height */
 export type Box = { x: number; z: number; w: number; d: number; h: number; /** where it starts, if not on the ground */ y?: number }
 /** a close look: from where, at what; or, for something flat, how much of it has to fit */
-export type Close = { look: V3; eye?: V3; fit?: { w: number; h: number; from: V3 }; /** how wide the lens is */ fov?: number; /** keep up, rather than drift in */ quick?: boolean; /** you are being drawn by somebody else */ hide?: boolean; /** you are what is being looked at */ you?: boolean }
+export type Close = { look: V3; eye?: V3; fit?: { w: number; h: number; from: V3 }; /** how wide the lens is */ fov?: number; /** keep up, rather than drift in */ quick?: boolean; /** you are being drawn by somebody else */ hide?: boolean; /** you are what is being looked at */ you?: boolean; /** measured from where you stand, for somebody of size 1 */ self?: boolean }
 type V3 = [number, number, number]
 export type Block = { x: number; z: number; r: number } | { x: number; z: number; w: number; d: number }
 export type AreaRules = {
@@ -58,6 +59,10 @@ export type AreaRules = {
   name: L
   /** half size of the walkable rectangle */
   half: [number, number]
+  /** how big a person is here; left out, PERSON. The smaller, the bigger the place */
+  size?: number
+  /** and how big those who live here are drawn, where they are people like you */
+  folk?: number
   /** how far it really goes north, if that is less: the picture from above stops there */
   north?: number
   /** and south, the same */
@@ -582,11 +587,11 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
     this.side.claw = null
     if (this.area.deep || this.area.drive || this.area.side) return
     // put down on the nearest ground there is, if it was over a roof or stuck where a car had been
-    if (!flew && this.free(this.x, this.z, RADIUS, false)) return
+    if (!flew && this.free(this.x, this.z, RADIUS * this.size, false)) return
     for (let i = 0; i < 1200; i++) {
       const [a, r] = [i * 2.4, Math.sqrt(i) * 0.32]
       const [x, z] = [this.x + Math.cos(a) * r, this.z + Math.sin(a) * r]
-      if (!this.free(x, z, RADIUS, false)) continue
+      if (!this.free(x, z, RADIUS * this.size, false)) continue
       this.x = x; this.z = z
       return
     }
@@ -599,12 +604,24 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
     for (let i = 0; i < 400; i++) {
       const [a, r] = [i * 2.4, Math.sqrt(i) * 0.32]
       const [x, z] = [this.x + Math.cos(a) * r, this.z + Math.sin(a) * r]
-      if (!this.free(x, z, RADIUS, false)) continue
+      if (!this.free(x, z, RADIUS * this.size, false)) continue
       this.glide = i ? [x, z] : null
       return
     }
   }
-  free(x: number, z: number, pad = this.car ? WIDER : RADIUS, up = this.up) {
+  /** how big you are drawn, and with you whatever is yours, and how far back the picture stands */
+  get size() { return this.war || this.area.side || this.area.drive ? 1 : (this.area.size ?? PERSON) }
+  /** what others see of you, whichever way you are looking at it yourself: where the eyes are turned, off the way the body faces. With the place, the step and what is in hand it is all anybody else would need to draw you */
+  get gaze(): [number, number] | undefined {
+    if (this.view === 'classic' || this.close || this.area.side || this.area.drive || this.ride) return undefined
+    const off = Math.atan2(Math.sin(this.look.yaw - this.yaw), Math.cos(this.look.yaw - this.yaw))
+    return Math.abs(off) > 1.9 ? [0, 0] : [this.look.pitch - (this.view === 'third' ? 0.18 : 0), off]
+  }
+  /** on your own feet, looking out of your own eyes: there is a body below you */
+  get inside() { return this.view === 'first' && !this.close && !this.morph && !this.feast && !this.away && !this.ride && !this.area.drive && !this.flight && !this.bed && !this.up && !this.swim && !(this.area.deep && this.sea.swims) && Math.abs(this.bulk.now - 1) < 0.05 }
+  /** you cross it a little quicker than your legs alone would */
+  get brisk() { return (1 + this.size) / 2 }
+  free(x: number, z: number, pad = (this.car ? WIDER : RADIUS) * this.size, up = this.up) {
     // it does not float
     if (this.car && this.area.sea && this.offshore(x, z) > BEACH * 0.6) return false
     const [hx, hz] = this.area.half
@@ -629,9 +646,9 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
     if (this.area.sea && this.alt < 0.5) {
       // the beach runs down into the water
       const k = Math.max(0, Math.min(1, (this.offshore() - BEACH) / 1.1))
-      if (k > 0) return this.ride + this.alt - k * (0.96 + Math.sin(performance.now() / 520) * 0.04)
+      if (k > 0) return this.ride + this.alt - k * this.size * (0.96 + Math.sin(performance.now() / 520) * 0.04)
     }
-    return this.ride + this.alt + this.hop.y + this.lift + this.flipUp + (this.area.islet && !this.up ? this.trek.dig.at(this.x, this.z) : 0) + Math.max(0, ...(this.area.steps ?? []).map((s) => (Math.hypot(this.x - s.x, this.z - s.z) < s.r ? s.h : 0))) + (this.trek.riding ? 0.3 : 0)
+    return this.ride + this.alt + this.hop.y * this.size + this.lift + this.flipUp + (this.area.islet && !this.up ? this.trek.dig.at(this.x, this.z) : 0) + Math.max(0, ...(this.area.steps ?? []).map((s) => (Math.hypot(this.x - s.x, this.z - s.z) < s.r ? s.h : 0))) + (this.trek.riding ? 0.3 : 0)
   }
   private clear(a: [number, number], b: [number, number]) {
     const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.12)
@@ -979,7 +996,7 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
     this.pace += (v - this.pace) * Math.min(1, dt * 12)
     // the same beat the legs move to (see Hero)
     const was = Math.floor(this.stride / Math.PI)
-    this.stride += dt * 10 * this.pace
+    this.stride += (dt * 10 * this.pace * this.brisk) / this.size
     const hop = this.ride || this.up ? null : hopOf(this.area.hops, this.x, this.z)
     if (hop && hop.n !== this.hopped && v > 0.2) this.onHop(hop.n)
     if (this.area.id === 'street') { const n = this.rope.step(dt, this.up || this.ride ? 99 : this.x, this.z); if (n) this.onRope(n) }
@@ -988,7 +1005,7 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
     if (v > 0.2 && Math.floor(this.stride / Math.PI) !== was && !this.trek.riding && (this.area.deep ? !this.sea.swims : !this.up) && !this.car && !hop) this.onFoot()
     if (v > 0.01 && this.flip === null && !this.surge && !(this.trick && busyWith(this.trick.car, this.trick.t))) {
       this.fresh = false
-      const speed = SPEED * (this.run && !this.trek.riding ? 1.55 : 1) * (hop ? 0.52 : 1) * (this.trek.riding ? 2 : this.car ? RIDE[this.car].quick * (this.car === 'navy' ? (this.crawl ? 0.42 : 1.35) : 1) : this.ride ? 1.8 : this.form ? (this.shape?.quick ?? 1.35) : 1) * (this.up ? 1.5 : this.swim && !(this.form && this.shape?.swims) ? 0.62 : 1) * (this.rush > 0 ? this.boost : 1) * (this.bulk.left && this.bulk.to < 1 ? 1.3 : 1) * (this.hop.y > 0 ? 1.4 : 1)
+      const speed = SPEED * this.brisk * (this.run && !this.trek.riding ? 1.55 : 1) * (hop ? 0.52 : 1) * (this.trek.riding ? 2 : this.car ? RIDE[this.car].quick * (this.car === 'navy' ? (this.crawl ? 0.42 : 1.35) : 1) : this.ride ? 1.8 : this.form ? (this.shape?.quick ?? 1.35) : 1) * (this.up ? 1.5 : this.swim && !(this.form && this.shape?.swims) ? 0.62 : 1) * (this.rush > 0 ? this.boost : 1) * (this.bulk.left && this.bulk.to < 1 ? 1.3 : 1) * (this.hop.y > 0 ? 1.4 : 1)
       let [nx, nz] = [this.x, this.z]
       // small steps: fast enough, you would be past a wall before anybody looked
       const steps = Math.max(1, Math.ceil((speed * dt) / 0.24))

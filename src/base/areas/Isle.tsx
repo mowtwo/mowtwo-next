@@ -1,3 +1,4 @@
+import { PERSON } from '../person'
 import { useFrame } from '@react-three/fiber'
 import { b as bodyPart, person } from './person'
 import { useMemo, useRef } from 'react'
@@ -271,8 +272,8 @@ export default function Isle({ game, pals, decor }: { game: Game; pals: PetId[];
       </Spin>
       <Lit color={[2.6, 0.9, 0.2]} build={() => [put(cyl, '#fff', [20, 7.28, -25], [1.45, 0.1, 1.45])]} />
       <Gate at={[0, 0, 8.6]} color="#4ad2ff" size={0.8} />
-      <Hero id="elf" pose={(g, t) => { g.position.set(2.2, 0, -4.3); g.rotation.y = -0.35 + Math.sin(t * 0.6) * 0.15; return { pace: 0 } }} />
-      <Hero id="mole" pose={(g, t) => { g.position.set(-4.9, 0, 2.6); g.rotation.y = 0.5 + Math.sin(t * 0.5) * 0.15; return { pace: 0 } }} />
+      <Hero id="elf" pose={(g, t) => { g.position.set(2.2, 0, -4.3); g.rotation.y = -0.35 + Math.sin(t * 0.6) * 0.15; g.scale.setScalar(PERSON); return { pace: 0 } }} />
+      <Hero id="mole" pose={(g, t) => { g.position.set(-4.9, 0, 2.6); g.rotation.y = 0.5 + Math.sin(t * 0.5) * 0.15; g.scale.setScalar(PERSON); return { pace: 0 } }} />
       {PETS.map(([id, p], i) => (
         <Pet key={id} id={id} pose={(g, t) => { g.visible = !pals.includes(id); g.position.set(p[0], p[1] + Math.abs(Math.sin(t * 2.4 + i)) * 0.09, p[2]); g.rotation.y = Math.sin(t * 0.8 + i) * 0.35 }} />
       ))}

@@ -1,3 +1,4 @@
+import { outOf } from './Small'
 import { Wrecker } from './Wrecker'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -310,7 +311,8 @@ export function GearInUse({ game }: { game: Game }) {
       if (left && seen) {
         // stands where you left it, blinks when it hears the key, and has somewhere to be after a while
         g.visible = true
-        g.position.set(ox + left.x, oy + (left.t > 0.95 && left.t < 1.7 ? Math.abs(Math.sin(left.t * 22)) * 0.035 : 0), oz + left.z)
+        const [lx, lz] = outOf(game, left.x, left.z)
+        g.position.set(ox + lx, oy + (left.t > 0.95 && left.t < 1.7 ? Math.abs(Math.sin(left.t * 22)) * 0.035 : 0), oz + lz)
         g.rotation.set(0, left.yaw, 0)
         g.scale.setScalar(RIDE[id].size * Math.min(1, (LEFT - left.t) * 3))
         return
@@ -378,7 +380,7 @@ export function GearInUse({ game }: { game: Game }) {
     if (blink.current) {
       const p = game.parked
       blink.current.visible = !!p && seen && ((p.t > 0.95 && p.t < 1.15) || (p.t > 1.4 && p.t < 1.6))
-      if (p) { blink.current.position.set(ox + p.x, oy, oz + p.z); blink.current.rotation.y = p.yaw; blink.current.scale.setScalar(RIDE[p.car].size); const at = MOTOR[p.car].lamp ?? [0, 0.7, 0.8]; blink.current.children.forEach((q, i) => { const [s, f] = [i % 2 ? -1 : 1, i < 2]; q.visible = at[0] > 0 || i % 2 === 0; q.position.set(at[0] * s, at[1], f ? at[2] + 0.03 : -at[2] - 0.08) }) }
+      if (p) { const [lx, lz] = outOf(game, p.x, p.z); blink.current.position.set(ox + lx, oy, oz + lz); blink.current.rotation.y = p.yaw; blink.current.scale.setScalar(RIDE[p.car].size); const at = MOTOR[p.car].lamp ?? [0, 0.7, 0.8]; blink.current.children.forEach((q, i) => { const [s, f] = [i % 2 ? -1 : 1, i < 2]; q.visible = at[0] > 0 || i % 2 === 0; q.position.set(at[0] * s, at[1], f ? at[2] + 0.03 : -at[2] - 0.08) }) }
     }
     const h = game.hook
     if (rope.current && claw.current) {
@@ -399,7 +401,8 @@ export function GearInUse({ game }: { game: Game }) {
         const [a, b, up] = v.current
         const k = Math.min(1, h.t / 0.16)
         a.set(ox + game.x, oy + game.height + 0.75, oz + game.z)
-        b.set(ox + h.fx + (h.x - h.fx) * k, oy + 0.75 - k * 0.45, oz + h.fz + (h.z - h.fz) * k)
+        const [ex, ez] = outOf(game, h.fx + (h.x - h.fx) * k, h.fz + (h.z - h.fz) * k)
+        b.set(ox + ex, oy + 0.75 - k * 0.45, oz + ez)
         claw.current.position.copy(b)
         claw.current.rotation.y = game.yaw
         rope.current.position.copy(a).add(b).multiplyScalar(0.5)

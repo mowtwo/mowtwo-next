@@ -1,3 +1,4 @@
+import { PERSON } from './person.ts'
 import type { AreaRules, Block, Spot } from './game.ts'
 import { type Folk, l, spotsOf } from './cast.ts'
 
@@ -27,7 +28,7 @@ export const PUPILS: Folk[] = [
 const say = (id: string, x: number, z: number, h: number, name: Spot['name'], ...lines: Spot['name'][]): Spot => ({ id, x, z, r: 0.55, h, name, act: { say: lines } })
 const front = (r: { l: number; r: number; door: number }): Block[] => { const [a, b, c, d] = [r.l - 0.2, r.door - 0.65, r.door + 0.65, r.r + 0.2]; return [{ x: (a + b) / 2, z: NEAR, w: b - a, d: 0.2 }, { x: (c + d) / 2, z: NEAR, w: d - c, d: 0.2 }] }
 export const lesson: AreaRules = {
-  id: 'lesson', name: l('第一教学楼 · 一楼', 'First teaching building, ground floor'), half: [LH.x - 0.4, 11.3], south: 3.4, roof: LH.h - 0.2, spawn: [0, 0.6, Math.PI],
+  id: 'lesson', folk: PERSON, name: l('第一教学楼 · 一楼', 'First teaching building, ground floor'), half: [LH.x - 0.4, 11.3], south: 3.4, roof: LH.h - 0.2, spawn: [0, 0.6, Math.PI],
   blocks: [
     { x: 0, z: 7.4, w: 31, d: 9.9 }, { x: -0.5, z: -7.1, w: 0.2, d: 9.2 }, ...front(ROOM_A), ...front(ROOM_B),
     // the teacher's desk, then a desk and a chair for each

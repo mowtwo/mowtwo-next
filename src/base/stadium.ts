@@ -1,3 +1,4 @@
+import { PERSON } from './person.ts'
 import type { AreaRules, Block, Spot } from './game.ts'
 import type { Sport } from './play/sports.ts'
 import { type Folk, l, spotsOf } from './cast.ts'
@@ -22,7 +23,7 @@ const blocks: Block[] = [
 ]
 const court = (id: Sport, dz: number, name: Spot['name'], h: number, w: number): Spot => { const [x, , z] = COURTS[id]; return { id, x, z: z + dz, r: 0.9, h, name, act: { match: id }, at: { x, z: z + (id === 'pong' ? 0 : -1), w, d: id === 'pong' ? 1.4 : 0.6, h: id === 'pong' ? 0.9 : 1.6 } } }
 export const stadium: AreaRules = {
-  id: 'stadium', name: l('全民体育场', 'The stadium'), half: GROUND, spawn: [0, 7.6, Math.PI], blocks,
+  id: 'stadium', folk: PERSON, name: l('全民体育场', 'The stadium'), half: GROUND, spawn: [0, 7.6, Math.PI], blocks,
   spots: [
     { id: 'home', x: 0, z: 9.7, r: 0.9, h: 2.2, name: l('回飞船', 'Back to the ship'), act: { go: 'ship' } },
     court('badminton', 5.4, l('打一局羽毛球', 'A game of badminton'), 1.7, 1), court('pong', 2.6, l('打一局乒乓球', 'A game of table tennis'), 1.8, 0.8),

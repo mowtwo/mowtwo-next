@@ -1,3 +1,4 @@
+import { PERSON } from './person.ts'
 import { type Folk, l, spotsOf } from './cast.ts'
 import type { AreaId, AreaRules, Block, Spot } from './game.ts'
 
@@ -85,4 +86,6 @@ export const den = make('den', l('随时会切画面的客厅', 'The living room
   say('cut', 3.4, -4.3, 2.4, { x: 3.4, z: -5.5, w: 0.7, d: 0.1, h: 2.2 }, l('墙上的场记板', 'The clapperboard on the wall'), l('这让我想起那次，我把整个秘密基地做成了一个页面。', 'This is like that time I built a whole secret base inside one page.'), l('（黑屏两秒）', '(two seconds of black)'), l('……后来就有了你现在站的地方。', '…and that is where you are standing.')),
   say('piano', 4.5, -2.4, 1.9, { x: 5.5, z: -3.6, w: 0.8, d: 0.6, h: 1.5 }, l('钢琴', 'The piano'), l('全家每集开头都要围着它唱一次歌。', 'They all sing round it at the start of every episode.'), l('邻居投诉了二十多季。', 'The neighbours have complained for twenty-odd seasons.')),
 ])
+/** nobody in there is bigger than you */
+for (const a of [castle, tent, cafe, lab]) a.folk = PERSON
 export const ROOMS: Record<RoomId, AreaRules> = { castle, hat, tent, cafe, lab, couch, den }

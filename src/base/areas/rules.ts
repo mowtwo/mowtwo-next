@@ -1,4 +1,5 @@
 import { withTables } from '../play/where.ts'
+import { HALLS } from '../halls.ts'
 import { fairyRules } from '../fairy.ts'
 import { toys } from '../toys.ts'
 import { type Act, type AreaId, type AreaRules, type CardId, CREW, type FormId, type HeroId, type PetId, type Spot } from '../game.ts'
@@ -460,7 +461,7 @@ const gold: AreaRules = {
     enter(say('home6', VILLAS[1].x, -0.3, 0.55, 2.8, { en: 'The house next door', zh: '隔壁那家' }, { en: 'Also five people and a sofa. They say it is a coincidence. There is a chicken in the hall.', zh: '也是一家人加一张沙发，他们说纯属巧合。玄关里站着一只公鸡。' }), 'den'),
   ],
 }
-export const AREAS: Record<AreaId, AreaRules> = withTables({ farm: farmland, stadium, ship, room, isle, quay, cards, pets, arena, planet, city, gold, peak, foot, dorm, dorm4, lesson, canteen, library, studio, b117, dark, street, side, road, deep, toys, fairy: fairyRules, ...ROOMS })
+export const AREAS: Record<AreaId, AreaRules> = withTables({ farm: farmland, stadium, ship, room, isle, quay, cards, pets, arena, planet, city, gold, peak, foot, dorm, dorm4, lesson, canteen, library, studio, ...HALLS, b117, dark, street, side, road, deep, toys, fairy: fairyRules, ...ROOMS })
 
 /** the star map; without `go` the gate is still being built */
 export const STARS: { id: string; go?: AreaId; /** through a door, not through the gate */ door?: true; /** never mentioned: you find it yourself */ secret?: true; /** where the games are; the rest is for living in */ play?: true; x: number; y: number; color: string; name: L; note: L }[] = [
@@ -483,6 +484,12 @@ export const STARS: { id: string; go?: AreaId; /** through a door, not through t
   { id: 'lesson', go: 'lesson', door: true, secret: true, x: 0, y: 0, color: '#9ad0a8', name: { en: 'First teaching building', zh: '第一教学楼' }, note: { en: 'Room 101 is still going', zh: '101 还在拖堂' } },
   { id: 'canteen', go: 'canteen', door: true, secret: true, x: 0, y: 0, color: '#ffa05a', name: { en: 'The canteen', zh: '第一食堂' }, note: { en: 'Six windows. One is always shut', zh: '六个窗口，有一个永远不开' } },
   { id: 'studio', go: 'studio', door: true, secret: true, x: 0, y: 0, color: '#8ad8c0', name: { en: 'The student studio', zh: '学生工作室' }, note: { en: 'Launching tomorrow', zh: '明天上线' } },
+  { id: 'gym', go: 'gym', door: true, secret: true, x: 0, y: 0, color: '#f0a02a', name: { en: 'The sports hall', zh: '体育馆' }, note: { en: 'Eight hundred metres first', zh: '先测八百米，再打球' } },
+  { id: 'club', go: 'club', door: true, secret: true, x: 0, y: 0, color: '#e87ab0', name: { en: 'The students’ union', zh: '大学生活动中心' }, note: { en: 'A stage, a drum kit, four chords', zh: '一个舞台、一套鼓、四个和弦' } },
+  { id: 'bench', go: 'bench', door: true, secret: true, x: 0, y: 0, color: '#7ad0b0', name: { en: 'The science building', zh: '实验楼' }, note: { en: 'That smoke is the right colour', zh: '冒的烟是正常颜色' } },
+  { id: 'mall', go: 'mall', door: true, secret: true, x: 0, y: 0, color: '#e8a878', name: { en: 'The campus shops', zh: '校内商业街' }, note: { en: 'Tea, haircuts, nine parcels', zh: '奶茶、理发、九个快递' } },
+  { id: 'desk', go: 'desk', door: true, secret: true, x: 0, y: 0, color: '#c8a878', name: { en: 'The office', zh: '行政楼' }, note: { en: 'Window 1 says window 3', zh: '一号让你找三号' } },
+  { id: 'clinic', go: 'clinic', door: true, secret: true, x: 0, y: 0, color: '#8ad8d0', name: { en: 'The campus clinic', zh: '校医院' }, note: { en: 'Drink hot water', zh: '多喝热水' } },
   { id: 'library', go: 'library', door: true, secret: true, x: 0, y: 0, color: '#d8a84a', name: { en: 'The round library', zh: '圆顶图书馆' }, note: { en: 'Shh', zh: '嘘' } },
   { id: 'b117', go: 'b117', door: true, secret: true, x: 0, y: 0, color: '#ffc890', name: { en: 'The mystery dormitory', zh: '神秘宿舍' }, note: { en: 'B117. All six have left', zh: 'B117，六个人都已经离开了' } },
   { id: 'castle', go: 'castle', door: true, x: 0, y: 0, color: '#ffcf8a', name: { en: 'The great hall', zh: '城堡大礼堂' }, note: { en: 'Supper is on the table', zh: '晚饭已经摆好了' } },

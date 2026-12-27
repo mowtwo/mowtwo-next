@@ -30,7 +30,7 @@ export function FeastShow({ game, onCue }: { game: Game; onCue: (c: FeastCue) =>
     g.position.set(ox + game.x, oy + game.height, oz + game.z)
     g.rotation.y = game.yaw
     const [a, r, high, look] = feastShot(f)
-    game.close = { look: [game.x, game.height + look, game.z], eye: [game.x + Math.sin(game.yaw + a) * r, game.height + high, game.z + Math.cos(game.yaw + a) * r], fov: 44, quick: true, you: true }
+    game.close = { look: [game.x, game.height + look, game.z], eye: [game.x + Math.sin(game.yaw + a) * r, game.height + high, game.z + Math.cos(game.yaw + a) * r], fov: 44, quick: true, you: true, self: true }
     // out of the backpack, up over the head three times too large, and down into both hands
     const s = THREE.MathUtils.smoothstep
     const [out, up, down] = [s(t, 0.35, 0.9), s(t, 0.95, 1.4), s(t, IN - 0.35, IN + 0.1)]

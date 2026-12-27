@@ -1,3 +1,4 @@
+import { PERSON } from './person.ts'
 import type { AreaRules, Block, Spot } from './game.ts'
 import { type Folk, l, spotsOf } from './cast.ts'
 
@@ -64,7 +65,7 @@ const lodgers = (d: Dig): Spot[] => {
     ]
 }
 export const dorm: AreaRules = {
-  id: 'dorm', name: l('东区宿舍 · 五楼', 'East dormitory, fifth floor'), half: [HALL.e - 0.4, 12.75], north: 12.9, south: 3.8, roof: 2.95, spawn: [14.2, 0, -Math.PI / 2],
+  id: 'dorm', folk: PERSON, name: l('东区宿舍 · 五楼', 'East dormitory, fifth floor'), half: [HALL.e - 0.4, 12.75], north: 12.9, south: 3.8, roof: 2.95, spawn: [14.2, 0, -Math.PI / 2],
   blocks: [
     // everything that is not corridor, 501, 502, 503 or ours
     { x: -24.4, z: 0, w: 16.4, d: 27 }, { x: -15.2, z: 7.7, w: 2.2, d: 10.5 }, { x: 13.2, z: 7.7, w: 39, d: 10.5 }, { x: -16.4, z: -7.8, w: 1, d: 10.5 }, { x: -8, z: -7.8, w: 0.2, d: 10.5 }, { x: 0, z: -7.8, w: 0.2, d: 10.5 }, { x: 20.4, z: -7.8, w: 25, d: 10.5 },

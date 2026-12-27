@@ -2,7 +2,8 @@ import type { L } from '../i18n/types.ts'
 
 /**
  * The sky's state, shared by everything outdoors. One real hour is a whole day here: midnight on
- * the hour, noon at half past, the same for everybody. Weather belongs to the island only.
+ * the hour, noon at half past, the same for everybody. The weather is over everywhere on earth: the
+ * island, its farm, and the school on the mountain.
  */
 export type Weather = 'clear' | 'cloudy' | 'windy' | 'rain' | 'snow' | 'fog'
 export const WEATHERS: Weather[] = ['clear', 'cloudy', 'windy', 'rain', 'snow', 'fog']
@@ -88,10 +89,14 @@ export const air = {
 const WIND: Record<Weather, number> = { clear: 0.22, cloudy: 0.38, windy: 1, rain: 0.6, snow: 0.35, fog: 0.08 }
 const GREY: Record<Weather, number> = { clear: 0, cloudy: 0.45, windy: 0.25, rain: 0.8, snow: 0.6, fog: 0.7 }
 let begun = false
+let outside = false
 
 /** `open` is false where there is a sky but no weather */
 export function blow(dt: number, open: boolean, now = Date.now()) {
   const a = air
+  // out of a door: it has been raining for a while already
+  if (open && !outside) begun = false
+  outside = open
   const ms = now + (mine.skip / 24) * DAY_MS
   a.hour = hourAt(ms)
   a.weather = open ? (mine.weather ?? weatherAt(ms)) : 'clear'

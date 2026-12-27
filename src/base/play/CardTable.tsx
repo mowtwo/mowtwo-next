@@ -19,7 +19,7 @@ export function CardTable({ area }: { area: AreaId }) {
   const [x, z, yaw] = CARD_TABLES[area]!
   const [ox, oy, oz] = AREAS[area].origin ?? [0, 0, 0]
   return (
-    <group position={[ox + x, oy, oz + z]} rotation={[0, yaw, 0]}>
+    <group position={[ox + x, oy, oz + z]} rotation={[0, yaw, 0]} scale={AREAS[area].size ?? 1}>
       <Solid rough={0.7} build={build} />
       <Spin f={(g, t) => { g.position.y = 1.18 + Math.sin(t * 1.7) * 0.05; g.rotation.y = t * 0.9 }}>
         <Solid rough={0.5} build={() => [put(block(0.26, 0.37, 0.018, 0.006), '#fdf3da')]} />

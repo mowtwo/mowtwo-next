@@ -39,7 +39,7 @@ export default function Camera({ game, free, touch, where, take, blocked, ding, 
     const spot = (k: number): [number, number, number] => [game.x + Math.sin(e.yaw) * Math.cos(e.up) * k, Math.max(game.height + 0.25, top + Math.sin(e.up) * k), game.z + Math.cos(e.yaw) * Math.cos(e.up) * k]
     // a wall is a wall for the camera too
     for (let k = 0.8; k < e.far; k += 0.15) { const [x, y, z] = spot(k); if ((area.roof && (Math.abs(x) > area.half[0] || Math.abs(z) > area.half[1] || y > area.roof)) || blocked(x, y, z)) { far = Math.max(0.9, k - 0.25); break } }
-    game.close = { look: [game.x, top, game.z], eye: spot(far), you: true }
+    game.close = { look: [game.x, top, game.z], eye: spot(far), you: true, self: true }
   }, [game, free, blocked])
   useEffect(() => {
     if (!free) return

@@ -30,7 +30,7 @@ export function Tossed({ toss, game }: { toss: Toss; game: Game }) {
     const v = Math.max(0, Math.min(1, (t.current - OPEN) / OPEN))
     // out: from the hand to the ground. Back: it waits above, then returns to the hand
     const k = toss.out ? u : 1 - v
-    const hand = game.height + 0.7
+    const hand = game.height + 0.7 * game.size
     g.visible = !game.hidden && (toss.out ? v < 0.35 : v < 1)
     g.position.set(ox + game.x + (toss.x - game.x) * k, oy + hand + (toss.y + 0.35 - hand) * k + Math.sin(k * PI) * 0.75, oz + game.z + (toss.z - game.z) * k)
     g.rotation.set(toss.out ? u * 9 : v * 9, t.current * 3, 0)
@@ -71,7 +71,7 @@ export function Shift({ game }: { game: Game }) {
     b.visible = r.visible = u < 1 && !game.hidden && !!game.form
     if (!b.visible) return
     const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
-    b.position.set(ox + game.x, oy + game.height + 0.8, oz + game.z)
+    b.position.set(ox + game.x, oy + game.height + 0.8 * game.size, oz + game.z)
     b.scale.setScalar(0.7 + u * 0.9)
     b.rotation.y = u * 4
     r.position.set(ox + game.x, oy + game.height + 0.05, oz + game.z)

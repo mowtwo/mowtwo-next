@@ -28,7 +28,7 @@ export default function Rifle({ game, arm, sfx }: { game: Game; arm: ArmId; sfx:
     s.cool -= dt
     s.since += dt
     const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
-    const size = game.bulk.now
+    const size = game.bulk.now * game.size
     // the kick: straight back, and a little up
     const kick = Math.max(0, 1 - s.since / 0.14) * (spec.melee ? 0 : 1)
     const swing = spec.melee ? Math.max(0, 1 - s.since / 0.4) : 0

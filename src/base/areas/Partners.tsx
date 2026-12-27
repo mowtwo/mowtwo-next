@@ -1,3 +1,4 @@
+import { PERSON } from '../person'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { FORMS } from '../forms'
@@ -201,7 +202,7 @@ function Spirits({ form }: { form: FormId | null }) {
       {SPIRITS.map((p, i) => (
         <group key={p.form} visible={form !== p.form}>
           <group position={[p.x, 0.62, p.z]} scale={0.72}>
-            <Hero id={p.form} pose={(g, t) => { g.position.y = Math.sin(t * 1.5 + i * 2) * 0.06; g.rotation.y = Math.atan2(p.sx - p.x, p.sz - p.z) + Math.sin(t * 0.6 + i) * 0.3; return { pace: 0 } }} />
+            <Hero id={p.form} pose={(g, t) => { g.position.y = Math.sin(t * 1.5 + i * 2) * 0.06; g.rotation.y = Math.atan2(p.sx - p.x, p.sz - p.z) + Math.sin(t * 0.6 + i) * 0.3; g.scale.setScalar(PERSON); return { pace: 0 } }} />
           </group>
           <Spin f={(g, t) => { g.position.set(p.x, 0.32, p.z); g.rotation.y = t * (i ? -0.8 : 0.8) }}>
             <Lit color={FORMS[p.form].color} build={() => [put(torus(0.4, 0.014, PI * 1.5), '#fff', [0, 0, 0], 1, flat), put(torus(0.31, 0.01, PI * 1.2), '#fff', [0, 0.06, 0], 1, [PI / 2, 0, 1])]} />

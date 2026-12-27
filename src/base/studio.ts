@@ -1,3 +1,4 @@
+import { PERSON } from './person.ts'
 import type { AreaRules, Spot } from './game.ts'
 import { type Folk, l, spotsOf } from './cast.ts'
 
@@ -16,7 +17,7 @@ export const STUDIO: Folk[] = [
 ]
 const say = (id: string, x: number, z: number, h: number, name: Spot['name'], ...lines: Spot['name'][]): Spot => ({ id, x, z, r: 0.6, h, name, act: { say: lines } })
 export const studio: AreaRules = {
-  id: 'studio', name: l('学生工作室', 'The student studio'), half: [SX, SZ], roof: 3.2, spawn: [0, 3.7, Math.PI],
+  id: 'studio', folk: PERSON, name: l('学生工作室', 'The student studio'), half: [SX, SZ], roof: 3.2, spawn: [0, 3.7, Math.PI],
   blocks: [
     { x: DESK.x, z: DESK.z, w: DESK.w, d: 3 }, { x: BENCH.x, z: BENCH.z - 0.1, w: 3.6, d: 1.2 }, { x: GO.x, z: GO.z, r: 0.62 }, { x: -6.3, z: 1.9, w: 1.4, d: 2.8 },
     { x: -6.4, z: -4.3, w: 1.2, d: 1.2 }, { x: -6.5, z: -1.6, w: 0.9, d: 1.5 }, { x: 4.8, z: -2.7, r: 0.36 }, { x: 5.75, z: 1.9, r: 0.36 }, { x: 1.9, z: 1.7, r: 0.36 }, { x: -1.5, z: 1.15, r: 0.36 },

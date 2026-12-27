@@ -111,7 +111,8 @@ function Hose({ game, mouth }: { game: Game; mouth: THREE.Vector3 }) {
     v.power += ((show && dig.pulling ? 1 : 0) - v.power) * Math.min(1, dt * 9)
     if (back.current) {
       back.current.visible = show && !first
-      back.current.position.set(game.x - Math.sin(game.yaw) * 0.42, game.height + 0.95, game.z - Math.cos(game.yaw) * 0.42)
+      back.current.position.set(game.x - Math.sin(game.yaw) * 0.42 * game.size, game.height + 0.95 * game.size, game.z - Math.cos(game.yaw) * 0.42 * game.size)
+      back.current.scale.setScalar(game.size)
       back.current.rotation.y = game.yaw
     }
     if (!gun.current || !cone.current || !grains.current || !ring.current) return
@@ -123,10 +124,10 @@ function Hose({ game, mouth }: { game: Game; mouth: THREE.Vector3 }) {
       gun.current.rotateY(PI)
       gun.current.scale.setScalar(0.75)
     } else {
-      const [s, c] = [Math.sin(game.yaw), Math.cos(game.yaw)]
-      gun.current.position.set(game.x + s * 0.42 - c * 0.44, game.height + 0.68 + Math.sin(t * 60) * shake, game.z + c * 0.42 + s * 0.44)
+      const [s, c] = [Math.sin(game.yaw) * game.size, Math.cos(game.yaw) * game.size]
+      gun.current.position.set(game.x + s * 0.42 - c * 0.44, game.height + 0.68 * game.size + Math.sin(t * 60) * shake, game.z + c * 0.42 + s * 0.44)
       gun.current.rotation.set(0.32, game.yaw, 0, 'YXZ')
-      gun.current.scale.setScalar(1.05)
+      gun.current.scale.setScalar(1.05 * game.size)
     }
     gun.current.updateMatrixWorld()
     mouth.set(0, 0.01, 0.42).applyMatrix4(gun.current.matrixWorld)

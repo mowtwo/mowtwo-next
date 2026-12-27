@@ -1,3 +1,4 @@
+import { HALLS } from '../halls'
 import { Environment, Lightformer } from '@react-three/drei'
 import type { AreaId } from '../game'
 import { AREAS } from './rules'
@@ -96,6 +97,17 @@ export function Light({ area }: { area: AreaId | 'front' }) {
         <Sun at={[-5, 12, 8]} power={1.7} color="#ffe8c0" reach={18} />
         <Environment key="canteen" resolution={128} frames={1} environmentIntensity={0.45}>
           <Lightformer form="rect" intensity={2.4} color="#fff0d8" position={[0, 4, 0]} scale={[10, 0.6, 1]} target={[0, 0, 0]} />
+        </Environment>
+      </>
+    )
+  if (area in HALLS)
+    return (
+      <>
+        {/* the rest of the school keeps its lights on all day, and nobody knows who pays */}
+        <hemisphereLight args={['#fbf8ee', '#8a8478', 1.65]} />
+        <Sun at={[-4, 13, 8]} power={1.7} color="#fff0d4" reach={18} />
+        <Environment key="halls" resolution={128} frames={1} environmentIntensity={0.42}>
+          <Lightformer form="rect" intensity={2.4} color="#fffaf0" position={[0, 4, 0]} scale={[10, 0.6, 1]} target={[0, 0, 0]} />
         </Environment>
       </>
     )

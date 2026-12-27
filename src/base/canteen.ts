@@ -1,3 +1,4 @@
+import { PERSON } from './person.ts'
 import type { AreaRules, Block, Spot } from './game.ts'
 import { type Folk, l, spotsOf } from './cast.ts'
 
@@ -18,7 +19,7 @@ export const DINERS: Folk[] = [
 ]
 const say = (id: string, x: number, z: number, h: number, name: Spot['name'], ...lines: Spot['name'][]): Spot => ({ id, x, z, r: 0.55, h, name, act: { say: lines } })
 export const canteen: AreaRules = {
-  id: 'canteen', name: l('第一食堂', 'The canteen'), half: [MH.x - 0.3, 8.8], south: MH.south, roof: MH.h - 0.3, spawn: [0, 3.6, Math.PI],
+  id: 'canteen', folk: PERSON, name: l('第一食堂', 'The canteen'), half: [MH.x - 0.3, 8.8], south: MH.south, roof: MH.h - 0.3, spawn: [0, 3.6, Math.PI],
   blocks: [
     { x: 0, z: MH.south + 2.5, w: 30, d: 5 }, { x: 0, z: -7.6, w: 30, d: 3.4 },
     ...TABLES.map(([x, z]): Block => ({ x, z, w: 4, d: 2.1 })),

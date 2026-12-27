@@ -1,7 +1,7 @@
 // oxlint-disable react/only-export-components
 import { useFrame, useThree } from '@react-three/fiber'
 import type { Game } from '../game'
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { air } from '../air'
@@ -182,7 +182,7 @@ export function dim(m: THREE.MeshBasicMaterial | null, base: V3, least = 0.16) {
   m.color.setRGB(base[0] * (k * (1 + air.dusk * 0.12)) * g, base[1] * k * g, base[2] * (k + (1 - air.day) * 0.09) * g)
 }
 
-/** rain and snow, falling through a box over the island */
+/** rain and snow, falling through a box that is always round you, though each drop keeps its own place */
 export function Falling() {
   const [rain, snow] = useMemo(() => {
     const rnd = (i: number) => { const x = Math.sin(i * 91.7 + 3.1) * 43758.5; return x - Math.floor(x) }
@@ -195,10 +195,10 @@ export function Falling() {
     const b = new Float32Array(S * 3)
     for (let i = 0; i < S; i++) b.set([rnd(i) * 30 - 15, rnd(i + 0.3) * 14, rnd(i + 0.7) * 30 - 15], i * 3)
     const sg = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(b, 3))
-    const uniforms = () => ({ uF: { value: 0 }, uA: { value: 0 }, uWind: U.uWind, uC: { value: new THREE.Color() }, uPx: { value: 1 } })
+    const uniforms = () => ({ uF: { value: 0 }, uA: { value: 0 }, uWind: U.uWind, uAt: { value: new THREE.Vector2() }, uC: { value: new THREE.Color() }, uPx: { value: 1 } })
     const mat = (vertexShader: string, fragmentShader: string) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: uniforms(), vertexShader, fragmentShader })
-    const rm = mat('attribute float aEnd; uniform float uF, uWind; varying float vE; void main(){ vec3 p = position; p.y = mod(p.y - uF * (1. + fract(position.x) * .3), 14.); float l = aEnd * .55; p.y += l; p.x += (p.y - 7.) * -(.05 + uWind * .22); vE = aEnd; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }', 'uniform float uA; uniform vec3 uC; varying float vE; void main(){ gl_FragColor = vec4(uC, uA * (.5 - vE * .4)); }')
-    const sm = mat('uniform float uF, uWind, uPx; void main(){ vec3 p = position; float k = .7 + fract(position.z) * .6; p.y = mod(p.y - uF * k, 14.); p.x = mod(p.x + 15. + uF * uWind * 1.4 + sin(uF * 1.3 + position.z) * .5, 30.) - 15.; p.z += cos(uF * 1.1 + position.x) * .4; vec4 v = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * v; gl_PointSize = clamp(uPx * k / -v.z, 1.5, 14.); }', 'uniform float uA; uniform vec3 uC; void main(){ float d = length(gl_PointCoord - .5); if (d > .5) discard; gl_FragColor = vec4(uC, uA * smoothstep(.5, .2, d)); }')
+    const rm = mat('attribute float aEnd; uniform float uF, uWind; uniform vec2 uAt; varying float vE; void main(){ vec3 p = position; p.xz = mod(p.xz - uAt + 15., 30.) - 15. + uAt; p.y = mod(p.y - uF * (1. + fract(position.x) * .3), 14.); float l = aEnd * .55; p.y += l; p.x += (p.y - 7.) * -(.05 + uWind * .22); vE = aEnd; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }', 'uniform float uA; uniform vec3 uC; varying float vE; void main(){ gl_FragColor = vec4(uC, uA * (.5 - vE * .4)); }')
+    const sm = mat('uniform float uF, uWind, uPx; uniform vec2 uAt; void main(){ vec3 p = position; float k = .7 + fract(position.z) * .6; p.y = mod(p.y - uF * k, 14.); p.x += uF * uWind * 1.4 + sin(uF * 1.3 + position.z) * .5; p.z += cos(uF * 1.1 + position.x) * .4; p.xz = mod(p.xz - uAt + 15., 30.) - 15. + uAt; vec4 v = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * v; gl_PointSize = clamp(uPx * k / -v.z, 1.5, 14.); }', 'uniform float uA; uniform vec3 uC; void main(){ float d = length(gl_PointCoord - .5); if (d > .5) discard; gl_FragColor = vec4(uC, uA * smoothstep(.5, .2, d)); }')
     return [new THREE.LineSegments(rg, rm), new THREE.Points(sg, sm)] as const
   }, [])
   useFrame(({ size, camera, gl }, dt) => {
@@ -209,6 +209,7 @@ export function Falling() {
       o.frustumCulled = false
       const u = (o.material as THREE.ShaderMaterial).uniforms
       u.uF.value += d * speed
+      u.uAt.value.set(under.x, under.z)
       u.uA.value = much * (o === rain ? 0.75 : 0.95)
       u.uC.value.setRGB(0.75 * lit, 0.86 * lit, lit)
       u.uPx.value = (0.09 * size.height * gl.getPixelRatio()) / Math.tan(((camera as THREE.PerspectiveCamera).fov / 2) * (Math.PI / 180)) / 2
@@ -225,6 +226,8 @@ export function Falling() {
 export function Mist({ game }: { game: Game }) {
   const scene = useThree((s) => s.scene)
   const fog = useMemo(() => new THREE.Fog('#ffffff', 10, 1000), [])
+  // it stays outside when you go in
+  useEffect(() => () => void Object.assign(fog, { near: 900, far: 1000 }), [fog])
   useFrame(({ camera }) => {
     const m = air.fog
     // it begins behind you, however far off the camera is: never a grey sheet over everything

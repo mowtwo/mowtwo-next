@@ -55,7 +55,7 @@ export function Money({ game, onNews }: { game: Game; onNews: (n: ReturnType<Cas
     const [ox, oy, oz] = game.area.origin ?? [0, 0, 0]
     const [sin, cos] = [Math.sin(game.yaw), Math.cos(game.yaw)]
     // held out in front, a little to the right
-    const [hx, hy, hz] = [ox + game.x + sin * 0.42 - cos * 0.24, oy + game.height + 0.62, oz + game.z + cos * 0.42 + sin * 0.24]
+    const [hx, hy, hz] = [ox + game.x + (sin * 0.42 - cos * 0.24) * game.size, oy + game.height + 0.62 * game.size, oz + game.z + (cos * 0.42 + sin * 0.24) * game.size]
     const off = cash.end === null ? 0 : Math.max(0, cash.end - GONE)
     cash.bills.forEach((b, i) => {
       o.rotation.set(0, b.seed, 0)

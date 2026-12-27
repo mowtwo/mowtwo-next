@@ -31,8 +31,10 @@ import { linkTo, readLink } from './link'
 import { Machine } from './arcade/machine'
 import { air, blow, clockText, mine, WEATHER_NAME, type Weather, WEATHERS } from './air'
 import { type AreaId, type Block, boxOf, CHANGES, type CardId, type Close, closeOf, type FormId, Game, type HeroId, MORPH, type PetId, HEROES, type Prop, type Spot, type View } from './game'
+import { Small } from './Small'
 import { Helper } from './Helper'
-import { ahead, Hero, maskFor, OwnArms, skin, DIVING } from './Hero'
+import { ahead, Hero, maskFor, skin, DIVING } from './Hero'
+import { OwnArms } from './Own'
 import { drop, GRADES, MOOS } from './arena'
 import { add as gain, build, JUNK, MATS, WISH } from './craft'
 import { type Clash, FOES, prize } from './clash'
@@ -115,6 +117,7 @@ import { gather, warm } from './warm'
 import { wear, worn } from './wrist'
 import { MATES } from './dorm'
 import { DINERS } from './canteen'
+import { type HallId, STAFF } from './halls'
 import { PUPILS } from './lesson'
 import { READERS } from './library'
 import { STUDIO } from './studio'
@@ -167,6 +170,7 @@ const Lesson = lazy(() => import('./areas/Lesson'))
 const Canteen = lazy(() => import('./areas/Canteen'))
 const Library = lazy(() => import('./areas/Library'))
 const Studio = lazy(() => import('./areas/Studio'))
+const Halls = lazy(() => import('./areas/Halls'))
 const Dorm = lazy(() => import('./areas/Dorm'))
 const B117 = lazy(() => import('./areas/B117'))
 const Rooms = lazy(() => import('./areas/Rooms'))
@@ -240,12 +244,14 @@ function Rig({ game, world, landed }: { game: Game; world: RefObject<THREE.Group
   const v = useMemo(() => ({ at: new THREE.Vector3(), eye: new THREE.Vector3(), want: new THREE.Vector3(), look: new THREE.Vector3(), aim: new THREE.Vector3() }), [])
   const last = useRef<unknown>(null)
   const was = useRef(false)
+  const neck = useRef({ y: 0, dip: 0, v: 0, air: 0, lean: 0, x: 0, z: 0 })
   useFrame(({ camera, size, gl }, dt) => {
     const cam = camera as THREE.PerspectiveCamera
     game.step(Math.min(dt, 0.05))
     const { area, view, look } = game
     const [ox, oy, oz] = area.origin ?? [0, 0, 0]
     v.at.set(ox + game.x, oy + game.height, oz + game.z)
+    const tall = game.size
     // on a big map the shadows come along with you, a metre at a time so that they do not crawl
     const wide = area.half[0] > 16 && !area.sea && !game.war
     under.x = wide ? Math.round(game.x) : 0
@@ -253,9 +259,9 @@ function Rig({ game, world, landed }: { game: Game; world: RefObject<THREE.Group
     const slim = size.width / size.height < 0.8
     let fov = 60
     const near = game.close
-    const head = Math.hypot(cam.position.x - v.at.x, cam.position.y - v.at.y - HEAD, cam.position.z - v.at.z)
+    const head = Math.hypot(cam.position.x - v.at.x, cam.position.y - v.at.y - HEAD * tall, cam.position.z - v.at.z)
     // out of the way once the camera has come in, and until it has left again
-    game.hidden = !!near && !near.you && (near.hide || !!near.fit || head < 4) ? true : game.hidden && head < 1.5 && view !== 'first'
+    game.hidden = !!near && !near.you && (near.hide || !!near.fit || head < 4 * tall) ? true : game.hidden && head < 1.5 * tall && view !== 'first'
     if (near) {
       v.look.set(ox + near.look[0], oy + near.look[1], oz + near.look[2])
       if (near.fit) {
@@ -268,6 +274,7 @@ function Rig({ game, world, landed }: { game: Game; world: RefObject<THREE.Group
         fov = near.fov ?? (slim ? 72 : 54)
         const [ex, ey, ez] = near.eye!
         v.want.set(ox + ex, oy + ey, oz + ez)
+        if (near.self) { v.eye.set(v.at.x, v.at.y - game.ride, v.at.z); v.want.sub(v.eye).multiplyScalar(tall).add(v.eye); v.look.sub(v.eye).multiplyScalar(tall).add(v.eye) }
       }
     } else if (area.drive) {
       const r = game.race
@@ -304,12 +311,12 @@ function Rig({ game, world, landed }: { game: Game; world: RefObject<THREE.Group
       // follow, but stop at the edges so the place fills the screen
       const wide = Math.tan((fov / 2) * (Math.PI / 180)) * (size.width / size.height)
       // a room that nearly fits is shown whole: a picture that holds still is easier to click
-      const d = area.roof ? THREE.MathUtils.clamp((area.half[0] + 1) / wide, 21.5, slim ? 21.5 : 27) : slim ? 27 : 28
+      const d = (area.roof ? THREE.MathUtils.clamp((area.half[0] + 1) / wide, 21.5, slim ? 21.5 : 27) : slim ? 27 : 28) * tall
       const lim = (h: number, seen: number) => Math.max(0, h - seen)
       const halfW = wide * d
       const edge = area.sea && !game.swim && !game.up && game.x < 11.5 ? area.disc! + 1.4 : area.half[1]
       const lx = lim((area.sea && !game.swim && !game.up && game.x < 11.5 ? area.disc! + 1.4 : area.half[0]) + 0.6, halfW)
-      v.look.set(ox + THREE.MathUtils.clamp(game.x, -lx, lx), oy + 0.9 + (area.deep ? game.height : 0), oz + THREE.MathUtils.clamp(game.z, -(area.north ?? edge) + 5.4, (area.south ?? edge) - (area.roof ? 5.3 : 4.4)) - (area.disc ? 2.6 : 0))
+      v.look.set(ox + THREE.MathUtils.clamp(game.x, -lx, lx), oy + 0.9 * tall + (area.deep ? game.height : 0), oz + THREE.MathUtils.clamp(game.z, -(area.north ?? edge) + 5.4 * tall, (area.south ?? edge) - (area.roof ? 5.3 : 4.4) * tall) - (area.disc ? 2.6 : 0))
       const { yaw: round, up: tilt, zoom: near } = game.tip
       // turned or closer, it is you that should stay in the middle, not the room
       const mine = Math.min(1, Math.abs(round) * 1.6 + (1 - Math.min(1, near)) * 2.5)
@@ -321,25 +328,42 @@ function Rig({ game, world, landed }: { game: Game; world: RefObject<THREE.Group
       const c = Math.cos(look.pitch)
       v.aim.set(Math.sin(look.yaw) * c, -Math.sin(look.pitch), Math.cos(look.yaw) * c)
       v.eye.copy(v.at)
-      v.eye.y += HEAD
+      v.eye.y += HEAD * tall
       if (view === 'first') {
-        // a person's own height, and a step you can feel
-        v.eye.y += 0.2 + (Math.abs(Math.sin(game.stride)) - 0.5) * 0.045 * game.pace
+        // a neck, not a tripod: a kerb is taken softly, a landing gives at the knees, a step goes up and a little to the side
+        const n = neck.current
+        const soft = CALM.matches ? 0.2 : 1
+        const step = Math.min(dt, 0.05)
+        n.y += (v.at.y - n.y) * (Math.abs(v.at.y - n.y) > 0.6 || last.current !== area ? 1 : 1 - Math.exp(-step * 16))
+        const fell = n.air > 0.05 && game.hop.y <= 0 ? n.air : 0
+        n.air = game.hop.y > 0 ? Math.max(n.air, game.hop.y) : 0
+        n.v += (-n.dip * 210 - n.v * 19) * step - Math.min(1.5, fell * 1.1)
+        n.dip += n.v * step
+        const beat = game.pace * (game.run ? 1.5 : 1) * soft
+        v.eye.y = n.y + (HEAD + 0.2 + (Math.abs(Math.sin(game.stride)) - 0.5) * 0.034 * beat + n.dip * soft) * tall
+        const sway = Math.cos(game.stride) * 0.014 * beat * tall
+        v.eye.x -= Math.cos(look.yaw) * sway
+        v.eye.z += Math.sin(look.yaw) * sway
+        // the head goes over a little when you step sideways
+        const side = (game.x - n.x) * -Math.cos(look.yaw) + (game.z - n.z) * Math.sin(look.yaw)
+        n.lean += (THREE.MathUtils.clamp(side / Math.max(step, 0.004) / 60, -0.02, 0.02) * soft - n.lean) * Math.min(1, step * 8)
+        n.x = game.x
+        n.z = game.z
         if (area.deep) v.eye.y = game.sea.out ? Math.max(SURFACE + 0.3, v.eye.y) : Math.min(SURFACE - 0.3, v.eye.y)
         fov = (slim ? 80 : 74) + (game.run ? 6 * game.pace : 0)
         v.want.copy(v.eye)
         v.look.copy(v.eye).add(v.aim)
       } else {
-        let far = slim ? look.zoom + 1 : look.zoom
+        let far = (slim ? look.zoom + 1 : look.zoom) * tall
         // indoors, come closer rather than go through a wall
         if (area.roof) {
-          const inside = (k: number) => Math.abs(game.x - v.aim.x * k) < area.half[0] + 0.1 && Math.abs(game.z - v.aim.z * k) < area.half[1] + 0.1 && HEAD - v.aim.y * k < area.roof!
-          while (far > 0.8 && !inside(far)) far -= 0.1
+          const inside = (k: number) => Math.abs(game.x - v.aim.x * k) < area.half[0] + 0.1 && Math.abs(game.z - v.aim.z * k) < area.half[1] + 0.1 && HEAD * tall - v.aim.y * k < area.roof!
+          while (far > 0.8 * tall && !inside(far)) far -= 0.1
         }
         if (landed.current) gauge1(game, world.current)
-        for (let k = 0.7; k < far; k += 0.15) if (within(game, game.x - v.aim.x * k, game.height + HEAD - v.aim.y * k + 0.25, game.z - v.aim.z * k)) { far = Math.max(0.9, k - 0.25); break }
+        for (let k = 0.7 * tall; k < far; k += 0.15) if (within(game, game.x - v.aim.x * k, game.height + (HEAD + 0.25) * tall - v.aim.y * k, game.z - v.aim.z * k)) { far = Math.max(0.9 * tall, k - 0.25); break }
         v.want.copy(v.eye).addScaledVector(v.aim, -far)
-        v.want.y = Math.max(oy + 0.3, v.want.y + 0.25)
+        v.want.y = Math.max(oy + 0.3, v.want.y + 0.25 * tall)
         // never half in the water: under it, or over it
         if (area.deep) v.want.y = game.sea.out ? Math.max(SURFACE + 0.5, v.want.y) : Math.min(SURFACE - 0.6, v.want.y)
         v.look.copy(v.eye).addScaledVector(v.aim, 3)
@@ -358,13 +382,13 @@ function Rig({ game, world, landed }: { game: Game; world: RefObject<THREE.Group
     // a blow is felt: the picture goes with it, rattles, and closes in for a moment
     const calm = CALM.matches ? 0.25 : 1
     const [jolt, shove, zoom] = area.side ? [game.side.jolt * calm, game.side.shove * calm, game.side.zoom * calm] : [0, 0, 0]
-    if (jolt > 0.001 || Math.abs(shove) > 0.002) { const q = performance.now(); const k = Math.min(1, jolt * 3); v.eye.set(l.x + shove + Math.sin(q * 0.083) * jolt * 0.6 * k, l.y + Math.sin(q * 0.117) * jolt * 0.85 * k, l.z); cam.lookAt(v.eye); cam.rotateZ(Math.sin(q * 0.071) * jolt * 0.045 * k) } else cam.lookAt(l)
+    if (jolt > 0.001 || Math.abs(shove) > 0.002) { const q = performance.now(); const k = Math.min(1, jolt * 3); v.eye.set(l.x + shove + Math.sin(q * 0.083) * jolt * 0.6 * k, l.y + Math.sin(q * 0.117) * jolt * 0.85 * k, l.z); cam.lookAt(v.eye); cam.rotateZ(Math.sin(q * 0.071) * jolt * 0.045 * k) } else { cam.lookAt(l); if (!near && view === 'first' && !area.side && !area.drive) cam.rotateZ(-neck.current.lean) }
     fov -= zoom * 4.5
     if (Math.abs(cam.fov - fov) > 0.05) {
       cam.fov += (fov - cam.fov) * (jump ? 1 : 1 - Math.exp(-dt * 8))
       cam.updateProjectionMatrix()
     }
-    v.eye.set(v.at.x, v.at.y + 0.95, v.at.z)
+    v.eye.set(v.at.x, v.at.y + 0.95 * tall, v.at.z)
     lookPast(cam, gl, v.eye, v.at.y, !near && !game.hidden && !game.away && view !== 'first', near ? 0 : view === 'first' ? 0.42 : view === 'third' ? Math.min(1.7, cam.position.distanceTo(v.eye) * 0.72) : 0, dt)
   }, -1)
   return null
@@ -479,6 +503,10 @@ function You({ arm, sfx, plain, guest, game, hero, mode, fox, pet, saddle, onMou
   const inHand = four || rite || arm ? [] : hands.filter((i) => !(i === 'door' && down) && !(i === 'copter' && (up || !!form)))
   return (
     <>
+      <Aim game={game} />
+      {arm && <Suspense fallback={null}><Rifle game={game} arm={arm} sfx={sfx} /></Suspense>}
+      {!arm && <OwnArms id={worn ?? guest ?? hero} mode={worn ? mode : suit} held={inHand} game={game} />}
+      <Small game={game}>
       <Hero
         id={guest ?? hero}
         mode={suit}
@@ -493,14 +521,11 @@ function You({ arm, sfx, plain, guest, game, hero, mode, fox, pet, saddle, onMou
           // white all over by the middle; then you are the other one
           const k = game.morph ? stageOf(game.morph, MORPH) : null
           skin.emissiveIntensity = k?.shine ?? 0
-          return { frame: frameOf(game, t), pace: game.ride ? 0 : game.pace, sit: !!game.ride || !!game.area.drive || !!game.flight, glide: game.ride ? 0 : glideOf(game), show: (!!game.morph || !!game.feast || game.view !== 'first') && !game.hidden && !game.shroom && !inside(game) && (k ? k.before < 4 : !form), gone: k?.before ?? 0 }
+          return { own: game.inside, gaze: game.gaze, frame: frameOf(game, t), pace: game.ride ? 0 : game.pace, sit: !!game.ride || !!game.area.drive || !!game.flight, glide: game.ride ? 0 : glideOf(game), show: (!!game.morph || !!game.feast || game.view !== 'first' || game.inside) && !game.hidden && !game.shroom && !inside(game) && (k ? k.before < 4 : !form), gone: k?.before ?? 0 }
         }}
       />
       <GearInUse game={game} />
-      <Aim game={game} />
       <Mouthful game={game} />
-      {arm && <Suspense fallback={null}><Rifle game={game} arm={arm} sfx={sfx} /></Suspense>}
-      {!arm && <OwnArms id={worn ?? guest ?? hero} mode={worn ? mode : suit} held={inHand} game={game} />}
       {worn && (
         <Hero
           id={worn}
@@ -513,7 +538,7 @@ function You({ arm, sfx, plain, guest, game, hero, mode, fox, pet, saddle, onMou
             if (game.car === 'volt' || game.trick) tumble(g, game, oy + game.height - game.ride, game.ride); else roll(g, game)
             const k = game.morph ? stageOf(game.morph, MORPH) : null
             g.scale.setScalar((k?.size ?? 1) * game.bulk.now)
-            return { frame: frameOf(game, t), pace: game.ride ? 0 : game.pace, sit: !!game.ride || !!game.area.drive || !!game.flight, glide: game.ride ? 0 : glideOf(game), built: k ? Math.max(0, k.after) : Math.min(4, game.shifted * 9), show: (!!game.morph || !!game.feast || game.view !== 'first') && !game.hidden && !game.shroom && !inside(game) && (!k || k.after >= 0) }
+            return { own: game.inside, gaze: game.gaze, frame: frameOf(game, t), pace: game.ride ? 0 : game.pace, sit: !!game.ride || !!game.area.drive || !!game.flight, glide: game.ride ? 0 : glideOf(game), built: k ? Math.max(0, k.after) : Math.min(4, game.shifted * 9), show: (!!game.morph || !!game.feast || game.view !== 'first' || game.inside) && !game.hidden && !game.shroom && !inside(game) && (!k || k.after >= 0) }
           }}
         />
       )}
@@ -573,6 +598,7 @@ function You({ arm, sfx, plain, guest, game, hero, mode, fox, pet, saddle, onMou
           }}
         />
       )}
+      </Small>
     </>
   )
 }
@@ -906,6 +932,12 @@ const GUIDE: Record<AreaId, L[]> = {
   b117: [{ en: 'Six beds, six desks. Go up to each one.', zh: '六个床位，六张桌子，走近看看每一个。' }],
   stadium: [{ en: 'Walk up to a court and somebody will play you. The stone tables: chess, five in a row, and Go.', zh: '走到球场边就能开打，对手都等着呢。三张石桌是象棋、五子棋和围棋。' }, { en: 'A smash needs a high ball. A bank shot needs luck.', zh: '羽毛球趁球还高的时候打就是扣杀；投篮要在亮格里松手。' }],
   canteen: [{ en: 'Windows along the back. Ask the small chef to lift the lid.', zh: '打菜窗口在最里面。去找小厨师，让他掀开盖子。' }],
+  gym: [{ en: 'Basketball on the left, badminton in the middle, table tennis on the right. All three have somebody waiting.', zh: '左边篮球，中间羽毛球，右边乒乓球，都有人等着跟你打。' }],
+  club: [{ en: 'Bang the drums and you run faster. Chess on the left, board games and a workbench on the right.', zh: '敲一下架子鼓会跑得飞快。左边下棋，右边是桌游和手工台。' }],
+  bench: [{ en: 'Mix something at the first bench. The telescope on the right shows the star map.', zh: '第一张实验台可以调东西，右边的望远镜能看星图。' }],
+  mall: [{ en: 'Tea, print, parcels, hair, groceries. The machine at the end takes shells.', zh: '奶茶、打印、快递、理发、超市。最右边的售货机收贝壳。' }],
+  desk: [{ en: 'Clock in at the machine on the right, once a day. The windows are another matter.', zh: '右边的打卡机每天能签到一次。窗口那边……祝你好运。' }],
+  clinic: [{ en: 'Whatever it is: hot water.', zh: '不管哪里不舒服，都是多喝热水。' }],
   studio: [{ en: 'Nobody here has gone home. Somebody at the board will play you.', zh: '这里没人下班。右边那位学长等你下棋，后面那位在给车模装喷口。' }],
   library: [{ en: 'Keep your voice down. One of the books is on a chain.', zh: '小声一点。左边角落锁着一本会动的书。' }],
   lesson: [{ en: 'Room 101 on the left, computers on the right. Mind the back window.', zh: '左边是 101 教室，右边是机房。小心后门那块玻璃。' }],
@@ -1045,6 +1077,8 @@ function Shutter({ at, lens, long }: { at: RefObject<() => HTMLCanvasElement | n
 /** who can jump again in the air */
 const NIMBLE: HeroId[] = ['jumper', 'sword', 'elf', 'biker']
 const NIMBLE_GUESTS: string[] = ['g1', 'g3', 'g4', 'g9', 'g15', 'g17', 'g18', 'g19']
+/** the places on earth: one sky over all of them, and whatever comes out of it */
+const EARTH: AreaId[] = ['isle', 'farm', 'peak', 'foot']
 const OUTSIDE: AreaId[] = ['isle', 'pets', 'quay', 'gold', 'peak', 'foot', 'toys', 'farm']
 /** some shapes need no propeller */
 /** which of the things in the way stand higher than you fly */
@@ -1088,6 +1122,12 @@ const CASTS: Partial<Record<AreaId, { who: Folk[]; all: L }>> = {
   foot: { who: LOWS, all: { en: 'You know everybody at the bottom. Now the steps', zh: '山脚下的人你都认识了，剩下的就是爬台阶' } },
   stadium: { who: FANS, all: { en: 'You know everybody at the stadium. Lifelong free entry, which it was anyway', zh: '体育场的人你都认识了，送你终身免费入场（本来就免费）' } },
   canteen: { who: DINERS, all: { en: 'You know everybody at lunch. The aunt gives you one more piece', zh: '食堂的人你都认识了，阿姨又给你加了一块肉' } },
+  gym: { who: STAFF.gym, all: { en: 'You know everybody in the hall. You have still not run the eight hundred', zh: '体育馆的人你都认识了，八百米还是要测' } },
+  club: { who: STAFF.club, all: { en: 'Every club has signed you up. You are now a president', zh: '每个社团都给你报了名，你已经是三个社的社长' } },
+  bench: { who: STAFF.bench, all: { en: 'You know the whole lab. Your eyebrows will grow back', zh: '实验楼的人你都认识了，眉毛会长回来的' } },
+  mall: { who: STAFF.mall, all: { en: 'You know all the shops. Your purse knows them too', zh: '整条街你都认识了，钱包也认识了' } },
+  desk: { who: STAFF.desk, all: { en: 'All the stamps! Now a photocopy of them, please', zh: '章盖齐了！请再复印一份' } },
+  clinic: { who: STAFF.clinic, all: { en: 'You are quite well. Drink hot water', zh: '你什么病都没有，多喝热水' } },
   studio: { who: STUDIO, all: { en: 'You know the whole studio. They have put you on the rota', zh: '工作室的人你都认识了，他们把你排进了值班表' } },
   library: { who: READERS, all: { en: 'You have met every reader. Shh', zh: '图书馆的人你都认识了。嘘——' } },
   lesson: { who: PUPILS, all: { en: 'You have met the whole class. The teacher is still not finished', zh: '全班你都认识了，老师还没讲完' } },
@@ -1538,7 +1578,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     if (to !== 'sin') setForms((f) => [...f.filter((x) => x !== to), to])
     if (game.view === 'classic') game.yaw = 0
     game.morph = { form: to, t: 0, watch }
-    game.close = { look: [game.x, 0.85, game.z], eye: [game.x, 1.9, game.z + 3.5], you: true }
+    game.close = { look: [game.x, 0.85, game.z], eye: [game.x, 1.9, game.z + 3.5], you: true, self: true }
     setMorphing(true)
     const rite = riteOf(game.morph)
     if (to === 'fairy') {
@@ -1890,7 +1930,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
       const watch = window.setInterval(() => {
         const t = game.flip
         if (t === null || !game.car) { window.clearInterval(watch); game.close = null; return }
-        if (t > 0.12 && t < 3.3) game.close = { look: [game.x, 0.7 + game.flipUp * 0.72, game.z], eye: [game.x + 3.4, 2.3 + game.flipUp * 0.3, game.z + 8.6], quick: true, you: true }
+        if (t > 0.12 && t < 3.3) game.close = { look: [game.x, 0.7 + game.flipUp * 0.72, game.z], eye: [game.x + 3.4, 2.3 + game.flipUp * 0.3, game.z + 8.6], quick: true, you: true, self: true }
         else game.close = null
       }, 16)
       sfx.gas(0.12, 0, 0.5)
@@ -1956,7 +1996,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     game.path = []
     if (game.view === 'classic') game.yaw = 0
     game.morph = { form, t: 0, to: next[form] ?? 0 }
-    game.close = { look: [game.x, 0.95 + game.height, game.z], eye: [game.x, 1.2 + game.height, game.z + 3], you: true }
+    game.close = { look: [game.x, 0.95 + game.height, game.z], eye: [game.x, 1.2 + game.height, game.z + 3], you: true, self: true }
     setMorphing(true)
   }, [game, form, modes, sins, tell, barred])
   const onSwap = useCallback((form: FormId, to: number) => {
@@ -2733,7 +2773,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     else if ('toy' in a) { const id = range.take(a.toy); setToy(id); setArm(null); tell({ life: game.life, sound: 'loot', say: { zh: `${TOYS[id].name.zh}：${TOYS[id].say.zh}`, en: `${TOYS[id].name.en}. ${TOYS[id].say.en}` } }) }
     else if ('bell' in a) { const on = range.ring(); tell({ life: game.life, sound: 'clang', say: !on ? { zh: '收工，小怪都回去了', en: 'That will do. Off they go' } : range.toy ? { zh: '小怪来了！', en: 'Here they come!' } : { zh: '小怪来了！两边的武器随便拿', en: 'Here they come! Grab something off the racks' } }) }
     else if ('war' in a) { warGate.current = { mode: a.war, arm: arm ?? undefined }; sfx.ding('horn'); newFight() }
-    else if ('match' in a) { const r = new Run(a.match, COURTS[a.match]); r.ding = (s) => sfx.ding(s); sfx.ding('horn'); setRun(r); setAbout('match') }
+    else if ('match' in a) { const r = new Run(a.match, a.at ?? COURTS[a.match]); r.ding = (s) => sfx.ding(s); sfx.ding('horn'); setRun(r); setAbout('match') }
     else if ('summon' in a) setCalled((c) => (c.includes(a.summon) ? c.filter((x) => x !== a.summon) : [...c, a.summon]))
     else if ('fly' in a) fly(a.fly)
     else if ('href' in a) setTalk({ name: s.name, lines: [a.about ?? { en: 'This door leads out of the base.', zh: '从这扇门出去，就离开基地了。' }], i: 0, href: a.href })
@@ -3249,10 +3289,11 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
   }, [game, tell])
   const last = useRef(0)
   const onTick = useCallback((now: number) => {
-    blow(Math.min(0.1, Math.max(0, now - last.current)), game.area.id === 'isle')
+    blow(Math.min(0.1, Math.max(0, now - last.current)), EARTH.includes(game.area.id))
     last.current = now
     const out = game.area.id === 'isle'
-    sfx.weather(out ? air.rain : 0, out ? air.wind : 0)
+    const sky = EARTH.includes(game.area.id)
+    sfx.weather(sky ? air.rain : 0, sky ? air.wind : 0)
     tellSky()
     if (out) {
       const bite = game.rod.tick(air.t)
@@ -3291,7 +3332,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
     <Lens.Provider value={lens}>
     <div className={`base at-${area} ${ready ? 'ready' : ''} ${touch ? 'by-touch' : ''}`} role="dialog" aria-label={t({ en: 'Secret base', zh: '秘密基地' })} data-no-drag>
       <Guard onFail={onLeave}>
-        <Canvas frameloop="never" shadows camera={{ position: [0, 15, 20], fov: 26, near: 0.1, far: 120 }} dpr={fitDpr(power, dpr, ...room)} gl={{ antialias: false }}>
+        <Canvas frameloop="never" shadows camera={{ position: [0, 15, 20], fov: 26, near: 0.05, far: 120 }} dpr={fitDpr(power, dpr, ...room)} gl={{ antialias: false }}>
           <Pace game={game} fps={rolling ? 0 : map || (about && about !== 'match' && about !== 'war' && about !== 'photo' && about !== 'trees' && !(about === 'wish' && streaking)) ? IDLE_FPS : spec.fps} shadow={spec.shadow} busy={!!bout || about === 'match' || about === 'war' || about === 'photo' || (about === 'wish' && streaking)} />
           {ready && !map && !about && <PerformanceMonitor key={area + power} bounds={() => [spec.fps === 30 ? 20 : 40, 1000]} onDecline={() => strained(performance.now()) && setDpr((d) => Math.max(0.75, d - 0.3))} />}
           <Clock time={time} onTick={onTick} />
@@ -3321,6 +3362,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
             {area === 'dorm4' && <Dorm game={game} floor={4} />}
             {area === 'lesson' && <Lesson game={game} />}
             {area === 'canteen' && <Canteen game={game} />}
+            {area in STAFF && <Halls game={game} id={area as HallId} />}
             {area === 'stadium' && <Stadium game={game} run={about === 'match' ? run : null} />}
             {about === 'match' && run && <Suspense fallback={null}><Field run={run} game={game} me={form ?? guest?.id ?? hero} mode={form ? modes[form] ?? 0 : plain} /></Suspense>}
             {area === 'library' && <Library game={game} />}
@@ -3342,7 +3384,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
             <Strikes game={game} />
           </Suspense>
           <Suspense fallback={null}>
-            <Helper game={game} {...chum} time={time} at={pal} />
+            <Small game={game}><Helper game={game} {...chum} time={time} at={pal} /></Small>
           </Suspense>
           <Stray game={game} onFound={foundIt} />
           <Wild game={game} trophy={trophy} />
@@ -3357,8 +3399,8 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
           <group ref={self}><You arm={arm} sfx={sfx} plain={plain} guest={guest?.id ?? null} game={game} hero={hero} mode={mode} fox={fox} pet={pet} saddle={saddle} onMount={setMounted} grown={!!pet && grown.includes(pet)} capped={capped} form={form} hands={life.hands} rite={morphing && !!riteOf(game.morph)} /></group>
           {ready && !touch && <Suspense fallback={null}><Gather /></Suspense>}
           <Warm world={world} self={self} show={stage} on={`${ready}${area}${guest?.id ?? hero}${form}${mode}${pet}${plain}`} />
-          {fond && <FeastShow game={game} onCue={onFeast} />}
-          <Morph game={game} world={world} stage={stage} onCue={onCue} onSwap={onSwap} onDone={onChanged} />
+          {fond && <Small game={game}><FeastShow game={game} onCue={onFeast} /></Small>}
+          <Small game={game}><Morph game={game} world={world} stage={stage} onCue={onCue} onSwap={onSwap} onDone={onChanged} /></Small>
           <Hands game={game} onUse={() => act(game.near)} pal={pal} onPal={chat} stick={stick} onTouch={onTouch} onHover={setHover} />
           <EffectComposer ref={glass} key={spec.msaa} multisampling={spec.msaa}>
             <Bloom mipmapBlur luminanceThreshold={1} luminanceSmoothing={0.15} intensity={0.7} radius={0.62} />
@@ -3375,7 +3417,7 @@ export default function Base({ onLeave }: { onLeave: () => void }) {
         <div className="base-bar">
           {OUTSIDE.includes(area) && (
             <button className="base-clock" aria-label={t({ en: `Island time ${sky.time}. Three hours on`, zh: `现在 ${sky.time}，拨快三小时` })} data-name={t({ en: 'Three hours on', zh: '拨快三小时' })} onClick={(e) => { e.currentTarget.blur(); mine.skip = (mine.skip + 3) % 24 }}>
-              <Icon d={area === 'isle' && sky.weather !== 'clear' ? SIGNS[sky.weather] : SIGNS[sky.night ? 'moon' : 'clear']} />
+              <Icon d={EARTH.includes(area) && sky.weather !== 'clear' ? SIGNS[sky.weather] : SIGNS[sky.night ? 'moon' : 'clear']} />
               <span>{sky.time}</span>
             </button>
           )}

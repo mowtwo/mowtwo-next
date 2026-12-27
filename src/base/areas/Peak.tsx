@@ -3,26 +3,28 @@ import * as THREE from 'three'
 import { useLocale } from '../../i18n/context'
 import type { Game } from '../game'
 import { CAMPUS, PEAK } from '../peak'
-import { AXIS, BOOKS, EAST, EAT } from '../campus'
-import { block, bone, hull, pair, prism, rock, solid } from '../shape'
-import { awake, campus, plan, rnd, tree, WALL } from './Campus'
+import { AXIS, BOOKS, EAST, EAT, LAMPS } from '../campus'
+import { block, bone, cone, hull, pair, prism, rock, solid } from '../shape'
+import { benches, plan, rnd, tree, WALL } from './Campus'
 import { Chatter, hop, type Move, One, shake } from './cast'
-import { ace, cat, guard, ladle, late, scoop, tail } from './pupils'
+import { ace, cat, fresh, guard, ladle, late, prof, quilt, rider, scoop, snap, tail } from './pupils'
 import { box, flat, type G, Gate, painted, put, Solid, Spin, type V3 } from './shared'
-import { Falling, Lamp, Open, Sky } from './sky'
+import { Falling, Lamp, Mist, Open, outdoors, Sky } from './sky'
+import { Names, Quarter, StreetLamps, Walkers } from './Grounds'
 
 /** On top of the mountain: gate, pond, library on one line, and everything else where the ground allowed it. */
 const PI = Math.PI
 /** a stall with posters on it, turned to face the road */
 const stall = (): G[] => [
   put(block(2.5, 0.08, 0.85, 0.03), '#b8854e', [-6.6, 0.82, -4.6]), put(box, '#3a6ac8', [-6.6, 0.45, -4.2], [2.4, 0.7, 0.04]), ...pair((s) => pair((q) => [bone('#c8ccd4', [-6.6 + s * 1.3, 0, -4.6 + q * 0.5], [-6.6 + s * 1.3, 2.35, -4.6 + q * 0.5], 0.035, 0.035)])), ...Array.from({ length: 6 }, (_, i) => put(box, i % 2 ? '#f4f0e6' : '#3a8ae0', [-7.95 + i * 0.54, 2.5, -4.6], [0.54, 0.05, 1.5], [0, 0, (2.5 - i) * -0.05])), ...[0, 1, 2, 3].map((i) => put(box, ['#fffdf4', '#ffe06a', '#ff9ab0', '#a8e08a'][i], [-7.3 + i * 0.45, 0.88, -4.55], [0.26, 0.02, 0.34], [0, i * 0.4, 0])), put(prism(0.09, 0.07, 0.2, 10), '#d8483a', [-5.6, 0.96, -4.7]),
-].map((g) => g.translate(6.6, 0, 4.6).rotateY(PI).translate(-10, 0, 5.1))
+].map((g) => g.translate(6.6, 0, 4.6).rotateY(PI).scale(0.58, 0.58, 0.58).translate(-10, 0, 5.1))
 /** bicycles without saddles */
-const shed = (): G[] => [
+const shed = (): G[] => [-4.85, -2.35].flatMap(rack)
+const rack = (z: number): G[] => [
   ...[4.4, 8].map((x) => bone('#8f9aa8', [x, 0, -6.1], [x, 2, -6.1], 0.05, 0.05)), put(box, '#7ab0c8', [6.2, 2.05, -5.7], [4.2, 0.07, 1.7], [0.16, 0, 0]), ...Array.from({ length: 6 }, (_, i) => { const x = 4.6 + i * 0.64; const c = ['#3aa88a', '#d8483a', '#3a7ac0', '#e8b83a', '#8a5ac0', '#2a2d38'][i]; return [...pair((q) => [put(new THREE.TorusGeometry(0.31, 0.025, 5, 14), '#23262e', [x, 0.33, -5.55 + q * 0.47], 1, [0, PI / 2, 0])]), bone(c, [x, 0.33, -6.02], [x, 0.72, -5.7], 0.022, 0.022), bone(c, [x, 0.72, -5.7], [x, 0.76, -5.2], 0.026, 0.026), bone(c, [x, 0.3, -5.55], [x, 0.74, -5.2], 0.026, 0.026), bone(c, [x, 0.3, -5.55], [x, 0.86, -5.76], 0.022, 0.022), bone('#c8ccd4', [x, 0.33, -5.08], [x, 0.98, -5.24], 0.022, 0.02), bone('#23262e', [x - 0.2, 0.98, -5.24], [x + 0.2, 0.98, -5.24], 0.018, 0.018), ...(i === 3 ? [put(block(0.14, 0.06, 0.25, 0.03), '#23262e', [x, 0.89, -5.78])] : [])] }).flat(),
-].map((g) => g.translate(-6.2, 0, 5.6).rotateY(PI / 2).translate(19, 0, -3.6))
+].map((g) => g.translate(-6.2, 0, 5.6).rotateY(PI / 2).scale(0.58, 0.58, 0.58).translate(19, 0, z))
 /** the flagpole and the motto: four words, cut deep */
-const stone = (): G[] => [put(prism(0.6, 0.75, 0.3, 8), WALL, [0, 0.15, -2.6]), put(prism(0.05, 0.08, 6, 8), '#d8dce4', [0, 3.2, -2.6]), put(block(1.7, 0.95, 0.5, 0.16), '#8f8a7e', [0, 0.72, -2.45])].map((g) => g.translate(AXIS, 0, 9.2))
+const stone = (): G[] => [put(prism(0.6, 0.75, 0.3, 8), WALL, [0, 0.15, -2.6]), put(prism(0.05, 0.08, 6, 8), '#d8dce4', [0, 3.2, -2.6]), put(block(1.7, 0.95, 0.5, 0.16), '#8f8a7e', [0, 0.72, -2.45])].map((g) => g.translate(0, 0, 2.6).scale(0.68, 0.68, 0.68).translate(AXIS, 0, 6.6))
 /** 256 steps, going away down the hill. Every third of them is really there */
 export const STEP = 86
 export const stairs = (): G[] => [...Array.from({ length: STEP }, (_, i) => put(box, i % 2 ? '#b5ae9f' : '#c2bbab', [0, -0.55 - i * 0.24, 12.1 + i * 0.36], [6.6, 0.6, 0.4])), ...pair((s) => [bone('#8f8878', [s * 3.5, 0.2, 11.8], [s * 3.5, -0.25 - STEP * 0.24, 12 + STEP * 0.36], 0.2, 0.2)])].map((g) => g.translate(AXIS, 0, 7.2))
@@ -80,39 +82,41 @@ const sign = (t: string, w: number, h: number, bg: string, fg: string, px: numbe
 const pace: Move = (g, t, p) => { const u = t * 1.1; g.position.set(Math.sin(u) * 0.35, Math.abs(Math.sin(t * 8)) * 0.07 + Math.abs(Math.sin(p * 8)) * 0.4 * shake(p), 0); g.rotation.z = Math.sin(t * 8) * 0.05; g.rotation.x = 0.14 }
 const purr: Move = (g, t, p) => { g.scale.set(1 + Math.sin(t * 1.6) * 0.02, 1 - Math.sin(t * 1.6) * 0.02, 1); g.rotation.z = p < 2 ? Math.sin((p / 2) * PI) * 1.3 : 0 }
 const nod: Move = (g, t, p) => { g.rotation.y = Math.sin(t * 0.5) * 0.25; g.position.y = Math.abs(Math.sin(p * 9)) * 0.12 * shake(p) }
-const ACTS: [string, () => G[], Move][] = [['guard', guard, nod], ['late', late, pace], ['ace', ace, hop], ['ladle', ladle, nod], ['cat', cat, purr], ['laps', late, pace]]
+const ACTS: [string, () => G[], Move][] = [['guard', guard, nod], ['late', late, pace], ['ace', ace, hop], ['ladle', ladle, nod], ['cat', cat, purr], ['laps', late, pace], ['rider', rider, pace], ['prof', prof, nod], ['fresh', fresh, nod], ['quilt', quilt, nod], ['snap', snap, nod]]
 
 const [HX, HZ] = PEAK
 export default function Peak({ game }: { game: Game }) {
   const { locale } = useLocale()
-  const m = useMemo(() => ({ floor: plan(), river: river(), carp: carp(), motto: sign(locale === 'zh' ? '来都来了' : 'WELL, YOU ARE HERE', 512, 200, '#8f8a7e', '#c8322c', locale === 'zh' ? 104 : 44), food: sign(locale === 'zh' ? '第一食堂' : 'CANTEEN', 512, 128, '#e8622a', '#fff4e0', 84), books: sign(locale === 'zh' ? '图书馆' : 'LIBRARY', 384, 104, '#7a2430', '#f0d08a', locale === 'zh' ? 72 : 60), club: sign(locale === 'zh' ? '社团招新 · 来者不拒' : 'JOIN A CLUB, ANY CLUB', 640, 128, '#3a6ac8', '#fff4e0', locale === 'zh' ? 60 : 46), east: painted(512, 116, (x) => { x.fillStyle = '#b8322c'; x.fillRect(0, 0, 512, 116); x.fillStyle = '#ffe9b8'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 66px system-ui, sans-serif'; x.fillText(locale === 'zh' ? '东区宿舍' : 'EAST DORM', 256, 60) }) }), [locale])
+  const m = useMemo(() => ({ lawn: outdoors(new THREE.MeshStandardMaterial({ map: plan(), roughness: 0.9 }), false, 0.82), river: river(), carp: carp(), motto: sign(locale === 'zh' ? '来都来了' : 'WELL, YOU ARE HERE', 512, 200, '#8f8a7e', '#c8322c', locale === 'zh' ? 104 : 44), food: sign(locale === 'zh' ? '第一食堂' : 'CANTEEN', 512, 128, '#e8622a', '#fff4e0', 84), books: sign(locale === 'zh' ? '图书馆' : 'LIBRARY', 384, 104, '#7a2430', '#f0d08a', locale === 'zh' ? 72 : 60), club: sign(locale === 'zh' ? '社团招新 · 来者不拒' : 'JOIN A CLUB, ANY CLUB', 640, 128, '#3a6ac8', '#fff4e0', locale === 'zh' ? 60 : 46), east: painted(512, 116, (x) => { x.fillStyle = '#b8322c'; x.fillRect(0, 0, 512, 116); x.fillStyle = '#ffe9b8'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 66px system-ui, sans-serif'; x.fillText(locale === 'zh' ? '东区宿舍' : 'EAST DORM', 256, 60) }) }), [locale])
   const slope = Math.atan2(0.24, 0.36)
   return (
     <>
       <Sky r={114} />
       <Falling />
-      <mesh rotation={flat} position={[0, 0.004, 0]} receiveShadow><planeGeometry args={[HX * 2, HZ * 2]} /><meshStandardMaterial map={m.floor} roughness={0.9} /></mesh>
-      <Open build={campus} /><Open build={stone} />
-      <Lamp build={awake} day={[0.36, 0.54, 0.64]} night={[2.1, 1.5, 0.7]} />
+      <Mist game={game} />
+      <mesh rotation={flat} position={[0, 0.004, 0]} receiveShadow><planeGeometry args={[HX * 2, HZ * 2]} /><primitive object={m.lawn} attach="material" /></mesh>
+      <Quarter game={game} /><Open build={stone} /><Open rough={0.7} build={benches} />
+      <Open rough={0.6} build={() => [5, 9, 14].flatMap((z) => pair((s) => [bone('#4a5560', [AXIS + s * 1.95, 0, z], [AXIS + s * 1.95, 0.86, z], 0.032, 0.024), put(cone, '#39424c', [AXIS + s * 1.95, 1, z], [0.1, 0.07, 0.1])]))} />
+      <StreetLamps at={LAMPS} s={0.62} /><Names /><Walkers game={game} size={0.5} />
       <mesh position={[EAST.x - EAST.w / 2 - 0.4, 2.7, EAST.z]} rotation={[0, -PI / 2, 0]}><planeGeometry args={[2.9, 0.66]} /><meshStandardMaterial map={m.east} roughness={0.7} /></mesh>
      <Open rough={0.7} build={stall} /><Open rough={0.7} build={shed} /><Open rough={0.9} build={stairs} /><Open rough={0.95} build={mountain} /><Open rough={1} build={far} /><Open rough={0.9} build={banyan} />
       <Open rough={0.9} build={beards} sway={(_, y) => Math.max(0, 3.4 - y) * 0.05} />
       <mesh rotation={flat} position={[0, -28.2, 20]}><circleGeometry args={[98, 40]} /><meshStandardMaterial map={m.river} roughness={0.7} /></mesh>
       <mesh position={[AXIS, -0.24 - STEP * 0.12 + 0.3, 19.3 + STEP * 0.18]} rotation={[-PI / 2 + slope, 0, 0]}><planeGeometry args={[6.2, STEP * 0.4327]} /><meshStandardMaterial map={m.carp} transparent roughness={0.9} polygonOffset polygonOffsetFactor={-2} /></mesh>
-      <mesh position={[AXIS, 0.76, 7.01]}><planeGeometry args={[1.4, 0.55]} /><meshStandardMaterial map={m.motto} roughness={0.9} /></mesh>
-      <mesh position={[EAT.x - 0.9, 2.76, -7.66]}><planeGeometry args={[2.6, 0.62]} /><meshStandardMaterial map={m.food} roughness={0.7} /></mesh>
+      <mesh position={[AXIS, 0.5, 6.885]}><planeGeometry args={[0.95, 0.37]} /><meshStandardMaterial map={m.motto} roughness={0.9} /></mesh>
+      <mesh position={[EAT.x + 0.1, 1.94, -7.66]}><planeGeometry args={[2.1, 0.5]} /><meshStandardMaterial map={m.food} roughness={0.7} /></mesh>
       <mesh position={[AXIS, 2.95, BOOKS.z + BOOKS.d / 2 + 0.97]}><planeGeometry args={[1.9, 0.51]} /><meshStandardMaterial map={m.books} roughness={0.7} /></mesh>
-      <mesh position={[-10, 0.45, 4.67]} rotation={[0, PI, 0]}><planeGeometry args={[2.3, 0.46]} /><meshStandardMaterial map={m.club} roughness={0.8} /></mesh>
+      <mesh position={[-10, 0.26, 4.85]} rotation={[0, PI, 0]}><planeGeometry args={[1.33, 0.27]} /><meshStandardMaterial map={m.club} roughness={0.8} /></mesh>
       {ACTS.map(([id, build, move]) => <One key={id} who={CAMPUS.find((f) => f.id === id)!} game={game} move={move}><Solid rough={0.8} build={build} />
         {id === 'ladle' && <Spin f={(g, t) => { const u = t % 3.2; g.position.set(-0.3, 1.08 + (u > 1.2 && u < 2.4 ? Math.abs(Math.sin(u * 24)) * 0.06 : 0), 0.38) }}><Solid rough={0.4} build={scoop} /></Spin>}
         {id === 'cat' && <Spin f={(g, t) => { g.position.set(0.3, 0.12, -0.12); g.rotation.set(0, 0.4 + Math.sin(t * 1.4) * 0.4, Math.max(0, Math.sin(t * 1.4)) * 0.5) }}><Solid rough={0.8} build={tail} /></Spin>}</One>)}
       <Chatter game={game} cast={CAMPUS} />
-      <Lamp build={() => [...pair((s) => [put(box, '#fff', [AXIS + s * 2.7, 3.78, 18.4], [0.4, 0.34, 0.4])]), ...[5, 9, 14].flatMap((z) => pair((s) => [put(box, '#fff', [AXIS + s * 1.95, 1.9, z], [0.2, 0.26, 0.2])]))]} day={[0.9, 0.85, 0.7]} night={[2.6, 1.9, 0.9]} />
+      <Lamp build={() => [...pair((s) => [put(box, '#fff', [AXIS + s * 2.7, 3.78, 18.4], [0.4, 0.34, 0.4])]), ...[5, 9, 14].flatMap((z) => pair((s) => [put(box, '#fff', [AXIS + s * 1.95, 0.9, z], [0.1, 0.13, 0.1])]))]} day={[0.9, 0.85, 0.7]} night={[2.6, 1.9, 0.9]} />
       {/* clouds, below */}
       {Array.from({ length: 11 }, (_, i) => <Spin key={i} f={(g, t) => { const a = i * 0.571 + t * 0.006; const r = 44 + rnd(i) * 16; g.position.set(Math.sin(a) * r, -7 - rnd(i + 5) * 7, Math.cos(a) * r); g.rotation.y = a; g.visible = Math.abs(g.position.x - AXIS) > 9 && g.position.z > -20 && (g.position.x < 4 || g.position.z < 16) }}><mesh geometry={PUFF} scale={[1.6 + rnd(i + 8), 0.8, 1.2]}><meshStandardMaterial color="#ffffff" roughness={1} transparent opacity={0.86} /></mesh></Spin>)}
       {/* a flag with nothing on it: they could not agree */}
-      <Spin f={(g, t) => { g.position.set(AXIS + 0.06, 5.7, 6.6); g.rotation.y = Math.sin(t * 1.3) * 0.16 }}><mesh position={[0.6, 0, 0]}><planeGeometry args={[1.2, 0.74]} /><meshStandardMaterial color="#e8f0f4" side={THREE.DoubleSide} /></mesh></Spin>
-      <Gate at={[23.4, 0, 14.6]} color="#ffb86a" size={0.8} />
+      <Spin f={(g, t) => { g.position.set(AXIS + 0.04, 3.88, 6.6); g.rotation.y = Math.sin(t * 1.3) * 0.16 }}><mesh position={[0.41, 0, 0]}><planeGeometry args={[0.82, 0.5]} /><meshStandardMaterial color="#e8f0f4" side={THREE.DoubleSide} /></mesh></Spin>
+      <Gate at={[23.4, 0, 14.6]} color="#ffb86a" size={0.55} />
     </>
   )
 }

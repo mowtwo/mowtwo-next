@@ -297,8 +297,7 @@ export default function WarPlay({ match, touch, sfx, phone, onPhone, onAgain, on
         <div className="war-card">
           <h2 className={won ? 'won' : ''}>{mode.alone ? t(won ? l('大吉大利，今晚吃鸡！', 'Winner. Chicken for dinner!') : l(`第 ${w.place} 名`, `Number ${w.place}`)) : <>{t(won ? l('赢了！', 'You won!') : w.score[0] < w.score[1] ? l('输了', 'You lost') : l('打平了', 'A draw'))} <span>{Math.floor(w.score[0])} : {Math.floor(w.score[1])}</span></>}</h2>
           <div className="war-table">{rows.map((r, s) => <ol key={s} className={mode.alone ? '' : `s${s}`}>{r.map((m) => <li key={m.n} className={m.n ? '' : 'me'}><b>{t(m.name)}</b><span>{m.down}</span><span>{m.downs}</span></li>)}</ol>)}</div>
-          <button className="go" autoFocus onClick={onAgain}>{t(l('再来一局', 'Again'))}</button>
-          <button onClick={onLeave}>{t(l('退出', 'Leave'))}</button>
+          {mode.dare && won ? <button className="go" autoFocus onClick={onLeave}>{t(l('回去拿火种', 'Back for the spark'))}</button> : <><button className="go" autoFocus onClick={onAgain}>{t(l('再来一局', 'Again'))}</button><button onClick={onLeave}>{t(l('退出', 'Leave'))}</button></>}
         </div>
       )}
     </div>

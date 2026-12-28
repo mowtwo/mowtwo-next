@@ -118,8 +118,8 @@ export class War {
   readonly sharp: number
   /** one of your own partners, running along */
   pal: WarPal | null = null
-  constructor(id: ModeId = 'hero', alone = false, start?: Partial<Start>, sharp?: number) {
-    const mode = MODES[id]
+  constructor(id: ModeId | Mode = 'hero', alone = false, start?: Partial<Start>, sharp?: number) {
+    const mode = typeof id === 'string' ? MODES[id] : id
     this.mode = mode
     if (mode.cart) this.cart = new Cart(GROUNDS[mode.ground])
     this.at = this.cart?.at ?? GROUNDS[mode.ground]
@@ -389,7 +389,7 @@ export class War {
   private harm(by: Man, to: Man, n: number, head = false, from: P3 = by) {
     if (to.dead || to.safe > 0 || this.phase !== 'play' || (by.team === to.team && by !== to)) return
     if (to.n === 0 && this.cheat && !to.bot) return
-    if (by === to) n *= 0.35; else n *= this.mode.hurt
+    if (by === to) n *= 0.35; else n *= this.mode.hurt * (by.team === to.team ? 1 : 1 + (by.team ? -1 : 1) * (this.mode.lean ?? 0))
     const gift = this.pal?.is
     if (gift && by !== to) { if (to.n === 0) n *= 1 - (gift.hurt ?? 0); if (by.n === 0) { n *= 1 + (gift.dmg ?? 0); if (gift.steal) this.mend(n * gift.steal); if (gift.chill) { to.vx *= 1 - gift.chill; to.vz *= 1 - gift.chill; to.chill = 1.1 } } }
     // armour made for grandfathers

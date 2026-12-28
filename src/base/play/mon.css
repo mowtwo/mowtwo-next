@@ -39,3 +39,4 @@
   .mon-big .pic { width: 84px; height: 84px; } .mon-big { padding-right: 50px; }
 }
 @media (max-height: 480px) { .mon-foe { bottom: 82px; padding: 4px 10px 4px 4px; } .mon-foe .pic { width: 46px; height: 46px; } .mon-do { bottom: 14px; } .mon-do > button { padding: 5px 10px; min-width: 112px; } .mon-me .pic { width: 40px; height: 40px; } .mon-end { padding: 10px 18px; gap: 6px; bottom: 8px; } .mon-end li .pic { width: 40px; height: 40px; } .mon-end h2 { font-size: 22px; } .mon-hint { display: none; } }
+.mon-top .mon-gift { justify-self: start; padding: 1px 7px; color: #ffd27a; background: rgba(12, 24, 36, 0.62) }

@@ -12,7 +12,7 @@ export type RegionId = 'grass' | 'sea' | 'stone' | 'snow' | 'night' | 'top'
 export type Region = { id: RegionId; name: L; x: number; z: number; r: number; lv: [number, number]; note: L }
 export const REGIONS: Region[] = [
   { id: 'grass', name: l('青草坡', 'Green slope'), x: 0, z: -27.5, r: 12, lv: [3, 9], note: l('适合刚出门的人。草里全是动静', 'For whoever has just left home. Everything rustles') },
-  { id: 'sea', name: l('泡泡湾', 'Bubble bay'), x: 19, z: -34.5, r: 10.5, lv: [10, 17], note: l('水系最多，带木系或土系来', 'Mostly water. Bring wood or earth') },
+  { id: 'sea', name: l('泡泡湾', 'Bubble bay'), x: 19, z: -34.5, r: 10.5, lv: [10, 17], note: l('水系最多，带土系或雷系来', 'Mostly water. Bring earth or thunder') },
   { id: 'stone', name: l('齿轮矿山', 'Cog quarry'), x: -19, z: -34.5, r: 10.5, lv: [17, 25], note: l('金、土、火都在这儿打铁', 'Metal, earth and fire, all hammering') },
   { id: 'snow', name: l('霜雪原', 'Frost field'), x: -14, z: -53, r: 10.5, lv: [26, 35], note: l('多穿点。火系在这里最吃香', 'Wrap up. Fire is popular here') },
   { id: 'night', name: l('长夜林', 'Longnight wood'), x: 14, z: -53, r: 10.5, lv: [27, 36], note: l('永远是凌晨三点。带光来', 'Always three in the morning. Bring light') },
@@ -39,7 +39,7 @@ export const WILDS: Partial<Record<AreaId, WildOne[]>> = {
 }
 /** the other people out here, and where they are standing */
 export const TRAINERS: { id: string; x: number; z: number; yaw: number }[] = [
-  { id: 'net', x: 3.2, z: -21.2, yaw: 0 }, { id: 'diver', x: 22.6, z: -27.8, yaw: -0.4 }, { id: 'smith', x: -24.8, z: -29.2, yaw: 0.7 }, { id: 'night', x: 19.6, z: -46.4, yaw: -0.4 }, { id: 'champ', x: 0, z: -68.2, yaw: 0 },
+  { id: 'net', x: 3.2, z: -21.2, yaw: 0 }, { id: 'diver', x: 22.6, z: -27.8, yaw: -0.4 }, { id: 'smith', x: -24.8, z: -29.2, yaw: 0.7 }, { id: 'frost', x: -12.4, z: -45.8, yaw: 0.4 }, { id: 'night', x: 19.6, z: -46.4, yaw: -0.4 }, { id: 'champ', x: 0, z: -68.2, yaw: 0 },
 ]
 /** a board where each stretch begins */
 const SIGNS: { r: RegionId; x: number; z: number }[] = [{ r: 'grass', x: 1.9, z: -17.6 }, { r: 'sea', x: 12.2, z: -29.4 }, { r: 'stone', x: -12.2, z: -29.4 }, { r: 'snow', x: -18.6, z: -45.4 }, { r: 'night', x: 13.4, z: -45 }, { r: 'top', x: 4.2, z: -57.4 }]
@@ -65,7 +65,9 @@ export const THINGS: Thing[] = REGIONS.flatMap((g, n) => {
   }
   return out
 })
-export const WILD_BLOCKS: Block[] = [...THINGS.map((t) => ({ x: t.x, z: t.z, r: t.r })), ...TRAINERS.map((t) => ({ x: t.x, z: t.z, r: 0.36 })), ...SIGNS.map((s) => ({ x: s.x, z: s.z, r: 0.16 }))]
+/** a beacon in the middle of each stretch, where the ways meet and nothing grows */
+export const BEACON_R = 0.62
+export const WILD_BLOCKS: Block[] = [...REGIONS.map((g) => ({ x: g.x, z: g.z, r: BEACON_R })), ...THINGS.map((t) => ({ x: t.x, z: t.z, r: t.r })), ...TRAINERS.map((t) => ({ x: t.x, z: t.z, r: 0.36 })), ...SIGNS.map((s) => ({ x: s.x, z: s.z, r: 0.16 }))]
 export const WILD_SPOTS: Spot[] = [
   ...TRAINERS.map((t): Spot => ({ id: t.id, x: t.x + Math.sin(t.yaw) * 1.1, z: t.z + Math.cos(t.yaw) * 1.1, r: 0.6, h: 2, name: l(`对战：${RIVALS[t.id].name.zh}`, `Battle: ${RIVALS[t.id].name.en}`), act: { rival: t.id }, at: { x: t.x, z: t.z, w: 0.5, d: 0.5, h: 1.6 } })),
   ...SIGNS.map((s): Spot => { const g = of(s.r); return { id: `sign-${s.r}`, x: s.x, z: s.z + 0.75, r: 0.45, h: 1.5, quiet: true, name: l(`路牌：${g.name.zh}`, `Sign: ${g.name.en}`), act: { say: [l(`${g.name.zh}，伙伴大约 ${g.lv[0]}–${g.lv[1]} 级。${g.note.zh}。`, `${g.name.en}: partners of about level ${g.lv[0]} to ${g.lv[1]}. ${g.note.en}.`)] }, at: { x: s.x, z: s.z, w: 0.6, d: 0.2, h: 1.1 } } }),

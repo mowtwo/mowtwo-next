@@ -22,7 +22,7 @@ export function SideHud({ game, touch, near, onHit, onLeave, onSwap }: { /** the
   useEffect(() => {
     const id = window.setInterval(() => {
       const { hearts, coins, rival: r, fighting, power, combo, seq, kit, said, cut } = game.side
-      const now = { pal: game.side.pal, rest: game.side.pal && game.side.ally.mode === 'rest' ? Math.ceil(Math.max(0, game.side.ally.cool / helpOf(game.side.pal).rest) * 10) / 10 : 0, hearts, coins: coins.size, hp: fighting ? Math.max(0, r.hp) : -1, most: RIVAL_HP[r.who], power: Math.round(power), combo: combo.since < 1.3 && combo.n > 1 ? combo.n : 0, ko: r.mode === 'down' && r.t < 2.2, seq, kit, did: said && said.t < 0.7 ? said.id : '', said: said && said.t < 1.1 ? { name: said.name, hue: said.hue } : null, cut: cut && { name: cut.name, hue: cut.hue }, flip: fighting && r.x < game.x }
+      const now = { pal: game.side.pal, rest: game.side.pal && game.side.ally.mode === 'rest' ? Math.ceil(Math.max(0, game.side.ally.cool / helpOf(game.side.pal).rest) * 10) / 10 : 0, hearts, coins: coins.size, hp: fighting ? Math.max(0, r.hp) : -1, most: game.side.dare?.hp ?? RIVAL_HP[r.who], power: Math.round(power), combo: combo.since < 1.3 && combo.n > 1 ? combo.n : 0, ko: r.mode === 'down' && r.t < 2.2, seq, kit, did: said && said.t < 0.7 ? said.id : '', said: said && said.t < 1.1 ? { name: said.name, hue: said.hue } : null, cut: cut && { name: cut.name, hue: cut.hue }, flip: fighting && r.x < game.x }
       const k = JSON.stringify(now)
       if (k !== key.current) { key.current = k; set(now) }
     }, 50)

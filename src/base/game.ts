@@ -444,6 +444,8 @@ if (this.flip !== null && (this.flip += dt) > 3.55) { this.flip = null; if (this
   wild = new Wild()
   /** spots that are not there just now */
   gone = new Set<string>()
+  /** where the next step of the story is, if it is here */
+  aim: { x: number; z: number } | null = null
   /** things put up since */
   extra: Block[] = []
   /** wearing the cap: for the time being you are a toadstool */

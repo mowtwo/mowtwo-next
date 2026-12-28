@@ -2,6 +2,7 @@
  * The world that only goes sideways. Pipes and question marks, then a hole with a mine under it,
  * then a street where somebody in a white suit has been waiting for you.
  */
+import type { Bout } from './dare.ts'
 import { lasts, MOST, WORTH } from './cash.ts'
 import type { L } from '../i18n/types.ts'
 import type { Mon } from './mon.ts'
@@ -84,6 +85,8 @@ export class Side {
   bumped = new Map<number, number>()
   foes = [foe('cap', -32, 0, -35.8, -31), foe('cap', -20, 0, -23.6, -18.6), foe('slime', -3, 0, -5.4, 3), foe('slime', -5, CAVE, -8, 0), foe('slime', 1, CAVE, -4, 3.6), foe('cap', 17, 0, 12.6, 18.4)]
   rival: Rival = stand(0)
+  /** a single round against one of them, for something that matters: see dare.ts */
+  dare: Bout | null = null
   /** whose moves you have */
   kit: KitId = 'plain'
   /** what you are throwing, how many times it has landed, and when it first did */
@@ -173,9 +176,10 @@ export class Side {
     if (Math.abs(dx / n) > 0.15) this.dir = dx > 0 ? 1 : -1
     return true
   }
+  private fresh(who: 0 | 1 | 2): Rival { return this.dare ? { ...stand(this.dare.who), hp: this.dare.hp } : stand(who) }
   /** straight to the ring, from wherever you are, and from the first round */
   bout(): number {
-    this.rival = stand(0)
+    this.rival = this.fresh(0)
     Object.assign(this, { y: 0, vx: 0, vy: 0, dir: 1, ground: true, hearts: HEARTS, power: 0, shots: [], wave: null, move: null, buf: [], seq: '', said: null, cut: null, warp: null, claw: null, fly: false, jet: 0, sore: 9, save: 3, cleared: false, car: CAR.hits })
     return 29.2
   }
@@ -243,7 +247,7 @@ export class Side {
     this.twice = false
     return x
   }
-  get won() { return this.rival.who === LAST && this.rival.mode === 'down' }
+  get won() { return (!!this.dare || this.rival.who === LAST) && this.rival.mode === 'down' }
   get fighting() { return this.rival.mode !== 'wait' && !this.won }
   private solids(): Slab[] {
     return [...SLABS, ...BOXES.map((b): Slab => [b.x, b.x + 1, b.y, b.y + 1]), ...(this.won ? [] : [[GATE, GATE + 0.5, 0, 9] as Slab])]
@@ -251,7 +255,7 @@ export class Side {
   /** ground to stand on, and nothing in the way */
   stands(x: number) { return !this.inside(x, 0.05) && !!this.inside(x, -0.2) }
   private inside(x: number, y: number) { return this.solids().find(([a, b, c, d]) => x + HALF > a && x - HALF < b && y + TALL > c && y < d) }
-  begin() { const { kit, pal } = this; Object.assign(this, new Side(), { kit, pal }) }
+  begin() { const { kit, pal, dare } = this; Object.assign(this, new Side(), { kit, pal, dare }) }
   private spark(x: number, y: number, size: number, blue = false) {
     this.sparks = [...this.sparks.filter((q) => q.t < 0.35).slice(-4), { x, y, t: 0, size, blue }]
   }
@@ -580,7 +584,7 @@ export class Side {
     if (fell || this.hearts <= 0) {
       const ring = this.fighting
       if (fell && !this.cheat) this.hearts--
-      if (this.hearts <= 0) { this.hearts = HEARTS; if (this.fighting) { news.push('beaten'); this.rival = stand(this.rival.who) } }
+      if (this.hearts <= 0) { this.hearts = HEARTS; if (this.fighting) { news.push('beaten'); this.rival = this.fresh(this.rival.who) } }
       ;[x, this.y] = ring ? [RIM + 2, 0] : SAVES[this.save]
       Object.assign(this, { vx: 0, vy: 0, sore: 0, wave: null, shots: [], move: null, buf: [], seq: '', claw: null })
       news.push('lost')
@@ -693,7 +697,7 @@ export class Side {
       const far = Math.abs(d)
       const ready = r.kind === 'wave' ? far > 3 || r.t > 1.2 : r.kind === 'spear' ? (far > 2.4 && far < 6) || r.t > 1.4 : r.kind === 'leap' ? (far > 1.8 && far < 4.6) || r.t > 1.2 : far < 1.65
       if (ready) { if (r.t > (r.who ? 0.28 : 0.35)) { set('wind'); news.push('wind') } } else r.x += (r.kind === 'wave' || (r.kind === 'spear' && far < 2.4) ? -to : to) * (r.who ? 3.2 : 2.6) * dt
-    } else if (r.mode === 'wind') { if (r.t > WIND[r.kind]) {
+    } else if (r.mode === 'wind') { if (r.t > WIND[r.kind] * (this.dare?.slow ?? 1)) {
       set('blow'); r.n++
       if (r.kind === 'wave') { this.wave = { x: r.x + to * 0.8, dir: to, t: 0 }; news.push('fire') }
       else if (r.kind === 'leap') { r.vy = 8.5; r.y = 0.01; r.vx = Math.max(-6, Math.min(6, d / 0.77)); news.push('leap') }
@@ -712,7 +716,7 @@ export class Side {
     } else if (r.mode === 'rest') { if (r.t > (r.kind === 'jab' ? 0.45 : r.who ? 0.75 : 0.95)) set('walk') }
     else if (r.mode === 'hit') { if (r.t > 0.32) set('walk') } else if (r.mode === 'guard') { if (r.t > 0.3) { set('walk'); r.n++ } }
     else if (r.mode === 'air') { if (!r.y && r.t > 0.1) { set('lie'); this.jolt = Math.max(this.jolt, 0.14); this.spark(r.x, 0.1, 0.9) } } else if (r.mode === 'lie') { if (r.t > 0.6) { Object.assign(r, { tough: true, kind: Math.abs(d) < 2.2 ? 'heavy' : 'leap' }); set('wind'); news.push('wind') } }
-    else if (r.mode === 'down' && r.who < LAST && r.t > 2) { this.rival = { ...stand((r.who + 1) as 1 | 2), mode: 'enter', y: 9, x: Math.max(30, Math.min(40, x + (x > 35 ? -4 : 4))) }; news.push('next'); return }
+    else if (r.mode === 'down' && !this.dare && r.who < LAST && r.t > 2) { this.rival = { ...stand((r.who + 1) as 1 | 2), mode: 'enter', y: 9, x: Math.max(30, Math.min(40, x + (x > 35 ? -4 : 4))) }; news.push('next'); return }
     r.x = Math.max(28, Math.min(GATE - 1, r.x))
     if (this.wave) {
       const w = this.wave

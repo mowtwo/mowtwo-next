@@ -1,3 +1,4 @@
+import { stare } from './stare'
 import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
@@ -187,9 +188,6 @@ const square = (): G[] => [
   put(box, '#3a8ac8', [0, 1.12, 0], [0.46, 0.58, 0.26]), put(box, '#e8c23a', [0, 0.84, 0], [0.48, 0.07, 0.28]), ...pair((s) => [put(box, '#5a4a7a', [s * 0.12, 0.42, 0], [0.19, 0.78, 0.22]), put(box, '#7a4a28', [s * 0.12, 0.06, 0.04], [0.2, 0.12, 0.3]), put(box, '#3a8ac8', [s * 0.31, 1.26, 0.04], [0.15, 0.26, 0.18])]), put(box, '#f0c090', [0.31, 1.18, 0.24], [0.13, 0.13, 0.36]), put(box, '#f0c090', [-0.31, 0.98, 0.02], [0.13, 0.34, 0.14]),
   put(box, '#8a5a34', [-0.31, 0.78, 0.2], [0.05, 0.05, 0.6], [0.5, 0, 0]), put(plate([[-0.26, 0], [0, 0.12], [0.26, 0], [0, 0.05]], 0.04), '#c8d4e0', [-0.31, 0.64, 0.5], 1, [0, PI / 2, 0]),
 ]
-const stare = (): G[] => person({ top: '#f0d84a', legs: '#e8b890', boots: '#e8e8ec', arms: ['point', 'hold'], mouth: 'open', brow: '#3a2418', extra: [
-  put(block(0.4, 0.26, 0.27, 0.04), '#3a6ac8', [0, 0.76, 0]), ...pair((s) => [bone('#3a6ac8', [s * 0.1, 0.72, 0], [s * 0.125, 0.56, 0.02], 0.115, 0.115)]), ...mop('#5a3a22', 1.67), b('#e0402a', [0, 1.79, 0], [0.225, 0.14, 0.225]), put(block(0.26, 0.03, 0.2, 0.012), '#e0402a', [0, 1.76, 0.27], 1, [0.15, 0, 0]), b('#ffffff', [0, 1.8, 0.19], [0.09, 0.08, 0.05]), bone('#e8e8ec', [0.05, 0.98, -0.2], [0.05, 1.32, -0.2], 0.17, 0.15),
-] })
 const aunt = (): G[] => person({ skin: '#e8b48e', top: '#c84a7a', legs: '#4a3a5a', wide: 1.12, belly: 0.3, arms: ['hold', 'hips'], mouth: 'smile', brow: '#2a1a1a', extra: [...mop('#2a1a1a', 1.7, undefined, 1.16), ...Array.from({ length: 9 }, (_, i) => b('#2a1a1a', [Math.sin(i * 0.7) * 0.2, 1.84 + (i % 2) * 0.07, -0.05 + Math.cos(i * 0.7) * 0.15], 0.085)), put(hull([[0.17, 1.3, 0.2], [0.24, 0.8, 0.3], [0, 0.8, 0.36], [0, 1.3, 0.22]]), '#f4e8c8')] })
 /** one arm out along the rope; the arm goes round with it */
 const turner = (girl: boolean): G[] => person({ top: girl ? '#ff9ab0' : '#4aa86a', legs: girl ? '#3a5a9a' : '#5a5e6a', boots: '#f4f4f0', wide: girl ? 0.92 : 1.12, belly: girl ? 0 : 0.4, arms: [girl ? 'hips' : 'down', [[0.34, 1.12, 0.2], [0.12, 1.2, 0.42]]], mouth: 'open', brow: '#2a1a1a', extra: [

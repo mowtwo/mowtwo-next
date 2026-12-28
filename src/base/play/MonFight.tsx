@@ -22,9 +22,9 @@ export const pic = (m: { line: LineId; lv: number }) => `mon:${formOf(m)}` as Pi
 const FAST = 'm2.monwar'
 const kept = () => { try { return JSON.parse(localStorage.getItem(FAST) ?? '{}') as { auto?: boolean; fast?: boolean } } catch { return {} } }
 
-export default function MonFight({ us, them, wild, title, before, after, ground, touch, ding, onOver, onClose }: { us: Entry[]; them: Entry[]; /** can be caught */ wild: boolean; title: L; before?: L; after?: { won: L; lost: L }; ground: Ground; touch: boolean; ding: (s: Sound) => void; /** the moment it is decided: what came of it */ onOver: (w: MonWar) => Report; onClose: () => void }) {
+export default function MonFight({ gift, us, them, wild, title, before, after, ground, touch, ding, onOver, onClose }: { /** what your people are good at */ gift?: { rage: number; luck: number }; us: Entry[]; them: Entry[]; /** can be caught */ wild: boolean; title: L; before?: L; after?: { won: L; lost: L }; ground: Ground; touch: boolean; ding: (s: Sound) => void; /** the moment it is decided: what came of it */ onOver: (w: MonWar) => Report; onClose: () => void }) {
   const { t } = useLocale()
-  const [w] = useState(() => new MonWar(us, them))
+  const [w] = useState(() => new MonWar(us, them, Math.random, gift))
   const [field] = useState(() => new Field(w, { ail: (a) => t(AIL[a]), up: (a) => t(UP[a]), rise: t(l('还没倒！', 'Not yet!')), slip: t(l('挣脱了', 'Broke free')), skip: t(l('动不了', 'Cannot move')) }))
   const [tags] = useState<MonTags>(() => ({ bars: new Map(), air: null }))
   const [, tick] = useState(0)
@@ -127,6 +127,7 @@ export default function MonFight({ us, them, wild, title, before, after, ground,
         {w.all.map((u) => <div key={u.n} ref={(e) => { if (e) tags.bars.set(u.n, e); else tags.bars.delete(u.n) }} className={`mon-bar${u.side ? ' foe' : ''}${wide.includes(u) ? ' meant' : ''}`} style={{ '--el': ELS[line(u.line).el].color } as CSSProperties}><small>{u.lv}</small><i /><s /><u /></div>)}
       </div>
       <div className="mon-top"><b>{t(title)}</b><em>{t(l(`第 ${Math.min(round, LONGEST)} / ${LONGEST} 回合`, `Round ${Math.min(round, LONGEST)} of ${LONGEST}`))}</em>
+        {gift && (wild ? gift.luck > 0 : gift.rage > 0) && <em className="mon-gift">{t(wild ? l(`抓捕机会 +${Math.round(gift.luck * 100)}%`, `Catching +${Math.round(gift.luck * 100)}%`) : l(`开场怒气 +${gift.rage}`, `Rage +${gift.rage} at the start`))}</em>}
         <div className="mon-order" aria-hidden>{w.order().slice(0, touch ? 5 : 8).map((u) => <span key={u.n} className={u.side ? 'foe' : ''}><Pic of={pic(u)} /></span>)}</div>
       </div>
       {!report && <div className="mon-tools">

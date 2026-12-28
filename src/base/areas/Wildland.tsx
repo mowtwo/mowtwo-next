@@ -1,8 +1,10 @@
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import type { Game } from '../game'
 import { block, bone, hull, plate, prism, rock, solid } from '../shape'
 import { BOARDS, REGIONS, type Region, type RegionId, SPAN, THINGS, type Thing, TRAINERS } from '../wildland'
+import { Beacons } from './Beacons'
+import { stare } from './stare'
 import { b, mop, pair, person, spikes } from './person'
 import { box, cone, cyl, type G, Lit, painted, put, Solid, Spin, type V3 } from './shared'
 
@@ -72,6 +74,7 @@ const WHO: Record<string, () => G[]> = {
   net: () => person({ top: '#f4f0e0', legs: '#7a8a4a', boots: '#5a4632', arms: ['point', 'hold'], mouth: 'open', brow: '#3a2418', extra: [...mop('#3a2418', 1.66), put(prism(0.42, 0.46, 0.05, 12), '#e8cf8a', [0, 1.84, 0]), put(prism(0.2, 0.24, 0.16, 10), '#f0dca0', [0, 1.92, 0]), bone('#b08a5a', [0.3, 1.1, 0.3], [0.62, 2.3, 0.1], 0.022, 0.018), put(prism(0.24, 0.02, 0.5, 9), '#eef8f0', [0.66, 2.1, 0.1], 1, [PI, 0, 0.3])] }),
   diver: () => person({ top: '#22384e', legs: '#22384e', boots: '#ffb02a', gloves: '#ffb02a', belt: '#ffb02a', wide: 1.1, arms: ['hips', 'hold'], mouth: 'grim', extra: [put(rock, '#e0a04a', [0, 1.66, 0], [0.3, 0.3, 0.3]), put(prism(0.17, 0.19, 0.08, 10), '#8fe0f0', [0, 1.66, 0.25], 1, [PI / 2, 0, 0]), ...pair((s) => [put(prism(0.09, 0.09, 0.62, 8), '#ffd23a', [s * 0.12, 1.16, -0.26])])] }),
   smith: () => person({ top: '#3f5f8a', legs: '#3f5f8a', boots: '#3a2f28', gloves: '#c8b090', belt: '#8a5a34', wide: 1.2, belly: 0.25, arms: [[[0.46, 1.3, 0.1], [0.5, 1.66, 0.3]], 'hips'], mouth: 'smile', brow: '#5a4a3a', extra: [b('#d8483a', [0, 1.82, -0.02], [0.24, 0.1, 0.24]), put(block(0.24, 0.03, 0.16), '#d8483a', [0, 1.78, 0.22]), bone('#b8c0cc', [0.5, 1.6, 0.3], [0.5, 2.15, 0.36], 0.035, 0.035), put(hull([[0.12, 0, 0.04], [-0.12, 0, 0.04], [0.14, 0.2, 0], [-0.14, 0.2, 0], [0, 0.06, -0.04]]), '#b8c0cc', [0.5, 2.12, 0.36])] }),
+  frost: stare,
   night: () => person({ top: '#2a3450', legs: '#1e2438', boots: '#14161f', belt: '#c8a04a', arms: ['point', 'hips'], mouth: 'grim', brow: '#2a2a3a', extra: [put(prism(0.25, 0.23, 0.1, 10), '#1e2a48', [0, 1.84, 0]), put(block(0.3, 0.03, 0.16), '#14161f', [0, 1.79, 0.22]), put(plate([[0, 0.05], [0.05, 0], [0, -0.05], [-0.05, 0]], 0.02), '#ffd76a', [0, 1.85, 0.25]), bone('#2a2a34', [-0.3, 1.36, 0.6], [-0.3, 1.36, 0.92], 0.045, 0.07)] }),
   champ: () => person({ top: '#7a1c2e', legs: '#1c1c28', boots: '#c89a3a', gloves: '#1c1c28', belt: '#c89a3a', wide: 1.12, cape: '#a8283a', arms: ['hips', 'hips'], mouth: 'smile', brow: '#e0c060', extra: [...mop('#f0d070', 1.68), ...spikes('#f0d070', 1.72, 0.18, [[0.5, 0.7, 0.2], [-0.5, 0.7, 0.2], [1.6, 0.5, 0.22], [-1.6, 0.5, 0.22], [2.6, 0.4, 0.24], [-2.6, 0.4, 0.24]], 0.09)] }),
 }
@@ -79,9 +82,11 @@ const chair = (): G[] => [put(block(1, 0.12, 0.9), '#c89a3a', [0, 0.5, -70]), pu
 export function Wildland({ game }: { game: Game }) {
   const names = useMemo(() => painted(512, 64 * BOARDS.length, (x) => { x.clearRect(0, 0, 512, 64 * BOARDS.length); x.fillStyle = '#4a2c14'; x.font = '500 46px system-ui, "PingFang SC", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; BOARDS.forEach((q, i) => { const g = REGIONS.find((r) => r.id === q.r)!; x.fillText(`${g.name.zh} Lv${g.lv[0]}+`, 256, 64 * i + 34) }) }), [])
   const plates = useMemo(() => BOARDS.map((_, i) => { const g = new THREE.PlaneGeometry(0.84, 0.4); const uv = g.getAttribute('uv'); for (let k = 0; k < 4; k++) uv.setY(k, 1 - (i + 1 - uv.getY(k)) / BOARDS.length); return g }), [])
+  const ground = useRef<(THREE.Group | null)[]>([])
   return (
     <>
-      {REGIONS.map((g) => <Solid key={g.id} rough={0.9} build={() => [...land(g), ...THINGS.filter((t) => t.region === g.id).flatMap(grow), ...bits(g)]} />)}
+      {REGIONS.map((g, i) => <group key={g.id} ref={(o) => void (ground.current[i] = o)}><Solid rough={0.9} build={() => [...land(g), ...THINGS.filter((t) => t.region === g.id).flatMap(grow), ...bits(g)]} /></group>)}
+      <Beacons game={game} ground={ground} />
       <Solid rough={0.8} build={() => [...bridge(), ...boards(), ...chair()]} />
       {BOARDS.map((q, i) => <mesh key={q.r} geometry={plates[i]} position={[q.x, 1, q.z + 0.045]}><meshStandardMaterial map={names} transparent roughness={0.8} /></mesh>)}
       <Lit color={[1.5, 0.9, 3]} build={() => THINGS.filter((t) => t.region === 'night' && t.i % 3 === 0).map((t) => put(rock, '#fff', [t.x, 0.95 * t.s, t.z], 0.05))} />

@@ -1,3 +1,4 @@
+.roster section h3 { color: color-mix(in srgb, var(--c), white 45%) } .roster h3 small { margin-left: 10px; font-size: 13px; letter-spacing: 0; opacity: 0.8 } .roster section > p { margin: -4px 0 8px; font-size: 13px; opacity: 0.7 }
 .roster h3 { margin: 16px 0 8px; font-size: 14px; font-weight: 300; letter-spacing: 0.08em }
 .base .phone .roster-say { padding: 8px 0; font-size: 14px; color: var(--lit) }
 .roster > .roster-all { margin-top: 14px }

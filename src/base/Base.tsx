@@ -81,6 +81,13 @@ import { aidOf } from './ridealong'
 import { BankPanel } from './BankPanel'
 import { unset } from './clock'
 import { ClockPanel } from './ClockPanel'
+import { Quest } from './Quest'
+import { DarePanel } from './DarePanel'
+import { boutOf, legNo, type Way, yardOf } from './dare'
+import { boon as boonOf, boonSay, spend } from './boon'
+import { CLANS, clanOf, giftOf } from './clans'
+import { litLines, SPARK, WAKING } from './tale'
+import { Aim as Beam } from './areas/Beacons'
 import { stroll } from './road'
 import { TRACKS } from './tracks'
 import type { Sound } from './life'
@@ -1184,7 +1191,7 @@ export default function Base({ onLeave, onReady }: { onLeave: () => void; /** th
   /** the phone, laid over a match that waits */
   const [over, setOver] = useState<App | 'photo' | null>(null)
   const fightNow = useRef<Match | null>(null)
-  const warGate = useRef<{ mode: ModeId; arm?: ArmId; from?: AreaId } | null>(null)
+  const warGate = useRef<{ mode: ModeId; arm?: ArmId; from?: AreaId; /** a keeper is waiting for the outcome */ rival?: string; lost?: number } | null>(null)
   const warCheat = useRef(false)
   const [arm, setArm] = useState<ArmId | null>(null)
   /** the hall's own weapons; none of them ever leaves it */
@@ -1222,7 +1229,7 @@ export default function Base({ onLeave, onReady }: { onLeave: () => void; /** th
   }
   /** the sky of a ten-pull is up: it needs every picture it can get, and what is under it none */
   const [streaking, setStreaking] = useState(true)
-  const [about, setAbout] = useState<'photo' | 'menu' | 'how' | 'save' | 'phone' | 'crew' | 'bag' | 'bench' | 'pot' | 'pals' | 'first' | 'battle' | 'pack' | 'wish' | 'war' | 'people' | 'say' | 'moves' | 'gate' | 'trio' | 'xiangqi' | 'go' | 'gomoku' | 'typing' | 'emblem' | 'auto' | 'rift' | 'kitchen' | 'cellar' | 'agent' | 'sins' | 'trees' | 'code' | 'match' | 'farm' | 'show' | 'bank' | 'clock' | null>(null)
+  const [about, setAbout] = useState<'dare' | 'photo' | 'menu' | 'how' | 'save' | 'phone' | 'crew' | 'bag' | 'bench' | 'pot' | 'pals' | 'first' | 'battle' | 'pack' | 'wish' | 'war' | 'people' | 'say' | 'moves' | 'gate' | 'trio' | 'xiangqi' | 'go' | 'gomoku' | 'typing' | 'emblem' | 'auto' | 'rift' | 'kitchen' | 'cellar' | 'agent' | 'sins' | 'trees' | 'code' | 'match' | 'farm' | 'show' | 'bank' | 'clock' | null>(null)
   /** a festival being rehearsed: which one it opened with, and whether one is on */
   const [feast, setFeast] = useState<string | null>(null)
   const [rolling, setRolling] = useState(false)
@@ -1467,6 +1474,17 @@ export default function Base({ onLeave, onReady }: { onLeave: () => void; /** th
   useEffect(() => {
     if (other) setAbout('save')
   }, [other])
+  // the first morning: why it is dark, and where to begin. Once, and not to somebody who came by a direct link
+  useEffect(() => {
+    if (!ready || about || map || talk || game.life.woke || game.area.id !== 'ship' || link) return
+    const id = window.setTimeout(() => {
+      if (game.busy) return
+      const old = crewNow.current.mons.length > 0
+      tell({ life: { ...game.life, woke: true }, sound: 'standby' })
+      setTalk({ name: HELPER, i: 0, lines: old ? WAKING.slice(0, 3) : [CLANS[clanOf(guest?.id ?? hero)].woke, ...WAKING] })
+    }, 1200)
+    return () => window.clearTimeout(id)
+  }, [game, area, ready, about, map, talk, link, guest, hero, tell])
   // the island keeps real time: everybody sets their watch once, and again in another part of the world
   const wound = useRef(false)
   useEffect(() => {
@@ -1726,14 +1744,16 @@ export default function Base({ onLeave, onReady }: { onLeave: () => void; /** th
     book.on = (id: FightId, won: boolean, most?: number) => {
       game.life = { ...game.life, log: count(game.life.log, id, won, most) }
       tell({ life: game.life })
-      const at = crewNow.current.pet
-      if (id === 'mon' || id === 'catch' || at === null) return
-      const [q] = learnt([at], (won ? 0.5 : 0.2) * fed(monOf(crewNow.current, at)!))
-      if (q?.ups) window.setTimeout(() => tell({ life: game.life, sound: q.grew.length ? 'morph' : 'gold', ...(q.grew.length && { big: true }), say: q.grew.length ? { en: `${monName(q.was).en} grew into ${monName(q.now).en}!`, zh: `${monName(q.was).zh}进化成了${monName(q.now).zh}！` } : { en: `${monName(q.now).en} learnt from that: level ${q.now.lv}`, zh: `${monName(q.now).zh}在旁边也学到了，升到 ${q.now.lv} 级` } }), 2600)
+      const was = crewNow.current
+      const b = boonOf(id, won, was, game.life.wins, game.life.edge)
+      if (b.r !== was) keepMons(b.r)
+      if (b.edge !== game.life.edge) tell({ life: { ...game.life, edge: b.edge } })
+      const said = boonSay(was, b)
+      if (said) window.setTimeout(() => tell({ life: game.life, sound: said.big ? 'morph' : 'gold', big: said.big, say: said.say }), 2600)
     }
     return () => { book.on = () => {} }
-  }, [game, tell, learnt])
-  const [bout6, setBout6] = useState<{ us: ReturnType<typeof teamOf>; them: ReturnType<typeof party>; wild: boolean; title: L; before?: L; after?: { won: L; lost: L }; ground: Ground; id?: string; rival?: string } | null>(null)
+  }, [game, tell, keepMons])
+  const [bout6, setBout6] = useState<{ us: ReturnType<typeof teamOf>; them: ReturnType<typeof party>; wild: boolean; title: L; before?: L; after?: { won: L; lost: L }; ground: Ground; id?: string; rival?: string; edge: { rage: number; luck: number } } | null>(null)
   const groundHere = useCallback((): Ground => {
     if (game.area.id === 'pets') { const g = regionAt(game.x, game.z)?.id ?? 'grass'; return g === 'top' ? 'stone' : g }
     return ({ street: 'street', planet: 'stone', cards: 'night', dark: 'night', deep: 'sea', quay: 'sea', city: 'street' } as Partial<Record<AreaId, Ground>>)[game.area.id] ?? 'grass'
@@ -1746,13 +1766,61 @@ export default function Base({ onLeave, onReady }: { onLeave: () => void; /** th
     const us = teamOf(r)
     sfx.ding('horn')
     game.path = []
-    if ('rival' in b) { const q = RIVALS[b.rival]; setBout6({ us, them: teamOfRival(b.rival), wild: false, title: q.name, before: q.before, after: { won: q.won, lost: q.lost }, ground: groundHere(), rival: b.rival }) }
-    else setBout6({ us, them: party(b.line, levelNear(b.lv, Math.random()), us.length), wild: true, title: { en: 'In the wild', zh: '野外遭遇' }, ground: groundHere(), id: b.id })
+    const edge = spend(game.life.edge, !('rival' in b))
+    if (edge.rage || edge.luck) tell({ life: { ...game.life, edge: edge.edge } })
+    if ('rival' in b) { const q = RIVALS[b.rival]; setBout6({ edge, us, them: teamOfRival(b.rival), wild: false, title: q.name, before: q.before, after: { won: q.won, lost: q.lost }, ground: groundHere(), rival: b.rival }) }
+    else setBout6({ edge, us, them: party(b.line, levelNear(b.lv, Math.random()), us.length), wild: true, title: { en: 'In the wild', zh: '野外遭遇' }, ground: groundHere(), id: b.id })
     setAbout('battle')
   }, [game, sfx, tell, keepMons, groundHere])
+  /** your people, and the small thing they are good at; a change of shape takes neither away */
+  const clan = clanOf(guest?.id ?? hero)
+  const gift = useMemo(() => giftOf(clan), [clan])
+  /** what there is to say once the field is cleared */
+  const lit = useRef<{ name: L; lines: L[] } | null>(null)
+  /** which keeper is being asked, and which way it is being settled just now, if not by partners */
+  const [asking, setAsking] = useState('net')
+  const [losses, setLosses] = useState<Record<string, number>>({})
+  const daring = useRef<{ rival: string; way: Way } | null>(null)
+  /** the first win gives the spark; after that it is only for fun. What it paid */
+  const beat = useCallback((id: string, more = 0) => {
+    const first = !game.life.wins[id]
+    const paid = more + Math.round(RIVALS[id].pays * (first ? 1 : 0.3) * gift.coins)
+    const said = first ? litLines(id) : null
+    if (said) lit.current = { name: SPARK, lines: said }
+    tell({ life: { ...game.life, shells: game.life.shells + paid, wins: { ...game.life.wins, [id]: (game.life.wins[id] ?? 0) + 1 } } })
+    return paid
+  }, [game, gift, tell])
+  /** the ring or the yard is done with: back to whoever sent you */
+  const dared = useCallback((won: boolean) => {
+    const d = daring.current
+    if (!d) return false
+    daring.current = null
+    const q = RIVALS[d.rival]
+    if (won) beat(d.rival)
+    setLosses((n) => ({ ...n, [d.rival]: won ? 0 : (n[d.rival] ?? 0) + 1 }))
+    lit.current ??= { name: q.name, lines: [won ? q.lost : q.won] }
+    go('pets', undefined, d.rival)
+    return true
+  }, [beat, go])
+  useEffect(() => {
+    if (area !== 'side') game.side.dare = null
+    if (area !== 'side' && area !== 'arena') daring.current = null
+  }, [area, game])
+  useEffect(() => {
+    if (!ready || warp || about || map || talk || area !== 'pets' || !lit.current) return
+    const id = window.setTimeout(() => {
+      const said = lit.current
+      lit.current = null
+      if (!said) return
+      if (said.name === SPARK) sfx.ding('morph')
+      setTalk({ ...said, i: 0 })
+    }, 500)
+    return () => window.clearTimeout(id)
+  }, [ready, warp, about, map, talk, area, sfx])
   /** the moment it is decided */
   const settled = useCallback((w: MonWar): Report => {
-    const { exp, coins } = spoils(w)
+    const { exp: learntIt, coins: won } = spoils(w)
+    const [exp, coins] = [Math.round(learntIt * gift.exp), Math.round(won * gift.coins)]
     const lessons = learnt(w.all.filter((u) => u.side === 0).map((u) => u.k), exp)
     let full = false
     if (w.caught) {
@@ -1760,14 +1828,13 @@ export default function Base({ onLeave, onReady }: { onLeave: () => void; /** th
       if (got) keepMons({ ...got.r, pet: crewNow.current.pet, mons: got.r.mons.map((m) => (m.k === got.mon.k ? { ...m, traits: w.caught!.traits } : m)) }); else full = true
     }
     const q = bout6?.rival
-    const first = q && w.over === 'won' && !game.life.wins[q]
     book.on('mon', w.over === 'won', w.over === 'won' ? Math.max(...w.all.filter((u) => u.side === 1).map((u) => u.lv)) : 0)
     if (w.caught) book.on('catch', true)
-    const paid = coins + (q && w.over === 'won' ? Math.round(RIVALS[q].pays * (first ? 1 : 0.3)) : 0)
-    tell({ life: { ...game.life, shells: game.life.shells + paid, wins: q && w.over === 'won' ? { ...game.life.wins, [q]: (game.life.wins[q] ?? 0) + 1 } : game.life.wins } })
+    const paid = q && w.over === 'won' ? beat(q, coins) : coins
+    if (paid === coins) tell({ life: { ...game.life, shells: game.life.shells + coins } })
     if (bout6?.id && w.over === 'won') { const id = bout6.id; game.gone.add(id); window.setTimeout(() => game.gone.delete(id), AWAY * 1000) }
     return { exp, coins: paid, lessons, got: w.caught && { line: w.caught.line, lv: w.caught.lv, traits: w.caught.traits }, full }
-  }, [game, bout6, learnt, keepMons, tell])
+  }, [game, bout6, gift, beat, learnt, keepMons, tell])
   /** something else was in the net, or on the hook */
   const strayed = useCallback((from: 'net' | 'line', id: string) => {
     const line = crewNow.current.mons.length ? stray(from, id, Math.random()) : null
@@ -2545,8 +2612,10 @@ export default function Base({ onLeave, onReady }: { onLeave: () => void; /** th
   const newFight = useCallback(() => {
     const gate = warGate.current
     if (!gate) return
+    // another go at a keeper straight away: he saw how the last one went
+    if (gate.rival && fightNow.current?.war.phase === 'over') gate.lost = (gate.lost ?? 0) + 1
     fightNo.current++
-    const m = new Match(gate.mode, personNow.current, { arm: gate.arm })
+    const m = new Match(gate.rival ? yardOf(gate.rival, gate.lost) : gate.mode, personNow.current, { arm: gate.arm })
     m.war.cheat = warCheat.current
     const mate = monOf(crewNow.current, crewNow.current.pet)
     if (mate) m.war.pal = new WarPal(mate)
@@ -2557,12 +2626,23 @@ export default function Base({ onLeave, onReady }: { onLeave: () => void; /** th
   }, [game])
   const leaveFight = useCallback(() => {
     const from = warGate.current?.from
+    const w = fightNow.current?.war
     warGate.current = null
     fightNow.current = null
     Object.assign(game, { war: false, close: null })
     setAbout(null); setFight(null)
+    if (dared(!!w && w.phase === 'over' && w.score[0] > w.score[1] && !w.cheat)) return
     if (from && from !== 'arena') go(from); else { const [x, z, yaw] = game.area.spawn; Object.assign(game, { x, z, yaw }) }
-  }, [game, go])
+  }, [game, go, dared])
+  /** the keeper has heard which way you want it */
+  const dareBy = useCallback((way: Way) => {
+    setAbout(null)
+    if (way === 'mon') return battle({ rival: asking })
+    daring.current = { rival: asking, way }
+    if (way === 'side') { game.side.dare = boutOf(asking, losses[asking]); return go('side', undefined, 'bout') }
+    warGate.current = { mode: 'team', from: 'pets', rival: asking, lost: losses[asking] }
+    go('arena')
+  }, [asking, losses, battle, game, go])
   useEffect(() => {
     if (area !== 'arena') { setFight(null); setOver(null); fightNow.current = null; game.war = false; return }
     if (ready && !warp && warGate.current && !fightNow.current) newFight()
@@ -2846,14 +2926,14 @@ export default function Base({ onLeave, onReady }: { onLeave: () => void; /** th
       tell({ life: game.life, sound: 'moo', say: n === 'moo' ? MOOS[game.arena.moos - 1] : n === 'herd' ? { en: 'You did not see this', zh: '你什么都没看见' } : { en: 'She is busy', zh: '她现在很忙' }, big: n === 'herd' })
     }
     else if ('wild' in a) { if (a.first && !crewNow.current.mons.length) adopt(a.wild, FIRST_LV); else battle({ line: a.wild, lv: a.lv, id: s.id }) }
-    else if ('rival' in a) battle({ rival: a.rival })
+    else if ('rival' in a) { if (legNo(a.rival) < 0) battle({ rival: a.rival }); else { sfx.ding('horn'); game.path = []; setAsking(a.rival); setAbout('dare') } }
     else if ('starter' in a) {
       const r = crewNow.current
       if (!r.mons.length) { sfx.ding('standby'); setAbout('first') }
       else setTalk({ name: s.name, i: 0, lines: [
         r.mons.length < 6 ? { en: `You have ${r.mons.length}. Six can take the field: go north, over the bridge, and catch some more. Weaken them first.`, zh: `你有 ${r.mons.length} 只，上场能带六只。往北过桥就是野外，先打虚弱再抓，更容易成功。` } : { en: 'Six already. Press N and see who stands where: the front row is hit first.', zh: '六只齐了。按 N 摆一下阵型，前排会先挨打，让皮厚的站前面。' },
         { en: 'They grow by themselves at 20 and 40, and not always into what you expect.', zh: '20 级和 40 级会自己进化，而且不一定变成你以为的样子。' },
-        { en: 'The green slope is for beginners. East is the bay, west the quarry, and the champion sits at the very top.', zh: '青草坡最适合新手，往东是泡泡湾，往西是矿山，最北边的天顶坐着冠军。' },
+        { en: 'The green slope is for beginners. East is the bay, west the quarry, then frost and the long wood, and the champion sits at the very top.', zh: '青草坡最适合新手，往东是泡泡湾，往西是矿山，再往北是霜雪原和长夜林，最北边的天顶坐着冠军。' },
       ] })
     }
     else if ('altar' in a) {
@@ -3184,11 +3264,13 @@ export default function Base({ onLeave, onReady }: { onLeave: () => void; /** th
       // a phone can be felt as well as heard
       if (touch && (n === 'heavy' || n === 'hurt' || n === 'ko' || n === 'blast')) navigator.vibrate?.(n === 'ko' ? [40, 40, 90] : n === 'heavy' ? 22 : 45)
       const s = game.side
-      if (n === 'next') tell({ life: game.life, sound: 'shout', say: s.rival.who === 2 ? { en: 'Last round. White robe, white hair, the big knife. Have we met?', zh: '最后一回合！全身惨白，扛着大刀……怎么跟橘子头长得一样？' } : s.rival.who ? { en: 'Round two. Somebody in yellow drops in', zh: '第二回合！一个穿黄衣服的从天上掉了下来' } : touch ? { en: 'Round one! Light and heavy · push the stick and press heavy for more · down blocks', zh: '第一回合！轻拳接重拳 · 推着摇杆按重拳出招 · 往下推格挡' } : { en: 'Round one! J light, K heavy · hold a direction with K for more · S blocks', zh: '第一回合！J 轻拳，K 重拳 · 方向键加 K 出招 · 按住 S 格挡' } })
+      if (n === 'next' && s.dare) tell({ life: game.life, sound: 'shout', say: touch ? { en: 'One round, for the spark! Light and heavy, down blocks', zh: '守关战，一回合定胜负！轻拳接重拳，往下格挡' } : { en: 'One round, for the spark! J light, K heavy, S blocks', zh: '守关战，一回合定胜负！J 轻 K 重，S 格挡' } })
+      else if (n === 'next') tell({ life: game.life, sound: 'shout', say: s.rival.who === 2 ? { en: 'Last round. White robe, white hair, the big knife. Have we met?', zh: '最后一回合！全身惨白，扛着大刀……怎么跟橘子头长得一样？' } : s.rival.who ? { en: 'Round two. Somebody in yellow drops in', zh: '第二回合！一个穿黄衣服的从天上掉了下来' } : touch ? { en: 'Round one! Light and heavy · push the stick and press heavy for more · down blocks', zh: '第一回合！轻拳接重拳 · 推着摇杆按重拳出招 · 往下推格挡' } : { en: 'Round one! J light, K heavy · hold a direction with K for more · S blocks', zh: '第一回合！J 轻拳，K 重拳 · 方向键加 K 出招 · 按住 S 格挡' } })
       if (n === 'full') tell({ life: game.life, say: touch ? { en: 'Full of energy! A new button lights up', zh: '气满了！旁边亮了一颗新按钮' } : { en: 'Full of energy! Press L', zh: '气满了！按 L 放大招' } })
       if (n === 'spear') tell({ life: game.life, say: { en: 'GET OVER HERE!', zh: '「给我过来！」' } })
       if (n === 'ko') book.on('side', true)
       if (n === 'beaten') book.on('side', false)
+      if ((n === 'ko' || n === 'beaten') && daring.current) { const won = n === 'ko' && !s.cheat; window.setTimeout(() => dared(won), won ? 2600 : 900) }
       if (n === 'grounded') { setAloft(false); tell({ life: game.life, sound: 'shout', say: { en: 'Referee: feet on the ground, please!', zh: '裁判：比赛中不许一直飞！' } }) }
       if (n === 'lost') tell({ life: game.life, say: { en: 'Back to the last safe place', zh: '回到上一个安全的地方' } })
       if (n === 'wreck') tell({ life: game.life, sound: 'boom', say: { en: 'Bonus stage: perfect. The owner is on his way', zh: '奖励关完成。车主正在赶来' } })
@@ -3202,7 +3284,7 @@ export default function Base({ onLeave, onReady }: { onLeave: () => void; /** th
       }
     }
     return () => { game.onSide = () => {} }
-  }, [game, sfx, tell, touch])
+  }, [game, sfx, tell, touch, dared])
 
   /** E at the wheel: the phone first, then what you are parked at, then whoever is next to you */
   const drive = useCallback(() => {
@@ -3492,6 +3574,7 @@ export default function Base({ onLeave, onReady }: { onLeave: () => void; /** th
             {area === 'ship' && <Ship game={game} hero={hero} crew={crew} machine={machine} />}
             {area === 'room' && <Room hero={hero} crew={crew} />}
             {area === 'isle' && <Isle game={game} decor={life.decor} />}
+            {!AREAS[area].side && !AREAS[area].drive && <Beam game={game} />}
             {area === 'quay' && <Quay time={time} game={game} />}
             {area === 'toys' && <Toys game={game} />}
             {area === 'fairy' && <Fairy game={game} />}
@@ -3726,6 +3809,7 @@ export default function Base({ onLeave, onReady }: { onLeave: () => void; /** th
       )}
 
       {ready && !warp && !about && !map && !playing && !changing && !talk && <Effects game={game} />}
+      {ready && !warp && !about && !map && !playing && !changing && !talk && !riding && !game.war && area !== 'side' && area !== 'deep' && !wheels && <Quest game={game} mons={mons} area={area} onGo={go} />}
       {ready && !warp && !about && !map && !playing && !changing && !talk && (area !== 'side' && !wheels) && <MiniMap game={game} area={afoot ? stroll : AREAS[area]} name={STARS.find((s) => s.go === area)!.name} size={mini} touch={touch} onSize={nextMini} onMap={() => setMap(true)} />}
       {ready && !warp && !about && !map && !playing && !changing && (area === 'side' || wheels) && (
         <p key={'place-' + area} className="base-place" aria-hidden>
@@ -3789,12 +3873,13 @@ export default function Base({ onLeave, onReady }: { onLeave: () => void; /** th
           if (!larder[f]) delete larder[f]
           tell({ life: { ...game.life, larder }, sound: q.grew.length ? 'morph' : q.ups ? 'gold' : 'pop', ...(q.grew.length ? { big: true, say: { en: `${monName(q.was).en} grew into ${monName(q.now).en}!`, zh: `${monName(q.was).zh}进化成了${monName(q.now).zh}！` } } : q.ups ? { say: { en: `${monName(q.now).en} is level ${q.now.lv}`, zh: `${monName(q.now).zh}升到 ${q.now.lv} 级` } } : {}) })
         }} />}
+      {about === 'dare' && <DarePanel lost={losses[asking] ?? 0} rival={asking} won={!!life.wins[asking]} onPick={dareBy} onClose={() => setAbout(null)} />}
       {about === 'first' && <First onClose={() => setAbout(null)} onPick={(line) => { setAbout(null); adopt(line, FIRST_LV) }} />}
-      {about === 'battle' && bout6 && <Suspense fallback={null}><MonFight {...bout6} touch={touch} ding={ding} onOver={settled} onClose={() => { setBout6(null); leaveTable() }} /></Suspense>}
+      {about === 'battle' && bout6 && <Suspense fallback={null}><MonFight {...bout6} gift={{ rage: gift.rage + bout6.edge.rage, luck: gift.luck + bout6.edge.luck }} touch={touch} ding={ding} onOver={settled} onClose={() => { setBout6(null); leaveTable(); }} /></Suspense>}
       {(about === 'bag' || about === 'bench') && <Suspense fallback={null}><BagPanel area={area} toy={area === 'arena' ? toy : null} onEat={eat} cash={cash} onBasket={() => { setField({ tab: 'bins', plot: null }); setAbout('farm') }} key={'bag-' + about} open={about === 'bench'} life={life} onMake={(laid) => { const b = build(game.life, laid); if (b) tell({ life: b.life, sound: b.got ? 'gold' : 'coin', say: b.got ? { en: `Made it: ${ITEMS[b.got].name.en}`, zh: `做好了：${ITEMS[b.got].name.zh}` } : { en: 'Swapped for M2 Coin', zh: '换成 M2 Coin 了' } }) }} onHold={(i) => { const h = hold(game.life, i); tell({ life: h }); sfx.ding(h.hands.includes(i) ? 'pick' : 'back') }} onUse={wield} onClose={() => setAbout(null)} /></Suspense>}
       {area === 'deep' && !map && !talk && !about && !warp && !changing && <SeaHud game={game} touch={touch} />}
       {wheels && !map && !talk && !about && !warp && !changing && <RaceHud game={game} touch={touch} near={near ? t(nameOf(near)) : null} owned={1 + Object.keys(life.wins).filter((k) => k.startsWith('car-')).length} cash={life.shells} pal={pet} onTrick={trick} onQuit={yieldRace} onUse={drive} onAnswer={(yes) => game.race.answer(yes)} />}
-      {area === 'side' && !map && !talk && !about && !warp && !changing && <SideHud game={game} touch={touch} near={near ? t(nameOf(near)) : null} onSwap={teamOf(mons).length > 1 ? swapPal : undefined} onLeave={() => { game.concede(); tell({ life: game.life, sound: 'back', say: { en: 'Fight called off. He is still in there', zh: '不打了，先出来。对手还在里面等着' } }) }} onHit={(b) => (b === 'J' && near ? act(near) : fist(b))} />}
+      {area === 'side' && !map && !talk && !about && !warp && !changing && <SideHud game={game} touch={touch} near={near ? t(nameOf(near)) : null} onSwap={teamOf(mons).length > 1 ? swapPal : undefined} onLeave={() => { game.concede(); if (dared(false)) return sfx.ding('back'); tell({ life: game.life, sound: 'back', say: { en: 'Fight called off. He is still in there', zh: '不打了，先出来。对手还在里面等着' } }) }} onHit={(b) => (b === 'J' && near ? act(near) : fist(b))} />}
       {area === 'planet' && geared && !riding && !map && !talk && !about && !warp && !changing && (
         <button className={`base-suck ${sucking ? 'on' : ''}`} aria-label={t({ en: 'Hold to pull up the ground', zh: '按住吸土' })} onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); suck(true) }} onPointerUp={() => suck(false)} onPointerCancel={() => suck(false)} onContextMenu={(e) => e.preventDefault()}>
           <svg viewBox="0 0 24 24" aria-hidden><path d="M4 4l5 6v4l-5 6M20 12h-8M12 12l3-3M12 12l3 3M17 7.500h2M17 16.500h2" /></svg>

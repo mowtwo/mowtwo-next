@@ -12,6 +12,8 @@ export type Mode = {
   /** seconds before it starts, seconds it lasts, what it takes to win, seconds until you are back (none: you are not) */
   wait: number; left: number; to: number; again: number | null
   /** Q, E and X are what your character can do; otherwise Q and E look round a corner */
+  /** for a keeper's spark: won once is enough */ dare?: true
+  /** how far the ground slopes your side's way: they hit that much harder and take that much less */ lean?: number
   powers?: true; loot?: true; pay?: true; /** something on wheels to be brought to the other end, by each side in turn */ cart?: true; /** wounds close by themselves */ mends?: true
 }
 const l = (zh: string, en: string): L => ({ zh, en })

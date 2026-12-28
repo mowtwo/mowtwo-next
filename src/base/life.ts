@@ -1,4 +1,5 @@
 import { type Bank, cleanBank, NEW_BANK } from './bank.ts'
+import { cleanEdge, type Edge, NO_EDGE } from './boon.ts'
 import { cleanTallies, type Tallies } from './stats.ts'
 import { cleanMate, type Mate, NEW_MATE } from './mate.ts'
 import { cleanWins } from './clash.ts'
@@ -18,6 +19,10 @@ export type Life = {
   farm: Farm
   /** for the one who cannot leave dragon fruit alone: how red the mouth is, 0 to 5, and whether it is pyjamas today */
   red: number
+  /** has been told why the lights are out */
+  woke: boolean
+  /** saved up elsewhere for the next battle of partners: see boon.ts */
+  edge: Edge
   pyjamas: boolean
   /** the body and the paint of whoever flies at your shoulder */
   mate: Mate
@@ -77,7 +82,7 @@ const CHORES: Record<Chore, { n: number; name: L }> = {
   vane: { n: 1, name: { en: 'turn the weather vane', zh: '转一次风向标' } },
 }
 const REWARD = 8
-export const NEW_LIFE: Life = { farm: NEW_FARM, red: 0, pyjamas: false, mate: NEW_MATE, waves: 0, shells: 0, dollars: 0, moons: [], decor: 0, barred: 0, bank: NEW_BANK, day: '', done: {}, fruit: 0, ore: 0, kit: 0, cubes: 0, bag: [], hands: [], fish: {}, larder: {}, stuff: {}, wins: {}, log: {}, dishes: [], finds: {}, sign: { day: '', n: 0 } }
+export const NEW_LIFE: Life = { farm: NEW_FARM, red: 0, woke: false, edge: NO_EDGE, pyjamas: false, mate: NEW_MATE, waves: 0, shells: 0, dollars: 0, moons: [], decor: 0, barred: 0, bank: NEW_BANK, day: '', done: {}, fruit: 0, ore: 0, kit: 0, cubes: 0, bag: [], hands: [], fish: {}, larder: {}, stuff: {}, wins: {}, log: {}, dishes: [], finds: {}, sign: { day: '', n: 0 } }
 
 export const dayOf = (ms: number) => {
   const d = new Date(ms)
@@ -222,6 +227,8 @@ export function cleanLife(x: unknown): Life {
   return {
     farm: s.farm === undefined ? moved(s.beds) : cleanFarm(s.farm),
     red: Math.floor(num(s.red, 5)),
+    woke: s.woke === true,
+    edge: cleanEdge(s.edge),
     pyjamas: s.pyjamas === true,
     mate: cleanMate(s.mate),
     waves: Math.max(0, Math.min(999, Math.floor(Number(s.waves) || 0))),

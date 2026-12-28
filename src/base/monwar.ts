@@ -35,11 +35,14 @@ export class MonWar {
   now: Fighter | null = null
   caught: Fighter | null = null
   private roll: () => number
-  constructor(us: Entry[], them: Entry[], roll: () => number = Math.random) {
+  /** a little more luck with the ball */
+  luck = 0
+  constructor(us: Entry[], them: Entry[], roll: () => number = Math.random, gift: { rage?: number; luck?: number } = {}) {
     this.roll = roll
+    this.luck = gift.luck ?? 0
     ;([us, them] as const).forEach((list, side) => list.forEach(({ mon, at }) => {
       const s = statsOf(mon)
-      this.all.push({ n: this.all.length, side: side as Side, k: mon.k, at, line: mon.line, lv: mon.lv, traits: mon.traits, s, hp: s.hp, shield: 0, rage: linked(mon.traits, 'keen') ? 25 : 0, up: { atk: 0, def: 0, spd: 0 }, ails: {}, risen: false, gone: false })
+      this.all.push({ n: this.all.length, side: side as Side, k: mon.k, at, line: mon.line, lv: mon.lv, traits: mon.traits, s, hp: s.hp, shield: 0, rage: (linked(mon.traits, 'keen') ? 25 : 0) + (side === 0 ? gift.rage ?? 0 : 0), up: { atk: 0, def: 0, spd: 0 }, ails: {}, risen: false, gone: false })
     }))
     for (const u of this.all) this.passive(u, 'start', null)
     this.next()
@@ -137,7 +140,7 @@ export class MonWar {
     this.next()
   }
   /** the chance of a wild one coming along: better the weaker it is, worse the older */
-  odds(f: Fighter) { return Math.max(0.05, Math.min(0.95, (1.05 - f.hp / f.s.hp) * [1, 0.7, 0.45][stageOf(f.lv)] + (f.ails.stun || f.ails.slow ? 0.12 : 0))) }
+  odds(f: Fighter) { return Math.max(0.05, Math.min(0.95, (1.05 - f.hp / f.s.hp) * [1, 0.7, 0.45][stageOf(f.lv)] + (f.ails.stun || f.ails.slow ? 0.12 : 0) + this.luck)) }
   /** instead of a blow */
   toss(f: Fighter) {
     const u = this.now

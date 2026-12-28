@@ -2,7 +2,7 @@ import type { L } from '../../i18n/types'
 import type { ArmId, What } from './arms.ts'
 import type { KitId } from './kits.ts'
 import type { Person } from './kinds.ts'
-import type { ModeId } from './modes.ts'
+import type { Mode, ModeId } from './modes.ts'
 import { eyeOf, gunOf, type News, War } from './war.ts'
 
 /** One match, and what your own side of the glass remembers of it. */
@@ -11,7 +11,7 @@ export class Match {
   war: War
   /** whoever came through the gate */
   who: Person | null
-  constructor(mode: ModeId, who: Person | null, start?: { kit?: KitId; arm?: ArmId }) { this.who = who; this.war = new War(mode, false, { ...(who && { kit: who.kit }), ...start }) }
+  constructor(mode: ModeId | Mode, who: Person | null, start?: { kit?: KitId; arm?: ArmId }) { this.who = who; this.war = new War(mode, false, { ...(who && { kit: who.kit }), ...start }) }
   /** you have clicked, and nothing is in the way */
   live = false
   /** how far the gun has jumped, and how hard you have been hit */

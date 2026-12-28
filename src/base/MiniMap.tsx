@@ -59,7 +59,7 @@ export function MiniMap({ game, area, name, size, touch, onSize, onMap }: { game
       if (!w || !h) return
       if (el.width !== w || el.height !== h) { el.width = w; el.height = h }
       // nothing has moved: what is there will do
-      const now = [w, h, game.x, game.z, game.yaw, turn(), game.near?.id, game.gone.size, game.path.length, game.sea?.out].join()
+      const now = [w, h, game.x, game.z, game.yaw, turn(), game.near?.id, game.gone.size, game.path.length, game.sea?.out, game.aim?.x, game.aim?.z].join()
       if (now === last && plan.current) return
       last = now
       const c = el.getContext('2d')!
@@ -116,6 +116,15 @@ export function MiniMap({ game, area, name, size, touch, onSize, onMap }: { game
         if (words.some((b) => box[0] < b[2] && b[0] < box[2] && box[1] < b[3] && b[1] < box[3])) continue
         words.push(box)
         c.strokeStyle = 'rgba(8,16,34,.9)'; c.lineWidth = 3 * dpr; c.lineJoin = 'round'; c.strokeText(word, lx, ly); c.fillStyle = tone === SIGN ? '#e4f8ff' : '#fff'; c.fillText(word, lx, ly)
+      }
+      // the next step of the story: a small flame-coloured ring, at the rim while it is further off
+      if (game.aim) {
+        let [x, y] = at(game.aim.x, game.aim.z)
+        const d = Math.hypot(x - mx, y - my)
+        const edge = rad - 9 * dpr
+        if (d > edge) { x = mx + ((x - mx) / d) * edge; y = my + ((y - my) / d) * edge }
+        c.beginPath(); c.arc(x, y, 6 * dpr, 0, 7); c.strokeStyle = '#ffb84a'; c.lineWidth = 2 * dpr; c.stroke()
+        c.beginPath(); c.arc(x, y, 2.2 * dpr, 0, 7); c.fillStyle = '#ffb84a'; c.fill()
       }
       // you, and which way you face
       const f = game.yaw - a

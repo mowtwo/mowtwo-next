@@ -66,7 +66,7 @@ export function PalsPanel({ mons, larder, tab: first, riding, onCall, onRide, on
         {tab === 'web' && <div className="wide">{it ? <Web m={it} /> : <p className="bag-none">{t(l('先带一只伙伴来。', 'Bring a partner first.'))}</p>}</div>}
         {tab === 'dex' && <div className="wide"><p className="pals-rows"><span>{t(l('见过的样子', 'Shapes you have had'))}</span><span>{mons.dex.length} / {FORMS.length}</span></p><div className="pals-dex">{LINE_IDS.map((id) => <div key={id} style={paint(colorOf(id))}>{([0, 1, 2] as const).map((s) => <Pic key={s} of={`mon:${id}${s}`} dim={!mons.dex.includes(`${id}${s}`)} />)}<p>{[0, 1, 2].some((s) => mons.dex.includes(`${id}${s}`)) ? t(LINES[id].names[0]) : '？？？'} · {t(ELS[LINES[id].el].name)} · {t(RACES[LINES[id].race].name)}</p></div>)}</div></div>}
         {tab === 'beats' && <div className="wide">
-          <p>{t(l('属性和种族分开算，再乘到一起：属性克制 ×1.5，种族克制 ×1.25，两样都克制接近两倍。', 'Element and race are worked out apart and multiplied: ×1.5 for the element, ×1.25 for the race, nearly double for both.'))}</p>
+          <p>{t(l('属性和系别分开算，再乘到一起：属性克制 ×1.5，系别克制 ×1.25，两样都克制接近两倍。', 'Element and kind are worked out apart and multiplied: ×1.5 for the element, ×1.25 for the kind, nearly double for both.'))}</p>
           <div className="pals-beats">{EL_IDS.map((e) => <p key={e}><i style={paint(ELS[e].color)}>{t(ELS[e].name)}</i>→{ELS[e].beats.map((q) => <i key={q} style={paint(ELS[q].color)}>{t(ELS[q].name)}</i>)}</p>)}</div>
           <br />
           <div className="pals-beats">{RACE_IDS.map((r) => <p key={r}><b>{t(RACES[r].name)}</b> → <b>{t(RACES[RACES[r].beats].name)}</b><small>{t(RACES[r].why)}</small></p>)}</div>

@@ -1,0 +1,18 @@
+/* the next step, under the small map; it never covers anything you can press */
+.base .quest { position: absolute; z-index: 1; left: calc(16px + env(safe-area-inset-left)); top: calc(14px + var(--mini) + 50px + env(safe-area-inset-top)); display: flex; align-items: flex-start; max-width: 250px; padding: 7px 4px 5px 8px; background: linear-gradient(90deg, rgba(8, 16, 34, 0.58), rgba(8, 16, 34, 0.32) 70%, transparent); text-shadow: 0 1px 5px rgba(8, 16, 34, 0.9); animation: quest 0.6s ease both }
+.base .quest button { padding: 0; color: inherit; text-align: left }
+.base .quest-go { display: flex; gap: 8px; min-height: 44px }
+.quest svg { flex: none; width: 20px; height: 20px; fill: none; stroke: #ffb84a; stroke-width: 1.4; stroke-linejoin: round; filter: drop-shadow(0 0 5px rgba(255, 170, 60, 0.75)) }
+.quest b { display: block; font-size: 14px; font-weight: 400; line-height: 1.4; letter-spacing: 0.04em; animation: quest 0.6s ease both }
+.quest small { display: none; margin-top: 2px; font-size: 13px; line-height: 1.4; color: #cfe2f4 }
+.quest-go:hover small, .quest-go:focus-visible small { display: block }
+.quest i { display: flex; gap: 5px; margin-top: 6px } .quest u { width: 6px; height: 6px; box-shadow: inset 0 0 0 1px rgba(255, 200, 110, 0.7); transform: rotate(45deg) } .quest u.on { background: #ffb84a; box-shadow: 0 0 7px #ffb84a }
+.base .quest-x { display: grid; place-items: center; flex: none; width: 32px; height: 32px; margin: -6px 0 0 2px; opacity: 0.55 } .quest-x svg { width: 14px; height: 14px; stroke: #fff; filter: none } .quest-x:hover, .quest-x:focus-visible { opacity: 1 }
+.base button.quest.shut { display: grid; place-items: center; width: 40px; height: 40px }
+.base:has(.mini.over) .quest { top: calc(130px + env(safe-area-inset-top)) }
+@keyframes quest { from { opacity: 0; transform: translateX(-8px) } }
+@media (prefers-reduced-motion: reduce) { .base .quest, .quest b { animation: none } }
+@media (max-width: 640px) { .base .quest { left: calc(12px + env(safe-area-inset-left)); max-width: 236px } .quest b { font-size: 13px } .base .quest small { display: none } .base:has(.base-toast) .quest { visibility: hidden } .base:has(.mini:not(.over)) .base-toast { top: calc(176px + env(safe-area-inset-top)) } }
+@media (max-height: 460px) { .base .quest small { display: none } }
+.base .dare .pals-first button { --c: #ffb84a } .dare .pals-first svg { width: 40px; height: 40px; fill: none; stroke: #ffb84a; stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round }
+@media (max-width: 640px) { .base:has(.side-list) .base-toast { top: calc(284px + env(safe-area-inset-top)) } }

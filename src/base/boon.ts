@@ -3,7 +3,7 @@ import { l } from './cast.ts'
 import { fed } from './meet.ts'
 import { type Lesson, monOf, nameOf, type Roster, teach, teamOf, TOP } from './mon.ts'
 import { type FightId, GROUPS } from './stats.ts'
-import { LEGS, type Wins } from './tale.ts'
+import { nextAge, type Wins } from './tale.ts'
 
 /**
  * What everything else is good for. Whatever you play, the partners get something out of it: fights make
@@ -19,7 +19,7 @@ export const [RAGE, LUCK] = [15, 0.06]
 export const cleanEdge = (x: unknown): Edge => { const o = (typeof x === 'object' && x ? x : {}) as Partial<Edge>; const n = (v: unknown) => (typeof v === 'number' && v > 0 ? Math.min(MOST_EDGE, Math.floor(v)) : 0); return { rage: n(o.rage), luck: n(o.luck) } }
 export const kindOf = (id: FightId): Kind => (GROUPS[2].ids.includes(id) ? 'match' : GROUPS[3].ids.includes(id) ? 'mind' : 'fight')
 /** past what the next keeper asks for, learning on the side slows right down */
-export const ceiling = (wins: Wins) => (LEGS.find((q) => !wins[q.rival])?.lv ?? TOP) + 2
+export const ceiling = (wins: Wins) => (nextAge(wins) ?? TOP) + 2
 const SHARE: Record<Kind, number> = { fight: 0.3, match: 0.15, mind: 0.15 }
 export type Boon = { r: Roster; news: Lesson[]; edge: Edge; /** what was saved up just now */ got: keyof Edge | null }
 export function boon(id: FightId, won: boolean, r: Roster, wins: Wins, edge: Edge): Boon {

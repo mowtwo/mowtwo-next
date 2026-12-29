@@ -3,7 +3,7 @@ import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import type { Game } from '../game'
 import { block, prism, rock } from '../shape'
-import { litUp } from '../tale'
+import { goldOf, LEGS, litUp } from '../tale'
 import { BEACON_R, REGIONS } from '../wildland'
 import { type G, put, Solid } from './shared'
 
@@ -35,7 +35,7 @@ export function Beacons({ game, ground }: { game: Game; ground: React.RefObject<
       const was = glow.current[i] ?? on
       const now = glow.current[i] = was + Math.sign(on - was) * Math.min(Math.abs(on - was), dt / 3)
       const f = fires.current[i]
-      if (f) { f.visible = now > 0.02; f.scale.setScalar(Math.max(0.01, now) * (1 + Math.sin(clock.elapsedTime * 5 + i * 2) * 0.05)); f.rotation.y = clock.elapsedTime * 0.5 }
+      if (f) { f.visible = now > 0.02; f.scale.setScalar(Math.max(0.01, now) * (1 + Math.sin(clock.elapsedTime * 5 + i * 2) * 0.05) * (game.life.wins[goldOf(LEGS.find((q) => q.region === g.id)!.rival)] ? 1.45 : 1)); f.rotation.y = clock.elapsedTime * 0.5 }
       if (now === was && glow.current.length === REGIONS.length && f?.userData.done === now) return
       if (f) f.userData.done = now
       ground.current?.[i]?.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; m?.color?.lerpColors(DIM, FULL, now) })

@@ -16,3 +16,4 @@
 @media (max-height: 460px) { .base .quest small { display: none } }
 .base .dare .pals-first button { --c: #ffb84a } .dare .pals-first svg { width: 40px; height: 40px; fill: none; stroke: #ffb84a; stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round }
 @media (max-width: 640px) { .base:has(.side-list) .base-toast { top: calc(284px + env(safe-area-inset-top)) } }
+.quest i.gold u { width: 7px; height: 7px; box-shadow: inset 0 0 0 1px #ffe9a0 } .quest i.gold u.on { background: #ffe98a; box-shadow: 0 0 9px #ffd84a }

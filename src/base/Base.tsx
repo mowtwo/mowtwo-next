@@ -15,7 +15,7 @@ import { type Toss, OPEN, Shift, Tossed } from './Carrier'
 import { type Modes, nextShape, shapeOf, SHAPES } from './shapes'
 import { helpOf } from './pals'
 import { add, best, colorOf, drop as dropMon, type Mon, monOf, nameOf as monName, place, type Roster, type Saddle, saddleOf, stageOf as monStage, teach, teamOf } from './mon'
-import { about as levelNear, fed, FIRST_LV, hatch, party, RIVALS, spoils, stray, teamOfRival } from './meet'
+import { about as levelNear, AGAIN, fed, FIRST_LV, hatch, party, RIVALS, spoils, stray, teamOfRival } from './meet'
 import type { MonWar } from './monwar'
 import { AWAY, regionAt } from './wildland'
 import { Wilds } from './Wilds'
@@ -86,7 +86,7 @@ import { DarePanel } from './DarePanel'
 import { boutOf, legNo, type Way, yardOf } from './dare'
 import { boon as boonOf, boonSay, spend } from './boon'
 import { CLANS, clanOf, giftOf } from './clans'
-import { litLines, SPARK, WAKING } from './tale'
+import { CORE, CORE_PAYS, goldLines, golds, KINDLED, litLines, markOf, ripe, second, SPARK, WAKING } from './tale'
 import { Aim as Beam } from './areas/Beacons'
 import { stroll } from './road'
 import { TRACKS } from './tracks'
@@ -1768,7 +1768,7 @@ export default function Base({ onLeave, onReady }: { onLeave: () => void; /** th
     game.path = []
     const edge = spend(game.life.edge, !('rival' in b))
     if (edge.rage || edge.luck) tell({ life: { ...game.life, edge: edge.edge } })
-    if ('rival' in b) { const q = RIVALS[b.rival]; setBout6({ edge, us, them: teamOfRival(b.rival), wild: false, title: q.name, before: q.before, after: { won: q.won, lost: q.lost }, ground: groundHere(), rival: b.rival }) }
+    if ('rival' in b) { const q = RIVALS[b.rival]; const again = second(game.life.wins) && b.rival in AGAIN; setBout6({ edge, us, them: teamOfRival(b.rival, Math.random, again), wild: false, title: q.name, before: again ? AGAIN[b.rival].before : q.before, after: { won: q.won, lost: q.lost }, ground: groundHere(), rival: b.rival }) }
     else setBout6({ edge, us, them: party(b.line, levelNear(b.lv, Math.random()), us.length), wild: true, title: { en: 'In the wild', zh: '野外遭遇' }, ground: groundHere(), id: b.id })
     setAbout('battle')
   }, [game, sfx, tell, keepMons, groundHere])
@@ -1783,11 +1783,12 @@ export default function Base({ onLeave, onReady }: { onLeave: () => void; /** th
   const daring = useRef<{ rival: string; way: Way } | null>(null)
   /** the first win gives the spark; after that it is only for fun. What it paid */
   const beat = useCallback((id: string, more = 0) => {
-    const first = !game.life.wins[id]
-    const paid = more + Math.round(RIVALS[id].pays * (first ? 1 : 0.3) * gift.coins)
-    const said = first ? litLines(id) : null
+    const mark = markOf(id, game.life.wins)
+    const first = !game.life.wins[mark]
+    const paid = more + Math.round((mark === id ? RIVALS : AGAIN)[id].pays * (first ? 1 : 0.3) * gift.coins)
+    const said = !first ? null : mark === id ? litLines(id) : goldLines(id, golds(game.life.wins))
     if (said) lit.current = { name: SPARK, lines: said }
-    tell({ life: { ...game.life, shells: game.life.shells + paid, wins: { ...game.life.wins, [id]: (game.life.wins[id] ?? 0) + 1 } } })
+    tell({ life: { ...game.life, shells: game.life.shells + paid, wins: { ...game.life.wins, [mark]: (game.life.wins[mark] ?? 0) + 1 } } })
     return paid
   }, [game, gift, tell])
   /** the ring or the yard is done with: back to whoever sent you */
@@ -2615,7 +2616,7 @@ export default function Base({ onLeave, onReady }: { onLeave: () => void; /** th
     // another go at a keeper straight away: he saw how the last one went
     if (gate.rival && fightNow.current?.war.phase === 'over') gate.lost = (gate.lost ?? 0) + 1
     fightNo.current++
-    const m = new Match(gate.rival ? yardOf(gate.rival, gate.lost) : gate.mode, personNow.current, { arm: gate.arm })
+    const m = new Match(gate.rival ? yardOf(gate.rival, gate.lost, second(game.life.wins)) : gate.mode, personNow.current, { arm: gate.arm })
     m.war.cheat = warCheat.current
     const mate = monOf(crewNow.current, crewNow.current.pet)
     if (mate) m.war.pal = new WarPal(mate)
@@ -2639,7 +2640,7 @@ export default function Base({ onLeave, onReady }: { onLeave: () => void; /** th
     setAbout(null)
     if (way === 'mon') return battle({ rival: asking })
     daring.current = { rival: asking, way }
-    if (way === 'side') { game.side.dare = boutOf(asking, losses[asking]); return go('side', undefined, 'bout') }
+    if (way === 'side') { game.side.dare = boutOf(asking, losses[asking], second(game.life.wins)); return go('side', undefined, 'bout') }
     warGate.current = { mode: 'team', from: 'pets', rival: asking, lost: losses[asking] }
     go('arena')
   }, [asking, losses, battle, game, go])
@@ -2939,6 +2940,11 @@ export default function Base({ onLeave, onReady }: { onLeave: () => void; /** th
     else if ('altar' in a) {
       if (pet) seePals('web')
       else setTalk({ name: s.name, lines: a.altar, i: 0 })
+    } else if (s.id === 'drill' && game.area.id === 'ship' && (ripe(game.life.wins) || second(game.life.wins))) {
+      if (second(game.life.wins)) return setTalk({ name: s.name, i: 0, lines: [{ en: 'Six small fires go round and round in it. It hums.', zh: '六颗火种在里面一圈一圈地转，嗡嗡响。' }] })
+      game.path = []
+      tell({ life: { ...game.life, shells: game.life.shells + CORE_PAYS, wins: { ...game.life.wins, [CORE]: 1 } }, sound: 'morph', big: true, say: { en: `The core is burning · +${CORE_PAYS} M2 Coin`, zh: `螺旋核心点燃了！+${CORE_PAYS} M2 Coin` } })
+      window.setTimeout(() => { if (!game.busy && game.area.id === 'ship') setTalk({ name: s.name, i: 0, lines: KINDLED }); else game.close = null }, 3600)
     } else if ('say' in a) setTalk({ name: s.name, lines: a.say, i: 0, then: a.then })
     else if ('draw' in a && a.pack && unpack(game.life, 0)) {
       game.close = null
@@ -3873,7 +3879,7 @@ export default function Base({ onLeave, onReady }: { onLeave: () => void; /** th
           if (!larder[f]) delete larder[f]
           tell({ life: { ...game.life, larder }, sound: q.grew.length ? 'morph' : q.ups ? 'gold' : 'pop', ...(q.grew.length ? { big: true, say: { en: `${monName(q.was).en} grew into ${monName(q.now).en}!`, zh: `${monName(q.was).zh}进化成了${monName(q.now).zh}！` } } : q.ups ? { say: { en: `${monName(q.now).en} is level ${q.now.lv}`, zh: `${monName(q.now).zh}升到 ${q.now.lv} 级` } } : {}) })
         }} />}
-      {about === 'dare' && <DarePanel lost={losses[asking] ?? 0} rival={asking} won={!!life.wins[asking]} onPick={dareBy} onClose={() => setAbout(null)} />}
+      {about === 'dare' && <DarePanel lost={losses[asking] ?? 0} rival={asking} wins={life.wins} onPick={dareBy} onClose={() => setAbout(null)} />}
       {about === 'first' && <First onClose={() => setAbout(null)} onPick={(line) => { setAbout(null); adopt(line, FIRST_LV) }} />}
       {about === 'battle' && bout6 && <Suspense fallback={null}><MonFight {...bout6} gift={{ rage: gift.rage + bout6.edge.rage, luck: gift.luck + bout6.edge.luck }} touch={touch} ding={ding} onOver={settled} onClose={() => { setBout6(null); leaveTable(); }} /></Suspense>}
       {(about === 'bag' || about === 'bench') && <Suspense fallback={null}><BagPanel area={area} toy={area === 'arena' ? toy : null} onEat={eat} cash={cash} onBasket={() => { setField({ tab: 'bins', plot: null }); setAbout('farm') }} key={'bag-' + about} open={about === 'bench'} life={life} onMake={(laid) => { const b = build(game.life, laid); if (b) tell({ life: b.life, sound: b.got ? 'gold' : 'coin', say: b.got ? { en: `Made it: ${ITEMS[b.got].name.en}`, zh: `做好了：${ITEMS[b.got].name.zh}` } : { en: 'Swapped for M2 Coin', zh: '换成 M2 Coin 了' } }) }} onHold={(i) => { const h = hold(game.life, i); tell({ life: h }); sfx.ding(h.hands.includes(i) ? 'pick' : 'back') }} onUse={wield} onClose={() => setAbout(null)} /></Suspense>}

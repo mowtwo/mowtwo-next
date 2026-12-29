@@ -32,8 +32,17 @@ export const RIVALS: Record<string, Rival> = {
   night: { name: l('夜班保安', 'The night guard'), before: l('这么晚了，登记一下', 'So late? Sign here'), lost: l('……我什么都没看见', '…I saw nothing'), won: l('下次白天来', 'Come in daytime'), team: [['bat', 33], ['spider', 33], ['glow', 32], ['wolf', 34], ['bat', 31], ['golem', 32]], pays: 46 },
   champ: { name: l('大陆冠军', 'The champion'), before: l('我在这里等了很久，等到椅子都换了三把', 'I have waited here so long I am on my third chair'), lost: l('恭喜。椅子归你了', 'Well done. The chair is yours'), won: l('去吧，椅子我还要坐', 'Off you go. I still need the chair'), team: [['holy', 48], ['snow', 48], ['phoenix', 47], ['wolf', 47], ['golem', 48], ['tide', 47]], pays: 88 },
 }
+/** the same six once every light is back on, no longer holding anything back */
+export const AGAIN: Record<string, { before: L; team: [LineId, number][]; pays: number }> = {
+  net: { before: l('这次我把冰箱里的虫也带来了', 'This time I brought the ones from the fridge as well'), team: [['beetle', 50], ['mantis', 50], ['spider', 49], ['glow', 49], ['beetle', 49], ['mantis', 48]], pays: 60 },
+  diver: { before: l('（咕噜。）（他把氧气瓶摘了，看来是认真的）', '(Blub.) (He has taken the tank off. He means it)'), team: [['tide', 52], ['sub', 52], ['penguin', 51], ['tide', 51], ['snow', 51], ['sub', 50]], pays: 70 },
+  smith: { before: l('上次用的是原厂件，这次全是改装件', 'Factory parts last time. Tuned ones today'), team: [['cog', 53], ['cell', 53], ['golem', 53], ['sub', 52], ['cog', 52], ['cell', 51]], pays: 80 },
+  frost: { before: l('零下四十度，我换了一条更短的短裤', 'Forty below, and I have changed into shorter shorts'), team: [['penguin', 55], ['wolf', 56], ['snow', 56], ['holy', 55], ['phoenix', 55], ['snow', 54]], pays: 90 },
+  night: { before: l('今天双倍工资，一个都别想溜进去', 'Double pay tonight. Nobody slips past'), team: [['bat', 58], ['spider', 58], ['glow', 57], ['wolf', 58], ['bat', 57], ['golem', 57]], pays: 100 },
+  champ: { before: l('椅子我又买了一把。这次是坐着打不过你的那种', 'I bought another chair. I shall not be needing it for this'), team: [['holy', 59], ['snow', 59], ['phoenix', 59], ['wolf', 59], ['golem', 59], ['tide', 59]], pays: 160 },
+}
 export const RIVAL_IDS = Object.keys(RIVALS)
-export const teamOfRival = (id: string, roll: () => number = Math.random): Entry[] => stand(RIVALS[id].team.map(([line, lv]) => ({ line, lv })), roll)
+export const teamOfRival = (id: string, roll: () => number = Math.random, again = false): Entry[] => stand((again ? AGAIN[id] : RIVALS[id]).team.map(([line, lv]) => ({ line, lv })), roll)
 
 /* ---------------- what it is worth ---------------- */
 /** for each of those who fought */

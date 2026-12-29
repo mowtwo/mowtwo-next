@@ -1,7 +1,7 @@
 import type { L } from '../i18n/types.ts'
 import { l } from './cast.ts'
 import type { AreaId } from './game.ts'
-import { RIVALS } from './meet.ts'
+import { AGAIN, RIVALS } from './meet.ts'
 import { type Roster, teamOf } from './mon.ts'
 import { REGIONS, type RegionId, TRAINERS, WILDS } from './wildland.ts'
 
@@ -21,6 +21,18 @@ export const LEGS: Leg[] = [
 ]
 export type Wins = Record<string, number>
 export const sparks = (wins: Wins) => LEGS.filter((q) => wins[q.rival]).length
+/** the six of them belong in the heart of the ship; after that every keeper wants another go, and means it */
+export const CORE = 'core'
+export const goldOf = (rival: string) => `gold-${rival}`
+export const second = (wins: Wins) => !!wins[CORE]
+/** what a win over this keeper counts as, just now */
+export const markOf = (rival: string, wins: Wins) => (second(wins) && rival in AGAIN ? goldOf(rival) : rival)
+export const golds = (wins: Wins) => LEGS.filter((q) => wins[goldOf(q.rival)]).length
+export const ripe = (wins: Wins) => !second(wins) && sparks(wins) === LEGS.length
+const AGE: Record<string, number> = { net: 48, diver: 50, smith: 52, frost: 53, night: 55, champ: 57 }
+/** how old they should be for this keeper, this time round */
+export const ageFor = (rival: string, wins: Wins) => (second(wins) ? AGE[rival] : LEGS.find((q) => q.rival === rival)!.lv)
+export const nextAge = (wins: Wins): number | null => { const q = LEGS.find((k) => !wins[markOf(k.rival, wins)]); return q ? ageFor(q.rival, wins) : null }
 /** the slope never went dark; and a stretch whose keeper is beaten is awake, whichever way you came */
 export const litUp = (id: RegionId, wins: Wins): boolean => id === 'grass' || LEGS.some((q) => (q.next === id || q.region === id) && !!wins[q.rival])
 /** the average of the best few */
@@ -39,7 +51,14 @@ function prey(id: RegionId, gone: Set<string>, me: { x: number; z: number }) {
 export function stepOf(r: Roster, wins: Wins, gone: Set<string>, me: { x: number; z: number }): Step | null {
   if (!r.mons.length) { const w = WILDS.isle![1]; return { id: 'first', say: l('去小岛选第一只伙伴', 'Choose your first partner on the island'), more: l('三只都在广场南边等着', 'Three of them are waiting south of the plaza'), go: 'isle', to: /* in front of the three, not up to any of them: this choice is yours */ { x: w.x, z: w.z - 1.7 } } }
   const leg = LEGS.find((q) => !wins[q.rival])
-  if (!leg) return null
+  if (!leg && !second(wins)) return { id: CORE, say: l('把六颗火种带回飞船', 'Take the six sparks back to the ship'), more: l('放进左边的螺旋核心里', 'Into the spiral core, on the left'), go: 'ship', to: { x: -5, z: -4.55, spot: 'drill' } }
+  if (!leg) {
+    const q = LEGS.find((k) => !wins[goldOf(k.rival)])
+    if (!q) return null
+    const [who, now, want] = [TRAINERS.find((k) => k.id === q.rival)!, strength(r, 6), AGE[q.rival]]
+    if (now < want) return { id: `${goldOf(q.rival)}-train`, say: l(`在天顶练一练 ${Math.floor(now)}/${want} 级`, `Train: the summit, level ${Math.floor(now)}/${want}`), more: l('六只都要练。也能直接用格斗或射击挑战', 'All six of them. Or go straight in with fists or a gun'), go: 'pets', to: prey('top', gone, me) }
+    return { id: goldOf(q.rival), say: l(`再战${RIVALS[q.rival].name.zh}，拿金火种`, `${RIVALS[q.rival].name.en} again, for a golden spark`), more: q.tip, go: 'pets', to: { x: who.x, z: who.z, spot: who.id } }
+  }
   const [g, who] = [region(leg.region), TRAINERS.find((q) => q.id === leg.rival)!]
   const out = Math.min(6, Math.max(teamOf(r).length, r.mons.length))
   if (out < leg.team) return { id: `${leg.rival}-team`, say: l(`去${g.name.zh}收伙伴 ${out}/${leg.team}`, `Find partners: ${g.name.en}, ${out}/${leg.team}`), more: l('先打虚弱，再丢球。不想养成，也能直接用格斗或射击挑战他', 'Weaken them first, then throw. Or skip all this and take the keeper on with fists or a gun'), go: 'pets', to: prey(leg.region, gone, me) }
@@ -61,7 +80,25 @@ export function litLines(rival: string): L[] | null {
   const n = LEGS.findIndex((q) => q.rival === rival)
   if (n < 0) return null
   const { next } = LEGS[n]
-  if (!next) return [l('最后一颗火种。天顶的灯塔亮了，从这里能看见每一条连起来的路。', 'The last spark. The beacon on the summit is lit, and from here you can see every road joined up again.'), l('是谁把灯关掉的？……那是下一个故事了。', 'Who switched them off? … That is another story.')]
+  if (!next) return [l('最后一颗火种。天顶的灯塔亮了，从这里能看见每一条连起来的路。', 'The last spark. The beacon on the summit is lit, and from here you can see every road joined up again.'), l('六颗都齐了。把它们带回飞船，放进螺旋核心。', 'That makes six. Take them back to the ship, to the spiral core.')]
   const g = region(next)
   return [l(`火种 ${n + 1}/${LEGS.length}。${g.name.zh}的灯塔亮了。`, `Spark ${n + 1} of ${LEGS.length}. The beacon at ${g.name.en} is lit.`), l(`${g.note.zh}。`, `${g.note.en}.`)]
 }
+/** said when a keeper has been beaten in earnest */
+export function goldLines(rival: string, had: number): L[] {
+  const n = had + 1
+  if (n < LEGS.length) return [l(`金火种 ${n}/${LEGS.length}。${RIVALS[rival].name.zh}的灯塔烧得更旺了。`, `Golden spark ${n} of ${LEGS.length}. The fire in this beacon burns higher.`)]
+  return [
+    l('六颗金火种，全齐了。', 'Six golden sparks. All of them.'),
+    l('守灯人们决定从今天起轮流值班，这排灯不会再灭了。', 'The keepers have agreed to take turns from now on. These lights are staying on.'),
+    l('主线到这里就走完了。剩下的，想玩什么就玩什么。', 'That is the end of the road. From here on, do whatever you like.'),
+  ]
+}
+/** when the core starts turning. Who switched the lights off is not told here: that page is still to be written */
+export const KINDLED: L[] = [
+  l('六颗火种一放进去，螺旋核心自己转了起来，越转越快。', 'The six sparks go in, and the spiral core begins to turn by itself, faster and faster.'),
+  l('灯一座接一座亮到天边。走散的伙伴，都找得到回家的路了。', 'One light after another, all the way to the edge of the sky. Everybody who was lost can find the way home.'),
+  l('飞船的日志也亮了。关灯那天的那一页，被人撕走了。', 'The ship\u2019s log lit up too. The page for the day the lights went out has been torn away.'),
+  l('守灯人们听说灯全亮了，都说上次没认真打，叫你再去一趟。', 'The keepers have heard. Every one of them says he was not really trying, and would you come again.'),
+]
+export const CORE_PAYS = 100

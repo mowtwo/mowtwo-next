@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useLocale } from '../i18n/context'
 import type { AreaId, Game } from './game'
 import type { Roster } from './mon'
-import { LEGS, sparks, type Step, stepOf } from './tale'
+import { goldOf, golds, LEGS, second, sparks, type Step, stepOf } from './tale'
 import './quest.css'
 
 const KEY = 'm2.base.quest'
@@ -25,7 +25,8 @@ export function Quest({ game, mons, area, onGo }: { game: Game; mons: Roster; ar
     return () => { window.clearInterval(id); game.aim = null }
   }, [game, mons, area, shut])
   if (!step) return null
-  const n = sparks(game.life.wins)
+  const again = second(game.life.wins)
+  const n = again ? golds(game.life.wins) : sparks(game.life.wins)
   const fold = (v: boolean) => { setShut(v); try { localStorage.setItem(KEY, v ? 'shut' : 'open') } catch { /* only for today */ } }
   const off = () => {
     if (step.go !== area) return onGo(step.go)
@@ -36,7 +37,7 @@ export function Quest({ game, mons, area, onGo }: { game: Game; mons: Roster; ar
   return (
     <div className="quest">
       <button className="quest-go" onClick={(e) => { e.currentTarget.blur(); off() }} aria-label={t({ en: `Next: ${step.say.en}. Go there`, zh: `下一步：${step.say.zh}，点一下就去` })}>
-        {flame}<span><b key={step.id}>{t(step.say)}</b><small>{t(step.more)}</small><i aria-label={t({ en: `${n} of ${LEGS.length} sparks`, zh: `火种 ${n}/${LEGS.length}` })}>{LEGS.map((q) => <u key={q.rival} className={game.life.wins[q.rival] ? 'on' : ''} />)}</i></span>
+        {flame}<span><b key={step.id}>{t(step.say)}</b><small>{t(step.more)}</small><i className={again ? 'gold' : ''} aria-label={t({ en: `${n} of ${LEGS.length} ${again ? 'golden ' : ''}sparks`, zh: `${again ? '金' : ''}火种 ${n}/${LEGS.length}` })}>{LEGS.map((q) => <u key={q.rival} className={game.life.wins[again ? goldOf(q.rival) : q.rival] ? 'on' : ''} />)}</i></span>
       </button>
       <button className="quest-x" aria-label={t({ en: 'Fold away', zh: '先收起来' })} onClick={(e) => { e.currentTarget.blur(); fold(true) }}><svg viewBox="0 0 24 24" aria-hidden><path d="M7 7l10 10M17 7 7 17" /></svg></button>
     </div>

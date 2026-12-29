@@ -1,3 +1,4 @@
+import { second } from '../tale'
 import { useFrame } from '@react-three/fiber'
 import type { Machine } from '../arcade/machine'
 import { useEffect, useMemo, useRef } from 'react'
@@ -333,7 +334,32 @@ function Cabinet() {
   )
 }
 
-function Drill() {
+/** the six sparks: they fly in one after another, and from then on they go round with it */
+function Sparks({ game }: { game: Game }) {
+  const all = useRef<(THREE.Mesh | null)[]>([])
+  const at = useRef(second(game.life.wins) ? 99 : -1)
+  useFrame(({ clock }, dt) => {
+    if (at.current < 0 && second(game.life.wins)) at.current = 0
+    if (at.current >= 0) at.current += Math.min(dt, 0.05)
+    all.current.forEach((m, i) => {
+      if (!m) return
+      const u = Math.min(1, Math.max(0, (at.current - i * 0.35) / 0.9))
+      m.visible = u > 0
+      if (!m.visible) return
+      const a = clock.elapsedTime * 1.6 + (i * PI) / 3
+      const [x, y, z] = [Math.cos(a) * 0.72, 1.35 + Math.sin(a * 2) * 0.12, Math.sin(a) * 0.72]
+      // from whoever brought them, up and over
+      const [fx, fz] = [game.x + 5, game.z + 5.8]
+      m.position.set(fx + (x - fx) * u, 1 + (y - 1) * u + Math.sin(u * PI) * 0.9, fz + (z - fz) * u)
+      m.scale.setScalar(0.075 + Math.sin(u * PI) * 0.08)
+    })
+  })
+  return <>{Array.from({ length: 6 }, (_, i) => <mesh key={i} ref={(o) => void (all.current[i] = o)} visible={false}><icosahedronGeometry args={[1, 0]} /><meshBasicMaterial color={[3.2, 1.7, 0.5]} toneMapped={false} /></mesh>)}</>
+}
+
+function Drill({ game }: { game: Game }) {
+  const spin = useRef({ a: 0, v: 1.6, t: 0 })
+  const glow = useRef<THREE.MeshBasicMaterial>(null)
   const core = useMemo(() => {
     const pts = Array.from({ length: 90 }, (_, i) => { const u = i / 89; const a = u * PI * 9; const r = 0.46 * (1 - u); return new THREE.Vector3(Math.cos(a) * r, u * 1.15, Math.sin(a) * r) })
     return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 260, 0.04, 8)
@@ -341,17 +367,20 @@ function Drill() {
   return (
     <group position={[-5, 0, -5.8]}>
       <Solid rough={0.35} metal={0.4} build={() => [put(cyl, '#39465e', [0, 0.35, 0], [0.7, 0.7, 0.7]), put(cyl, '#ffb040', [0, 0.72, 0], [0.62, 0.05, 0.62])]} />
-      <Spin f={(g, t) => { g.position.y = 0.95 + Math.sin(t * 1.7) * 0.05; g.rotation.y = -t * 2.4 }}>
+      <Spin f={(g, t) => { const [q, lit] = [spin.current, second(game.life.wins)]; const dt = Math.min(0.05, t - (q.t || t)); q.t = t; q.v += ((lit ? 5 : 1.6) - q.v) * dt * 0.7; q.a -= q.v * dt; g.position.y = 0.95 + Math.sin(t * 1.7) * 0.05; g.rotation.y = q.a; glow.current?.color.lerp(lit ? AWAKE : ASLEEP, dt * 1.2) }}>
         <mesh geometry={core}>
-          <meshBasicMaterial color={[0.4, 2.6, 1]} toneMapped={false} />
+          <meshBasicMaterial ref={glow} color={[0.4, 2.6, 1]} toneMapped={false} />
         </mesh>
         <mesh geometry={cone} position={[0, 0.56, 0]} scale={[0.4, 1.12, 0.4]}>
           <meshPhysicalMaterial color="#cfe8dc" metalness={0.8} roughness={0.2} />
         </mesh>
       </Spin>
+      <Sparks game={game} />
     </group>
   )
 }
+
+const [ASLEEP, AWAKE] = [new THREE.Color(0.4, 2.6, 1), new THREE.Color(2.8, 1.9, 0.5)]
 
 export default function Ship({ game, hero, crew, machine }: { game: Game; hero: HeroId; crew: HeroId[]; machine: Machine }) {
   const lamp = useRef<THREE.PointLight>(null)
@@ -373,7 +402,7 @@ export default function Ship({ game, hero, crew, machine }: { game: Game; hero: 
       <GameCorner machine={machine} />
       <Cabinet />
       <Gallery game={game} />
-      <Drill />
+      <Drill game={game} />
       <Solid rough={0.5} build={() => [put(torus(2.5, 0.05), '#ffb040', [0, 0.012, -0.6], [1, 1, 0.2], flat)]} />
     </>
   )
